@@ -292,7 +292,7 @@ func run_over(p, c: Cars.Car, v: float) -> void:
 	if c == car: people.scare(c.x, c.z, 18); crime(1.0 if p.kind == "cop" else .55)
 
 func car_hit(c: Cars.Car, by: Cars.Car, v: float) -> void:
-	if by == car and c.mode == "police" and v > 6 and absf(car.speed()) > absf(c.speed()) + 4: crime(.25)
+	if by == car and c.mode == "police" and stars < 4 and v > 6 and absf(car.speed()) > absf(c.speed()) + 4: crime(.25)
 	elif by == car and v > 9 and c.mode == "traffic": crime(.15)
 
 func car_dead(c: Cars.Car) -> void:
@@ -305,7 +305,7 @@ func _wanted(dt: float) -> void:
 	for c in cars.list:
 		if c.mode != "police" or c.dead: continue
 		var d := Vector2(c.x - px, c.z - pz).length()
-		if d < 20 or (d < 65 and not City.blocked(c.x, c.z, px, pz)): seen = true
+		if d < 20 or (d < 55 and not City.blocked(c.x, c.z, px, pz)): seen = true
 		var slow := car == null or absf(car.speed()) < 4
 		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and state == "play":
 			var f := c.fwd(); var p := people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p
@@ -319,7 +319,7 @@ func _wanted(dt: float) -> void:
 	if bust >= 1 and state == "play": go_down("체포됐다")
 	if seen: last_seen = Vector2(px, pz); unseen = 0
 	else: unseen += dt
-	if unseen > 6 + stars * 2.5: clear_stars(); hud.toast("경찰을 따돌렸어요"); Sfx.play("win", .6)
+	if unseen > 6 + stars * 2: clear_stars(); hud.toast("경찰을 따돌렸어요"); Sfx.play("win", .6)
 
 # ---------- 미션 ----------
 func _spawn_npc() -> void:

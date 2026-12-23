@@ -317,7 +317,7 @@ func drive_police(c: Car, dt: float) -> void:
 			if turn > .6: want = 14
 	var an := _aim(c, t); c.st = clampf(an * 2.2, -1, 1)
 	if absf(an) > .7: want = minf(want, 11)
-	_throttle(c, want * (.72 + .07 * game.stars), v, dt)
+	_throttle(c, want * (.6 + .05 * game.stars), v, dt)
 	if c.rev <= 0 and absf(an) > 1.0 and v > 11: c.hand = true
 
 func join_lane(c: Car) -> void:

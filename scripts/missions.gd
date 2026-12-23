@@ -36,7 +36,7 @@ static func all() -> Array:
 		{name = "빌린 순찰차", giver = "백 사장", at = Vector2(r(6) + 10.5, r(4) + 30), pay = 1500, steps = [
 			{t = "say", who = "백 사장", lines = ["경찰 무전을 들어야 형을 찾는다.", "순찰차를 한 대 빌려 와. 물론 허락은 없이."]},
 			{t = "car", type = "police", col = "", at = Vector2(r(6) - 5.7, r(3) + 40), yaw = 0.0, text = "세워진 순찰차를 훔치세요"},
-			{t = "stars", n = 3},
+			{t = "stars", n = 2},
 			{t = "lose", text = "경찰을 따돌리세요"},
 			{t = "goto", at = Vector2(r(7) - 5, r(6) + 40), car = true, text = "순찰차를 동부항 창고로 가져가세요"},
 			{t = "say", who = "백 사장", lines = ["잡혔다! 형은 등대에 있어. 오늘 밤 배가 뜬다."]}]},
