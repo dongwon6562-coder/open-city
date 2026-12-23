@@ -149,8 +149,8 @@ const litterTex = () => canvasTex(512, 512, g => {
   for (let i = 0; i < 7; i++) { g.save(); g.translate(60 + q() * 390, 60 + q() * 390); g.rotate(q() * 6.3); g.fillStyle = ['#cfc9ba', '#b9b4a6', '#d8d2c0'][i % 3]; if (i < 3) g.fillRect(-13, -9, 26, 18); else g.fillRect(-7, -1.8, 14, 3.6); g.restore(); }
 });
 const boardTex = () => canvasTex(512, 256, g => { // 입간판 넷
-  const T = [['오늘의', '국밥'], ['커피', '한 잔'], ['꽃 한 송이', '어때요'], ['머리', '잘라요']], B = ['#23312b', '#3a2a22', '#e9dfc8', '#26364a'], K = ['#f2ead2', '#f0c477', '#5c7a45', '#f4ede0'];
-  g.textAlign = 'center'; for (let k = 0; k < 4; k++) { const x = k * 128; g.fillStyle = '#7a5a3c'; g.fillRect(x, 0, 128, 256); g.fillStyle = B[k]; g.fillRect(x + 8, 8, 112, 240); g.fillStyle = K[k]; T[k].forEach((t, i) => { g.font = (t.length > 3 ? 23 : 38) + 'px "Black Han Sans"'; g.fillText(t, x + 64, 72 + i * 50, 104); }); g.fillRect(x + 28, 150, 72, 3); g.beginPath(); g.arc(x + 64, 196, 22, 0, 7); g.lineWidth = 4; g.strokeStyle = K[k]; g.stroke(); g.fillRect(x + 52, 192, 24, 8); }
+  const T = [['TODAY:', 'CHOWDER'], ['FRESH', 'COFFEE'], ['CUT', 'FLOWERS'], ['WALK-INS', 'WELCOME']], B = ['#23312b', '#3a2a22', '#e9dfc8', '#26364a'], K = ['#f2ead2', '#f0c477', '#5c7a45', '#f4ede0'];
+  g.textAlign = 'center'; for (let k = 0; k < 4; k++) { const x = k * 128; g.fillStyle = '#7a5a3c'; g.fillRect(x, 0, 128, 256); g.fillStyle = B[k]; g.fillRect(x + 8, 8, 112, 240); g.fillStyle = K[k]; T[k].forEach((t, i) => { fit(g, t, k % 2 ? 0 : 1, 100, 34); g.fillText(t, x + 64, 72 + i * 50); }); g.fillRect(x + 28, 150, 72, 3); g.beginPath(); g.arc(x + 64, 196, 22, 0, 7); g.lineWidth = 4; g.strokeStyle = K[k]; g.stroke(); g.fillRect(x + 52, 192, 24, 8); }
 });
 const grassTex = () => canvasTex(512, 512, g => { const q = rng(21); g.fillStyle = '#dfe6cf'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 26000; i++) { const v = 150 + q() * 105 | 0; g.strokeStyle = `rgba(${v * .92 | 0},${v},${v * .7 | 0},.5)`; const x = q() * 512, y = q() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + q() * 5 - 2.5, y - 3 - q() * 6); g.stroke(); } });
 const tuftTex = () => canvasTex(128, 128, g => { const q = rng(5); for (let i = 0; i < 46; i++) { const x = 18 + q() * 92, v = 140 + q() * 115 | 0; g.strokeStyle = `rgb(${v * .9 | 0},${v},${v * .6 | 0})`; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x, 80, x + (q() - .5) * 50, 20 + q() * 60); g.stroke(); } });
@@ -168,8 +168,10 @@ const paveSet = () => {
 };
 const roofTex = () => canvasTex(256, 256, g => { const q = rng(31); g.fillStyle = '#e4e4e0'; g.fillRect(0, 0, 256, 256); stains(g, 256, 14, .5, q); speckle(g, 256, 5000, .2, q); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 256); });
 
-const HS = ['등대국밥', '새벽편의점', '별빛노래방', '바다약국', '고래치킨', '달PC방', '안개커피', '김반장철물', '파도미용실', '소금빵집', '항구분식', '은하세탁', '만물수선', '갈매기횟집', '초록꽃집', '북극냉면', '한밤만화', '돌고래안경', '연탄구이', '부둣가식당', '모퉁이책방', '바람자전거', '행운복권', '해무부동산', '정가네김밥', '물결은행', '노을호텔', '샛별학원'];
-const VS = ['국밥', '노래방', '약국', '치킨', '커피', '여관', '당구장', '한의원', '횟집', '만화방', '사우나', '학원', '세탁소', '호프', '분식', '치과'];
+const HS = ["ROSIE'S DINER", 'WAVE MART', 'STARLITE KARAOKE', 'BAY PHARMACY', 'BIG CLUCK CHICKEN', 'MOON ARCADE', 'FOGHORN COFFEE', "MILLER'S HARDWARE", 'WAVE HAIR SALON', 'SALT & RYE BAKERY', 'HARBOR DELI', 'GALAXY LAUNDROMAT', 'FIX-IT REPAIRS', 'GULL SEAFOOD', 'GREEN STEM FLORIST', "TONY'S PIZZA", 'MIDNIGHT COMICS', 'DOLPHIN OPTICAL', 'SMOKEHOUSE BBQ', 'PIER 9 GRILL', 'CORNER BOOKS', 'WINDY CYCLES', 'LUCKY LOTTO', 'BELFORD REALTY', 'HILLTOP BURGER', 'TIDEWATER BANK', 'SUNSET HOTEL', 'ANCHOR TAVERN'];
+const VS = ['PIZZA', 'HOTEL', 'DRUGS', 'BAR', 'COFFEE', 'DINER', 'POOL', 'TATTOO', 'BOOKS', 'LOANS', 'GYM', 'DELI', 'CAFE', 'BBQ', 'LIQUOR', 'DENTAL'];
+const FT = ['900 {}px "Liberation Sans"', '700 {}px "Liberation Serif"', '{}px "Black Han Sans"', 'italic 700 {}px "Liberation Serif"', 'italic 900 {}px "Liberation Sans"'];
+const fit = (g, t, f, w, h) => { let s = h; do g.font = FT[f].replace('{}', s--); while (g.measureText(t).width > w && s > 14); }; // 칸에 맞는 글자 크기
 const SC = [['#c93a2b', '#fff6e0'], ['#f0b429', '#3b1f12'], ['#1f6f63', '#f7f2dd'], ['#24457a', '#ffffff'], ['#f4efe2', '#b32b1e'], ['#7d2648', '#ffd8a8'], ['#1b1f27', '#6ff0d0'], ['#e8683c', '#fffdf4']];
 function signTex() {
   return canvasTex(1024, 1024, g => {
@@ -179,15 +181,15 @@ function signTex() {
       const x = k % 4 * 256, y = (k / 4 | 0) * 64, c = k < 28 ? SC[(k * 5 + (k / 4 | 0)) % 8] : ['#f6f4ee', '#2d5f86'];
       g.fillStyle = c[0]; g.fillRect(x, y, 256, 64); g.fillStyle = c[1];
       if (k < 28) { g.fillRect(x + 5, y + 5, 246, 2); g.fillRect(x + 5, y + 57, 246, 2); }
-      g.font = '40px "Black Han Sans", sans-serif'; g.fillText(k < 28 ? HS[k] : 101 + k - 28 + '동', x + 128, y + 35, 230);
+      const t = k < 28 ? HS[k] : 'BLDG ' + 'ABCD'[k - 28]; fit(g, t, k * 3 % 5, 232, 42); g.fillText(t, x + 128, y + 34);
     }
     for (let k = 0; k < 16; k++) {
       const x = k * 64, c = SC[(k * 3 + 1) % 8], s = VS[k];
       for (let r = 0; r < 2; r++) {
         const y = 512 + r * 256, d = r ? SC[(k * 3 + 4) % 8] : c;
         g.fillStyle = d[0]; g.fillRect(x, y, 64, 256); g.fillStyle = d[1];
-        g.font = '48px "Black Han Sans", sans-serif';
-        const st = 230 / s.length; [...s].forEach((ch, i) => g.fillText(ch, x + 32, y + 16 + st * (i + .5)));
+        const st = Math.min(48, 236 / s.length); g.font = `900 ${Math.min(46, st * 1.02) | 0}px "Liberation Sans"`;
+        [...s].forEach((ch, i) => g.fillText(ch, x + 32, y + 129 + st * (i + .5 - s.length / 2)));
       }
     }
   });

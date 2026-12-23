@@ -6,7 +6,7 @@ const TYPES := {
 	hatch = {name = "모아", L = 4.0, W = 1.8, max = 30.0, acc = 9.5, hp = 100.0, h = 1.5},
 	sedan = {name = "라온 세단", L = 4.8, W = 1.9, max = 35.0, acc = 11.0, hp = 110.0, h = 1.45},
 	sport = {name = "제트 GT", L = 4.5, W = 1.98, max = 46.0, acc = 18.0, hp = 100.0, h = 1.22},
-	taxi = {name = "해무택시", L = 4.8, W = 1.9, max = 35.0, acc = 11.5, hp = 120.0, h = 1.45},
+	taxi = {name = "베이 택시", L = 4.8, W = 1.9, max = 35.0, acc = 11.5, hp = 120.0, h = 1.45},
 	van = {name = "다나름 밴", L = 5.2, W = 2.05, max = 28.0, acc = 8.5, hp = 150.0, h = 2.15},
 	truck = {name = "일꾼 트럭", L = 5.3, W = 1.95, max = 26.0, acc = 8.0, hp = 160.0, h = 2.0},
 	police = {name = "순찰차", L = 4.8, W = 1.9, max = 41.0, acc = 15.0, hp = 150.0, h = 1.45},

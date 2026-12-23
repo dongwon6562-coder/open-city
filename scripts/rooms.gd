@@ -6,11 +6,11 @@ const FLOOR := -40.0
 static func r(i: float) -> float: return i * City.P - City.HALF
 static func all() -> Array:
 	return [
-		{id = "mart0", k = "mart", name = "파도편의점 중앙점", at = Vector2(r(3) + 30, r(3) - 10.6)},
-		{id = "mart1", k = "mart", name = "파도편의점 시장점", at = Vector2(r(2) + 30, r(5) - 10.6)},
-		{id = "mart2", k = "mart", name = "파도편의점 새길점", at = Vector2(r(5) + 10.6, r(6) + 58)},
-		{id = "gem0", k = "gem", name = "진주 금은방", at = Vector2(r(5) + 52, r(2) + 10.6)},
-		{id = "gem1", k = "gem", name = "등대 귀금속", at = Vector2(r(1) + 52, r(5) + 10.6)},
+		{id = "mart0", k = "mart", name = "웨이브 마트 다운타운점", at = Vector2(r(3) + 30, r(3) - 10.6)},
+		{id = "mart1", k = "mart", name = "웨이브 마트 올드 마켓점", at = Vector2(r(2) + 30, r(5) - 10.6)},
+		{id = "mart2", k = "mart", name = "웨이브 마트 벨포드점", at = Vector2(r(5) + 10.6, r(6) + 58)},
+		{id = "gem0", k = "gem", name = "펄 주얼리", at = Vector2(r(5) + 52, r(2) + 10.6)},
+		{id = "gem1", k = "gem", name = "라이트하우스 주얼리", at = Vector2(r(1) + 52, r(5) + 10.6)},
 	]
 
 var game; var list := []; var cur = null; var shut := {}; var cash_p := 0.0; var safe_p := 0.0; var alarm := -1.0; var cam_ok := true; var code := false; var wire := false; var robbing := false; var took := 0; var inside_t := 0.0; var raid := 0.0; var act := ""; var act_p := 0.0; var clerk: People.Person = null; var mood := 0.0; var far := 0.0; var _light: Array[OmniLight3D] = []
@@ -85,7 +85,7 @@ func _build(p: Dictionary) -> void:
 		p.clerk = w(p, 5.0, 4.4); p.till = w(p, 3.0, 4.4)
 	box.call(g, p_till(p).x, 1.0, p_till(p).y, .42, .32, .4, Color("#2b3036")); box.call(lit, p_till(p).x, 1.33, p_till(p).y, .24, .14, .04, Color(.4, 1.2, .8))
 	var n := Node3D.new(); add_child(n); n.visible = false; p.room = n
-	var sg := Label3D.new(); sg.text = "파도편의점" if not p.gem else p.name; sg.font = load("res://assets/font/BlackHanSans-Regular.ttf"); sg.font_size = 64; sg.pixel_size = .005; sg.modulate = Color("#fff6e0") if not p.gem else Color("#e6c98c"); sg.outline_size = 0; var sp := w(p, 3.0, 7.27); sg.position = Vector3(sp.x, FLOOR + 2.55, sp.y); sg.rotation.y = atan2(p.out.x, p.out.y); n.add_child(sg)
+	var sg := Label3D.new(); sg.text = "WAVE MART" if not p.gem else ("PEARL JEWELRY" if p.id == "gem0" else "LIGHTHOUSE JEWELERS"); sg.font = load("res://assets/font/BlackHanSans-Regular.ttf"); sg.font_size = 64; sg.pixel_size = .005; sg.modulate = Color("#fff6e0") if not p.gem else Color("#e6c98c"); sg.outline_size = 0; var sp := w(p, 3.0, 7.27); sg.position = Vector3(sp.x, FLOOR + 2.55, sp.y); sg.rotation.y = atan2(p.out.x, p.out.y); n.add_child(sg)
 	for e in [[g, Geo.mat({roughness = .6, metallic_specular = .4})], [lit, Geo.mat({shading_mode = 0})], [gl, Geo.mat({transparency = 1, roughness = .05, metallic_specular = .9})]]:
 		if e[0].p.size(): var mi := MeshInstance3D.new(); mi.mesh = e[0].mesh(e[1]); mi.cast_shadow = 0; n.add_child(mi)
 	p.door = w(p, 0, .1); p.start = w(p, 0, 1.5); p.safe = w(p, 4.6, 8.2); p.box = w(p, -5.0, 8.8); p.cam = w(p, 5.4, 6.9)
@@ -156,7 +156,7 @@ func smash(x: float, z: float, reach := 1.5, cam := false) -> void:
 	if not cur.gem or cam: return
 	for i in cur.cases.size():
 		if i in cur.broken or at.distance_to(cur.cases[i]) > reach: continue
-		cur.broken.append(i); start_rob(); var n := randi_range(120, 260); took += n; game.cash += n; Sfx.play("crash", .8, 1.8); Sfx.play("coin", .6); game.hud.toast("보석을 챙겼어요  +₩%s" % game.hud.won(n)); if alarm < 0 and not wire: alarm = 9
+		cur.broken.append(i); start_rob(); var n := randi_range(120, 260); took += n; game.cash += n; Sfx.play("crash", .8, 1.8); Sfx.play("coin", .6); game.hud.toast("보석을 챙겼어요  +$%s" % game.hud.won(n)); if alarm < 0 and not wire: alarm = 9
 		for q in 9: game.puff(Vector3(cur.cases[i].x, FLOOR + 1.1, cur.cases[i].y), Vector3(randf() - .5, randf(), randf() - .5) * 4, .07, 0, .4, Color(1.6, 2, 2.4))
 		return
 
@@ -201,4 +201,4 @@ func tick(dt: float) -> void:
 		raid += dt
 		if raid > 17 - game.stars * 2 and game.people.list.filter(func(q): return q.kind == "cop" and q.inside).size() < mini(3, game.stars): raid = 6; var q := _person("cop", w(cur, randf_range(-.6, .6), .4), game.me.yaw + PI); q.car = null; Sfx.play("door")
 
-func _loot(n: int, s: String) -> void: took += n; game.cash += n; Sfx.play("coin"); game.hud.toast("%s에서 ₩%s 챙겼어요" % [s, game.hud.won(n)])
+func _loot(n: int, s: String) -> void: took += n; game.cash += n; Sfx.play("coin"); game.hud.toast("%s에서 $%s 챙겼어요" % [s, game.hud.won(n)])

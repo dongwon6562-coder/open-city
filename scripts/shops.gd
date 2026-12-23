@@ -6,17 +6,17 @@ static func r(i: float) -> float: return i * City.P - City.HALF
 const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], job = ["일", "#ffe14d"]}
 static func all() -> Array:
 	return [
-		{id = "wear0", k = "wear", name = "물결 옷집", at = Vector2(r(2) + 30, r(3) + 10.6)},
-		{id = "wear1", k = "wear", name = "시장 구제옷", at = Vector2(r(1) + 30, r(6) + 10.6)},
+		{id = "wear0", k = "wear", name = "웨이브 의류점", at = Vector2(r(2) + 30, r(3) + 10.6)},
+		{id = "wear1", k = "wear", name = "올드 마켓 구제옷", at = Vector2(r(1) + 30, r(6) + 10.6)},
 		{id = "gun0", k = "gun", name = "철물점 뒷방", at = Vector2(r(1) + 10.6, r(5) + 30)},
-		{id = "gun1", k = "gun", name = "부두 공구상", at = Vector2(r(7) + 10.6, r(5) + 30)},
-		{id = "food0", k = "food", name = "할매국밥", at = Vector2(r(5) + 30, r(6) + 10.6)},
-		{id = "food1", k = "food", name = "언덕김밥", at = Vector2(r(3) + 30, r(1) + 10.6)},
-		{id = "food2", k = "food", name = "등대분식", at = Vector2(r(2) + 10.6, r(6) + 52)},
-		{id = "cars0", k = "cars", name = "해무모터스", at = Vector2(r(6) + 30, r(3) + 10.6)},
-		{id = "home0", k = "home", name = "등대시장 옥탑방", price = 500, at = Vector2(r(1) + 10.6, r(7) + 30)},
-		{id = "home1", k = "home", name = "윗마을 아파트", price = 4000, at = Vector2(r(4) + 10.6, r(1) + 30)},
-		{id = "home2", k = "home", name = "중앙로 펜트하우스", price = 15000, at = Vector2(r(4) + 52, r(2) + 10.6)},
+		{id = "gun1", k = "gun", name = "피어 공구점", at = Vector2(r(7) + 10.6, r(5) + 30)},
+		{id = "food0", k = "food", name = "로지스 다이너", at = Vector2(r(5) + 30, r(6) + 10.6)},
+		{id = "food1", k = "food", name = "힐탑 버거", at = Vector2(r(3) + 30, r(1) + 10.6)},
+		{id = "food2", k = "food", name = "라이트하우스 피자", at = Vector2(r(2) + 10.6, r(6) + 52)},
+		{id = "cars0", k = "cars", name = "베이 모터스", at = Vector2(r(6) + 30, r(3) + 10.6)},
+		{id = "home0", k = "home", name = "올드 마켓 다락방", price = 500, at = Vector2(r(1) + 10.6, r(7) + 30)},
+		{id = "home1", k = "home", name = "메이플 힐 아파트", price = 4000, at = Vector2(r(4) + 10.6, r(1) + 30)},
+		{id = "home2", k = "home", name = "다운타운 펜트하우스", price = 15000, at = Vector2(r(4) + 52, r(2) + 10.6)},
 	]
 
 const TABS := {top = "상의", legs = "하의", shoes = "신발", hat = "모자", eye = "안경", hair = "머리"}
@@ -57,7 +57,7 @@ func wear(o := {}) -> void:
 	me.legs = Color(WEAR.legs[k.legs][2]); me.shoes = Color(WEAR.shoes[k.shoes][2]); me.hat = WEAR.hat[k.hat][2][0]; me.hatc = Color(WEAR.hat[k.hat][2][1]); me.shades = WEAR.eye[k.eye][2]; me.hair = Color(WEAR.hair[k.hair][2][0]); me.long = WEAR.hair[k.hair][2][1]
 
 func pay(n: int) -> bool:
-	if game.cash < n: note = "돈이 ₩%s 모자라요" % game.hud.won(n - game.cash); Sfx.play("fail", .5, 1.6); return false
+	if game.cash < n: note = "돈이 $%s 모자라요" % game.hud.won(n - game.cash); Sfx.play("fail", .5, 1.6); return false
 	game.cash -= n; Sfx.play("coin"); note = ""; return true
 
 # ---------- 열고 닫기 ----------
@@ -119,8 +119,8 @@ func items() -> Array:
 				if has and W.has("box"): o.append({n = W.name + " 총알 %d발" % W.box, d = "지금 %d발" % (game.fight.ammo[w] + game.fight.mag[w]), p = W.box_price, f = _buy_ammo.bind(w)})
 			o.append({n = "방탄조끼", d = "피해를 70%% 막아요. 지금 %d%%" % int(game.fight.armor), p = 200, on = game.fight.armor >= 100, f = _buy_armor})
 		"food":
-			for e in [["김밥", "체력 +40", 4, 40], ["뜨끈한 국밥", "체력을 가득 채워요", 9, 999]]: o.append({n = e[0], d = e[1], p = e[2], f = _eat.bind(e[2], e[3])})
-			o.append({n = "보약 한 첩", d = "최대 체력 +10 (지금 %d, 최대 200)" % int(max_hp), p = 250, on = max_hp >= 200, f = _tonic})
+			for e in [["핫도그", "체력 +40", 4, 40], ["더블 치즈버거 세트", "체력을 가득 채워요", 9, 999]]: o.append({n = e[0], d = e[1], p = e[2], f = _eat.bind(e[2], e[3])})
+			o.append({n = "비타민 주스 한 첩", d = "최대 체력 +10 (지금 %d, 최대 200)" % int(max_hp), p = 250, on = max_hp >= 200, f = _tonic})
 		"cars":
 			for e in CARS:
 				var T: Dictionary = Cars.TYPES[e[0]]; o.append({n = T.name, d = "최고 %d km/h · 튼튼함 %d" % [int(T.max * 3.6), int(T.hp)], p = e[1], sel = show.get("car", "") == e[0], f = _buy_car.bind(e[0], e[1])})
@@ -170,7 +170,7 @@ func spec_of(g: Dictionary) -> Dictionary:
 
 func _garage_items() -> Array:
 	var o := []; var i: int = show.get("g", -1)
-	if garage.is_empty(): return [{n = "차고가 비어 있어요", d = "해무모터스에서 차를 살 수 있어요", p = -1, f = func(): pass}]
+	if garage.is_empty(): return [{n = "차고가 비어 있어요", d = "베이 모터스에서 차를 살 수 있어요", p = -1, f = func(): pass}]
 	if i < 0:
 		for k in garage.size(): var g: Dictionary = garage[k]; o.append({n = Cars.TYPES[g.t].name, d = "엔진 %d · 타이어 %d · 차체 %d" % [g.eng, g.tire, g.body], p = -1, f = _take.bind(k)})
 		return o

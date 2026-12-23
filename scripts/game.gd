@@ -336,7 +336,7 @@ func bump(v: float) -> void:
 
 func landed(air: float, v: float) -> void:
 	if v > 6: shake = .5; Sfx.play("hit", .6, .7)
-	if air > .85: var m := int(air * 60); cash += m; hud.toast("점프 %.1f초  +₩%s" % [air, hud.won(m)]); Sfx.play("coin")
+	if air > .85: var m := int(air * 60); cash += m; hud.toast("점프 %.1f초  +$%s" % [air, hud.won(m)]); Sfx.play("coin")
 
 func go_down(why: String) -> void:
 	state = "down"; down_t = 3.6; down_why = why; Sfx.play("fail"); bust = 0
@@ -434,7 +434,7 @@ func _mission(dt: float) -> void:
 	if jobs.on(): jobs.tick(dt); return
 	if active < 0:
 		if not car or car.type != "taxi": _job_end("택시에서 내렸어요"); return
-		if Vector2(px, pz).distance_to(target) < 7 and absf(car.speed()) < 5: cash += job.pay; hud.toast("손님을 모셔다드렸어요  +₩%s" % hud.won(job.pay)); Sfx.play("coin"); job = {}; target = null; timer = -1; hud.objective = ""; save()
+		if Vector2(px, pz).distance_to(target) < 7 and absf(car.speed()) < 5: cash += job.pay; hud.toast("손님을 모셔다드렸어요  +$%s" % hud.won(job.pay)); Sfx.play("coin"); job = {}; target = null; timer = -1; hud.objective = ""; save()
 		return
 	var s := step_data()
 	if mcar and mcar.dead and s.t != "wreck" and s.t != "say": fail("차가 부서졌어요"); return
@@ -491,7 +491,7 @@ func _physics_process(dt: float) -> void:
 		if down_t <= 0:
 			var fee := mini(cash, 100 + cash / 10); cash -= fee
 			var at := Vector2(City.road(4) + 42, City.road(2) - 11) if down_why == "쓰러졌다" else Vector2(City.road(2) + 42, City.road(4) - 11)
-			clear_stars(); jobs.stop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; fail("미션을 다시 시작할 수 있어요"); hud.toast("%s ₩%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
+			clear_stars(); jobs.stop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; fail("미션을 다시 시작할 수 있어요"); hud.toast("%s $%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
 			for c in cars.list: if c.mode == "police": c.gone = true
 			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 	hurt_t -= dt
@@ -505,7 +505,7 @@ func _world(dt: float) -> void:
 		Sfx.play("crash", 1, .5); shake = 1.2; harm(70)
 	for p in City.pickups:
 		if not p.got and Vector2(p.x - px, p.z - pz).length() < (3.0 if car else 1.8):
-			p.got = true; cash += 50; hud.toast("빛나는 부표 %d/20  +₩50,000" % found()); Sfx.play("coin")
+			p.got = true; cash += 50; hud.toast("빛나는 부표 %d/20  +$50" % found()); Sfx.play("coin")
 			if found() == 20: cash += 5000; hud.passed("부표 수집 완료", 5000)
 			save()
 	if car and absf(car.speed()) < 3:
@@ -513,9 +513,9 @@ func _world(dt: float) -> void:
 			if s.distance_to(Vector2(px, pz)) < 5 and (car.hp < car.spec.hp - 5 or stars > 0) and not car.dead and enter_t < -1:
 				enter_t = 2
 				if seen and stars > 0: hud.toast("경찰이 보고 있어요. 먼저 따돌리세요")
-				elif cash < SHOP_COST: hud.toast("수리비 ₩100,000이 필요해요")
+				elif cash < SHOP_COST: hud.toast("수리비 $100이 필요해요")
 				else:
-					cash -= SHOP_COST; car.hp = car.spec.hp; clear_stars(); hud.toast("수리와 도색 완료  -₩100,000"); Sfx.play("win", .6)
+					cash -= SHOP_COST; car.hp = car.spec.hp; clear_stars(); hud.toast("수리와 도색 완료  -$100"); Sfx.play("win", .6)
 					if car.type != "police" and not car.mission: car.color = Color(Cars.PAINT[randi() % Cars.PAINT.size()])
 	gps_t -= dt
 	if gps_t <= 0:

@@ -182,7 +182,7 @@ func knock_out(v: People.Person, push: Vector2, src = null) -> void:
 	if v == lock: lock = null
 	if src == game.me:
 		slow = .18 if not in_fight() else 0.0; kos += 1
-		if v.kind == "foe" and v.grudge <= 0: var m := randi_range(5, 25) * (6 if v.boss else 1); game.cash += m; game.hud.toast("+₩" + game.hud.won(m)); if is_gun(v.weapon) and owned.has("pistol"): ammo.pistol += 8
+		if v.kind == "foe" and v.grudge <= 0: var m := randi_range(5, 25) * (6 if v.boss else 1); game.cash += m; game.hud.toast("+$" + game.hud.won(m)); if is_gun(v.weapon) and owned.has("pistol"): ammo.pistol += 8
 
 func near_foes(r: float) -> Array: return game.people.list.filter(func(p): return p.kind == "foe" and not p.ko and Vector2(p.x - game.px, p.z - game.pz).length() < r)
 

@@ -53,7 +53,7 @@ func district(bx: int, bz: int) -> String:
 
 func place_name(x: float, z: float) -> String:
 	if absf(x) > HALF + 9 or absf(z) > HALF + 9: return "해안 산책로"
-	return {"park": "안개공원", "port": "동부항", "apt": "윗마을", "old": "등대시장", "down": "중앙로", "mid": "새길동"}[district(clampi(int((x + HALF) / P), 0, N - 1), clampi(int((z + HALF) / P), 0, N - 1))]
+	return {"park": "하버 파크", "port": "이스트 피어", "apt": "메이플 힐", "old": "올드 마켓", "down": "다운타운", "mid": "벨포드"}[district(clampi(int((x + HALF) / P), 0, N - 1), clampi(int((z + HALF) / P), 0, N - 1))]
 
 ## 가장 가까운 도로 구간 {a, b, x, z}
 func edge_at(x: float, z: float) -> Dictionary:

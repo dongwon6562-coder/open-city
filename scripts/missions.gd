@@ -9,13 +9,13 @@ static func all() -> Array:
 		{name = "첫 시동", giver = "백 사장", at = Vector2(r(5) + 10.5, r(6) + 30), pay = 300, steps = [
 			{t = "say", who = "백 사장", lines = ["도하, 왔구나. 네 형이 빚만 남기고 사라졌다며.", "운전은 할 줄 알지? 저기 노란 밴부터 옮겨봐."]},
 			{t = "car", type = "van", col = "#e0a43a", at = Vector2(r(5) + 5.7, r(6) + 52), yaw = PI, text = "노란 밴에 타세요"},
-			{t = "goto", at = Vector2(r(7) - 5, r(6) + 40), car = true, text = "밴을 동부항 창고로 옮기세요"},
+			{t = "goto", at = Vector2(r(7) - 5, r(6) + 40), car = true, text = "밴을 이스트 피어 창고로 옮기세요"},
 			{t = "say", who = "백 사장", lines = ["흠집 하나 없네. 마음에 들어.", "일거리는 지도에 노란 표시로 뜰 거다."]}]},
 		{name = "야식 배달", giver = "유나", at = Vector2(r(2) + 40, r(5) + 10.5), pay = 500, steps = [
-			{t = "say", who = "유나", lines = ["국밥은 식으면 끝이야. 세 군데, 시간 안에!", "신호? 그건 네가 알아서 하고."]},
+			{t = "say", who = "유나", lines = ["버거는 식으면 끝이야. 세 군데, 시간 안에!", "신호? 그건 네가 알아서 하고."]},
 			{t = "car", type = "hatch", col = "#1f6f63", at = Vector2(r(2) + 60, r(5) + 5.7), yaw = PI / 2, text = "배달차에 타세요"},
-			{t = "goto", at = Vector2(r(1) + 40, r(3) + 5), car = true, time = 75, text = "첫 배달: 새길동"},
-			{t = "goto", at = Vector2(r(3) + 5, r(1) + 40), car = true, time = 65, text = "둘째 배달: 윗마을 아파트"},
+			{t = "goto", at = Vector2(r(1) + 40, r(3) + 5), car = true, time = 75, text = "첫 배달: 벨포드"},
+			{t = "goto", at = Vector2(r(3) + 5, r(1) + 40), car = true, time = 65, text = "둘째 배달: 메이플 힐 아파트"},
 			{t = "goto", at = Vector2(r(6) + 40, r(2) + 5), car = true, time = 65, text = "마지막 배달: 동쪽 언덕길"},
 			{t = "say", who = "유나", lines = ["아직 뜨겁대! 너 진짜 물건이다.", "근데 배달지 앞에 서 있던 검은 차, 봤어?"]}]},
 		{name = "해안 한 바퀴", giver = "백 사장", at = Vector2(r(0) + 10.5, r(4) + 30), pay = 800, steps = [
@@ -38,7 +38,7 @@ static func all() -> Array:
 			{t = "car", type = "police", col = "", at = Vector2(r(6) - 5.7, r(3) + 40), yaw = 0.0, text = "세워진 순찰차를 훔치세요"},
 			{t = "stars", n = 2},
 			{t = "lose", text = "경찰을 따돌리세요"},
-			{t = "goto", at = Vector2(r(7) - 5, r(6) + 40), car = true, text = "순찰차를 동부항 창고로 가져가세요"},
+			{t = "goto", at = Vector2(r(7) - 5, r(6) + 40), car = true, text = "순찰차를 이스트 피어 창고로 가져가세요"},
 			{t = "say", who = "백 사장", lines = ["잡혔다! 형은 등대에 있어. 오늘 밤 배가 뜬다."]}]},
 		{name = "등대로", giver = "유나", at = Vector2(r(4) + 40, r(5) + 10.5), pay = 5000, steps = [
 			{t = "say", who = "유나", lines = ["장부 원본은 항구 끝 컨테이너에 있어.", "챙기는 순간 도시 전체가 널 쫓을 거야."]},

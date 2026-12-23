@@ -7,7 +7,7 @@ static func places() -> Array:
 	return [
 		{id = "deliver", k = "job", name = "번개배달", d = "음식을 흔들지 말고 다섯 집에 배달", at = Vector2(r(5) + 10.6, r(4) + 30)},
 		{id = "race0", k = "job", name = "도심 레이스", d = "상대 세 명, 짧은 코스", at = Vector2(r(2) + 60, r(2) + 10.6)},
-		{id = "race1", k = "job", name = "윗마을 레이스", d = "상대 세 명, 꺾는 길이 많은 코스", at = Vector2(r(1) + 60, r(0) + 10.6)},
+		{id = "race1", k = "job", name = "메이플 힐 레이스", d = "상대 세 명, 꺾는 길이 많은 코스", at = Vector2(r(1) + 60, r(0) + 10.6)},
 		{id = "race2", k = "job", name = "해안 레이스", d = "상대 세 명, 도시 한 바퀴", at = Vector2(r(0) + 10.6, r(3) + 30)},
 		{id = "arena", k = "job", name = "부두 싸움터", d = "끝없이 몰려오는 상대", at = Vector2(r(7) + 30, r(7) + 10.6)},
 		{id = "bounty", k = "job", name = "현상금 게시판", d = "숨어 있는 무리를 찾아 쓰러뜨리기", at = Vector2(r(3) + 10.6, r(4) + 52)},
@@ -69,8 +69,8 @@ func _deliver() -> void:
 	game.hud.objective = "배달 %d/5  ·  음식 상태 %d%%" % [step + 1, int(food)]
 	if Vector2(game.px, game.pz).distance_to(game.target) < 6 and absf(mine.speed()) < 4:
 		var hot: bool = game.timer > full * .4; var pay := int((60 + step * 25) * (.4 + food / 100 * .6) * (1.4 if hot else 1.0)); earned += pay; game.cash += pay; Sfx.play("coin"); step += 1; food = minf(100, food + 15)
-		if step >= 5: var b := best("deliver", earned); win("배달 다섯 건, 모두 ₩%s%s" % [game.hud.won(earned), "  새 기록!" if b else ""], 250); return
-		say("%s+₩%s" % ["따끈할 때 도착!  " if hot else "배달 완료  ", game.hud.won(pay)]); _next_house()
+		if step >= 5: var b := best("deliver", earned); win("배달 다섯 건, 모두 $%s%s" % [game.hud.won(earned), "  새 기록!" if b else ""], 250); return
+		say("%s+$%s" % ["따끈할 때 도착!  " if hot else "배달 완료  ", game.hud.won(pay)]); _next_house()
 
 # ---------- 레이스 ----------
 func _pt(v: Vector2i) -> Vector2: return Vector2(City.road(v.x), City.road(v.y))
@@ -152,7 +152,7 @@ func _arena(dt: float) -> void:
 		return
 	var n := foes.filter(func(f): return not f.ko).size(); game.hud.objective = "%d단계   ·   남은 상대 %d명" % [wave, n]
 	if n == 0:
-		var pay := 60 * wave; earned += pay; game.cash += pay; game.health = minf(game.shops.max_hp, game.health + 30); rest = 6; Sfx.play("win", .7); say("%d단계 통과  +₩%s%s" % [wave, game.hud.won(pay), "  새 기록!" if best("arena", wave) else ""]); game.save()
+		var pay := 60 * wave; earned += pay; game.cash += pay; game.health = minf(game.shops.max_hp, game.health + 30); rest = 6; Sfx.play("win", .7); say("%d단계 통과  +$%s%s" % [wave, game.hud.won(pay), "  새 기록!" if best("arena", wave) else ""]); game.save()
 
 # ---------- 현상금 ----------
 func _hideout() -> void:

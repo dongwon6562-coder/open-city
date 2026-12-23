@@ -5,11 +5,11 @@ extends Node
 const REP := ["조용한 이웃", "거친 손", "골칫거리", "무법자", "도시의 공포"]
 const FENCE := Vector2(247, 126)
 const PRICE := {hatch = 120, sedan = 180, sport = 600, van = 160, truck = 170, taxi = 150, police = 400}
-const HELLO := ["안녕하세요!", "오늘 바람이 좋네요.", "어, 반가워요.", "국밥집 가 봤어요? 끝내줘요.", "조심히 다녀요.", "그 배낭 멋진데요?", "비 온다던데 우산 챙겼어요?"]
+const HELLO := ["안녕하세요!", "오늘 바람이 좋네요.", "어, 반가워요.", "로지스 다이너 가 봤어요? 끝내줘요.", "조심히 다녀요.", "그 배낭 멋진데요?", "비 온다던데 우산 챙겼어요?"]
 const RAIN_HELLO := ["비가 많이 오네요.", "우산도 없이 다녀요?", "길 미끄러워요, 조심해요."]
 const SCARED := ["가, 가져가요!", "제발 때리지 마요!", "다 드릴게요!", "신고 안 할게요, 정말요!"]
 const LAUGH := ["뭐래, 비켜요.", "장난하지 마요.", "바쁜 사람 붙잡고 왜 이래."]
-const NAMES := ["항구토박이", "국밥러버", "새벽배송", "윗마을주민", "등대지기", "퇴근하고싶다", "고양이집사", "버스놓침"]
+const NAMES := ["항구토박이", "버거러버", "새벽배송", "메이플힐주민", "등대지기", "퇴근하고싶다", "고양이집사", "버스놓침"]
 const POSTS := {
 	fight = ["%s에서 방금 싸움 났어. 무서워서 뛰었다", "%s 길 한복판에서 주먹질이라니"],
 	shot = ["%s에서 총소리 들은 사람? 나만 들은 거 아니지?", "%s 근처 가지 마세요. 총 쏘는 사람 있어요"],
@@ -111,7 +111,7 @@ func threaten(p: People.Person) -> void:
 	var r := randf() + (.35 if armed else 0.0) + level() * .08
 	if p.robbed: say(p, "이제 아무것도 없어요!"); p.hands = 3; p.stop = 3; return
 	if r > .5:
-		p.hands = 4; p.stop = 4; p.robbed = true; var n := randi_range(4, 32); game.cash += n; say(p, SCARED[randi() % SCARED.size()]); Sfx.play("coin", .7); game.hud.toast("+₩" + game.hud.won(n)); crime(.35, "rob"); p.after = true
+		p.hands = 4; p.stop = 4; p.robbed = true; var n := randi_range(4, 32); game.cash += n; say(p, SCARED[randi() % SCARED.size()]); Sfx.play("coin", .7); game.hud.toast("+$" + game.hud.won(n)); crime(.35, "rob"); p.after = true
 	elif r > .25: say(p, LAUGH[randi() % LAUGH.size()]); p.stop = 1
 	else: say(p, "한번 해보자는 거야?"); p.kind = "foe"; p.grudge = 16; p.weapon = "fist"; p.flee = 0
 
@@ -175,4 +175,4 @@ func _fence() -> void:
 	_fence_t = 4
 	if c.own >= 0: game.hud.toast("내 차는 팔 수 없어요"); return
 	if c.mission or c.dead: return
-	var n := int(PRICE[c.type] * (.3 + .7 * c.hp / c.spec.hp) / (1 + fence_n)); fence_n += .6; game.toggle_car(); c.gone = true; game.cars.list.erase(c); game.cash += n; Sfx.play("win", .7); game.hud.toast("차를 넘겼어요  +₩%s" % game.hud.won(n)); known.erase("car"); game.save()
+	var n := int(PRICE[c.type] * (.3 + .7 * c.hp / c.spec.hp) / (1 + fence_n)); fence_n += .6; game.toggle_car(); c.gone = true; game.cars.list.erase(c); game.cash += n; Sfx.play("win", .7); game.hud.toast("차를 넘겼어요  +$%s" % game.hud.won(n)); known.erase("car"); game.save()

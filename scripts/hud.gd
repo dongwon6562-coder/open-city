@@ -38,9 +38,9 @@ func _safe() -> void:
 
 func toast(s: String) -> void: _toast = s; _toast_t = 3.2
 func title(s: String) -> void: _title = s; _sub = "새 미션"; _title_t = 3.0; _title_c = SUNC
-func passed(s: String, pay: int) -> void: _title = "미션 성공"; _sub = "%s  +₩%s" % [s, won(pay)]; _title_t = 4.0; _title_c = SUNC
+func passed(s: String, pay: int) -> void: _title = "미션 성공"; _sub = "%s  +$%s" % [s, won(pay)]; _title_t = 4.0; _title_c = SUNC
 func failed(s: String) -> void: _title = "미션 실패"; _sub = s; _title_t = 3.5; _title_c = RED
-func won(n: int) -> String: return comma(n * 1000) if n else "0"
+func won(n: int) -> String: return comma(n)
 func comma(n: int) -> String:
 	var s := str(n); var o := ""
 	for i in s.length(): o += ("," if i > 0 and (s.length() - i) % 3 == 0 else "") + s[i]
@@ -258,7 +258,7 @@ func _law_marks() -> void:
 	elif game.brk: _bar("차 문 여는 중", 1 - game.brk_t / (1.9 if game.pick else .8), TEAL)
 	if R.cur and R.robbing:
 		var al: String = "울림" if R.alarm == 0 or game.stars > 0 else "%d초" % ceili(R.alarm) if R.alarm > 0 else "끊음" if R.wire else "조용함"
-		var s := "경보 %s  ·  CCTV %s  ·  챙긴 돈 ₩%s" % [al, "켜짐" if R.cam_ok else "부숨", won(R.took)]; var z := sz(); var w := txt.get_string_size(s, 0, -1, 22).x + 44
+		var s := "경보 %s  ·  CCTV %s  ·  챙긴 돈 $%s" % [al, "켜짐" if R.cam_ok else "부숨", won(R.took)]; var z := sz(); var w := txt.get_string_size(s, 0, -1, 22).x + 44
 		_box(Rect2(z.x / 2 - w / 2, ins.y + 4, w, 44), Color(INK, .68), 22); _t(txt, Vector2(z.x / 2, ins.y + 34), s, 22, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 	if game.law.pop_t > 0 and game.law.feed.size() and line == "":
 		var al := clampf(game.law.pop_t, 0, 1); var s: String = game.law.feed[0]; var w := txt.get_string_size(s, 0, -1, 17).x + 28
@@ -287,7 +287,7 @@ func _draw() -> void:
 	for i in 5:
 		var on: bool = i < game.stars; var bl: bool = on and game.unseen > .5 and (Time.get_ticks_msec() / 250) % 2 == 0
 		_star(Vector2(rx - 8 - i * 32, ins.y + 24), 16, Color(INK, .5)); if on and not bl: _star(Vector2(rx - 8 - i * 32, ins.y + 24), 13, SUNC)
-	_t(txt, Vector2(rx + 6, ins.y + 78), "₩" + won(game.cash), 30, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+	_t(txt, Vector2(rx + 6, ins.y + 78), "$" + won(game.cash), 30, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	_t(txt, Vector2(rx + 6, ins.y + 106), "%s  %02d:%02d" % [Weather.NAMES[game.weather.kind], int(game.hour), int(fmod(game.hour, 1) * 60)], 18, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	var pp := _pause_at(); draw_circle(pp, 26, Color(INK, .5), true, -1, true); for q in [-7, 7]: _box(Rect2(pp.x + q - 3.5, pp.y - 11, 7, 22), PAPER, 2)
 	# 목표
@@ -375,7 +375,7 @@ func _draw_title() -> void:
 func _draw_shop() -> void:
 	var s := sz(); var S: Shops = game.shops; var x := s.x * .47; var w := s.x - ins.z - x; var y := ins.y
 	draw_set_transform(Vector2(s.x, 0), 0, Vector2(-1, 1)); draw_texture_rect(_side, Rect2(0, 0, s.x * .66, s.y), false); draw_set_transform(Vector2.ZERO)
-	_t(big, Vector2(x, y + 40), S.cur.name, 40, Color(Shops.KIND[S.cur.k][1]).lightened(.3), 0, -1, false); _t(txt, Vector2(x + w - 70, y + 38), "₩" + won(game.cash), 26, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
+	_t(big, Vector2(x, y + 40), S.cur.name, 40, Color(Shops.KIND[S.cur.k][1]).lightened(.3), 0, -1, false); _t(txt, Vector2(x + w - 70, y + 38), "$" + won(game.cash), 26, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 	var cr := Rect2(x + w - 54, y, 54, 54); _box(cr, Color(PAPER, .16), 14); for q in [-1, 1]: draw_line(cr.get_center() + Vector2(-12, -12 * q), cr.get_center() + Vector2(12, 12 * q), PAPER, 5, true)
 	_btn.append([cr.grow(10), close_shop]); y += 66
 	var tb := S.tabs()
@@ -392,7 +392,7 @@ func _draw_shop() -> void:
 		_box(rr, Color(SUNC, .26) if sel else Color(PAPER, .2) if on else Color(PAPER, .1), 14)
 		if sel: draw_rect(Rect2(rr.position + Vector2(0, 14), Vector2(5, 42)), SUNC)
 		_t(txt, rr.position + Vector2(22, 32), e.n, 24, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(22, 57), e.d, 17, Color(PAPER, .72), 0, -1, false)
-		if e.p >= 0: _t(txt, rr.position + Vector2(w - 20, 44), "₩" + won(e.p) if e.p > 0 else "무료", 23, SUNC if game.cash >= e.p else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
+		if e.p >= 0: _t(txt, rr.position + Vector2(w - 20, 44), "$" + won(e.p) if e.p > 0 else "무료", 23, SUNC if game.cash >= e.p else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		elif on: draw_polyline(PackedVector2Array([rr.position + Vector2(w - 44, 35), rr.position + Vector2(w - 35, 45), rr.position + Vector2(w - 18, 24)]), TEAL, 5, true)
 		_btn.append([rr, e.f])
 	var by := s.y - ins.w - 24
@@ -413,11 +413,11 @@ func _draw_menu() -> void:
 	for p in City.pickups: if not p.got: _blip(at.call(p.x, p.z), Color("#ff7a3a"), 3)
 	if game.active < 0 and game.mi < game.missions.size(): _blip(at.call(game.missions[game.mi].at.x, game.missions[game.mi].at.y), SUNC, 10)
 	if game.target != null: _blip(at.call(game.target.x, game.target.y), TEAL, 10)
-	for l in [["중앙로", 60, -105], ["윗마을", 0, -252], ["등대시장", -210, 126], ["동부항", 252, 210], ["안개공원", 0, 0], ["새길동", 250, -40]]: _t(big, at.call(l[1], l[2]), l[0], 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	for l in [["다운타운", 60, -105], ["메이플 힐", 0, -252], ["올드 마켓", -210, 126], ["이스트 피어", 252, 210], ["하버 파크", 0, 0], ["벨포드", 250, -40]]: _t(big, at.call(l[1], l[2]), l[0], 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	_blip(at.call(game.px, game.pz), PAPER, 8)
 	var x := o.x + m + 44; var w := s.x - ins.z - x - 10; var y := o.y; var h := (w - 14) / 2
 	_t(big, Vector2(x, y + 38), "일시정지", 44, SUNC, 0, -1, false)
-	_t(txt, Vector2(x, y + 76), "부표 %d/20   ₩%s   평판: %s" % [game.found(), won(game.cash), Law.REP[game.law.level()]], 21, PAPER, 0, -1, false)
+	_t(txt, Vector2(x, y + 76), "부표 %d/20   $%s   평판: %s" % [game.found(), won(game.cash), Law.REP[game.law.level()]], 21, PAPER, 0, -1, false)
 	_button(Rect2(x, y + 100, w, 62), "계속하기", close_menu, true)
 	_button(Rect2(x, y + 176, h, 54), "소리 켜짐" if Sfx.enabled else "소리 꺼짐", func(): Sfx.enabled = not Sfx.enabled; Sfx.quiet())
 	_button(Rect2(x + h + 14, y + 176, h, 54), "라디오 켜짐" if radio else "라디오 꺼짐", func(): radio = not radio)
