@@ -58,15 +58,15 @@ void fragment() {
 			float brow = smoothstep(th + w + .0008, th - .0008, abs(fp.y - by) + edge * .0004) * smoothstep(-.05, .1, e) * smoothstep(1.05, .85, e) * front; c = mix(c, hairc.rgb * .5 + sk * .1, brow * .86);
 			// 입술: 윗입술 산, 아랫입술, 벌린 입 안
 			float m = clamp(1.0 - pow(a / .0245, 2.0), 0.0, 1.0); float hi = .0512 + (.0082 + .0014 * shape.w) * pow(m, .7) * (1.0 - .16 * exp(-a * a / .000016)); float lo = .0512 - (.0098 + .001 * shape.w) * pow(m, .6);
-			float lip = smoothstep(w + .0007, -.0007, max(fp.y - hi, lo - fp.y)) * step(a, .0245) * front; vec3 lipc = mix(vec3(.86, .6, .58), vec3(.8, .4, .42), shape.w); c = mix(c, sk * lipc, lip * .85); rough = mix(rough, .42, lip); spec *= 1.0 - .8 * smoothstep(.0055, .002, abs(fp.y - .0512)) * step(a, .028) * front;
+			float lip = smoothstep(w + .0007, -.0007, max(fp.y - hi, lo - fp.y)) * step(a, .0245) * front; vec3 lipc = mix(vec3(.86, .6, .58), vec3(.8, .4, .42), shape.w); c = mix(c, sk * lipc, lip * .85); rough = mix(rough, .42, lip); spec *= mix(1.0, clamp(.0008 / w, .15, 1.0), lip); spec *= 1.0 - .8 * smoothstep(.0055, .002, abs(fp.y - .0512)) * step(a, .028) * front;
 			c *= 1.0 - .45 * smoothstep(.0012 + w, .0, abs(fp.y - .0512)) * step(a, .025) * front;
-			float gap = smoothstep(.02, .1, mood.y) * smoothstep(.0013, .0010, abs(fp.y - .0512)) * step(a, .0222) * front; float teeth = smoothstep(.05125, .0514, fp.y) * smoothstep(.019, .015, a); c = mix(c, mix(vec3(.06, .015, .015), vec3(.72, .69, .62), teeth), gap);
+			float gap = smoothstep(.02, .1, mood.y) * smoothstep(.0013, .0010, abs(fp.y - .0512)) * step(a, .0222) * front; float teeth = smoothstep(.05125, .0514, fp.y) * smoothstep(.019, .013, a) * smoothstep(.1, .3, mood.y) * clamp(.0006 / w, 0.0, 1.0); c = mix(c, mix(vec3(.06, .015, .015), vec3(.72, .69, .62), teeth), gap);
 			lid = smoothstep(.0012, .0, abs(fp.y - .116 - .0064 * clamp(1.0 - pow(abs(a - .0318) / .0165, 2.4), 0.0, 1.0)) - .0003) * front * smoothstep(.016, .0145, abs(a - .0318)); c *= 1.0 - lid * (.55 + .25 * shape.w); // 속눈썹
 		} else {
 			float ex = fp.x - s * .0318; float ey = fp.y - .116; vec2 d = vec2(ex, ey - .0004) - look.xy * vec2(.0045, .003); float r = length(d); float ww = max(fwidth(ex), .0002);
 			vec3 white = vec3(.66, .63, .6) * (1.0 - .35 * smoothstep(.006, .014, abs(ex))) * mix(1.0, .55, smoothstep(.002, .0062, ey)); vec3 iris = mix(vec3(.13, .06, .03), vec3(.2, .34, .42), look.w) * (.65 + .8 * smoothstep(.002, .0055, r)) * (1.0 + .25 * sin(atan(d.y, d.x) * 22.0));
-			vec3 eye = mix(white, iris * smoothstep(.0068, .0052, r), smoothstep(.0061 + ww, .0061 - ww, r)); eye = mix(eye, vec3(.008), smoothstep(.0027 + ww, .0027 - ww, r)); eye += vec3(.9) * smoothstep(.0012 + ww, .0008, length(vec2(ex, ey) - vec2(.0022, .0026)));
-			float up = mix(.0053, -.0052, mood.x) - ex * ex * 14.0 * (1.0 - mood.x); float shut = smoothstep(-ww, ww, ey - up); c = mix(eye, sk * .84, shut); c *= 1.0 - .75 * smoothstep(.0011 + ww, .0002, abs(ey - up)); rough = mix(.12, .5, shut); spec = .5;
+			vec3 eye = mix(white, iris * smoothstep(.0068, .0052, r), smoothstep(.0061 + ww, .0061 - ww, r)); eye = mix(eye, vec3(.008), smoothstep(.0027 + ww, .0027 - ww, r)); float far = clamp(.0009 / ww, 0.0, 1.0); eye = mix(eye * .6, eye, far) + vec3(.9) * far * far * smoothstep(.0012 + ww, .0008, length(vec2(ex, ey) - vec2(.0022, .0026)));
+			float up = mix(.0053, -.0052, mood.x) - ex * ex * 14.0 * (1.0 - mood.x); float shut = smoothstep(-ww, ww, ey - up); c = mix(eye, sk * .84, shut); c *= 1.0 - .75 * smoothstep(.0011 + ww, .0002, abs(ey - up)); rough = mix(mix(.6, .12, far), .5, shut); spec = mix(.15, .5, far);
 		}
 	}
 	vec3 shade = flesh ? mix(vec3(.46, .27, .22), vec3(1.0), COLOR.a) : vec3(mix(.45, 1.0, COLOR.a));

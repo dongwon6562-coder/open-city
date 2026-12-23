@@ -33,7 +33,7 @@ const TOPS := ["#c9543c", "#2f6f7d", "#e4d6b8", "#39434d", "#8a9a5b", "#d99a3a",
 const LEGS := ["#2b3440", "#4a4f57", "#3b5270", "#6d5b48", "#1f2226", "#8b8778"]
 const SKIN := ["#e8bd98", "#dcae86", "#c99468", "#f0cbaa", "#a87550", "#8a5c40", "#6e4834"]
 const INNER := ["#efece4", "#d8d4c8", "#2b2f36", "#9fb4bd", "#c98f74"]
-const HAIR := ["#1c1816", "#2a201b", "#3a2a20", "#15161a", "#6b4a30", "#8d8d8d", "#8a5a34", "#c08a4a"]
+const HAIR := ["#1c1816", "#2a201b", "#3a2a20", "#15161a", "#6b4a30", "#8d8d8d", "#8a5a34", "#c98f45"]
 
 func setup(g) -> void:
 	game = g
@@ -84,6 +84,7 @@ func make(kind: String, x: float, z: float) -> Person:
 	p.top = Color(TOPS[randi() % TOPS.size()]); p.legs = Color(LEGS[randi() % LEGS.size()]); p.skin = Color(SKIN[randi() % SKIN.size()]); p.hair = Color(HAIR[randi() % HAIR.size()])
 	p.long = randf() < .48; p.size = randf_range(.9, .98) if p.long else randf_range(.95, 1.05); p.style = ["hairl", "bob", "bun", "curl", "hairl"].pick_random() if p.long else ["hair", "part", "buzz", "curl", "hair"].pick_random()
 	p.shape = Vector4(randf_range(-1, 1), randf_range(-.8, 1), randf_range(-1, 1), 0); p.beard = 0.0 if p.long else [0.0, .12, .3, .3, .85].pick_random(); p.iris = randf_range(.6, 1) if p.skin.v > .85 and randf() < .45 else randf() * .15; p.cheer = randf_range(-.3, .5)
+	if p.skin.v < .7: p.hair = Color(HAIR[[0, 1, 2, 3, 5].pick_random()]) # 피부색에 어울리는 머리색
 	if p.style == "curl" and randf() < .7: p.skin = Color(SKIN.slice(4).pick_random()); p.hair = Color(HAIR[randi() % 2]); p.iris = 0
 	p.jacket = randf() < .5; p.bare = kind == "ped" and not p.long; p.umbc = Color(TOPS[randi() % TOPS.size()]); p.rainy = randf(); p.inner = Color(INNER[randi() % INNER.size()]); p.walk = randf_range(1.2, 1.7)
 	if kind == "cop": p.top = Color("#3f6f9f"); p.legs = Color("#1d2530"); p.cap = true; p.long = false; p.jacket = false; p.size = 1.03; p.beard = .2

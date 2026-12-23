@@ -7,6 +7,7 @@
 - 터치 조작 검사: `godot --headless --path . --fixed-fps 60 -s tests/touch.gd`
 - 부업과 가게 검사: `godot --headless --path . --fixed-fps 60 -s tests/play.gd -- shops` (deliver, race0~2, arena, bounty도 가능, 뒤에 씨앗)
 - 신고와 강도 검사: `godot --headless --path . --fixed-fps 60 -s tests/crime.gd -- law` (rob0~4, loud, car도 가능, 뒤에 씨앗)
+- 운전 검사: `godot --headless --path . --fixed-fps 60 -s tests/drive.gd` / 사람만 빨리 찍기: `godot --path . -s tests/people.gd -- 출력폴더 heads` (close, walk, run, fight, idle)
 - 화면 찍기: `godot --path . -s tests/shots.gd -- 출력폴더`
 - 배포: `testflight` 브랜치에 푸시하면 GitHub Actions가 TestFlight에 올린다. 필요한 비밀값: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`
 - 글꼴: Black Han Sans, Gothic A1 (SIL OFL, `assets/font`)
