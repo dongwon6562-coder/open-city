@@ -520,24 +520,33 @@ func _instances() -> void:
 		a = a.rotated(d, tr.randf() * tilt); var b := a.cross(d).normalized(); var k := g.p.size()
 		g.quad(o, a * sz, b * sz, d, Color.WHITE.darkened(clampf(.16 - (o.y - c.y) * .1, 0, .3)))
 		for q in 4: g.n[k + q] = ((g.p[k + q] - c).normalized() * .8 + Vector3.UP * .35).normalized()
-	for q in 34: # 활엽수: 공 모양을 덮는 잎 카드
-		var y := 1 - 2 * (q + .5) / 34; var r := sqrt(1 - y * y); var a := q * 2.39996
-		var c := Vector3(0, 4.3, 0); card.call(kinds[0], c + Vector3(cos(a) * r * 1.25, y * 1.35, sin(a) * r * 1.25), c, .95 + tr.randf() * .3, TAU)
+	# 활엽수: 줄기에서 갈라진 가지 끝마다 잎가지를 단다
+	var bk := Color.WHITE; var top := Vector3(0, 4.35, 0); var limb := func(o: Vector3, e: Vector3, r0: float, r1: float) -> void:
+		var pr := []; for q in 4: var u := q / 3.0; var m := o.lerp(e, u) + Vector3.DOWN * sin(u * PI) * .12; pr.append([m.y, lerpf(r0, r1, u), lerpf(r0, r1, u), m.x, m.z])
+		trunks[0].body(pr, bk, 2, 6)
+	for m in 7:
+		var a := m * 2.39996 + tr.randf() * .4; var o := Vector3(0, 1.9 + m * .24, 0); var up := .55 + m * .17; var e := o + Vector3(cos(a), up, sin(a)).normalized() * (1.7 - m * .07 + tr.randf() * .3); limb.call(o, e, .075 - m * .004, .025)
+		for w in 4:
+			var o2 := o.lerp(e, .45 + w * .18); var a2 := a + (w - 1.4) * .75 + tr.randf() * .4; var e2 := o2 + Vector3(cos(a2), .5 + tr.randf() * .5, sin(a2)).normalized() * (.45 + tr.randf() * .4)
+			if w < 3: limb.call(o2, e2, .028, .01)
+			card.call(kinds[0], e2, o2 - Vector3.UP * .4, .72 + tr.randf() * .22, 1.2); card.call(kinds[0], e2 - Vector3(0, .16, 0), top - Vector3(cos(a2 + 1.4), .2, sin(a2 + 1.4)) * 1.5, .6 + tr.randf() * .2, TAU)
+	for q in 5: card.call(kinds[0], Vector3(cos(q * 1.26) * .4, 5.5 + tr.randf() * .4, sin(q * 1.26) * .4), top, .8, TAU)
+	for i in kinds[0].p.size(): # 안쪽과 아래는 그늘지고, 빛은 둥근 덩어리처럼 받는다
+		var v: Vector3 = kinds[0].p[i]; var out: float = clampf(((v - top) / Vector3(2.1, 1.7, 2.1)).length(), 0, 1); kinds[0].c[i] = Color.WHITE * lerpf(.42, 1.0, out * .7 + clampf((v.y - 2.8) / 3.0, 0, 1) * .3); kinds[0].c[i].a = 1; kinds[0].n[i] = ((v - top) * Vector3(1, 1.2, 1) + Vector3.UP * .7).normalized()
 	for lv in 6: # 침엽수: 층층이 처진 가지
 		var rad := 1.75 - lv * .27; var y := 1.7 + lv * .82
 		for q in 7: var a := TAU * q / 7 + lv * .5; card.call(kinds[1], Vector3(cos(a) * rad * .55, y, sin(a) * rad * .55), Vector3(0, y - .55, 0), .5 + rad * .42, .5)
 	for q in 3: card.call(kinds[1], Vector3(cos(q * 2.1) * .12, 6.6, sin(q * 2.1) * .12), Vector3(0, 5.4, 0), .5, .3)
 	for t in 2:
-		trunks[t].body([[0, .26, .26], [.25, .19, .19], [1.6, .15, .15], [3.2, .11, .11, .05, 0], [4.4, .05, .05]], Color("#6a5546") if t == 0 else Color("#5a4638"), 2, 8)
-		if t == 0: trunks[t].body([[2.3, .07, .07], [3.6, .04, .04, .75, .2]], Color("#6a5546"), 2, 6); trunks[t].body([[2.5, .07, .07], [3.7, .04, .04, -.65, -.35]], Color("#6a5546"), 2, 6)
+		trunks[t].body([[0, .26, .26], [.25, .19, .19], [1.6, .15, .15], [3.2, .11, .11, .05, 0], [4.4, .05, .05]], Color.WHITE if t == 0 else Color("#b8a890"), 2, 8)
 	var cells := {}
 	for t in _trees:
 		var k := Vector3i(floori(t[0] / 168), floori(t[1] / 168), t[2])
 		if not cells.has(k): cells[k] = []
 		cells[k].append(t)
 	var fm := []
-	for f in ["leaf", "needle"]: fm.append(Geo.mat({albedo_texture = tex(f), transparency = 2, alpha_scissor_threshold = .42, cull_mode = 2, albedo_color = Color(1.55, 1.55, 1.5)}))
-	var bark := Geo.mat()
+	for f in ["leaf", "needle"]: fm.append(Geo.mat({albedo_texture = tex(f), transparency = 2, alpha_scissor_threshold = .42, cull_mode = 2, albedo_color = Color(1.4, 1.4, 1.35), backlight_enabled = true, backlight = Color(.32, .34, .14)}))
+	var bark := Geo.mat({albedo_texture = tex("bark"), normal_enabled = true, normal_texture = tex("bark_n"), uv1_triplanar = true, uv1_scale = Vector3.ONE * .9})
 	for k: Vector3i in cells:
 		var list: Array = cells[k]; var mm := Geo.multi(root, kinds[k.z].mesh(fm[k.z]), list.size(), true); var mt := Geo.multi(root, trunks[k.z].mesh(bark), list.size())
 		mt.custom_aabb = AABB(Vector3(k.x * 168 - 4, 0, k.y * 168 - 4), Vector3(176, 10, 176))
@@ -545,7 +554,7 @@ func _instances() -> void:
 		for q in list.size():
 			var s := .85 + R() * .5; mm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, R() * TAU).scaled(Vector3(s, s, s)), Vector3(list[q][0], .1, list[q][1]))); mt.set_instance_transform(q, mm.get_instance_transform(q))
 			if absf(list[q][0]) < HALF + 10 and absf(list[q][1]) < HALF + 10: _shade(list[q][0], list[q][1], .5, .5, .7, .19, .45)
-			mm.set_instance_color(q, Color(pick(["#e8bb45", "#dda236", "#cdb552", "#93aa52", "#7f9f52", "#e4a83c"] if k.z == 0 else ["#4f7f5a", "#5d8c5e", "#46755c", "#6b935c"])))
+			mm.set_instance_color(q, Color(pick(["#c99a3c", "#b9853a", "#b3a24c", "#7f9447", "#6c8a45", "#84984c"] if k.z == 0 else ["#4f7f5a", "#5d8c5e", "#46755c", "#6b935c"])))
 			circle_col(list[q][0], list[q][1], .3, 5)
 	# 풀
 	var tg2 := Geo.new()

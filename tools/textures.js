@@ -129,6 +129,19 @@ const leafTex = (pine, seed) => canvasTex(256, 256, g => {
     g.fill(); g.restore();
   }
 });
+// 잔가지에 달린 잎: 사이사이 하늘이 보이게
+const sprayTex = seed => canvasTex(512, 512, g => {
+  const q = rng(seed), leaf = (x, y, a, s, v) => { g.save(); g.translate(x, y); g.rotate(a); const l = g.createLinearGradient(0, -s, 0, s), c = (k, y2) => `rgb(${v * k * (y2 ? 1.06 : .92) | 0},${v * k | 0},${v * k * .82 | 0})`; l.addColorStop(0, c(1.12, 1)); l.addColorStop(1, c(.78, 0)); g.fillStyle = l; g.beginPath(); g.moveTo(0, s); g.bezierCurveTo(-s * .75, s * .35, -s * .6, -s * .55, 0, -s * 1.1); g.bezierCurveTo(s * .6, -s * .55, s * .75, s * .35, 0, s); g.fill(); g.strokeStyle = 'rgba(40,40,20,.28)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(0, s); g.lineTo(0, -s * .8); g.stroke(); g.restore(); };
+  const twig = (x, y, a, len, w, dep) => {
+    const n = len / 13 | 0; for (let i = 0; i < n; i++) {
+      const X = x + Math.cos(a) * 13, Y = y + Math.sin(a) * 13; g.strokeStyle = '#6b5a48'; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); x = X; y = Y; a += (q() - .5) * .34; w *= .93;
+      if (dep < 2 && i > 0 && q() < .52) twig(x, y, a + (q() < .5 ? -1 : 1) * (.5 + q() * .5), len * (.45 + q() * .25), w * .7, dep + 1);
+      if (dep || i > 2) for (const s of [-1, 1]) if (q() < .86) { const b = a + s * (.6 + q() * .7), L = 12 + q() * 9; leaf(x + Math.cos(b) * L, y + Math.sin(b) * L, b + Math.PI / 2, L * .92, 128 + q() * 110); }
+    }
+    leaf(x + Math.cos(a) * 14, y + Math.sin(a) * 14, a + Math.PI / 2, 15, 200);
+  };
+  for (const a of [-1.57, -2.25, -.9, -2.9, -.25]) twig(256, 330, a, 225 + q() * 40, 6, 0); twig(256, 330, 1.2, 120, 5, 1); twig(256, 330, 2.1, 120, 5, 1);
+});
 const grassTex = () => canvasTex(512, 512, g => { const q = rng(21); g.fillStyle = '#dfe6cf'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 26000; i++) { const v = 150 + q() * 105 | 0; g.strokeStyle = `rgba(${v * .92 | 0},${v},${v * .7 | 0},.5)`; const x = q() * 512, y = q() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + q() * 5 - 2.5, y - 3 - q() * 6); g.stroke(); } });
 const tuftTex = () => canvasTex(128, 128, g => { const q = rng(5); for (let i = 0; i < 46; i++) { const x = 18 + q() * 92, v = 140 + q() * 115 | 0; g.strokeStyle = `rgb(${v * .9 | 0},${v},${v * .6 | 0})`; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x, 80, x + (q() - .5) * 50, 20 + q() * 60); g.stroke(); } });
 const asphaltSet = () => {
@@ -171,7 +184,7 @@ function signTex() {
 }
 const out = {}, put = (n, c) => out[n] = c.toDataURL('image/png');
 for (const [k, s] of [['glass', 3], ['office', 5], ['brick', 7], ['apt', 9]]) { const t = facade(k, s); put(k, t.map); put(k + '_h', t.h); put(k + '_r', t.r); put(k + '_em', t.em); }
-const sh = shopTex(); put('shop', sh.map); put('shop_em', sh.em); put('shop_r', sh.r); put('awning', awnTex()); put('leaf', leafTex(0, 2)); put('needle', leafTex(1, 3)); put('grass', grassTex()); put('tuft', tuftTex()); put('roof', roofTex());
+const sh = shopTex(); put('shop', sh.map); put('shop_em', sh.em); put('shop_r', sh.r); put('awning', awnTex()); put('leaf', sprayTex(11)); put('needle', leafTex(1, 3)); put('grass', grassTex()); put('tuft', tuftTex()); put('roof', roofTex());
 const as = asphaltSet(), pv = paveSet(); put('asphalt', as.map); put('asphalt_n', as.n); put('pave', pv.map); put('pave_n', pv.n); put('sign', signTex());
 put('metal', canvasTex(64, 64, g => { for (let x = 0; x < 64; x++) { const v = 205 + Math.sin(x / 64 * Math.PI * 16) * 40 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, 64); } }));
 put('glow', canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.4, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));

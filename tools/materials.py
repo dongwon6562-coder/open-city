@@ -124,6 +124,9 @@ def weave():
     """옷감: 실의 결과 보풀, 넓은 얼룩"""
     S = 512; y, x = np.mgrid[0:S, 0:S].astype(F); t = np.sin(x / S * 2 * np.pi * 64) * .5 * np.sin(y / S * 2 * np.pi * 64); save('weave', np.repeat(np.clip(.52 + t * .16 + fbm(S, 95, .8) * .06 + fbm(S, 96, 1.6, 2, 30) * .09, 0, 1)[..., None], 3, -1))
 
+def bark():
+    S = 512; w = blur(fbm(S, 97, 1.2, 5), (14, 1), mode='wrap'); w /= w.std(); h = np.abs(w) ** .7 * .5 + fbm(S, 98, .9) * .04; save('bark', (rgb('#8a7a68') * (.62 + h[..., None] * .5)) * cavity(h, 4, .6)[..., None]); save('bark_n', normal(h, 3.0))
+
 if __name__ == '__main__':
-    jobs = {'shop': shop, 'concrete': concrete, 'weave': weave, 'asphalt': asphalt, 'pave': pave, 'grass': grass, 'glass': lambda: wall('glass', 40), 'office': lambda: wall('office', 50), 'brick': lambda: wall('brick', 60), 'apt': lambda: wall('apt', 70)}
+    jobs = {'shop': shop, 'concrete': concrete, 'weave': weave, 'bark': bark, 'asphalt': asphalt, 'pave': pave, 'grass': grass, 'glass': lambda: wall('glass', 40), 'office': lambda: wall('office', 50), 'brick': lambda: wall('brick', 60), 'apt': lambda: wall('apt', 70)}
     for k in sys.argv[1:] or jobs: jobs[k]()
