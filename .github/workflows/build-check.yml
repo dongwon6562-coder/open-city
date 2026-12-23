@@ -1,0 +1,51 @@
+# build-check 브랜치에 올리면 서명과 업로드 없이 iOS 빌드가 되는지만 본다.
+name: Build check
+on:
+  push:
+    branches: [build-check]
+permissions:
+  contents: read
+env:
+  GODOT: 4.7.2
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot 받기
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT-stable
+          curl -fsSL -o g.zip $base/Godot_v$GODOT-stable_linux.x86_64.zip
+          curl -fsSL -o t.tpz $base/Godot_v$GODOT-stable_export_templates.tpz
+          curl -fsSL $base/SHA512-SUMS.txt | awk '/_linux.x86_64.zip$/{print $1"  g.zip"} /-stable_export_templates.tpz$/{print $1"  t.tpz"}' | sha512sum -c
+          unzip -q g.zip && sudo mv Godot_v$GODOT-stable_linux.x86_64 /usr/local/bin/godot
+          d=~/.local/share/godot/export_templates/$GODOT.stable; mkdir -p $d; unzip -qj t.tpz templates/ios.zip templates/version.txt -d $d; rm g.zip t.tpz
+      - name: 게임 검사 (봇이 첫 미션을 깬다)
+        run: |
+          godot --headless --import 2>&1 | tee import.log; ! grep -q "SCRIPT ERROR" import.log
+          timeout 300 godot --headless --path . --fixed-fps 60 -s tests/bot.gd -- 0 1 1
+      - name: Xcode 프로젝트로 내보내기
+        run: |
+          sed -i "s|^application/version=.*|application/version=\"${{ github.run_number }}\"|" export_presets.cfg
+          mkdir -p build/ios; godot --headless --export-release iOS build/ios/opencity.ipa
+          rm -rf build/ios/*.visionos.* build/ios/*/ios-arm64_x86_64-simulator/*.a.tmp
+          test -s build/ios/opencity.pck && test -d build/ios/opencity.xcodeproj
+          tar -C build -czf ios.tgz ios
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: ios.tgz, retention-days: 3 }
+  build:
+    needs: export
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ios }
+      - name: 빌드
+        run: |
+          tar xzf ios.tgz; xcodebuild -version
+          set -o pipefail
+          xcodebuild archive -project ios/opencity.xcodeproj -scheme opencity -configuration Release -destination 'generic/platform=iOS' -archivePath app.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 | tail -40
+      - run: |
+          plutil -p app.xcarchive/Products/Applications/*.app/Info.plist | head -60
+          du -sh app.xcarchive/Products/Applications/*.app
