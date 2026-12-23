@@ -35,7 +35,7 @@ jobs:
           base=https://github.com/godotengine/godot/releases/download/$GODOT-stable
           curl -fsSL -o g.zip $base/Godot_v$GODOT-stable_linux.x86_64.zip
           curl -fsSL -o t.tpz $base/Godot_v$GODOT-stable_export_templates.tpz
-          curl -fsSL $base/SHA512-SUMS.txt | awk '/_linux.x86_64.zip$/{print $1"  g.zip"} /-stable_export_templates.tpz$/{print $1"  t.tpz"}' | sha512sum -c
+          curl -fsSL $base/SHA512-SUMS.txt | awk '$2 ~ /^Godot_v[0-9.]+-stable_linux.x86_64.zip$/{print $1"  g.zip"} $2 ~ /^Godot_v[0-9.]+-stable_export_templates.tpz$/{print $1"  t.tpz"}' | sha512sum -c
           unzip -q g.zip && sudo mv Godot_v$GODOT-stable_linux.x86_64 /usr/local/bin/godot
           d=~/.local/share/godot/export_templates/$GODOT.stable; mkdir -p $d; unzip -qj t.tpz templates/ios.zip templates/version.txt -d $d; rm g.zip t.tpz
       - name: 게임 검사 (봇이 첫 미션을 깬다)
