@@ -1,0 +1,29 @@
+extends SceneTree
+## 손가락 입력을 흉내 내어 화면 버튼이 맞게 동작하는지 확인
+var g; var h; var bad := 0
+func _initialize() -> void: _go.call_deferred()
+func ok(c: bool, s: String) -> void:
+	print("통과  " if c else "실패  ", s); if not c: bad += 1
+func touch(i: int, p: Vector2, on := true) -> void:
+	var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = on; h._input(e)
+func drag(i: int, p: Vector2, rel: Vector2) -> void:
+	var e := InputEventScreenDrag.new(); e.index = i; e.position = p; e.relative = rel; h._input(e)
+func wait(n: int) -> void: for i in n: await physics_frame; await process_frame
+func _go() -> void:
+	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json")
+	g = load("res://main.tscn").instantiate(); root.add_child(g); h = g.hud; g.auto_quality = false; await wait(5)
+	h._draw_title(); touch(0, h._btn[0][0].get_center()); touch(0, Vector2.ZERO, false); ok(g.state == "play", "시작 버튼"); await wait(3)
+	g.mi = 6; g._spawn_npc(); g.respawn(Vector2(200, 173))
+	var x0: float = g.px; var z0: float = g.pz; g.cam_yaw = PI / 2
+	touch(1, Vector2(200, 500)); drag(1, Vector2(200, 420), Vector2(0, -80)); await wait(60); ok(g.px - x0 > 4, "스틱을 위로 끌면 앞으로 달림 (%.1fm)" % (g.px - x0))
+	var y0: float = g.cam_yaw; touch(2, Vector2(800, 250)); drag(2, Vector2(900, 250), Vector2(100, 0)); ok(g.cam_yaw < y0, "두 번째 손가락으로 시점 회전"); touch(2, Vector2.ZERO, false); touch(1, Vector2.ZERO, false); await wait(3); ok(h.stick == Vector2.ZERO, "손을 떼면 멈춤")
+	touch(3, h._pads().jump[0]); await wait(6); ok(g.me.y > .3, "점프"); touch(3, Vector2.ZERO, false); await wait(60)
+	var c = g.cars.make("sport", g.px, g.pz + 2.5, PI / 2, "park"); await wait(2); ok(h._pads().has("car"), "차 옆에서 타기 버튼 표시")
+	c.x = 100; c.z = 171.4; g.me.x = 100; g.me.z = 173.6; await wait(1); touch(4, h._pads().car[0]); touch(4, Vector2.ZERO, false); await wait(2); ok(g.car == c, "차에 타기")
+	touch(5, h._pads().gas[0]); await wait(90); ok(c.speed() > 8, "가속 (%.0fkm/h)" % (c.speed() * 3.6))
+	var w: float = c.yaw; touch(1, Vector2(200, 500)); drag(1, Vector2(260, 500), Vector2(60, 0)); await wait(20); ok(wrapf(c.yaw - w, -PI, PI) < -.1, "핸들 오른쪽"); touch(1, Vector2.ZERO, false); touch(5, Vector2.ZERO, false)
+	touch(6, h._pads().brake[0]); await wait(90); ok(absf(c.speed()) < 10, "브레이크"); touch(6, Vector2.ZERO, false); c.vx = 0; c.vz = 0; await wait(3)
+	touch(7, h._pause_at()); touch(7, Vector2.ZERO, false); ok(paused and h.menu, "일시정지"); h._btn.clear(); h._draw_menu(); touch(8, h._btn[0][0].get_center()); touch(8, Vector2.ZERO, false); ok(not paused, "계속하기")
+	touch(9, h._pads().car[0]); touch(9, Vector2.ZERO, false); await wait(2); ok(g.car == null and not g.me.hidden, "차에서 내리기")
+	g.cash = 77; g.mi = 3; g.save(); g.cash = 0; g.mi = 0; g.load_save(); ok(g.cash == 77 and g.mi == 3, "저장과 불러오기")
+	print("실패 %d개" % bad); quit(bad)
