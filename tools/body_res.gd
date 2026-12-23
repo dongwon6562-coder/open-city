@@ -2,7 +2,7 @@ extends SceneTree
 ## tools/raw/body의 몸을 assets/body/*.res 로 바꾼다 (멀리서는 자동으로 단순해진다): godot --headless --path . -s tools/body_res.gd
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute("res://assets/body")
-	for k in ["hood", "tee", "coat", "hair", "hairl"]:
+	for k in ["hood", "tee", "coat", "hair", "hairl", "part", "buzz", "curl", "bun", "bob"]:
 		var dir := ProjectSettings.globalize_path("res://tools/raw/body/"); var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + k + ".json")); var f := FileAccess.open(dir + k + ".bin", FileAccess.READ); var n := int(info.v)
 		var fl := func(c: int) -> PackedFloat32Array: return f.get_buffer(n * c * 4).to_float32_array()
 		var a := []; a.resize(Mesh.ARRAY_MAX); var p: PackedFloat32Array = fl.call(3); var nn: PackedFloat32Array = fl.call(3); var c: PackedFloat32Array = fl.call(4); var u: PackedFloat32Array = fl.call(2)

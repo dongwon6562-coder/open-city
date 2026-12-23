@@ -31,7 +31,7 @@ def folds(p, u, amp, f=46, tw=9, seed=0.):
     """천이 접힌 물결: 잡아당겨진 방향을 가로지르는 비대칭 주름"""
     w = np.sin(p[0] * tw + seed) * .9 + np.sin(p[2] * tw * 1.4 + seed * 2) * .8 + np.sin((p[0] - p[2]) * 21 + seed) * .35; v = np.sin(u * f + w * 2.3) + .5 * np.sin(u * f * 1.7 + w * 3.4 + seed); part = step(-.5, .9, np.sin(np.arctan2(p[0], p[2]) * 2 + u * f * .23 + seed * 1.7) + .4 * np.sin(u * 31 + seed)); return amp * .62 * part * (np.abs(v) ** .8 * np.sign(v)) # 한 바퀴 두르지 않고 군데군데
 
-ARM = [[.03, .042, .046], [0, .056, .06], [-.05, .053, .058], [-.13, .046, .051, 0, .004], [-.2, .041, .044, 0, .002], [-.27, .038, .041], [-.33, .041, .043, 0, -.002], [-.4, .034, .037], [-.5, .024, .031], [-.535, .023, .03]]
+ARM = [[.022, .008, .01], [.012, .03, .034], [-.004, .043, .049], [-.03, .05, .056], [-.06, .052, .057], [-.13, .046, .051, 0, .004], [-.2, .041, .044, 0, .002], [-.27, .038, .041], [-.33, .041, .043, 0, -.002], [-.4, .034, .037], [-.5, .024, .031], [-.535, .023, .03]]
 TRUNK = [[.84, .16, .115, 0, -.011], [.9, .157, .112, 0, -.01], [.96, .148, .105, 0, -.004], [1.02, .139, .1, 0, 0], [1.08, .134, .096, 0, .004], [1.18, .148, .104, 0, .008], [1.28, .163, .112, 0, .01], [1.36, .167, .106, 0, .003], [1.41, .148, .088, 0, -.005], [1.46, .104, .07, 0, -.012], [1.5, .066, .058, 0, -.01], [1.54, .056, .054, 0, -.004]]
 def grow(prof, g): return [[e[0], e[1] + g, e[2] + g] + list(e[3:]) for e in prof]
 
@@ -39,7 +39,7 @@ def top(p, kind):
     g = {'hood': .017, 'tee': .011, 'coat': .02}[kind]; lo = {'hood': .9, 'tee': .885, 'coat': .87}[kind]
     d = tube(p, grow(TRUNK, g), 2.25); d = smax(d, p[1] - {'hood': 1.525, 'tee': 1.492, 'coat': 1.5}[kind], .008)
     for s in (-1, 1):
-        q = arm_space(p, s); d = smin(d, ball(q, (s * -.02, -.026, 0), (.057 + g * .6, .058 + g * .6, .064 + g * .6)), .055) # 어깨
+        q = arm_space(p, s); d = smin(d, ball(q, (s * -.03, -.046, 0), (.054 + g * .6, .056 + g * .6, .06 + g * .6)), .07) # 어깨
         a = tube(q, grow(ARM, g * .9)); end = -.17 if kind == 'tee' else -.492; a = smax(a, end - q[1], .008)
         if kind != 'tee':
             a = a - folds(q, q[1], .0042 * step(-.12, -.22, q[1]) * step(-.44, -.34, q[1]) + .0032 * step(-.38, -.45, q[1]), 88, 13, s) - .0016 * np.sin(q[1] * 60 + q[2] * 30)
@@ -95,31 +95,66 @@ def hands(p, bare):
         d = np.minimum(d, smax(w, q[1] - (-.13 if bare else -.45), .004))
     return d
 
+def seg(p, a, b, ra, rb):
+    """두 점을 잇는, 굵기가 변하는 막대"""
+    a, b = np.array(a, float), np.array(b, float); v = b - a; t = np.clip(sum((p[i] - a[i]) * v[i] for i in range(3)) / (v @ v), 0, 1)
+    return np.sqrt(sum((p[i] - a[i] - v[i] * t) ** 2 for i in range(3))) - (ra + (rb - ra) * t)
+
+CHIN = 1.592 # 턱끝 높이. 얼굴 좌표는 턱끝이 y=0, 눈 .116, 정수리 .232
+EYE = (.0318, .116, .0755, .0127)
+def face_space(p): return p[0], p[1] - CHIN, p[2] - .002
+def eyes(p): x, y, z = face_space(p); return np.sqrt((np.abs(x) - EYE[0]) ** 2 + (y - EYE[1]) ** 2 + (z - EYE[2]) ** 2) - EYE[3]
 def head(p):
-    x, y, z = p[0], p[1] - 1.568, p[2] - .002; q = (x, y, z); a = np.abs(x); m = (a, y, z)
-    d = ball(q, (0, .17, -.014), (.0775, .099, .098)) # 머리통
-    d = smin(d, tube(q, [[.0, .024, .026, 0, .05], [.014, .034, .036, 0, .045], [.045, .049, .055, 0, .031], [.085, .064, .074, 0, .018], [.13, .0695, .085, 0, .009], [.18, .072, .09, 0, .002]], 2.25), .02) # 얼굴과 턱
-    d = smin(d, ball(m, (.012, .016, .076), (.014, .011, .011)), .02); d = smin(d, ball(m, (.044, .102, .062), (.017, .013, .018)), .03); d = smin(d, ball(m, (.027, .157, .0735), (.026, .012, .013)), .02) # 턱끝, 광대, 눈썹뼈
-    d = smax(d, -ball(m, (.0315, .1375, .1075), (.0165, .0095, .0135)), .012) # 눈구멍
-    d = smin(d, ball(q, (0, .128, .0955), (.0075, .027, .011)), .012); d = smin(d, ball(q, (0, .1075, .1075), (.0095, .0085, .011)), .009); d = smin(d, ball(m, (.0105, .104, .1), (.0065, .006, .008)), .006) # 코
-    d = smax(d, -ball(m, (.0065, .0965, .109), (.0032, .003, .005)), .003)
-    d = smin(d, ball(q, (0, .0765, .0915), (.0195, .0042, .0075)), .006); d = smin(d, ball(q, (0, .068, .0905), (.016, .005, .0078)), .006); d = smax(d, -ball(q, (0, .0723, .1), (.021, .001, .006)), .002) # 입술
-    ear = smax(ball(m, (.079, .127, -.008), (.0085, .031, .019)), -ball(m, (.088, .13, -.004), (.006, .02, .011)), .005); d = smin(d, ear, .006)
-    d = smin(d, tube(p, [[1.42, .085, .068, 0, -.014], [1.48, .061, .059, 0, -.012], [1.53, .054, .056, 0, -.01], [1.62, .053, .058, 0, -.012], [1.69, .045, .05, 0, -.02]]), .03); d = smin(d, ball(q, (0, -.025, .042), (.008, .01, .008)), .02)
+    x, y, z = q = face_space(p); a = np.abs(x); m = (a, y, z)
+    d = ball(q, (0, .147, -.014), (.0745, .085, .0985)) # 머리통
+    d = smin(d, tube(q, [[.0, .017, .018, 0, .061], [.012, .029, .032, 0, .052], [.035, .0465, .05, 0, .035], [.06, .0565, .061, 0, .025], [.09, .0635, .07, 0, .016], [.115, .0655, .074, 0, .012], [.15, .066, .076, 0, .006], [.185, .054, .06, 0, .0], [.215, .02, .022, 0, -.004]], 2.2), .026) # 얼굴과 턱
+    d = smin(d, ball(m, (.046, .04, .004), (.012, .02, .022)), .03); d = smin(d, ball(m, (.006, .0125, .0755), (.013, .011, .0105)), .014) # 턱 모서리, 턱끝
+    d = smin(d, ball(m, (.046, .092, .056), (.017, .011, .018)), .026); d = smin(d, ball(q, (0, .054, .0655), (.032, .024, .02)), .024); d = smin(d, ball(m, (.0385, .068, .05), (.02, .026, .021)), .026) # 광대, 입둘레, 볼살
+    d = smin(d, ball(m, (.028, .1345, .0755), (.023, .007, .0095)), .02) # 눈썹뼈
+    d = smax(d, -ball(m, (.0315, .1155, .1), (.0175, .0105, .0165)), .014) # 눈구멍
+    # 눈꺼풀: 눈알을 감싼 얇은 껍질에 아몬드 모양으로 튼 틈
+    ex = (a - EYE[0]) / .0152; up = .0062 * np.clip(1 - np.abs(ex + .12) ** 2.4, 0, 1) - .0004 + .0007 * ex; lo = -.0047 * np.clip(1 - np.abs(ex - .1) ** 2.2, 0, 1) + .0004 + .0007 * ex; ey = y - EYE[1]
+    lid = np.sqrt((a - EYE[0]) ** 2 + (ey * .97) ** 2 + (z - EYE[2]) ** 2) - EYE[3] - .0015; d = smin(d, lid, .007); d = smax(d, -np.maximum(np.maximum(ey - up, lo - ey), .06 - z), .0012)
+    d = smin(d, seg(q, (0, .127, .0825), (0, .088, .1035), .0062, .0082), .0125); d = smin(d, ball(q, (0, .0835, .1045), (.0088, .0078, .0088)), .006); d = smin(d, ball(m, (.0112, .0795, .0945), (.0056, .0056, .0085)), .008) # 코
+    d = smax(d, -ball(m, (.0058, .0735, .099), (.0032, .0035, .0048)), .002)
+    d = smax(d, -seg(q, (0, .071, .096), (0, .062, .0965), .0018, .0026), .004) # 인중
+    w = np.clip(1 - (a / .0245) ** 2, 0, 1); d = smin(d, ball(q, (0, .0555, .0835), (.024, .0052, .0082)), .009); d = smin(d, ball(q, (0, .0458, .0825), (.02, .0062, .0084)), .009) # 입술
+    d = d + .0032 * np.exp(-((y - .0512) / .0019) ** 2) * step(.0265, .021, a) * step(.07, .08, z) # 입술 사이 골
+    d = smax(d, -ball(q, (0, .034, .094), (.016, .0035, .006)), .008) # 입술 아래
+    ec = (a, (y - .106) * np.cos(.15) - (z + .012) * np.sin(.15), (z + .012) * np.cos(.15) + (y - .106) * np.sin(.15))
+    ear = smax(ball(ec, (.074, .0, .0), (.0095, .0305, .0185)), -ball(ec, (.0835, .004, .003), (.006, .021, .0115)), .004); ear = smin(ear, ball(ec, (.0755, -.001, .0125), (.004, .006, .004)), .004); d = smin(d, ear, .005)
+    neck = tube(p, [[1.42, .085, .068, 0, -.014], [1.48, .055, .055, 0, -.014], [1.53, .047, .05, 0, -.014], [1.6, .0455, .05, 0, -.018], [1.69, .04, .048, 0, -.02]])
+    neck = smin(neck, seg((a, p[1], p[2]), (.018, 1.45, .026), (.048, 1.62, -.02), .006, .007), .02); d = smin(d, neck, .022); d = smin(d, ball(p, (0, 1.545, .031), (.007, .01, .007)), .018) # 목빗근, 목젖
     return smax(d, 1.44 - p[1], .006)
 
 def shirt(p): return smax(tube(p, grow(TRUNK, .009), 2.25), np.maximum(np.maximum(.93 - p[1], p[1] - 1.497), np.maximum(np.abs(p[0]) - .1, -p[2])), .004)
 
-def hair(p, long):
-    x, y, z = p[0], p[1] - 1.568, p[2] - .002; a = np.abs(x); q = (x, y, z)
-    n = np.sin(np.arctan2(x, .03 - z) * 26 + y * 38 + np.sin(y * 60) * .8) * .0024 + np.sin(np.arctan2(x, .03 - z) * 59 - y * 70) * .0011
-    d = ball(q, (0, .168, -.017), (.0905, .114, .109)) - n
-    line = np.interp(z, [-.12, -.06, -.01, .03, .06, .1], [.03, .045, .125, .165, .185, .187]) + .006 * np.sin(x * 160); d = smax(d, line - y, .012)
-    sweep = ball(q, (.014, .235, .055), (.066, .03, .048)) - np.sin(x * 150 + z * 60) * .0028; d = smin(d, sweep, .02) # 앞머리
-    if long:
-        b = tube(q, [[-.17, .06, .018, 0, -.082], [-.1, .083, .03, 0, -.074], [0, .092, .045, 0, -.05], [.1, .0935, .07, 0, -.032], [.2, .088, .09, 0, -.02]], 2.3) - np.sin(x * 190 + np.sin(y * 24) * 2) * .0028; d = smin(d, smax(b, z - .035, .012), .012)
-        for s in (-1, 1): d = smin(d, tube(q, [[-.09, .008, .018, s * .083, .012], [0, .012, .026, s * .087, .018], [.1, .013, .03, s * .083, .026], [.2, .02, .036, s * .062, .046]]) - np.sin(z * 220 + y * 20) * .0016, .012)
-    return d
+def hairs(p, k):
+    """머리 모양: 짧은 머리, 긴 머리, 밀착 머리, 곱슬, 옆가르마, 묶은 머리, 단발"""
+    x, y, z = q = face_space(p); a = np.abs(x); th = np.arctan2(x, .03 - z)
+    strand = lambda f, amp, s=0.: (np.sin(th * f + y * 30 + np.sin(y * 55 + s) * .9) + .5 * np.sin(th * f * 2.3 - y * 60 + s)) * amp
+    cap = lambda g, n=0.: ball(q, (0, .147, -.016), (.0745 + g, .085 + g, .0985 + g)) - n
+    front = lambda lift=0.: np.interp(z, [-.12, -.07, -.03, -.004, .012, .035, .06, .1], [.03, .036, .055, .112, .122, .166, .187, .19]) + lift # 머리선: 뒷목, 귀 위, 관자놀이, 이마
+    if k == 'buzz': return smax(cap(.005), front() + .0008 * np.sin(x * 420) - y, .003)
+    if k == 'hair': # 위로 넘긴 짧은 머리
+        d = smax(cap(.008, strand(24, .0016) + .005 * step(.15, .22, y)), front() + .002 * np.sin(x * 190) - y, .007)
+        return smin(d, ball(q, (.008, .222, .04), (.052, .022, .045)) - np.sin(x * 170 + z * 50) * .0018, .02)
+    if k == 'part': # 가르마를 타고 옆으로 넘긴 머리
+        d = smax(cap(.009, np.sin(x * 60 + z * 150 + y * 40) * .0014), front(-.002) - y, .008); d = smin(d, ball(q, (-.014, .213, .044), (.055, .028, .048)) - np.sin(z * 190 + x * 60) * .0018, .018)
+        return smax(d, -seg(q, (.034, .243, .08), (.03, .25, -.03), .004, .003), .006)
+    if k == 'curl': # 곱슬
+        n = (np.sin(x * 190) * np.sin(y * 180 + 1) * np.sin(z * 185) + .6 * np.sin(x * 310 + 1) * np.sin(y * 300) * np.sin(z * 290 + 2)) * .0055
+        return smax(ball(q, (0, .158, -.018), (.094, .1, .115)) - n, front(.002) - y, .014)
+    if k == 'bun': # 뒤로 묶은 머리
+        d = smax(cap(.0075, np.sin(np.arctan2(x, y - .13) * 70) * .0006), front(-.001) - y, .006); d = smin(d, ball(q, (0, .19, -.128), (.032, .031, .029)) - np.sin(np.arctan2(x, y - .19) * 9 + z * 160) * .0014, .008); return d
+    if k == 'bob': # 턱까지 오는 단발
+        d = smax(cap(.0105, strand(27, .0014)), front(-.003) - y, .008); b = tube(q, [[.0, .076, .05, 0, -.036], [.03, .086, .066, 0, -.03], [.09, .0885, .08, 0, -.022], [.16, .086, .095, 0, -.014], [.2, .07, .08, 0, -.014]], 2.3) - strand(30, .0016)
+        b = smax(b, z - np.interp(y, [0, .06, .12, .17], [.03, .036, .042, .075]), .01); b = smax(b, .004 + .002 * np.sin(th * 30) - y, .006); b = smax(b, -smax(tube(q, [[-.05, .062, .2, 0, 0], [.12, .069, .2, 0, 0], [.17, .066, .2, 0, 0]], 3), .02 - z, .01), .006); d = smin(d, b, .01)
+        return smin(d, ball(q, (.0, .2, .062), (.052, .021, .032)) - np.sin(x * 180) * .0014, .014)
+    # hairl: 어깨 아래까지 내려오는 긴 머리
+    d = smax(cap(.0105, strand(24, .0015)), front(-.002) - y, .008)
+    b = tube(q, [[-.13, .07, .022, 0, -.084], [-.07, .084, .04, 0, -.068], [.0, .087, .054, 0, -.044], [.07, .0885, .062, 0, -.034], [.14, .0865, .088, 0, -.018], [.2, .072, .082, 0, -.014]], 2.3) - strand(28, .0022); b = smax(b, z - np.interp(y, [-.13, -.05, .03, .12, .17], [-.05, -.008, .03, .044, .074]), .012); b = smax(b, -smax(tube(q, [[-.05, .061, .2, 0, 0], [.12, .069, .2, 0, 0], [.17, .066, .2, 0, 0]], 3), .012 - z, .01), .006); d = smin(d, b, .012)
+    return smin(d, ball(q, (0, .212, .05), (.05, .02, .036)) - np.sin(x * 170) * .0014, .016)
 
 def mesh(f, lo, hi, h, tris):
     ax = [np.arange(lo[i] - 2 * h, hi[i] + 2 * h, h) for i in range(3)]; g = np.meshgrid(*ax, indexing='ij'); d = f(g).astype(np.float32); v, t, _, _ = marching_cubes(d, 0, spacing=(h, h, h)); v = v + [a[0] for a in ax]
@@ -128,10 +163,25 @@ def mesh(f, lo, hi, h, tris):
     c = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); flip = (c * n[t].mean(1)).sum(-1) > 0; t = t.copy(); t[flip] = t[flip][:, ::-1] # 고도는 시계 방향이 앞면
     return v, n, t
 
+def finer(v, n, t, box, size):
+    """입처럼 많이 움직이는 곳만 삼각형을 더 잘게 나눈다"""
+    lo, hi = np.array(box[0]), np.array(box[1])
+    for _ in range(2):
+        e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1); u, inv = np.unique(e, axis=0, return_inverse=True); inv = inv.ravel(); mid = (v[u[:, 0]] + v[u[:, 1]]) / 2; cut = np.all((mid > lo) & (mid < hi), 1) & (np.linalg.norm(v[u[:, 0]] - v[u[:, 1]], axis=1) > size)
+        idx = np.full(len(u), -1); idx[cut] = len(v) + np.arange(cut.sum()); nn = n[u[cut, 0]] + n[u[cut, 1]]; v = np.vstack([v, mid[cut]]); n = np.vstack([n, nn / np.linalg.norm(nn, axis=1, keepdims=True)]); m = idx[inv].reshape(3, -1).T; out = []
+        for (a, b, c), (x, y, z) in zip(t, m):
+            k = (x >= 0) + (y >= 0) + (z >= 0)
+            if k == 0: out.append((a, b, c)); continue
+            if k == 3: out += [(a, x, z), (x, b, y), (z, y, c), (x, y, z)]; continue
+            while x < 0 or (k == 2 and y < 0): a, b, c, x, y, z = b, c, a, y, z, x
+            out += [(a, x, c), (x, b, c)] if k == 1 else [(x, b, y), (a, x, y), (a, y, c)]
+        t = np.array(out)
+    return v, n, t
+
 def weights(v, part):
-    N = len(v); W = np.zeros((N, 11), np.float32); x, y, z = v.T
-    if part in ('head',): k = step(1.5, 1.575, y); W[:, TORSO] = 1 - k; W[:, HEAD] = k; return W
-    if part == 'shoes': W[np.arange(N), np.where(x < 0, 4, 6)] = 1; return W
+    N = len(v); W = np.zeros((N, 13), np.float32); x, y, z = v.T
+    if part in ('head', 'eyes'): k = step(1.5, 1.6, y); W[:, TORSO] = 1 - k; W[:, HEAD] = k; return W
+    if part == 'shoes': W[np.arange(N), np.where(x < 0, 11, 12)] = 1; return W
     if part == 'pants':
         up = step(.905, .955, y); W[:, TORSO] = up * .5; left = 1 - W[:, TORSO]
         for s in (-1, 1):
@@ -140,26 +190,24 @@ def weights(v, part):
     low = step(1.03, .9, y) * .75 if part != 'hands' else np.zeros(N); W[:, HIPS] = low
     if part == 'shirt': W[:, TORSO] = 1 - low; return W
     for s in (-1, 1):
-        q = arm_space(v.T, s); t = step(-.05, .03, x * s - .15) * step(.03, -.075, q[1]) * (np.abs(q[0]) < .13); t = np.where((x * s > .0) & (np.hypot(q[0], q[2]) < .1) & (q[1] < -.1), 1, t); k = step(-.2, -.335, q[1]); W[:, arm(s)] = t * (1 - k) * (1 - low * 0); W[:, arm(s) + 1] = t * k
-    a = W[:, 7:].sum(1); W[:, HIPS] *= 1 - np.clip(a, 0, 1); W[:, TORSO] = np.clip(1 - W[:, HIPS] - a, 0, 1); return W
+        q = arm_space(v.T, s); t = step(-.05, .03, x * s - .15) * step(.03, -.075, q[1]) * (np.abs(q[0]) < .13); own = step(-.008, .008, tube(v.T, grow(TRUNK, .015), 2.25) - tube(q, grow(ARM, .015))) * (x * s > 0); own = np.where((q[1] < -.33) & (x * s > 0) & (np.hypot(q[0], q[2]) < .12), 1, own); k0 = step(-.03, -.1, q[1]); t = t * (1 - k0) + own * k0; k = step(-.2, -.335, q[1]); W[:, arm(s)] = t * (1 - k) * (1 - low * 0); W[:, arm(s) + 1] = t * k
+    a = W[:, 7:11].sum(1); W[:, HIPS] *= 1 - np.clip(a, 0, 1); W[:, TORSO] = np.clip(1 - W[:, HIPS] - a, 0, 1); return W
 
 def shade(v, part, f):
     """틈의 그늘: 바깥으로 조금 나간 곳의 부피가 얼마나 비어 있나"""
     return f
-REG = {'top': 0, 'pants': 1, 'skin': 2, 'shoes': 3, 'shirt': 4, 'hair': 5}
+REG = {'top': 0, 'pants': 1, 'skin': 2, 'shoes': 3, 'shirt': 4, 'hair': 5, 'head': 6, 'eye': 7}
 
 def build(kind):
-    top_f = lambda p: top(p, kind); parts = [('top', top_f, (-.5, .86, -.19), (.5, 1.6, .17), .0068, 7600, 'top'), ('pants', pants, (-.19, .04, -.14), (.19, .98, .13), .0068, 4600, 'pants'), ('shoes', shoes, (-.16, -.01, -.1), (.16, .13, .2), .005, 1800, 'shoes'), ('head', head, (-.1, 1.43, -.12), (.1, 1.85, .13), .0034, 4200, 'skin'), ('hands', lambda p: hands(p, kind == 'tee'), (-.5, .7, -.08), (.5, 1.36 if kind == 'tee' else 1.02, .08), .0042, 3400 if kind == 'tee' else 2600, 'skin')]
+    top_f = lambda p: top(p, kind); parts = [('top', top_f, (-.5, .86, -.19), (.5, 1.6, .17), .0068, 7600, 'top'), ('pants', pants, (-.19, .04, -.14), (.19, .98, .13), .0068, 4600, 'pants'), ('shoes', shoes, (-.16, -.01, -.1), (.16, .13, .2), .005, 1800, 'shoes'), ('head', head, (-.1, 1.43, -.13), (.1, 1.85, .13), .0021, 6400, 'head'), ('eyes', eyes, (-.05, 1.69, .055), (.05, 1.73, .1), .002, 420, 'eye'), ('hands', lambda p: hands(p, kind == 'tee'), (-.5, .7, -.08), (.5, 1.36 if kind == 'tee' else 1.02, .08), .0042, 3400 if kind == 'tee' else 2600, 'skin')]
     if kind == 'coat': parts.append(('shirt', shirt, (-.12, .92, 0), (.12, 1.51, .14), .008, 700, 'shirt'))
     V, Nn, T, Cc, U, W = [], [], [], [], [], []; off = 0; whole = [f for _, f, *_ in parts]
     for name, f, lo, hi, h, tri, reg in parts:
-        v, n, t = mesh(f, lo, hi, h, tri); ao = np.ones(len(v))
+        v, n, t = mesh(f, lo, hi, h, tri)
+        if name == 'head': v, n, t = finer(v, n, t, ((-.027, CHIN + .046, .07), (.027, CHIN + .057, .12)), .0014)
+        ao = np.ones(len(v))
         for r, k in ((.012, .28), (.03, .3), (.06, .22)): p = (v + n * r).T; ao -= k * np.clip(1 - np.min([g(p) for g in whole], 0) / r, 0, 1) # 겹친 곳의 그늘
         col = np.ones((len(v), 3)); x, y, z = v.T; w = weights(v, name)
-        if name == 'head':
-            yy, zz = y - 1.568, z - .002; lip = step(1.15, .85, np.sqrt((x / .025) ** 2 + ((yy - .0723) / .0095) ** 2)) * step(.08, .088, zz); col = col * (1 - lip[:, None] * np.array([.1, .27, .25])); red = np.exp(-((np.abs(x) - .045) ** 2 + (yy - .098) ** 2) / .0005) * (zz > .03) + np.exp(-(x ** 2 + (yy - .106) ** 2) / .0002) * (zz > .1); col = col * (1 - red[:, None] * np.array([0, .07, .06]))
-            brow = step(1.1, .75, np.sqrt(((np.abs(x) - .033) / .019) ** 2 + ((yy - .1595 + (np.abs(x) - .033) * .12) / .0048) ** 2)) * (zz > .06); col = col * (1 - brow[:, None] * np.array([.62, .7, .74]))
-            beard = step(.115, .06, yy) * step(-.0, .03, zz) * step(-.01, .015, yy); col = col * (1 - beard[:, None] * (1 - lip[:, None]) * np.array([.07, .06, .03]))
         if name == 'shoes': col = np.where((y < .0255)[:, None], 3.2, 1.0) * col
         if name == 'top' and kind == 'hood': col = col * np.where(((y < .938) | (np.hypot(x, z) > 9))[:, None], .86, 1.)
         V.append(v); Nn.append(n); T.append(t + off); Cc.append(np.concatenate([col, np.clip(ao, .2, 1)[:, None]], 1)); U.append(np.stack([np.full(len(v), REG[reg]), np.zeros(len(v))], 1)); W.append(w); off += len(v)
@@ -173,11 +221,10 @@ def write(name, V, N, T, Cc, U, W=None):
         f.write(T.astype('<i4').tobytes())
     json.dump(info, open(f'{OUT}/{name}.json', 'w')); print(name, info)
 
-def build_hair(name, long):
-    f = lambda p: hair(p, long); v, n, t = mesh(f, (-.12, 1.38 if long else 1.57, -.15), (.12, 1.88, .13), .0036, 3600 if long else 2600); ao = np.clip(1 - .5 * np.clip(1 - np.minimum(f((v + n * .01).T), head((v + n * .01).T)) / .01, 0, 1), .3, 1)
-    y = v[:, 1] - 1.568; streak = .86 + .2 * np.sin(np.arctan2(v[:, 0], .03 - v[:, 2]) * 47 + y * 30); write(name, v - [0, 1.568, .002], n, t, np.concatenate([np.repeat((streak * ao)[:, None], 3, 1), np.ones((len(v), 1))], 1), np.zeros((len(v), 2)))
+def build_hair(name):
+    f = lambda p: hairs(p, name); long = name in ('hairl', 'bob'); v, n, t = mesh(f, (-.13, 1.42 if long else 1.58, -.18), (.13, 1.88, .13), .0032, 3600 if long or name == 'curl' else 2400); ao = np.clip(1 - .5 * np.clip(1 - np.minimum(f((v + n * .01).T), head((v + n * .01).T)) / .01, 0, 1), .3, 1)
+    y = v[:, 1] - 1.568; streak = .86 + .2 * np.sin(np.arctan2(v[:, 0], .03 - v[:, 2]) * 47 + y * 30) * (name != 'curl'); write(name, v - [0, 1.568, .002], n, t, np.concatenate([np.repeat((streak * ao)[:, None], 3, 1), np.ones((len(v), 1))], 1), np.zeros((len(v), 2)))
 
+HAIRS = ['hair', 'hairl', 'part', 'buzz', 'curl', 'bun', 'bob']
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['hood', 'tee', 'coat', 'hair', 'hairl']:
-        if k.startswith('hair'): build_hair(k, k == 'hairl')
-        else: build(k)
+    for k in sys.argv[1:] or ['hood', 'tee', 'coat'] + HAIRS: (build_hair if k in HAIRS else build)(k)

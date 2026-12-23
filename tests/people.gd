@@ -1,0 +1,33 @@
+extends SceneTree
+## 도시 없이 사람만 빨리 찍는다: godot --path . -s tests/people.gd -- 폴더 장면 (heads, close, walk, run, fight, idle)
+class Fake extends Node3D:
+	var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0
+func _initialize() -> void: run.call_deferred()
+func run() -> void:
+	var a := OS.get_cmdline_user_args(); var g := Fake.new(); root.add_child(g); var pp = load("res://scripts/people.gd").new(); g.add_child(pp); pp.setup(g)
+	var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color("#9db4c8"); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color("#a9bccf"); e.environment.ambient_light_energy = .55; e.environment.tonemap_mode = Environment.TONE_MAPPER_ACES; g.add_child(e)
+	var l := DirectionalLight3D.new(); l.rotation = Vector3(-.75, .6, 0); l.light_energy = 1.5; l.light_color = Color("#fff0dc"); l.shadow_enabled = true; l.directional_shadow_max_distance = 12; g.add_child(l)
+	var f := MeshInstance3D.new(); f.mesh = PlaneMesh.new(); f.mesh.size = Vector2(40, 40); g.add_child(f); f.position.y = root.get_node("City").ground(0, 0); var y0 := f.position.y
+	g.cam = Camera3D.new(); g.add_child(g.cam); var w := a[1]; seed(int(a[2]) if a.size() > 2 else 7); var n := 8; var gap := .95
+	if w in ["heads", "close"]: n = 6 if w == "heads" else 3; gap = .42 if w == "heads" else .3
+	for k in n:
+		var p = pp.make("player" if k == 0 else "ped", (k - (n - 1) * .5) * gap, 0); p.y = y0; p.yaw = 0; p.speed = 0; p.yaw0 = 0; p.phase = TAU * k / n
+		match w:
+			"heads", "close": p.yaw = [.0, .35, -.3, .2, -.15, .5][k]; p.y = y0 - p.size * 1.7 + 1.7; p.hello = 1.0 if k == 1 and w == "heads" else 0.0; p.cheer = 1.0 if k == 1 else p.cheer; p.flee = 2.0 if k == 2 else 0.0; p.stance = 2.0 if k == 3 else 0.0; p.say_t = 2.0 if k == 4 else 0.0; p.kit = false
+			"walk": p.speed = 1.4; p.yaw = PI / 2
+			"run": p.speed = 5.2; p.yaw = PI / 2
+			"idle": p.yaw = .3 * (k - 4); p.say_t = 2.0 if k in [2, 3] else 0.0; p.hands = 2.0 if k == 5 else 0.0; if k == 7: p.kind = "cop"; p.cap = true
+			"fight":
+				p.yaw = PI / 2 - .5; p.stance = 2; var mv: String = ["", "jab", "cross", "kick", "bat1", "", "", ""][k]
+				if mv != "": var m: Dictionary = load("res://scripts/fight.gd").MOVES[mv]; p.atk = mv; p.ad = m.d; p.at = m.d - m.h; if mv == "bat1": p.weapon = "bat"
+				if k == 5: p.guard = true
+				if k == 6: p.aim = true; p.weapon = "pistol"
+				if k == 7: p.stag = .35; p.stance = 0
+	var C: Camera3D = g.cam
+	if w in ["heads", "close"]: C.position = Vector3(0, y0 + 1.72, 1.6 if w == "close" else 3.0); C.fov = 14 if w == "close" else 24; C.look_at(Vector3(0, y0 + 1.67, 0))
+	else: C.position = Vector3(0, y0 + 1.3, 9); C.fov = 25; C.look_at(Vector3(0, y0 + .95, 0))
+	for q in 45:
+		for p in pp.list: p.blink = 3; p.yaw0 = p.yaw
+		pp.draw(); await process_frame
+	for q in 3: await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(a[0] + "/p_" + w + ".png"); quit()

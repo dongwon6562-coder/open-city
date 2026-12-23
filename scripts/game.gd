@@ -325,7 +325,7 @@ func _walk(dt: float) -> void:
 	elif me.aim: top = 3.6
 	me.speed = move_toward(me.speed, top, 16 * dt)
 	if not fight.guard and not me.aim and me.at <= 0: me.yaw = lerp_angle(me.yaw, atan2(d.x, d.y), minf(1, 12 * dt))
-	var pv := me.phase; me.phase += me.speed * dt * (3.4 if me.speed < 3 else 2.05)
+	var pv := me.phase; people.pace(me, me.speed, dt)
 	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step", .35 if me.speed > 3 else .18, randf_range(.9, 1.1))
 	people.move(me, d.x, d.y, me.speed, dt)
 

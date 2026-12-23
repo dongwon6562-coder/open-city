@@ -251,7 +251,7 @@ func foe(p: People.Person, dt: float) -> void:
 		if q != p and not q.hidden and not q.ko and absf(q.x - p.x) < .9 and absf(q.z - p.z) < .9:
 			var e := Vector2(p.x - q.x, p.z - q.z); var el := e.length() + .01
 			if el < .85: go += e / el * .8
-	if go.length() > .05: go = go.normalized(); p.speed = sp; p.phase += sp * dt * (3.4 if sp < 3 else 2.3); game.people.move(p, go.x, go.y, sp, dt)
+	if go.length() > .05: go = go.normalized(); p.speed = sp; game.people.pace(p, sp, dt); game.people.move(p, go.x, go.y, sp, dt)
 
 ## 별 3개부터 경찰도 총을 쓴다
 func cop_gun(p: People.Person, l: float, dt: float) -> bool:
