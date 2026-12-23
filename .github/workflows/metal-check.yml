@@ -18,6 +18,7 @@ jobs:
           perl -e 'alarm 240; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" 2>&1 | tail -40 || true
           perl -e 'alarm 90; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" rain 2>&1 | tail -40 || true
           perl -e 'alarm 90; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" fight 2>&1 | tail -40 || true
+          for s in mart gem talk; do perl -e 'alarm 70; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots/$s" $s 2>&1 | tail -12 || true; done
           ls -la shots
       - uses: actions/upload-artifact@v4
         with: { name: shots, path: shots, retention-days: 3 }

@@ -11,6 +11,9 @@ var fight: Fight
 var shops: Shops
 var weather: Weather
 var jobs: Jobs
+var law: Law
+var rooms: Rooms
+var pick := false; var clock := 0.0; var brk: Cars.Car = null; var brk_t := 0.0
 var hud: Hud
 var cam: Camera3D
 var sun: DirectionalLight3D
@@ -50,6 +53,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
 	me = people.make("player", City.road(5) + 11, City.road(6) + 16); me.yaw = 0
 	px = me.x; pz = me.z
+	law = Law.new(); add_child(law); law.setup(self); rooms = Rooms.new(); add_child(rooms); rooms.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	shops = Shops.new(); add_child(shops); shops.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc()
@@ -117,6 +121,7 @@ func _set_env() -> void:
 	sky.set_shader_parameter("top", c.call(1)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("sun_col", c.call(3) if day else Color("#cfd9ff")); sky.set_shader_parameter("sun_dir", dir); sky.set_shader_parameter("stars", night); sky.set_shader_parameter("drift", hour * .4)
 	var cl := weather.cloud; var fg := weather.fog; var grey := Color(.62, .66, .72).lerp(Color(.07, .085, .13), night)
 	var tp: Color = c.call(1).lerp(grey * .75, cl * .85); hz = hz.lerp(grey, maxf(cl * .8, fg * .9)); sun.light_energy *= 1 - .82 * cl; sun.light_color = sun.light_color.lerp(Color.WHITE, cl * .6); env.ambient_light_color = env.ambient_light_color.lerp(Color(.8, .85, .95), cl * .5); env.ambient_light_energy *= 1 + cl * .55 * (1 - night)
+	if me and me.inside: env.ambient_light_color = Color("#e8e4da"); env.ambient_light_energy = .36; sun.light_energy = 0
 	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(620, 120, fg); env.fog_density = lerpf(.85, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", night * (1 - maxf(cl, fg)))
 	City.hill_mat.albedo_color = hz.lerp(c.call(1), .22)
@@ -188,7 +193,7 @@ func _effects() -> void:
 
 var _stain: MultiMesh; var _stain_i := 0
 func stain(x: float, z: float, r: float) -> void:
-	_stain.set_instance_transform(_stain_i, Transform3D(Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(r * randf_range(1.2, 2.2), 1, r * 1.6)), Vector3(x, City.ground(x, z) + .045, z))); _stain_i = (_stain_i + 1) % 60
+	_stain.set_instance_transform(_stain_i, Transform3D(Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(r * randf_range(1.2, 2.2), 1, r * 1.6)), Vector3(x, (Rooms.FLOOR if me.inside else City.ground(x, z)) + .045, z))); _stain_i = (_stain_i + 1) % 60
 
 func puff(p: Vector3, v: Vector3, size: float, grow: float, life: float, col: Color) -> void:
 	if _fx.size() < 160: _fx.append([p, v, size, grow, life, life, col])
@@ -230,7 +235,7 @@ func _camera(dt: float) -> void:
 	if state == "title":
 		fly_t += dt; var a := fly_t * .05 + 2.3
 		cam_pos = Vector3(cos(a) * 190, 46 + sin(fly_t * .13) * 9, sin(a) * 190); cam.position = cam_pos; cam.look_at(Vector3(0, 26, 0)); cam.fov = 58; return
-	var v := 0.0; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 4.3; var f := Vector2(sin(cam_yaw), cos(cam_yaw))
+	var v := 0.0; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 4.3 if not me.inside else 3.3; var f := Vector2(sin(cam_yaw), cos(cam_yaw))
 	cam_free -= dt
 	if car:
 		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + .35, pz); want = 6.3 + car.spec.L * .22 + absf(v) * .035
@@ -239,11 +244,12 @@ func _camera(dt: float) -> void:
 			cam_yaw = lerp_angle(cam_yaw, mv, minf(1, (1.6 + absf(v) * .09) * dt)); cam_pitch = lerpf(cam_pitch, .17, 1.8 * dt)
 	elif cam_free <= -1 and me.speed > 2.5 and absf(hud.stick.x) > .25: cam_yaw -= hud.stick.x * .9 * dt
 	var cp := cos(cam_pitch); var back := Vector3(-f.x * cp, sin(cam_pitch), -f.y * cp); var side := Vector3(-f.y, 0, f.x) * (0.0 if car else .42); var d := want
-	for i in range(1, 11): # 벽 뒤로 넘어가지 않게
-		var q := tgt + side + back * (want * i / 10.0)
-		if City.solid_at(q.x, q.z, q.y): d = maxf(.9, want * (i - 1) / 10.0 - .25); break
+	var n := 10 if not me.inside else 26 # 실내 벽은 얇아서 촘촘히 본다
+	for i in range(1, n + 1): # 벽 뒤로 넘어가지 않게
+		var q := tgt + side + back * (want * i / n)
+		if City.solid_at(q.x, q.z, q.y): d = maxf(.9 if not me.inside else .45, want * (i - 1) / n - .25); break
 	cam_dist = d if d < cam_dist else lerpf(cam_dist, d, 4 * dt)
-	cam_pos = tgt + side + back * cam_dist; cam_pos.y = maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z) + .35)
+	cam_pos = tgt + side + back * cam_dist; cam_pos = rooms.fit(cam_pos) if rooms.cur else Vector3(cam_pos.x, maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z) + .35), cam_pos.z)
 	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
 	cam.position = cam_pos + j; cam.look_at(tgt + side + Vector3(f.x, 0, f.y) * 3); cam.fov = lerpf(cam.fov, 62 + clampf(absf(v) - 14, 0, 30) * .55, 3 * dt)
 
@@ -276,10 +282,23 @@ func toggle_car() -> void:
 		var f := c.fwd(); var p := people.make("cop" if c.mode == "police" and stars > 0 else "ped", c.x + f.y * 1.9, c.z - f.x * 1.9)
 		if p.kind == "cop": p.car = c; c.officer = p
 		else: p.flee = 8; p.fx = px; p.fz = pz; p.tx = p.x; p.tz = p.z; p.lx = p.x; p.lz = p.z
-		crime(1.0 if c.mode == "police" else .6)
-	elif c.type == "police" and not c.mission: crime(1.0)
+		crime(1.0 if c.mode == "police" else .6, "car")
+	elif c.type == "police" and not c.mission: crime(1.0, "car")
+	elif c.lock: # 잠긴 차: 열쇠로 조용히 열거나 유리를 깬다
+		if not brk: brk = c; brk_t = 1.9 if pick else .8; me.yaw = atan2(c.x - me.x, c.z - me.z); if not pick: fight.start_move(me, "cross")
+		return
 	if c.officer: c.officer.car = c
 	c.mode = "player"; c.driver = true; c.rev = 0; car = c; me.hidden = true; enter_t = .35; cam_free = 0; Sfx.play("door"); hud.name_t = 3.0
+
+func _breaking(dt: float) -> void:
+	if not brk: return
+	brk_t -= dt
+	if car or me.down > 0 or me.speed > 1.5 or brk.dead or Vector2(brk.x - px, brk.z - pz).length() > 4.6: brk = null; return
+	if brk_t > 0: return
+	var c := brk; brk = null; c.lock = false
+	if not pick:
+		Sfx.play("crash", .5, 1.7); c.alarm = 9; for q in 6: puff(Vector3(c.x, c.y + 1.1, c.z), Vector3(randf() - .5, randf() * .5, randf() - .5) * 4, .06, 0, .35, Color(1.6, 2, 2.2))
+	law.crime(.4 if not pick else .2, "car"); toggle_car()
 
 func do_punch() -> void: fight.attack()
 
@@ -322,20 +341,20 @@ func go_down(why: String) -> void:
 	if not car: people.knock(me, 0, 0, .3); me.down = 99
 
 func respawn(at: Vector2) -> void:
+	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car = null
 	me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = .15; me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw
 
 # ---------- 수배 ----------
-func crime(k: float) -> void:
-	heat = minf(5.9, heat + k); var s := int(heat)
-	if s > stars: _set_stars(s)
+func crime(k: float, tag := "fight") -> void: law.crime(k, tag)
 
 func _set_stars(s: int) -> void:
 	if s > stars: Sfx.play("star")
 	stars = s; heat = maxf(heat, s); unseen = 0; last_seen = Vector2(px, pz)
 	for c in cars.list: if c.mode == "police": c.pt = 0
 
-func clear_stars() -> void: stars = 0; heat = 0; unseen = 0; bust = 0
+func clear_stars() -> void:
+	stars = 0; heat = 0; unseen = 0; bust = 0
 
 func run_over(p, c: Cars.Car, v: float) -> void:
 	if p == me: harm(v * 2.2); shake = .8; return
@@ -343,7 +362,7 @@ func run_over(p, c: Cars.Car, v: float) -> void:
 		p.hp -= v * 4
 		if p.hp <= 0 and not p.ko: fight.knock_out(p, Vector2(c.vx, c.vz) * .5, me if c == car else null)
 		return
-	if c == car: people.scare(c.x, c.z, 18); crime(1.0 if p.kind == "cop" else .55)
+	if c == car: people.scare(c.x, c.z, 18); law.shame(2); crime(1.0 if p.kind == "cop" else .55, "run")
 
 func car_hit(c: Cars.Car, by: Cars.Car, v: float) -> void:
 	if by == car and c.mode == "police" and stars < 4 and v > 6 and absf(car.speed()) > absf(c.speed()) + 4: crime(.25)
@@ -352,28 +371,6 @@ func car_hit(c: Cars.Car, by: Cars.Car, v: float) -> void:
 func car_dead(c: Cars.Car) -> void:
 	if c == car: hud.toast("차가 불타고 있어요. 빨리 내리세요!")
 	elif c.mode == "police": crime(.5)
-
-func _wanted(dt: float) -> void:
-	if stars == 0: heat = maxf(0, heat - dt * .04); bust = 0; return
-	seen = false; var near := false
-	for c in cars.list:
-		if c.mode != "police" or c.dead: continue
-		var d := Vector2(c.x - px, c.z - pz).length()
-		if d < 20 or (d < 55 and not City.blocked(c.x, c.z, px, pz)): seen = true
-		var slow := car == null or absf(car.speed()) < 4
-		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and state == "play":
-			var f := c.fwd(); var p := people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p
-	for p in people.list:
-		if p.kind == "cop" and p.down <= 0:
-			var d := Vector2(p.x - px, p.z - pz).length()
-			if d < 40: seen = true
-			if d < (3.0 if car else 1.8) and (car == null or absf(car.speed()) < 3): near = true
-	if near: bust += dt / 1.9
-	else: bust = maxf(0, bust - dt * .8)
-	if bust >= 1 and state == "play": go_down("체포됐다")
-	if seen: last_seen = Vector2(px, pz); unseen = 0
-	else: unseen += dt
-	if unseen > 6 + stars * 2: clear_stars(); hud.toast("경찰을 따돌렸어요"); Sfx.play("win", .6)
 
 # ---------- 미션 ----------
 func _spawn_npc() -> void:
@@ -476,7 +473,7 @@ func _job_end(why: String) -> void:
 # ---------- 매 프레임 ----------
 func _physics_process(dt: float) -> void:
 	City.update_signals(dt); City.update_props(dt)
-	hour = fmod(hour + dt / 60.0, 24.0); _env_t -= dt
+	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
 	if _env_t <= 0: _env_t = .5; _set_env()
 	enter_t -= dt
 	if state == "play":
@@ -486,7 +483,7 @@ func _physics_process(dt: float) -> void:
 	weather.tick(dt); cars.tick(dt); fight.tick(dt); people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": _wanted(dt); _mission(dt); _world(dt)
+	if state != "title": law.tick(dt); rooms.tick(dt); _breaking(dt); _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:

@@ -10,6 +10,7 @@ class Person:
 	var down := 0.0; var fall := 0.0; var kx := 0.0; var kz := 0.0; var punch := 0.0; var air := false; var walk := 1.4; var hp := 60.0; var car = null; var wave := false
 	var top := Color.WHITE; var legs := Color.WHITE; var skin := Color.WHITE; var hair := Color.WHITE; var size := 1.0; var long := false; var cap := false; var jacket := false; var kit := false; var bare := false; var shades := false; var hat := ""; var umb := false; var rainy := 1.0; var umbc := Color.WHITE; var inner := Color.WHITE; var kitc := Color.WHITE; var hatc := Color.WHITE; var shoes := Color("#23211f")
 
+	var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 싸움
 	var maxhp := 60.0; var atk := ""; var at := 0.0; var ad := 1.0; var struck := false; var stag := 0.0; var stance := 0.0; var guard := false; var aim := false; var kick := 0.0; var weapon := "fist"
 	var ko := false; var boss := false; var ally := false; var wait := false; var token := false; var cool := 0.0; var warn := 0.0; var shot_t := 0.0; var skill := 1.0; var grudge := 0.0; var hurt_t := 0.0; var phase0 := randf() * 6
@@ -132,18 +133,20 @@ func knock(p: Person, vx: float, vz: float, f := 1.0) -> void:
 
 func scare(x: float, z: float, r: float) -> void:
 	for p in list:
-		if p.kind == "ped" and Vector2(p.x - x, p.z - z).length() < r: p.flee = randf_range(4, 8); p.fx = x; p.fz = z
+		if p.kind == "ped" and p.inside == game.me.inside and p.hands <= 0 and p.stop < 1000 and Vector2(p.x - x, p.z - z).length() < r: p.flee = randf_range(4, 8); p.fx = x; p.fz = z
 
 func move(p: Person, dx: float, dz: float, sp: float, dt: float) -> void:
 	p.x += dx * sp * dt; p.z += dz * sp * dt
 	for h in City.hits(p.x, p.z, .34, p.y + .5): p.x += h[0] * h[2]; p.z += h[1] * h[2]
 	p.x = clampf(p.x, -City.LIMIT, City.LIMIT); p.z = clampf(p.z, -City.LIMIT, City.LIMIT)
 
+func floor_of(p: Person) -> float: return Rooms.FLOOR if p.inside else City.ground(p.x, p.z)
+
 func tick(dt: float) -> void:
 	_manage(dt)
 	for p in list:
 		if p.hidden: continue
-		var g := City.ground(p.x, p.z)
+		var g := floor_of(p)
 		if p.air:
 			p.vy -= 14 * dt; p.y += p.vy * dt
 			if p.y <= g: p.y = g; p.air = false; p.vy = 0
@@ -152,7 +155,9 @@ func tick(dt: float) -> void:
 			else: p.y = lerpf(p.y, g, minf(1, 15 * dt))
 		p.stance = maxf(0, p.stance - dt); p.kick = maxf(0, p.kick - dt * 6); p.hurt_t -= dt
 		game.fight.progress(p, dt)
-		_cars(p)
+		if not p.inside: _cars(p)
+		p.say_t -= dt; p.hello = maxf(0, p.hello - dt); p.hands = maxf(0, p.hands - dt)
+		if p.after and p.hands <= 0: p.after = false; p.flee = 7; p.fx = game.px; p.fz = game.pz
 		if p.down > 0:
 			p.fall = minf(1, p.fall + dt * 4); move(p, p.kx, p.kz, 1, dt); var k := exp(-3.0 * dt); p.kx *= k; p.kz *= k; p.speed = 0; p.down -= dt
 			if p.ko:
@@ -184,6 +189,8 @@ func _cars(p: Person) -> void:
 		else: var s := signf(a) * (L - absf(a)); p.x += f.x * s; p.z += f.y * s
 
 func _ped(p: Person, dt: float) -> void:
+	if p.stop > 0: p.stop -= dt; p.speed = 0; p.umb = false; if not p.inside or p.stop > 0: return
+	if game.law.calling(p, dt): return
 	var wr: float = game.weather.rain; p.umb = wr > .2 and p.rainy < .7 and p.flee <= 0
 	var dx: float; var dz: float; var sp := p.walk if wr < .3 or p.umb else 3.4
 	if p.flee > 0: p.flee -= dt; dx = p.x - p.fx; dz = p.z - p.fz; sp = 4.6
@@ -210,7 +217,11 @@ func _ally(p: Person, dt: float) -> void:
 		var sp := 6.4 if l > 4 else 2.0; p.speed = sp; p.phase += sp * dt * 2.3; p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); move(p, d.x, d.y, sp, dt)
 
 func _cop(p: Person, dt: float) -> void:
-	var tx: float = game.px; var tz: float = game.pz; var c = p.car; var back: bool = game.stars == 0 or c.dead or Vector2(tx - p.x, tz - p.z).length() > 45 or (game.car and absf(game.car.speed()) > 9)
+	var tx: float = game.px; var tz: float = game.pz; var c = p.car
+	if c == null:
+		if game.stars == 0: p.speed = 0; return
+	elif p.inside != game.me.inside: p.speed = 0; return
+	var back: bool = c != null and (game.stars == 0 or c.dead or Vector2(tx - p.x, tz - p.z).length() > 45 or (game.car and absf(game.car.speed()) > 9))
 	if back and not c.dead:
 		tx = c.x; tz = c.z
 		if Vector2(tx - p.x, tz - p.z).length() < 2.6: p.gone = true; c.officer = null; return
@@ -226,10 +237,11 @@ func _manage(dt: float) -> void:
 	var n := 0
 	for p in list:
 		var d := Vector2(p.x - game.px, p.z - game.pz).length()
+		if p.inside: continue
 		if p.kind == "ped":
 			n += 1
 			if d > 110 or (d > 60 and not game.on_screen(p.x, p.z)): p.gone = true
-		if p.kind == "cop" and d > 160: p.gone = true; p.car.officer = null
+		if p.kind == "cop" and d > 160 and p.car: p.gone = true; p.car.officer = null
 	list = list.filter(func(q): return not q.gone)
 	if n >= game.ped_max: return
 	for _q in 6:
@@ -279,7 +291,7 @@ func draw() -> void:
 		if p.jacket: _put("jacket", t2, p.top); _put("shirt", t2, p.inner)
 		if p.kit: _put("kit", t2, p.kitc)
 		_put("face", hd)
-		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(p.x, City.ground(p.x, p.z) + .035, p.z)))
+		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(p.x, floor_of(p) + .035, p.z)))
 		_put("head", hd, p.skin); _put("hairl" if p.long else "hair", hd, p.hair)
 		if p.cap: _put("cap", hd, Color("#1d2f4d"))
 		if p.hat != "": _put(p.hat, hd, p.hatc)
@@ -301,6 +313,9 @@ func draw() -> void:
 			if p.stag > 0: aa = .25; el = -.9; out = sd * .5
 			if p.wave and q == 0: aa = -2.7; el = -.3 + sin(Time.get_ticks_msec() * .008) * .4
 			if p.umb and q == 0 and p.down <= 0: aa = -.55; el = -1.75; out = 0.0; _put("umb", t2 * Transform3D(Basis(Vector3.RIGHT, -lean + .08), Vector3(-.17, .22, .3)), p.umbc)
+			if p.hands > 0 and p.down <= 0: aa = -2.75; el = -.35; out = sd * .22
+			elif p.call > 0 and p.flee <= 0 and q == 0 and p.down <= 0: aa = -1.05; el = -2.25; out = -.25
+			elif p.hello > 0 and q == 0: aa = -2.6; el = -.3 + sin(Time.get_ticks_msec() * .012) * .4
 			if p.kind == "cop" and p.speed < 1 and p.down <= 0 and not p.aim: aa = -1.3; el = -.15
 			var ar := t2 * Transform3D(Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, aa), Vector3(sd * .186, .42, -.004)); var fo := ar * Transform3D(Basis(Vector3.RIGHT, el), Vector3(0, -.27, 0))
 			_put("arm", ar, p.top); _put("fore", fo, p.skin if p.bare else p.top); _put("hand", fo, p.skin)

@@ -42,6 +42,13 @@ func _run() -> void:
 		g.mi = 6; g._spawn_npc(); g.hour = 14.0; g.weather.set_kind("storm", true); g._set_env(); g.respawn(Vector2(City().road(2) + 30, City().road(3) + 9.6)); g.cam_yaw = PI / 2 + .3; g.cam_free = 99
 		for k in 5: var p = g.people.make("ped", g.px + 4 + k * 2.4, g.pz + (k % 3) * 1.0); p.rainy = .1; p.tx = g.px - 20; p.tz = p.z
 		await frames(30); await shot("rain"); await frames(100); print("비 안정된 뒤 fps ", Engine.get_frames_per_second()); g.hour = 22.0; g._set_env(); await frames(20); await shot("carz"); quit(); return
+	if "mart" in want or "gem" in want:
+		var gem: bool = "gem" in want; g.mi = 6; g._spawn_npc(); g.hour = 14.0; g._set_env(); g.fight.give("pistol", 30); g.fight.weapon = "pistol"; var p = g.rooms.list[3 if gem else 0]; g.respawn(p.at); await frames(3); g.rooms.enter(p); g.cam_yaw += -.45; g.cam_free = 99; await frames(8); await shot("gem" if gem else "mart")
+		var q: Vector2 = g.rooms.w(p, 1.6, 4.4) if not gem else g.rooms.w(p, 1.6, 3.2); g.me.x = q.x; g.me.z = q.y; g.px = q.x; g.pz = q.y; g.cam_yaw = atan2(p.clerk.x - q.x, p.clerk.y - q.y); g.rooms.threat(g.rooms.clerk); await frames(8); g.rooms.act = "till"; await shot("carz"); if OS.get_name() == "macOS": await frames(150); print("실내 안정된 뒤 fps ", Engine.get_frames_per_second())
+		quit(); return
+	if "talk" in want:
+		g.mi = 6; g._spawn_npc(); g.hour = 16.0; g._set_env(); g.respawn(Vector2(City().road(2) + 30, City().road(3) + 10.6)); g.people.list.assign([g.me]); g.cam_yaw = PI / 2; g.cam_free = 99
+		var a = g.people.make("ped", g.px + 3, g.pz + .4); var b = g.people.make("ped", g.px + 6, g.pz - 1.2); await frames(3); g.law.greet(a); b.call = 6.0; b.callk = .5; b.calltag = "fight"; g.law.learn(); g.law.post("shot"); await frames(8); await shot("talk"); g.respawn(g.rooms.list[0].at + Vector2(0, 2)); g.cam_yaw = PI; g._set_stars(2); g.last_seen = Vector2(g.px, g.pz + 20); await frames(20); await shot("carz"); quit(); return
 	if "fog" in want: g.hour = 8.0; g.weather.set_kind("fog", true); g._set_env(); await frames(20); await shot("fog")
 	if "fight" in want:
 		g.hour = 15.0; g._set_env(); g.respawn(Vector2(City().road(2) + 40, City().road(3) + 11)); g.cam_yaw = PI / 2; g.cam_free = 99; g.active = 0; g.si = 99; g.fight.owned = {fist = true, bat = true, pistol = true}

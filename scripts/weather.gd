@@ -40,7 +40,7 @@ func tick(dt: float) -> void:
 		_thunder -= dt
 		if _thunder <= 0: Sfx.play("thunder", randf_range(.6, 1), randf_range(.8, 1.1))
 	# 빗줄기: 카메라 둘레 상자 안에서 되풀이된다
-	var n := int(420 * rain * [.4, .7, 1.0][game.quality]); _drops.visible_instance_count = n
+	var n := 0 if game.me.inside else int(420 * rain * [.4, .7, 1.0][game.quality]); _drops.visible_instance_count = n
 	if n:
 		var t := Time.get_ticks_msec() * .001; var c: Vector3 = game.cam_pos; var B := Basis(Vector3.BACK, .1)
 		for i in n:
@@ -51,4 +51,4 @@ func tick(dt: float) -> void:
 			var life := fposmod(t * 2.6 + _seed[i].x * 7, 1.0); var k := floorf(t * 2.6 + _seed[i].x * 7); var x: float = game.px + (fposmod(sin(k * 12.9 + i * 78.2) * 437.5, 1) - .5) * 20; var z: float = game.pz + (fposmod(sin(k * 39.3 + i * 11.1) * 918.3, 1) - .5) * 20
 			_splash.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (.05 + life * .3) * (1 - life * .4)), Vector3(x, City.ground(x, z) + .05, z)))
 	else: _splash.visible_instance_count = 0
-	Sfx.loop("rain", rain * .5 * (.6 if game.car else 1.0))
+	Sfx.loop("rain", rain * .5 * (.6 if game.car else .3 if game.me.inside else 1.0))

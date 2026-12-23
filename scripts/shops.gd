@@ -46,7 +46,7 @@ func setup(g) -> void:
 	wear()
 
 func near() -> Dictionary:
-	if game.car or game.state != "play" or game.stars > 0 or game.jobs.on() or game.active >= 0: return {}
+	if game.me.inside or game.car or game.state != "play" or game.stars > 0 or game.jobs.on() or game.active >= 0: return {}
 	for p in places: if absf(p.at.x - game.px) < 2.2 and absf(p.at.y - game.pz) < 2.2: return p
 	return {}
 
@@ -69,7 +69,7 @@ func open(p: Dictionary) -> void:
 	preview(); game.hud.open_shop()
 
 func close() -> void:
-	wear(); cur.node.visible = true; cur = {}; show = {}
+	wear(); cur.node.visible = not cur.has("y"); cur = {}; show = {}
 	if _view: _view.gone = true; _view = null; game.cars.list = game.cars.list.filter(func(c): return not c.gone)
 	game.people.draw(); game.cars.draw(game.night); game.save()
 
@@ -87,9 +87,9 @@ func view_car(t: String) -> void:
 
 func preview() -> void:
 	if cur.is_empty(): return
-	var o := Vector3(cur.out.x, 0, cur.out.y); var sd: Vector3 = o.cross(Vector3.UP); var at := Vector3(cur.at.x, .15, cur.at.y)
+	var o := Vector3(cur.out.x, 0, cur.out.y); var sd: Vector3 = o.cross(Vector3.UP); var at := Vector3(cur.at.x, cur.get("y", .15), cur.at.y)
 	if cur.k == "cars" or tab == "garage": game.cam.position = at + o * 11 + Vector3(0, 2.3, 0) - sd * 3.5; game.cam.fov = 48; game.cam.look_at(at + o * 4.8 + Vector3(0, .7, 0) - sd * 3.2)
-	else: game.cam.position = at + o * 3.7 + Vector3(0, 1.35, 0) - sd * .2; game.cam.fov = 44; game.cam.look_at(at + Vector3(0, .98, 0) - sd * .8)
+	else: game.cam.position = at + o * (3.7 if not cur.has("y") else 2.6) + Vector3(0, 1.35, 0) - sd * .2; game.cam.fov = 44; game.cam.look_at(at + Vector3(0, .98, 0) - sd * .8)
 	cur.node.visible = false; game.cam_pos = game.cam.position; game.people.draw(); game.cars.draw(game.night)
 
 # ---------- 목록 ----------
@@ -124,6 +124,7 @@ func items() -> Array:
 		"cars":
 			for e in CARS:
 				var T: Dictionary = Cars.TYPES[e[0]]; o.append({n = T.name, d = "최고 %d km/h · 튼튼함 %d" % [int(T.max * 3.6), int(T.hp)], p = e[1], sel = show.get("car", "") == e[0], f = _buy_car.bind(e[0], e[1])})
+	if cur.k == "gun": var hp: bool = game.pick; o.append({n = "만능 열쇠", d = "잠긴 차를 조용히 열어요", p = -1 if hp else 300, on = hp, f = func(): if not game.pick and pay(300): game.pick = true})
 	return o
 
 func _wear_items(mine: bool) -> Array:
@@ -197,7 +198,7 @@ func _paint(i: int) -> void:
 	g.col = cs[(cs.find(g.col) + 1) % cs.size()]; out_car(i).color = Color(g.col); preview()
 
 # ---------- 저장 ----------
-func pack() -> Dictionary: return {got = got.keys(), look = look, homes = homes.keys(), garage = garage, max_hp = max_hp, guns = game.fight.owned.keys(), ammo = game.fight.ammo, mag = game.fight.mag, armor = game.fight.armor, weapon = game.fight.weapon, last = last_car, rec = game.jobs.rec}
+func pack() -> Dictionary: return {got = got.keys(), look = look, homes = homes.keys(), garage = garage, max_hp = max_hp, guns = game.fight.owned.keys(), ammo = game.fight.ammo, mag = game.fight.mag, armor = game.fight.armor, weapon = game.fight.weapon, last = last_car, rec = game.jobs.rec, pick = game.pick, rep = game.law.rep}
 func unpack(d: Dictionary) -> void:
 	for k in d.get("got", []): got[k] = true
 	var l: Dictionary = d.get("look", {})
@@ -205,13 +206,14 @@ func unpack(d: Dictionary) -> void:
 	for k in d.get("homes", []): homes[k] = true
 	garage = []
 	for g in d.get("garage", []): if Cars.TYPES.has(g.get("t", "")): garage.append({t = g.t, col = g.col, eng = int(g.eng), tire = int(g.tire), body = int(g.body)})
+	game.pick = bool(d.get("pick", false)); game.law.rep = float(d.get("rep", 0))
 	last_car = clampi(int(d.get("last", -1)), -1, garage.size() - 1); game.jobs.rec = d.get("rec", {})
 	max_hp = clampf(float(d.get("max_hp", 100)), 100, 200); var f: Fight = game.fight
 	for w in d.get("guns", []): if Fight.WEAPONS.has(w): f.owned[w] = true
 	for w in f.ammo: f.ammo[w] = int(d.get("ammo", {}).get(w, 0)); f.mag[w] = int(d.get("mag", {}).get(w, 0))
 	f.armor = float(d.get("armor", 0)); f.weapon = d.get("weapon", "fist") if f.owned.has(d.get("weapon", "fist")) else "fist"; wear()
 func wipe() -> void:
-	got = {}; look = {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0}; homes = {}; garage = []; max_hp = 100; last_car = -1; game.jobs.rec = {}
+	got = {}; look = {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0}; homes = {}; garage = []; max_hp = 100; last_car = -1; game.jobs.rec = {}; game.pick = false; game.law.rep = 0; game.law.known = {}
 	for t in WEAR: got[t + "0"] = true
 	var f: Fight = game.fight; f.owned = {fist = true}; f.weapon = "fist"; f.ammo = {pistol = 0, shotgun = 0}; f.mag = {pistol = 0, shotgun = 0}; f.armor = 0
 	for c in game.cars.list: c.own = -1

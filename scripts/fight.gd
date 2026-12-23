@@ -37,7 +37,7 @@ func setup(g) -> void:
 
 func is_gun(w: String) -> bool: return WEAPONS.get(w, {}).has("mag")
 func in_fight() -> bool:
-	for p in game.people.list: if p.kind == "foe" and not p.ko and Vector2(p.x - game.px, p.z - game.pz).length() < 45: return true
+	for p in game.people.list: if p.kind == "foe" and not p.ko and not p.wait and p.inside == game.me.inside and Vector2(p.x - game.px, p.z - game.pz).length() < 45: return true
 	return false
 
 # ---------- 플레이어 ----------
@@ -73,7 +73,7 @@ func pick_lock(r: float) -> void:
 	var s: Vector2 = game.hud.stick
 	if not gun and s.length() > .2: f = (f * -s.y + Vector2(-f.y, f.x) * s.x).normalized()
 	for p in game.people.list:
-		if p == me or p.hidden or p.ko or p == game.npc or p.ally or p.down > .8: continue
+		if p == me or p.hidden or p.ko or p == game.npc or p.ally or p.down > .8 or (p.wait and p.guardian and not gun): continue
 		var d := Vector2(p.x - me.x, p.z - me.z); var l := d.length()
 		if l > r or absf(p.y - me.y) > 2: continue
 		var an := absf(f.angle_to(d))
@@ -94,7 +94,8 @@ func _fire() -> void:
 	shoot(me, me.yaw + randf_range(-1, 1) * w.spread, w.r, w.dmg, lock)
 	if weapon == "shotgun": for q in 4: _tracer(_muzzle(me), me.yaw + randf_range(-.13, .13), randf_range(8, 14))
 	Sfx.play("shot" if weapon == "pistol" else "boom"); game.shake = minf(.5, game.shake + (.1 if weapon == "pistol" else .35)); game.people.scare(me.x, me.z, 32)
-	if not _lawful(): game.crime(.12)
+	if me.inside: game.rooms.start_rob()
+	if not _lawful() and not me.inside: game.law.crime(.4, "shot")
 
 func _lawful() -> bool: return in_fight() and (game.active >= 0 or not game.job.is_empty())
 func _muzzle(p: People.Person) -> Vector3: return Vector3(p.x + sin(p.yaw) * .75 - cos(p.yaw) * .1, p.y + 1.42 * p.size, p.z + cos(p.yaw) * .75 + sin(p.yaw) * .1)
@@ -109,15 +110,17 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 		step += .7
 		if City.solid_at(o.x + f.x * step, o.y + f.y * step, p.y + 1.3): best = step; break
 	for q in game.people.list:
+		if absf(q.y - p.y) > 2: continue
 		if q == p or q.hidden or q.ko or q.down > .8 or (p.kind == "foe" and q.kind == "foe") or q.ally and p == game.me or q == game.npc: continue
 		var d := Vector2(q.x, q.z) - o; var a := d.dot(f)
 		if a > .3 and a < best and absf(d.cross(f)) < (.62 if q == aim else .38): best = a; who = q
-	for c in game.cars.list:
+	for c in (game.cars.list if not p.inside else []):
 		var d := Vector2(c.x, c.z) - o; var a := d.dot(f); var side := absf(f.cross(c.fwd())); var w := lerpf(c.spec.W, c.spec.L, side) / 2
 		if a > 1 and a - 1 < best and absf(d.cross(f)) < w: best = a - 1; who = c
 	var m := _muzzle(p); _tracer(m, yaw, best); _flash.position = m; _flash.light_energy = 3; _flash.visible = true
 	game.puff(m, Vector3(f.x, .2, f.y) * 2, .32, .4, .07, Color(3.5, 2.4, .9))
 	var h := m + Vector3(f.x, 0, f.y) * (best - .6)
+	if p == game.me and p.inside: game.rooms.smash(h.x, h.z, 1.6); if game.rooms.cur and f.angle_to(game.rooms.cur.cam - o) < .16 and f.angle_to(game.rooms.cur.cam - o) > -.16: game.rooms.smash(game.rooms.cur.cam.x, game.rooms.cur.cam.y, 1, true)
 	if who is People.Person: damage(who, dmg * (clampf(1.35 - best / r, .25, 1.0) if r < 25 else 1.0), p, dmg > 50 and best < 8, true)
 	elif who is Cars.Car:
 		game.cars.hurt(who, dmg * .45); for q in 4: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 5, .1, 0, .25, Color(3, 2, .8))
@@ -140,7 +143,8 @@ func progress(p: People.Person, dt: float) -> void:
 		if l < m.r and absf(q.y - p.y) < 1.2 and (d / maxf(l, .01)).dot(f) > .35:
 			damage(q, m.dmg, p, m.ko); hit = true
 			if p != game.me or m.dmg < 20: break
-	if not hit and p == game.me: # 자동차를 때리면 찌그러진다
+	if not hit and p == game.me and p.inside: game.rooms.smash(p.x + f.x * .9, p.z + f.y * .9)
+	elif not hit and p == game.me: # 자동차를 때리면 찌그러진다
 		for c in game.cars.list: if Vector2(c.x - p.x - f.x * 1.3, c.z - p.z - f.y * 1.3).length() < 1.5: game.cars.hurt(c, m.dmg * .3); Sfx.play("hit", .7, .7); break
 
 func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gun := false) -> void:
@@ -161,11 +165,14 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 	bleed(at, d, 9 if gun or dmg > 30 else 4)
 	Sfx.play("hit", clampf(1 - Vector2(v.x - game.px, v.z - game.pz).length() / 60, 0, 1), randf_range(.85, 1.15))
 	if src == game.me and not _lawful():
-		if v.kind == "cop": game.crime(1.0)
-		elif ped: game.crime(.4)
+		if v.kind == "cop": game.law.crime(1.0); game.law.shame(4)
+		elif ped or v.kind == "clerk": game.law.crime(.4); game.law.shame(1.5 if v.hp > 0 else 4.0)
+		if v.inside: game.rooms.start_rob()
 	if v.hp <= 0: knock_out(v, d * 7, src)
 	elif heavy and not v.boss: game.people.knock(v, d.x * 7, d.y * 7, .8); v.down = 1.8
-	if ped and not v.ko: # 맞은 시민은 도망가거나 맞선다
+	v.call = 0; v.hands = 0
+	if v.inside and not v.ko and ped: v.hands = 1e9
+	elif ped and not v.ko: # 맞은 시민은 도망가거나 맞선다
 		game.people.scare(v.x, v.z, 14)
 		if src == game.me and randf() < .3: v.kind = "foe"; v.grudge = 16; v.weapon = "fist"; v.flee = 0
 		else: v.flee = 8; v.fx = src.x; v.fz = src.z
@@ -207,7 +214,7 @@ func foe(p: People.Person, dt: float) -> void:
 	var d := Vector2(tg.x - p.x, tg.z - p.z); var l := d.length() + .001; d /= l
 	if p.wait: # 아직 눈치채지 못함
 		p.stance = 0
-		if l < 13 or p.hp < p.maxhp: for q in game.people.list: if q.kind == "foe" and Vector2(q.x - p.x, q.z - p.z).length() < 25: q.wait = false; q.cool = randf_range(.4, 1.6)
+		if (l < 13 and not p.guardian) or p.hp < p.maxhp: for q in game.people.list: if q.kind == "foe" and Vector2(q.x - p.x, q.z - p.z).length() < 25: q.wait = false; q.cool = randf_range(.4, 1.6)
 		return
 	if game.state != "play" or l > 90: return
 	var gun := is_gun(p.weapon); var clear := not City.blocked(p.x, p.z, tg.x, tg.z, p.y + 1.3)

@@ -22,7 +22,7 @@ class Car:
 	var mode := "park" # park, traffic, police, flee, player
 	var a := Vector2i.ZERO; var b := Vector2i.ZERO; var nxt := Vector2i.ZERO; var leg := 0
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
-	var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var cp := 0; var place := 0; var skill := 1.0
+	var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var skill := 1.0
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
 	func speed() -> float: return vx * sin(yaw) + vz * cos(yaw)
 
@@ -412,7 +412,7 @@ func manage(dt: float) -> void:
 		var d := Vector2(c.x - game.px, c.z - game.pz).length()
 		if c == game.car or c.mission or (c.own >= 0 and not c.dead and d < 330): continue
 		var seen: bool = game.on_screen(c.x, c.z)
-		if (d > 210 and not seen) or d > 270 or (c.dead and c.burn > 14 and not seen) or (c.mode == "police" and game.stars == 0 and d > 100 and not seen): c.gone = true; continue
+		if (d > 210 and not seen) or d > 270 or (c.dead and c.burn > 14 and not seen) or (c.mode == "police" and game.stars == 0 and d > 100 and not seen and cops > 1): c.gone = true; continue
 		if c.mode == "park" and not seen and d > 150: c.gone = true; continue
 		match c.mode:
 			"traffic": tr += 1
@@ -421,17 +421,19 @@ func manage(dt: float) -> void:
 	list = list.filter(func(c): return not c.gone)
 	if tr < game.traffic_max:
 		var r := randf(); spawn_road("sedan" if r < .34 else "hatch" if r < .56 else "taxi" if r < .72 else "van" if r < .82 else "truck" if r < .92 else "sport", "traffic", 60, 200)
-	if cops < [0, 1, 2, 3, 4, 6][game.stars] and game.unseen < 3: spawn_road("police", "police", 70, 170)
+	if cops < [1, 1, 2, 3, 4, 6][game.stars] and game.unseen < 3: spawn_road("police", "police", 70, 170)
 	if pk < 9:
 		var s: Dictionary = City.park_spots[randi() % City.park_spots.size()]; var d := Vector2(s.x - game.px, s.z - game.pz).length()
 		if d > 30 and d < 140 and not game.on_screen(s.x, s.z) and not game.near_marker(s.x, s.z):
 			for o in list:
 				if absf(o.x - s.x) < 8 and absf(o.z - s.z) < 8: return
-			var r := randf(); make("hatch" if r < .3 else "sedan" if r < .6 else "sport" if r < .75 else "van" if r < .87 else "truck", s.x, s.z, s.yaw)
+			var r := randf(); var nc := make("hatch" if r < .3 else "sedan" if r < .6 else "sport" if r < .75 else "van" if r < .87 else "truck", s.x, s.z, s.yaw); nc.lock = randf() < .55 or nc.type == "sport"
 
 func tick(dt: float) -> void:
 	manage(dt)
 	for c in list:
+		if c.alarm > 0:
+			var ph := int(c.alarm * 2); c.alarm -= dt; if int(c.alarm * 2) != ph and ph % 2: Sfx.play("horn", _near(c) * .5, 1.25)
 		if not c.dead and c != game.car:
 			match c.mode:
 				"traffic", "flee": drive_lane(c, dt)

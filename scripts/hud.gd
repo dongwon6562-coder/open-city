@@ -15,7 +15,7 @@ var objective := ""; var speaker := ""; var line := ""; var name_t := 0.0
 var _toast := ""; var _toast_t := 0.0; var _title := ""; var _sub := ""; var _title_t := 0.0; var _title_c := PAPER
 var touches := {} # index -> {role, start, pos}
 var map_tex: Texture2D
-var menu := false; var shop := false; var confirm := false
+var menu := false; var shop := false; var fade := 0.0; var confirm := false
 var ins := Vector4(28, 20, 28, 20) # 왼, 위, 오른, 아래
 var _btn := [] # 메뉴 버튼 [Rect2, Callable]
 var _knob := Vector2.ZERO; var _base := Vector2.ZERO
@@ -54,7 +54,9 @@ func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 	var d := {punch = [Vector2(r - 86, b - 84), 66.0], jump = [Vector2(r - 226, b - 62), 54.0]}
 	d.guard = [Vector2(r - 74, b - 226), 48.0]
 	if game.fight.owned.size() > 1: d.weapon = [Vector2(r - 336, b - 56), 42.0]
-	if game.shops.near(): d.shop = [Vector2(r - 330, b - 178), 56.0]
+	if _use_name() != "": d.shop = [Vector2(r - 330, b - 178), 56.0]
+	if game.law.near_ped():
+		d.talk = [Vector2(r - 196, b - 318), 42.0]; d.threat = [Vector2(r - 86, b - 334), 42.0]
 	if game.state == "play" and game.nearest_car(): d.car = [Vector2(r - 196, b - 196), 58.0]
 	return d
 func _pause_at() -> Vector2: return Vector2(sz().x - ins.z - 28, ins.y + 28)
@@ -76,7 +78,9 @@ func _input(e: InputEvent) -> void:
 			KEY_SPACE: if not game.car: game.do_jump()
 			KEY_J: game.do_punch()
 			KEY_Q: game.fight.cycle()
-			KEY_B: if not menu and not shop and game.shops.near(): game.shops.open(game.shops.near())
+			KEY_B: if not menu and not shop: _use()
+			KEY_T: if game.law.near_ped(): game.law.greet(game.law.near_ped())
+			KEY_Y: if game.law.near_ped(): game.law.threaten(game.law.near_ped())
 			KEY_ESCAPE: close_shop() if shop else close_menu() if menu else open_menu()
 			KEY_N: game.skip_line()
 
@@ -95,7 +99,9 @@ func _down(i: int, p: Vector2) -> void:
 				"punch": game.do_punch()
 				"jump": game.do_jump()
 				"weapon": game.fight.cycle()
-				"shop": touches.erase(i); game.shops.open(game.shops.near())
+				"shop": touches.erase(i); _use()
+				"talk": game.law.greet(game.law.near_ped())
+				"threat": game.law.threaten(game.law.near_ped())
 				"horn": Sfx.play("horn", .6); game.people.scare(game.px, game.pz, 9)
 			return
 	if line != "" and Rect2(sz().x / 2 - 380, sz().y - ins.w - 130, 760, 130).has_point(p): game.skip_line(); return
@@ -103,6 +109,15 @@ func _down(i: int, p: Vector2) -> void:
 		for k in touches: if touches[k].role == "stick": return
 		touches[i] = {role = "stick", start = p, pos = p}
 	else: touches[i] = {role = "look", start = p, pos = p}
+
+func _use() -> void:
+	if game.rooms.cur: game.rooms.use()
+	elif not game.rooms.near_door().is_empty(): game.rooms.enter(game.rooms.near_door())
+	elif not game.shops.near().is_empty(): game.shops.open(game.shops.near())
+func _use_name() -> String:
+	if game.rooms.cur: return Rooms.LABEL.get(game.rooms.can(), "")
+	if not game.rooms.near_door().is_empty(): return "들어가기"
+	var np: Dictionary = game.shops.near(); return "" if np.is_empty() else "시작" if np.k == "job" else "들어가기"
 
 func _up(i: int) -> void: touches.erase(i)
 
@@ -175,6 +190,10 @@ func _pad(k: String, c: Vector2, r: float) -> void:
 		"shop" when game.shops.near().get("k", "") == "job": draw_colored_polygon(PackedVector2Array([c + Vector2(-13, -20) * s, c + Vector2(20, 0) * s, c + Vector2(-13, 20) * s]), ic)
 		"shop":
 			_box(Rect2(c + Vector2(-20, -8) * s, Vector2(40, 32) * s), ic, 6); draw_arc(c + Vector2(0, -8) * s, 11 * s, PI, TAU, 14, ic, 5 * s, true)
+		"talk":
+			_box(Rect2(c + Vector2(-20, -17) * s, Vector2(40, 27) * s), ic, 9); draw_colored_polygon(PackedVector2Array([c + Vector2(-10, 8) * s, c + Vector2(4, 8) * s, c + Vector2(-13, 22) * s]), ic)
+			for q in 3: draw_circle(c + Vector2(-9 + q * 9, -3) * s, 3 * s, INK if not on else SUNC)
+		"threat": draw_line(c + Vector2(0, -22) * s, c + Vector2(0, 5) * s, ic, 9 * s, true); draw_circle(c + Vector2(0, 19) * s, 5.5 * s, ic)
 		"guard":
 			var sp := PackedVector2Array(); for v in [Vector2(0, -24), Vector2(20, -15), Vector2(18, 6), Vector2(0, 25), Vector2(-18, 6), Vector2(-20, -15)]: sp.append(c + v * s)
 			draw_colored_polygon(sp, ic); draw_line(c + Vector2(0, -15) * s, c + Vector2(0, 15) * s, INK if not on else SUNC, 3 * s, true)
@@ -209,10 +228,47 @@ func _fighters() -> void:
 	pass
 func _ammo() -> void:
 	var f = game.fight
-	var np: Dictionary = game.shops.near(); if not np.is_empty(): var pc: Vector2 = _pads().shop[0]; _t(txt, pc + Vector2(0, -66), "시작" if np.k == "job" else "들어가기", 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	var pd := _pads()
+	if pd.has("shop"): _tag(pd.shop[0] + Vector2(0, -68), _use_name(), 19)
+	if pd.has("talk"): for e in [["talk", "인사"], ["threat", "위협"]]: _tag(pd[e[0]][0] + Vector2(0, -52), e[1], 17)
+	_law_marks()
 	if not game.car and f.is_gun(f.weapon):
 		var c: Vector2 = _pads().punch[0]; _t(txt, c + Vector2(0, 58), "장전 중" if f.reload > 0 else "%d / %d" % [f.mag[f.weapon], f.ammo[f.weapon]], 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if f.hits_row > 2: _t(big, Vector2(sz().x * .72, sz().y * .3), "%d연속" % f.hits_row, 40, Color(SUNC, clampf(f.hits_t, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+
+func _law_marks() -> void:
+	for p in game.people.list:
+		if p.hidden or p.down > 0 or p.inside != game.me.inside: continue
+		var h := Vector3(p.x, p.y + 2.05 * p.size, p.z)
+		if not (p.call > 0 or p.say_t > 0) or game.cam.is_position_behind(h) or Vector2(p.x - game.px, p.z - game.pz).length() > 40: continue
+		var v: Vector2 = game.cam.unproject_position(h)
+		if p.call > 0:
+			_box(Rect2(v.x - 46, v.y - 34, 92, 28), Color(RED, .9), 10); _t(txt, v + Vector2(0, -13), "신고 %d초" % ceili(p.call), 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
+		else:
+			var w := txt.get_string_size(p.say, 0, -1, 19).x + 26; _box(Rect2(v.x - w / 2, v.y - 38, w, 32), Color(PAPER, .94), 12); _t(txt, v + Vector2(0, -15), p.say, 19, INK, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
+	# 경찰이 아는 것: 옷, 차 (지금 모습과 같으면 빨강)
+	var x := sz().x - ins.z - 70; var y := ins.y + 138; var n := 0
+	for e in [["wear", "옷", game.law.match_wear()], ["car", "차", game.law.match_car()]]:
+		if not game.law.known.has(e[0]): continue
+		var c := Vector2(x - 12 - n * 40, y); draw_circle(c, 17, Color(INK, .7), true, -1, true); draw_arc(c, 17, 0, TAU, 24, RED if e[2] else Color(PAPER, .5), 3, true); _t(txt, c + Vector2(0, 7), e[1], 19, RED if e[2] else Color(PAPER, .7), HORIZONTAL_ALIGNMENT_CENTER, -1, false); n += 1
+	if n: _t(txt, Vector2(x - 2 - n * 40, y + 7), "경찰이 아는 것", 16, Color(PAPER, .85), HORIZONTAL_ALIGNMENT_RIGHT)
+	if game.law.sus > .05: _bar("경찰이 쳐다보고 있어요", game.law.sus, SUNC)
+	var R: Rooms = game.rooms
+	if R.cur and R.act != "": _bar(Rooms.LABEL[R.act], R.act_p, TEAL)
+	elif game.brk: _bar("차 문 여는 중", 1 - game.brk_t / (1.9 if game.pick else .8), TEAL)
+	if R.cur and R.robbing:
+		var al: String = "울림" if R.alarm == 0 or game.stars > 0 else "%d초" % ceili(R.alarm) if R.alarm > 0 else "끊음" if R.wire else "조용함"
+		var s := "경보 %s  ·  CCTV %s  ·  챙긴 돈 ₩%s" % [al, "켜짐" if R.cam_ok else "부숨", won(R.took)]; var z := sz(); var w := txt.get_string_size(s, 0, -1, 22).x + 44
+		_box(Rect2(z.x / 2 - w / 2, ins.y + 4, w, 44), Color(INK, .68), 22); _t(txt, Vector2(z.x / 2, ins.y + 34), s, 22, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
+	if game.law.pop_t > 0 and game.law.feed.size() and line == "":
+		var al := clampf(game.law.pop_t, 0, 1); var s: String = game.law.feed[0]; var w := txt.get_string_size(s, 0, -1, 17).x + 28
+		_box(Rect2(ins.x, ins.y + 236, w, 34), Color(INK, .62 * al), 12); _t(txt, Vector2(ins.x + 14, ins.y + 259), s, 17, Color(PAPER, al), 0, -1, false)
+
+func _bar(s: String, k: float, col: Color) -> void:
+	var z := sz(); _box(Rect2(z.x / 2 - 120, z.y * .62, 240, 14), Color(INK, .7), 7); _box(Rect2(z.x / 2 - 120, z.y * .62, maxf(14, 240 * clampf(k, 0, 1)), 14), col, 7); _tag(Vector2(z.x / 2, z.y * .62 - 14), s, 21)
+
+func _tag(at: Vector2, s: String, n: int) -> void: # 밝은 벽 앞에서도 읽히는 이름표
+	var w := txt.get_string_size(s, 0, -1, n).x + 18; _box(Rect2(at.x - w / 2, at.y - n - 2, w, n + 10), Color(INK, .6), 9); _t(txt, at, s, n, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 
 func _star(c: Vector2, r: float, col: Color) -> void:
 	var p := PackedVector2Array(); for i in 10: p.append(c + Vector2.from_angle(-PI / 2 + i * PI / 5) * (r if i % 2 == 0 else r * .45))
@@ -260,6 +316,7 @@ func _draw() -> void:
 		var al := clampf(_title_t, 0, 1); _t(big, Vector2(s.x / 2, s.y * .45), _title, 76, Color(_title_c, al), HORIZONTAL_ALIGNMENT_CENTER); _t(txt, Vector2(s.x / 2, s.y * .45 + 40), _sub, 26, Color(PAPER, al), HORIZONTAL_ALIGNMENT_CENTER)
 	if game.state == "down":
 		draw_rect(Rect2(Vector2.ZERO, s), Color(INK, clampf((3.6 - game.down_t) * .35, 0, .8))); _t(big, Vector2(s.x / 2, s.y * .52), game.down_why, 110, RED, HORIZONTAL_ALIGNMENT_CENTER)
+	if fade > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(INK, fade)); fade = maxf(0, fade - .05)
 	if menu: _draw_menu()
 
 func _blip(p: Vector2, col: Color, r := 7.0) -> void: draw_circle(p, r + 2, INK, true, -1, true); draw_circle(p, r, col, true, -1, true)
@@ -285,6 +342,13 @@ func _minimap() -> void:
 		if v.length() > R - 6: if not edge: return
 		else: v = v.normalized() * (R - 4)
 		_blip(c + v, col, r)
+	if game.stars > 0 and not game.seen: # 수색 구역
+		var zc: Vector2 = tr.call(game.last_seen.x, game.last_seen.y); var zr: float = game.law.zone() * zoom
+		for i in 48:
+			var za := zc + Vector2.from_angle(TAU * i / 48) * zr; var zb := zc + Vector2.from_angle(TAU * (i + 1) / 48) * zr
+			if za.length() < R and zb.length() < R: draw_line(c + za, c + zb, RED, 3, true)
+	for q in game.rooms.list: put.call(q.at.x, q.at.y, Color("#5ff0b0") if not q.gem else Color("#8fd0ff"), 5.0, false)
+	put.call(Law.FENCE.x, Law.FENCE.y, Color("#ffb03a"), 5.0, false)
 	for q in game.SHOPS: put.call(q.x, q.y, Color("#5aa9ff"), 5.0, false)
 	for q in game.shops.places: put.call(q.at.x, q.at.y, Color(Shops.KIND[q.k][1]), 5.0, false)
 	for p in City.pickups: if not p.got: put.call(p.x, p.z, Color("#ff7a3a"), 3.0, false)
@@ -343,6 +407,8 @@ func _draw_menu() -> void:
 	var at := func(x: float, z: float) -> Vector2: return o + Vector2(x + City.MAP_OFF, z + City.MAP_OFF) * k
 	for i in game.gps.size() - 1: draw_line(at.call(game.gps[i].x, game.gps[i].y), at.call(game.gps[i + 1].x, game.gps[i + 1].y), Color("#a43bd8"), 5, true)
 	for q in game.SHOPS: _sign(at.call(q.x, q.y), "수", Color("#5aa9ff"))
+	for q in game.rooms.list: _sign(at.call(q.at.x, q.at.y), "보" if q.gem else "편", Color("#8fd0ff") if q.gem else Color("#5ff0b0"))
+	_sign(at.call(Law.FENCE.x, Law.FENCE.y), "장", Color("#ffb03a"))
 	for q in game.shops.places: _sign(at.call(q.at.x, q.at.y), Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
 	for p in City.pickups: if not p.got: _blip(at.call(p.x, p.z), Color("#ff7a3a"), 3)
 	if game.active < 0 and game.mi < game.missions.size(): _blip(at.call(game.missions[game.mi].at.x, game.missions[game.mi].at.y), SUNC, 10)
@@ -351,15 +417,17 @@ func _draw_menu() -> void:
 	_blip(at.call(game.px, game.pz), PAPER, 8)
 	var x := o.x + m + 44; var w := s.x - ins.z - x - 10; var y := o.y; var h := (w - 14) / 2
 	_t(big, Vector2(x, y + 38), "일시정지", 44, SUNC, 0, -1, false)
-	_t(txt, Vector2(x, y + 76), "미션 %d/%d   부표 %d/20   ₩%s" % [game.mi, game.missions.size(), game.found(), won(game.cash)], 21, PAPER, 0, -1, false)
+	_t(txt, Vector2(x, y + 76), "부표 %d/20   ₩%s   평판: %s" % [game.found(), won(game.cash), Law.REP[game.law.level()]], 21, PAPER, 0, -1, false)
 	_button(Rect2(x, y + 100, w, 62), "계속하기", close_menu, true)
 	_button(Rect2(x, y + 176, h, 54), "소리 켜짐" if Sfx.enabled else "소리 꺼짐", func(): Sfx.enabled = not Sfx.enabled; Sfx.quiet())
 	_button(Rect2(x + h + 14, y + 176, h, 54), "라디오 켜짐" if radio else "라디오 꺼짐", func(): radio = not radio)
 	_button(Rect2(x, y + 244, h, 54), "화질 " + ("자동" if game.auto_quality else ["낮음", "보통", "높음"][game.quality]), _cycle_quality)
 	_button(Rect2(x + h + 14, y + 244, h, 54), "시점 속도 " + {.6: "느림", 1.0: "보통", 1.6: "빠름"}.get(game.sens, "보통"), func(): game.sens = {.6: 1.0, 1.0: 1.6, 1.6: .6}.get(game.sens, 1.0))
 	if game.active >= 0 or game.jobs.on(): _button(Rect2(x, y + 312, w, 54), "그만두기", func(): close_menu(); (game.jobs.stop("그만뒀어요") if game.jobs.on() else game.fail("미션을 그만뒀어요")))
-	var tips := ["왼쪽 화면을 끌면 이동과 핸들, 오른쪽 빈 곳을 끌면 시점", "방패를 맞기 직전에 누르면 받아칠 수 있어요", "경찰 눈에 안 띄고 버티면 별이 사라져요"]
-	for i in 3: _t(txt, Vector2(x, y + 408 + i * 30), tips[i], 18, Color(PAPER, .85), 0, w, false)
+	var tips := ["왼쪽 화면을 끌면 이동과 핸들, 오른쪽 빈 곳을 끌면 시점", "방패를 맞기 직전에 누르면 받아칠 수 있어요", "목격자가 신고해야 쫓겨요. 옷과 차를 바꾸면 못 알아봐요"]
+	for i in 3: _t(txt, Vector2(x, y + 396 + i * 26), tips[i], 17, Color(PAPER, .7), 0, w, false)
+	if game.law.feed.size(): _t(txt, Vector2(x, y + 490), "소문", 19, SUNC, 0, -1, false)
+	for i in mini(3, game.law.feed.size()): _t(txt, Vector2(x, y + 516 + i * 25), game.law.feed[i], 16, Color(PAPER, .85), 0, w, false)
 	_button(Rect2(x, y + m - 60, w, 50), "정말 지울까요? 한 번 더 누르면 처음부터" if confirm else "처음부터 다시 시작", _reset)
 
 func _cycle_quality() -> void:

@@ -9,6 +9,7 @@ const LIMIT := HALF + 60
 const CELL := 21.0
 
 class Col:
+	var y0 := -5.0
 	var x0 := 0.0; var x1 := 0.0; var z0 := 0.0; var z1 := 0.0; var h := 0.0
 	var r := 0.0; var cx := 0.0; var cz := 0.0; var off := false; var prop: Prop = null
 
@@ -135,7 +136,7 @@ func hits(x: float, z: float, r: float, y: float) -> Array:
 			var list = grid.get(Vector2i(a, b))
 			if list == null: continue
 			for k: Col in list:
-				if k.off or y > k.h: continue
+				if k.off or y > k.h or y < k.y0: continue
 				if k.r > 0:
 					var dx := x - k.cx; var dz := z - k.cz; var m := r + k.r; var d2 := dx * dx + dz * dz
 					if d2 < m * m: var d := sqrt(d2) + .0001; out.append([dx / d, dz / d, m - d, k])
@@ -155,7 +156,7 @@ func solid_at(x: float, z: float, y: float) -> bool:
 	var list = grid.get(Vector2i(floori(x / CELL), floori(z / CELL)))
 	if list != null:
 		for k: Col in list:
-			if k.r == 0 and y < k.h and x > k.x0 and x < k.x1 and z > k.z0 and z < k.z1: return true
+			if k.r == 0 and y < k.h and y > k.y0 and x > k.x0 and x < k.x1 and z > k.z0 and z < k.z1: return true
 	return false
 
 func blocked(x0: float, z0: float, x1: float, z1: float, y := 1.5) -> bool:
