@@ -142,6 +142,16 @@ const sprayTex = seed => canvasTex(512, 512, g => {
   };
   for (const a of [-1.57, -2.25, -.9, -2.9, -.25]) twig(256, 330, a, 225 + q() * 40, 6, 0); twig(256, 330, 1.2, 120, 5, 1); twig(256, 330, 2.1, 120, 5, 1);
 });
+// 바닥에 흩어진 낙엽, 종이, 꽁초
+const litterTex = () => canvasTex(512, 512, g => {
+  const q = rng(77), C = ['#a8762c', '#8a5a26', '#b89440', '#6f5a2c', '#94702e', '#7d8038'];
+  for (let i = 0; i < 74; i++) { const r = Math.sqrt(q()) * 235, t = q() * 6.283, s = 9 + q() * 11; g.save(); g.translate(256 + Math.cos(t) * r, 256 + Math.sin(t) * r); g.rotate(q() * 6.283); g.fillStyle = 'rgba(20,16,10,.95)'; g.scale(1, .5 + q() * .5); for (const o of [2, 0]) { g.fillStyle = o ? '#2c2517' : C[q() * 6 | 0]; g.beginPath(); g.moveTo(o, s + o); g.bezierCurveTo(-s * .8 + o, s * .3, -s * .6, -s * .6, o, -s * 1.1); g.bezierCurveTo(s * .6 + o, -s * .6, s * .8, s * .3, o, s + o); g.fill(); } g.restore(); }
+  for (let i = 0; i < 7; i++) { g.save(); g.translate(60 + q() * 390, 60 + q() * 390); g.rotate(q() * 6.3); g.fillStyle = ['#cfc9ba', '#b9b4a6', '#d8d2c0'][i % 3]; if (i < 3) g.fillRect(-13, -9, 26, 18); else g.fillRect(-7, -1.8, 14, 3.6); g.restore(); }
+});
+const boardTex = () => canvasTex(512, 256, g => { // 입간판 넷
+  const T = [['오늘의', '국밥'], ['커피', '한 잔'], ['꽃 한 송이', '어때요'], ['머리', '잘라요']], B = ['#23312b', '#3a2a22', '#e9dfc8', '#26364a'], K = ['#f2ead2', '#f0c477', '#5c7a45', '#f4ede0'];
+  g.textAlign = 'center'; for (let k = 0; k < 4; k++) { const x = k * 128; g.fillStyle = '#7a5a3c'; g.fillRect(x, 0, 128, 256); g.fillStyle = B[k]; g.fillRect(x + 8, 8, 112, 240); g.fillStyle = K[k]; T[k].forEach((t, i) => { g.font = (t.length > 3 ? 23 : 38) + 'px "Black Han Sans"'; g.fillText(t, x + 64, 72 + i * 50, 104); }); g.fillRect(x + 28, 150, 72, 3); g.beginPath(); g.arc(x + 64, 196, 22, 0, 7); g.lineWidth = 4; g.strokeStyle = K[k]; g.stroke(); g.fillRect(x + 52, 192, 24, 8); }
+});
 const grassTex = () => canvasTex(512, 512, g => { const q = rng(21); g.fillStyle = '#dfe6cf'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 26000; i++) { const v = 150 + q() * 105 | 0; g.strokeStyle = `rgba(${v * .92 | 0},${v},${v * .7 | 0},.5)`; const x = q() * 512, y = q() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + q() * 5 - 2.5, y - 3 - q() * 6); g.stroke(); } });
 const tuftTex = () => canvasTex(128, 128, g => { const q = rng(5); for (let i = 0; i < 46; i++) { const x = 18 + q() * 92, v = 140 + q() * 115 | 0; g.strokeStyle = `rgb(${v * .9 | 0},${v},${v * .6 | 0})`; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x, 80, x + (q() - .5) * 50, 20 + q() * 60); g.stroke(); } });
 const asphaltSet = () => {
@@ -184,7 +194,7 @@ function signTex() {
 }
 const out = {}, put = (n, c) => out[n] = c.toDataURL('image/png');
 for (const [k, s] of [['glass', 3], ['office', 5], ['brick', 7], ['apt', 9]]) { const t = facade(k, s); put(k, t.map); put(k + '_h', t.h); put(k + '_r', t.r); put(k + '_em', t.em); }
-const sh = shopTex(); put('shop', sh.map); put('shop_em', sh.em); put('shop_r', sh.r); put('awning', awnTex()); put('leaf', sprayTex(11)); put('needle', leafTex(1, 3)); put('grass', grassTex()); put('tuft', tuftTex()); put('roof', roofTex());
+const sh = shopTex(); put('shop', sh.map); put('shop_em', sh.em); put('shop_r', sh.r); put('awning', awnTex()); put('leaf', sprayTex(11)); put('litter', litterTex()); put('board', boardTex()); put('needle', leafTex(1, 3)); put('grass', grassTex()); put('tuft', tuftTex()); put('roof', roofTex());
 const as = asphaltSet(), pv = paveSet(); put('asphalt', as.map); put('asphalt_n', as.n); put('pave', pv.map); put('pave_n', pv.n); put('sign', signTex());
 put('metal', canvasTex(64, 64, g => { for (let x = 0; x < 64; x++) { const v = 205 + Math.sin(x / 64 * Math.PI * 16) * 40 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, 64); } }));
 put('glow', canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.4, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));

@@ -10,3 +10,4 @@
 - 화면 찍기: `godot --path . -s tests/shots.gd -- 출력폴더`
 - 배포: `testflight` 브랜치에 푸시하면 GitHub Actions가 TestFlight에 올린다. 필요한 비밀값: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`
 - 글꼴: Black Han Sans, Gothic A1 (SIL OFL, `assets/font`)
+- 그래픽 만들기: `node tools/bake.mjs` 뒤에 `python3 tools/materials.py`(재질), `python3 tools/body.py` 뒤에 `godot --headless --path . -s tools/body_res.gd`(사람 몸)

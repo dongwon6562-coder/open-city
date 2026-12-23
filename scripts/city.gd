@@ -205,12 +205,13 @@ func build(parent: Node3D) -> void:
 	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .55, metallic_specular = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
 	_mats.mark = Geo.mat()
+	_mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _dr.seed = 99
 	_ground(); _roads(); _blocks(); _landmarks(); _furniture(); _instances()
 	for k in _batches:
 		var nm: String = k.get_slice("|", 0)
 		var mi := MeshInstance3D.new()
 		mi.mesh = _batches[k].mesh(_mats[nm])
-		if nm in ["mark", "pave", "sign", "ao", "grass"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nm in ["mark", "pave", "sign", "ao", "grass", "litter"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 	_batches.clear()
 
@@ -243,6 +244,7 @@ func _ground() -> void:
 	_add(g.mesh(), Vector3.ZERO, hill_mat)
 
 var lamp_props: Array[Prop] = []
+var _dr := RandomNumberGenerator.new() ## 소품만 따로 뽑아서 도시 배치는 그대로 둔다
 var _lamps := []; var _trees := []; var _sigs := []; var _bins := []
 
 func _roads() -> void:
@@ -302,6 +304,50 @@ func _vsign(x: float, z: float, w: float, d: float, side: int, y: float) -> void
 	_b("sign", x, z).quad(o - a * .1, nn * .6, Vector3(0, 2.4, 0), -a, Color.WHITE, uv)
 
 ## 바닥에 깔리는 어두운 그늘 띠 (건물이 땅에 붙어 보이게)
+## 낙엽과 종이가 흩어진 자리
+func _litter(x: float, z: float, r: float) -> void:
+	var a := _dr.randf() * TAU; _b("litter", x, z).quad(Vector3(x, .172 + _dr.randf() * .006, z), Vector3(cos(a), 0, sin(a)) * r, Vector3(sin(a), 0, -cos(a)) * r, Vector3.UP, Color.WHITE.darkened(_dr.randf() * .25))
+
+## 가게 벽 앞의 생활 물건. 벽에 바짝 붙여 걷는 길을 막지 않는다
+func _clutter(x: float, z: float, w: float, d: float, side: int) -> void:
+	var out: Vector2 = [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)][side]; var al := Vector2(-out.y, out.x); var L := w if side < 2 else d; var c0 := Vector2(x, z) + out * ((d if side < 2 else w) / 2); var t := -L / 2 + 1.2
+	while t < L / 2 - 1.2:
+		var k := _dr.randf(); var at := c0 + al * t; var g := _b("plain", at.x, at.y); var y := .16
+		var bx := func(u: float, yy: float, o: float, wu: float, h: float, wo: float, c: Color) -> void: var v := at + al * u + out * o; g.box(v.x, y + yy, v.y, wu if absf(al.x) > .5 else wo, h, wo if absf(al.x) > .5 else wu, c)
+		if k < .13: # 쓰레기봉투
+			for q in 2 + _dr.randi() % 3: var v := at + al * (_dr.randf() * 1.1) + out * (.3 + _dr.randf() * .3); var r := .2 + _dr.randf() * .1; var c: Color = Color(["#23262a", "#2b2e33", "#8b8f8a", "#6f7c5c"][_dr.randi() % 4]); g.ball(Vector3(v.x, y + r * .72, v.y), Vector3(r, r * .85, r), c, 9); g.ball(Vector3(v.x, y + r * 1.55, v.y), Vector3(.045, .07, .045), c, 6)
+			_litter(at.x + out.x * .5, at.y + out.y * .5, .8)
+		elif k < .24: # 종이 상자와 음료 궤짝
+			for q in 3: var s := .36 + _dr.randf() * .14; bx.call(q * .5, 0, .32, s, s * .8, s * .9, Color("#b08a5c").darkened(_dr.randf() * .25)); bx.call(q * .5, s * .8, .32, .06, .006, s * .9, Color("#d8c9a4"))
+			bx.call(.24, .36, .34, .4, .3, .36, Color("#a88254"))
+		elif k < .33: # 플라스틱 궤짝
+			var c := Color(["#b8392e", "#2f5fa0", "#d9a12e", "#3c7d58"][_dr.randi() % 4]); for q in 2 + _dr.randi() % 3: bx.call(0, q * .29, .3, .5, .26, .36, c.darkened(_dr.randf() * .15)); bx.call(0, q * .29 + .26, .3, .44, .03, .3, Color("#22262a"))
+		elif k < .52: # 화분
+			for q in 1 + _dr.randi() % 3:
+				var v := at + al * q * .55 + out * .32; var h := .3 + _dr.randf() * .14; g.body([[y, .13, .13, v.x, v.y], [y + h, .18, .18, v.x, v.y]], Color(["#9c5a3c", "#d8d2c4", "#4d5458", "#7c6a58"][_dr.randi() % 4]), 2, 10)
+				for e in 9: var a := _dr.randf() * TAU; var len := .22 + _dr.randf() * .34; var b := Vector3(v.x, y + h - .02, v.y); var tip := b + Vector3(cos(a) * len * .6, len, sin(a) * len * .6); var sd := Vector3(-sin(a), 0, cos(a)) * .05; var lc := Color(["#4f7a45", "#5f8a4a", "#3f6b45"][_dr.randi() % 3]); var md := b.lerp(tip, .55) + Vector3.UP * .05; g.tri(b, md + sd, md - sd, lc); g.tri(md - sd, md + sd, tip, lc.lightened(.1)); g.tri(b, md - sd, md + sd, lc.darkened(.2)); g.tri(md + sd, md - sd, tip, lc.darkened(.1))
+		elif k < .62: # 입간판
+			var o := out * 1.0; var v := at + o; var kk := _dr.randi() % 4; var ry := Vector3(al.x, 0, al.y) * .27; var up := Vector3(0, .42, 0); var bd := _b("board", v.x, v.y); var n3 := Vector3(out.x, 0, out.y)
+			for f in [1.0, -1.0]: var m := bd.p.size(); bd.quad(Vector3(v.x, y + .46, v.y) + n3 * f * .11, -ry * f, up - n3 * f * .1, n3 * f, Color.WHITE, Vector4(kk * .25, 0, kk * .25 + .25, 1))
+			_shade(v.x, v.y, .3, .3, .25, .178, .4)
+		elif k < .74: # 벽에 기댄 자전거
+			var c := Color(["#b8392e", "#2f7d6b", "#2a2f36", "#d8d2c4", "#355a8c"][_dr.randi() % 5]); var P3 := func(u: float, yy: float) -> Vector3: var v := at + al * u + out * (.2 + (.9 - yy) * .12); return Vector3(v.x, y + yy, v.y)
+			for u in [-.52, .52]:
+				for q in 14: var a0 := TAU * q / 14; var a1 := TAU * (q + 1) / 14; _rod(g, P3.call(u + cos(a0) * .32, .33 + sin(a0) * .32), P3.call(u + cos(a1) * .32, .33 + sin(a1) * .32), .018, Color("#1b1d20"))
+				for q in 4: var a0 := PI * q / 4; _rod(g, P3.call(u + cos(a0) * .3, .33 + sin(a0) * .3), P3.call(u - cos(a0) * .3, .33 - sin(a0) * .3), .004, Color("#9aa0a4"))
+			for e in [[-.52, .33, -.05, .3], [-.05, .3, .34, .72], [-.05, .3, -.2, .82], [-.17, .72, .36, .78], [-.52, .33, -.17, .7], [.52, .33, .34, .95]]: _rod(g, P3.call(e[0], e[1]), P3.call(e[2], e[3]), .017, c)
+			bx.call(-.2, .82, .22, .24, .05, .13, Color("#1b1d20")); var hv: Vector3 = P3.call(.34, .96); _rod(g, hv - Vector3(out.x, 0, out.y) * .12, hv + Vector3(out.x, 0, out.y) * .3, .013, Color("#8c9296"))
+		elif k < .82: # 실외기
+			bx.call(0, .12, .28, .82, .62, .34, Color("#d3d4cf")); bx.call(-.12, .2, .455, .46, .46, .012, Color("#3f464a")); for q in 5: bx.call(-.12, .24 + q * .09, .465, .46, .014, .012, Color("#a4a8a6")); bx.call(-.3, 0, .28, .08, .12, .3, Color("#55595a")); bx.call(.3, 0, .28, .08, .12, .3, Color("#55595a"))
+			bx.call(.36, .7, .06, .05, 2.4, .05, Color("#c9c7bd"))
+		elif k < .9: _litter(at.x + out.x * .8, at.y + out.y * .8, .9)
+		t += 2.6 + _dr.randf() * 3.4
+
+func _rod(g: Geo, a: Vector3, b: Vector3, r: float, c: Color) -> void:
+	var d := (b - a).normalized(); var s := d.cross(Vector3.UP if absf(d.y) < .9 else Vector3.RIGHT).normalized(); var t := s.cross(d); var rings := []
+	for e in [a, b]: var ring := PackedVector3Array(); for q in 4: var an := TAU * q / 4; ring.append(e + (s * cos(an) + t * sin(an)) * r); rings.append(ring)
+	g.loft(rings, c, false)
+
 func _shade(x: float, z: float, w: float, d: float, r := 1.5, y := .165, k := .5) -> void:
 	var g := _b("ao", x, z); var a := w / 2; var b := d / 2
 	var c := [Vector3(x - a, y, z + b), Vector3(x + a, y, z + b), Vector3(x + a, y, z - b), Vector3(x - a, y, z - b)]
@@ -346,7 +392,7 @@ func _bld(x: float, z: float, w: float, d: float, h: float, style: String, tint:
 		_b("shop", x, z).box(x, .15, z, w + .3, sh, d + .3, Color.WHITE, 40, sh, (_rng.randi() % 8) / 8.0, 0, false)
 		pb.box(x, .15 + sh - .05, z, w + .62, .32, d + .62, tr)
 		_shade(x, z, w + .3, d + .3)
-		for s in 4: _awning(x, z, w, d, s)
+		for s in 4: _awning(x, z, w, d, s); _clutter(x, z, w + .3, d + .3, s)
 	else: _shade(x, z, w, d, 1.5, .185 if sh == 0 else .165)
 	_b("roof", x, z).flat(x, y, z, w, d, Color(pick(ROOFS)), 6)
 	if style != "glass": # 처마 띠와 모서리 기둥
@@ -556,6 +602,7 @@ func _instances() -> void:
 			if absf(list[q][0]) < HALF + 10 and absf(list[q][1]) < HALF + 10: _shade(list[q][0], list[q][1], .5, .5, .7, .19, .45)
 			mm.set_instance_color(q, Color(pick(["#c99a3c", "#b9853a", "#b3a24c", "#7f9447", "#6c8a45", "#84984c"] if k.z == 0 else ["#4f7f5a", "#5d8c5e", "#46755c", "#6b935c"])))
 			circle_col(list[q][0], list[q][1], .3, 5)
+			if k.z == 0: for e in 2: _litter(list[q][0] + _dr.randf_range(-1.6, 1.6), list[q][1] + _dr.randf_range(-1.6, 1.6), .75 + _dr.randf() * .4)
 	# 풀
 	var tg2 := Geo.new()
 	for q in 3: var a := q * PI / 3; tg2.quad(Vector3(0, .22, 0), Vector3(cos(a), 0, sin(a)) * .42, Vector3(0, .24, 0), Vector3.UP, Color.WHITE)
