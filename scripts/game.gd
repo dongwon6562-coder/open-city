@@ -1,0 +1,504 @@
+extends Node3D
+## 게임 진행: 플레이어, 카메라, 시간, 수배, 미션, 저장
+
+const SAVE := "user://save.json"
+const SHOPS := [Vector2(-1.0 * 84 + 5, 84 * 2 + 42), Vector2(84 * 2 - 5, -84 * 2 + 42), Vector2(-84 * 3 + 5, 0 + 42)]
+const SHOP_COST := 100
+
+var cars: Cars
+var people: People
+var hud: Hud
+var cam: Camera3D
+var sun: DirectionalLight3D
+var env: Environment
+var sky: ShaderMaterial
+
+var state := "title" # title, play, down
+var me: People.Person
+var car: Cars.Car = null
+var px := 0.0; var pz := 0.0
+var health := 100.0; var cash := 0; var hour := 16.9
+var heat := 0.0; var stars := 0; var unseen := 0.0; var last_seen := Vector2.ZERO; var seen := false; var bust := 0.0
+var cam_yaw := 0.0; var cam_pitch := .2; var cam_free := 0.0; var cam_dist := 5.0; var shake := 0.0; var cam_pos := Vector3.ZERO
+var enter_t := 0.0; var down_t := 0.0; var down_why := ""; var hurt_t := 0.0; var fly_t := 0.0
+var traffic_max := 15; var ped_max := 24
+var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
+var sens := 1.0
+var night := 0.0; var _env_t := 0.0
+
+var missions: Array = []; var mi := 0; var active := -1; var si := 0; var timer := -1.0; var mcar: Cars.Car = null; var target = null; var say_t := 0.0; var say_i := 0; var npc: People.Person = null; var job := {}
+var gps := PackedVector2Array(); var gps_t := 0.0
+
+var _mk := {}; var _pick: MultiMesh
+var _fx := []; var _fxm: MultiMesh; var _skid: MultiMesh; var _skid_i := 0; var _skid_last := {}
+
+func _ready() -> void:
+	randomize()
+	City.build(self)
+	_environment(); _markers(); _effects()
+	cam = Camera3D.new(); cam.far = 1300; cam.near = .15; add_child(cam); cam.current = true
+	cars = Cars.new(); add_child(cars); cars.setup(self)
+	people = People.new(); add_child(people); people.setup(self)
+	missions = Missions.all()
+	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
+	me = people.make("player", City.road(5) + 11, City.road(6) + 22); me.yaw = 0
+	px = me.x; pz = me.z
+	load_save(); set_quality(quality); _set_env(); _spawn_npc()
+
+# ---------- 저장 ----------
+func save() -> void:
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({v = 1, cash = cash, mission = mi, hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, quality = quality, auto = auto_quality}))
+
+func load_save() -> void:
+	if not FileAccess.file_exists(SAVE): return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	if not d is Dictionary: return
+	cash = int(d.get("cash", 0)); mi = clampi(int(d.get("mission", 0)), 0, missions.size()); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true))
+	for i in d.get("found", []): if int(i) < City.pickups.size(): City.pickups[int(i)].got = true
+
+func reset_save() -> void:
+	cash = 0; mi = 0; hour = 15.5
+	for p in City.pickups: p.got = false
+	end_mission(); clear_stars(); respawn(Vector2(City.road(5) + 11, City.road(6) + 22)); save()
+
+func found() -> int: return City.pickups.filter(func(p): return p.got).size()
+
+# ---------- 환경 ----------
+func _environment() -> void:
+	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 95; sun.shadow_bias = .06; sun.shadow_normal_bias = 1.6; sun.shadow_opacity = .92; add_child(sun)
+	env = Environment.new(); env.background_mode = Environment.BG_SKY
+	sky = ShaderMaterial.new(); sky.shader = load("res://scripts/sky.gdshader")
+	var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL; env.sky = s
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.0; env.tonemap_white = 6
+	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12
+	env.glow_enabled = true; env.glow_intensity = .5; env.glow_bloom = .02; env.glow_hdr_threshold = 1.0
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+
+# 시각, 하늘 위, 지평선, 해 색, 해 세기, 주변광 색, 주변광 세기, 밤 정도
+const DAY := [
+	[0.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#6a7fc0", .62, 1.0],
+	[5.0, "#16224e", "#4a4a6e", "#8fa8ff", .35, "#7a84b8", .62, 1.0],
+	[6.3, "#3a5a98", "#f0a888", "#ffb27a", .9, "#a89ab8", .6, .45],
+	[7.6, "#4f90cc", "#f2d2aa", "#ffd9a8", 1.35, "#b8c4d8", .55, 0.0],
+	[12.5, "#3a86d0", "#c4dde6", "#fff2dc", 1.4, "#b4cbe0", .55, 0.0],
+	[16.5, "#4484c4", "#ecd0a4", "#ffd29a", 1.45, "#b8c0d4", .55, 0.0],
+	[18.0, "#40589c", "#f4a066", "#ff9f5c", 1.3, "#b0a4c4", .6, .3],
+	[19.0, "#2a3570", "#d8706a", "#ff7a50", .55, "#7f78aa", .55, .85],
+	[20.2, "#101a40", "#33365e", "#8fa8ff", .4, "#6a7fc0", .62, 1.0],
+	[24.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#6a7fc0", .62, 1.0]]
+
+func _set_env() -> void:
+	var i := 0
+	while DAY[i + 1][0] < hour: i += 1
+	var a: Array = DAY[i]; var b: Array = DAY[i + 1]; var t: float = (hour - a[0]) / (b[0] - a[0])
+	var c := func(k: int) -> Color: return Color(a[k]).lerp(Color(b[k]), t)
+	night = lerpf(a[7], b[7], t)
+	var day := hour > 5.6 and hour < 19.6; var ang := (hour - 5.6) / 14.0 * PI
+	var dir := Vector3(cos(ang) * .85, maxf(sin(ang) * .95, .13), .5).normalized() if day else Vector3(-.45, .75, .4).normalized()
+	sun.look_at_from_position(dir * 100, Vector3.ZERO); sun.light_color = c.call(3); sun.light_energy = lerpf(a[4], b[4], t)
+	env.ambient_light_color = c.call(5); env.ambient_light_energy = lerpf(a[6], b[6], t)
+	var hz: Color = c.call(2)
+	env.fog_light_color = hz
+	sky.set_shader_parameter("top", c.call(1)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("sun_col", c.call(3) if day else Color("#cfd9ff")); sky.set_shader_parameter("sun_dir", dir); sky.set_shader_parameter("stars", night); sky.set_shader_parameter("drift", hour * .4)
+	City.hill_mat.albedo_color = hz.lerp(c.call(1), .22)
+	City.set_night(night)
+
+func set_quality(q: int) -> void:
+	quality = q; var v := get_viewport()
+	v.scaling_3d_scale = [.55, .7, .85][q]; sun.shadow_enabled = q > 0; env.glow_enabled = q > 0
+	v.msaa_3d = Viewport.MSAA_2X if q > 0 else Viewport.MSAA_DISABLED
+	traffic_max = [9, 12, 15][q]; ped_max = [14, 18, 24][q]
+
+# ---------- 표시와 효과 ----------
+func _markers() -> void:
+	for e in [["mission", "#ffc22e"], ["target", "#3fe0c0"], ["shop0", "#5aa9ff"], ["shop1", "#5aa9ff"], ["shop2", "#5aa9ff"]]:
+		var n := Node3D.new(); add_child(n); var col := Color(e[1])
+		var g := Geo.new()
+		for q in 24:
+			var a := TAU * q / 24; var b := TAU * (q + 1) / 24; var va := Vector3(cos(a), 0, sin(a)); var vb := Vector3(cos(b), 0, sin(b)); var k := g.p.size()
+			for v in [va, vb, vb + Vector3.UP, va + Vector3.UP]: g.p.append(v); g.n.append(va); g.u.append(Vector2.ZERO); g.c.append(Color(1, 1, 1, .55 if v.y < .5 else 0.0))
+			g.i.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+		var m := MeshInstance3D.new(); m.mesh = g.mesh(Geo.mat({shading_mode = 0, transparency = 1, cull_mode = 2, albedo_color = col, disable_fog = true})); m.scale = Vector3(1.7, 2.2, 1.7); m.cast_shadow = 0; m.name = "ring"; n.add_child(m)
+		var d := Geo.new(); d.body([[0, .01, .01], [.5, .34, .34], [1.0, .01, .01]], Color.WHITE, 1.2, 4)
+		var dm := MeshInstance3D.new(); dm.mesh = d.mesh(Geo.mat({shading_mode = 0, albedo_color = col * 1.3, disable_fog = true})); dm.position.y = 2.9; dm.cast_shadow = 0; dm.name = "gem"; n.add_child(dm)
+		_mk[e[0]] = n; n.visible = false
+	for i in 3: _mk["shop%d" % i].position = Vector3(SHOPS[i].x, .05, SHOPS[i].y); _mk["shop%d" % i].visible = true
+	var pg := Geo.new(); pg.body([[0, .3, .3], [.35, .42, .42], [.8, .12, .12], [1.2, .1, .1]], Color("#ff6a3d"), 2.2, 10); pg.body([[1.15, .1, .1], [1.3, .17, .17], [1.48, .05, .05]], Color("#fff3b8"), 2, 8)
+	_pick = Geo.multi(self, pg.mesh(Geo.mat({emission_enabled = true, emission = Color("#ff7a3a"), emission_energy_multiplier = .6})), 20, false, false)
+
+func near_marker(x: float, z: float) -> bool:
+	for s in SHOPS: if s.distance_to(Vector2(x, z)) < 13: return true
+	return (target != null and target.distance_to(Vector2(x, z)) < 10) or (mi < missions.size() and missions[mi].at.distance_to(Vector2(x, z)) < 9)
+
+func _effects() -> void:
+	var g := Geo.new(); g.quad(Vector3.ZERO, Vector3(.5, 0, 0), Vector3(0, .5, 0), Vector3.BACK, Color.WHITE)
+	_fxm = Geo.multi(self, g.mesh(Geo.mat({shading_mode = 0, transparency = 1, albedo_texture = City.tex("glow"), billboard_mode = 1, billboard_keep_scale = true})), 160, true, false)
+	var s := Geo.new(); s.flat(0, 0, 0, 1, 1, Color(.05, .05, .06, .55))
+	_skid = Geo.multi(self, s.mesh(Geo.mat({shading_mode = 0, transparency = 1, render_priority = -1})), 360, false, false)
+	for i in 360: _skid.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0)))
+
+func puff(p: Vector3, v: Vector3, size: float, grow: float, life: float, col: Color) -> void:
+	if _fx.size() < 160: _fx.append([p, v, size, grow, life, life, col])
+
+func sparks(c: Cars.Car, v: float) -> void:
+	if Vector2(c.x - px, c.z - pz).length() > 60: return
+	for i in mini(8, int(v / 2)): puff(Vector3(c.x, c.y + .6, c.z) + Vector3(randf() - .5, 0, randf() - .5) * 2.5, Vector3(randf() - .5, randf() * .8, randf() - .5) * 9, .16, 0, .35, Color(3, 1.8, .6))
+
+func _tick_fx(dt: float) -> void:
+	for i in range(_fx.size() - 1, -1, -1):
+		var f: Array = _fx[i]; f[4] -= dt; f[0] += f[1] * dt; f[1] *= 1 - dt; f[2] += f[3] * dt
+		if f[4] <= 0: _fx.remove_at(i)
+	for i in _fx.size():
+		var f: Array = _fx[i]; var c: Color = f[6]; c.a *= clampf(f[4] / f[5], 0, 1)
+		_fxm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * f[2]), f[0])); _fxm.set_instance_color(i, c)
+	_fxm.visible_instance_count = _fx.size()
+	for c in cars.list:
+		if absf(c.x - px) > 70 or absf(c.z - pz) > 70: continue
+		var f := c.fwd(); var nose := Vector3(c.x + f.x * c.spec.L * .38, c.y + .9, c.z + f.y * c.spec.L * .38)
+		if c.dead and c.burn < 14:
+			if randf() < dt * 26: puff(nose + Vector3(randf() - .5, 0, randf() - .5), Vector3(0, 2.6, 0), .9, .6, .5, Color(2.6, 1.1, .25, .8))
+			if randf() < dt * 12: puff(nose + Vector3(0, .8, 0), Vector3(randf() - .5, 2.8, randf() - .5), 1.1, 1.6, 1.9, Color(.08, .08, .08, .6))
+		elif c.hp < c.spec.hp * .4 and randf() < dt * 9: puff(nose, Vector3(0, 1.8, 0), .5, 1.2, 1.3, Color(.75, .75, .75, .4))
+		if c.skid and c.grounded:
+			for s in [-1, 1]:
+				var w := Vector3(c.x - f.x * c.spec.L * .3 - f.y * s * .78, c.y + .035, c.z - f.y * c.spec.L * .3 + f.x * s * .78); var k := "%d%d" % [c.get_instance_id(), s]
+				if _skid_last.has(k):
+					var d: Vector3 = w - _skid_last[k]; var l := d.length()
+					if l > .5:
+						if l < 2.5: _skid.set_instance_transform(_skid_i, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)) * Basis.from_scale(Vector3(.2, 1, l + .05)), (w + _skid_last[k]) / 2)); _skid_i = (_skid_i + 1) % 360
+						_skid_last[k] = w
+				else: _skid_last[k] = w
+				if randf() < dt * 14: puff(w + Vector3(0, .2, 0), Vector3(0, .7, 0), .5, 1.8, .7, Color(.85, .85, .85, .28))
+
+# ---------- 카메라 ----------
+func on_screen(x: float, z: float) -> bool: return cam.is_position_in_frustum(Vector3(x, 1.2, z)) and Vector2(x - cam_pos.x, z - cam_pos.z).length() < 330
+
+func _camera(dt: float) -> void:
+	if state == "title":
+		fly_t += dt; var a := fly_t * .05 + 2.3
+		cam_pos = Vector3(cos(a) * 190, 46 + sin(fly_t * .13) * 9, sin(a) * 190); cam.position = cam_pos; cam.look_at(Vector3(0, 26, 0)); cam.fov = 58; return
+	var v := 0.0; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 4.3; var f := Vector2(sin(cam_yaw), cos(cam_yaw))
+	cam_free -= dt
+	if car:
+		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + .35, pz); want = 6.3 + car.spec.L * .22 + absf(v) * .035
+		if cam_free <= 0 and absf(v) > 2:
+			var mv := atan2(car.vx, car.vz) if v > 0 else car.yaw + PI
+			cam_yaw = lerp_angle(cam_yaw, mv, minf(1, (1.6 + absf(v) * .09) * dt)); cam_pitch = lerpf(cam_pitch, .17, 1.8 * dt)
+	elif cam_free <= -1 and me.speed > 2.5 and absf(hud.stick.x) > .25: cam_yaw -= hud.stick.x * .9 * dt
+	var cp := cos(cam_pitch); var back := Vector3(-f.x * cp, sin(cam_pitch), -f.y * cp); var side := Vector3(-f.y, 0, f.x) * (0.0 if car else .42); var d := want
+	for i in range(1, 11): # 벽 뒤로 넘어가지 않게
+		var q := tgt + side + back * (want * i / 10.0)
+		if City.solid_at(q.x, q.z, q.y): d = maxf(.9, want * (i - 1) / 10.0 - .25); break
+	cam_dist = d if d < cam_dist else lerpf(cam_dist, d, 4 * dt)
+	cam_pos = tgt + side + back * cam_dist; cam_pos.y = maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z) + .35)
+	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
+	cam.position = cam_pos + j; cam.look_at(tgt + side + Vector3(f.x, 0, f.y) * 3); cam.fov = lerpf(cam.fov, 62 + clampf(absf(v) - 14, 0, 30) * .55, 3 * dt)
+
+func look(d: Vector2) -> void:
+	cam_yaw = wrapf(cam_yaw - d.x * .0055 * sens, -PI, PI); cam_pitch = clampf(cam_pitch + d.y * .004 * sens, -.25, 1.1); cam_free = 1.6
+
+# ---------- 플레이어 ----------
+func start() -> void: state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if mi > 0 or cash > 0 else "노란 표시의 백 사장에게 가보세요")
+
+func nearest_car() -> Cars.Car:
+	var best: Cars.Car = null; var bd := 4.2
+	for c in cars.list:
+		var d := Vector2(c.x - px, c.z - pz).length()
+		if d < bd and not c.dead and absf(c.y - me.y) < 1.5 and Vector2(c.vx, c.vz).length() < 9: bd = d; best = c
+	return best
+
+func toggle_car() -> void:
+	if state != "play" or enter_t > 0: return
+	if car:
+		var f := car.fwd(); var ok := false
+		for s in [1.0, -1.0]:
+			var x: float = car.x + f.y * 1.7 * s; var z: float = car.z - f.x * 1.7 * s
+			if City.hits(x, z, .34, car.y + .5).is_empty(): me.x = x; me.z = z; ok = true; break
+		if not ok: me.x = car.x - f.x * 3.4; me.z = car.z - f.y * 3.4
+		if car.speed() > 9: me.y = car.y; people.knock(me, car.vx, car.vz, .8); me.down = 1.6; harm(8)
+		me.y = car.y; me.hidden = false; me.yaw = car.yaw; car.mode = "park"; car.driver = false; car.thr = 0; car.brake = 0; car.st = 0; car.hand = false; car = null; Sfx.play("door"); return
+	var c := nearest_car()
+	if not c or me.down > 0: return
+	if c.driver and c.mode in ["traffic", "police"]: # 운전자를 내리게 함
+		var f := c.fwd(); var p := people.make("cop" if c.mode == "police" and stars > 0 else "ped", c.x + f.y * 1.9, c.z - f.x * 1.9)
+		if p.kind == "cop": p.car = c; c.officer = p
+		else: p.flee = 8; p.fx = px; p.fz = pz; p.tx = p.x; p.tz = p.z; p.lx = p.x; p.lz = p.z
+		crime(1.0 if c.mode == "police" else .6)
+	elif c.type == "police" and not c.mission: crime(1.0)
+	if c.officer: c.officer.car = c
+	c.mode = "player"; c.driver = true; c.rev = 0; car = c; me.hidden = true; enter_t = .35; cam_free = 0; Sfx.play("door"); hud.name_t = 3.0
+
+func do_punch() -> void:
+	if car or me.punch > 0 or me.down > 0 or state != "play": return
+	me.punch = .35; Sfx.play("swing"); me.yaw = me.yaw
+	for p in people.list:
+		if p == me or p.hidden or p.down > 0 or p == npc: continue
+		var d := Vector2(p.x - me.x, p.z - me.z)
+		if d.length() < 1.7 and d.normalized().dot(Vector2(sin(me.yaw), cos(me.yaw))) > .3:
+			people.knock(p, sin(me.yaw) * 6, cos(me.yaw) * 6, .7); Sfx.play("hit"); people.scare(me.x, me.z, 14); crime(1.0 if p.kind == "cop" else .4); return
+
+func do_jump() -> void:
+	if not car and not me.air and me.down <= 0 and state == "play": me.vy = 5.2; me.air = true
+
+func _walk(dt: float) -> void:
+	if me.down > 0: return
+	var s: Vector2 = hud.stick; var l := minf(s.length(), 1)
+	if l < .12: me.speed = move_toward(me.speed, 0, 20 * dt); return
+	var f := Vector2(sin(cam_yaw), cos(cam_yaw)); var d := (f * -s.y + Vector2(-f.y, f.x) * s.x).normalized()
+	me.speed = move_toward(me.speed, 1.8 if l < .55 else 6.2, 16 * dt); me.yaw = lerp_angle(me.yaw, atan2(d.x, d.y), minf(1, 12 * dt))
+	var pv := me.phase; me.phase += me.speed * dt * (3.4 if me.speed < 3 else 2.05)
+	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step", .35 if me.speed > 3 else .18, randf_range(.9, 1.1))
+	people.move(me, d.x, d.y, me.speed, dt)
+
+func _drive(_dt: float) -> void:
+	car.st = clampf(hud.steer, -1, 1); car.thr = hud.gas; car.brake = hud.brake; car.hand = hud.hand
+
+func harm(d: float) -> void:
+	health -= d; hurt_t = 4
+	if health <= 0 and state == "play": go_down("쓰러졌다")
+
+func bump(v: float) -> void:
+	shake = minf(1.2, shake + v * .04)
+	if v > 14: harm((v - 14) * .8)
+
+func landed(air: float, v: float) -> void:
+	if v > 6: shake = .5; Sfx.play("hit", .6, .7)
+	if air > .85: var m := int(air * 60); cash += m; hud.toast("점프 %.1f초  +₩%s" % [air, hud.won(m)]); Sfx.play("coin")
+
+func go_down(why: String) -> void:
+	state = "down"; down_t = 3.6; down_why = why; Sfx.play("fail"); bust = 0
+	if not car: people.knock(me, 0, 0, .3); me.down = 99
+
+func respawn(at: Vector2) -> void:
+	if car: car.mode = "park"; car.driver = false; car = null
+	me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = .15; me.air = false; health = 100; px = me.x; pz = me.z; cam_yaw = me.yaw
+
+# ---------- 수배 ----------
+func crime(k: float) -> void:
+	heat = minf(5.9, heat + k); var s := int(heat)
+	if s > stars: _set_stars(s)
+
+func _set_stars(s: int) -> void:
+	if s > stars: Sfx.play("star")
+	stars = s; heat = maxf(heat, s); unseen = 0; last_seen = Vector2(px, pz)
+	for c in cars.list: if c.mode == "police": c.pt = 0
+
+func clear_stars() -> void: stars = 0; heat = 0; unseen = 0; bust = 0
+
+func run_over(p, c: Cars.Car, v: float) -> void:
+	if p == me: harm(v * 2.2); shake = .8; return
+	if c == car: people.scare(c.x, c.z, 18); crime(1.0 if p.kind == "cop" else .55)
+
+func car_hit(c: Cars.Car, by: Cars.Car, v: float) -> void:
+	if by == car and c.mode == "police" and v > 6 and absf(car.speed()) > absf(c.speed()) + 4: crime(.25)
+	elif by == car and v > 9 and c.mode == "traffic": crime(.15)
+
+func car_dead(c: Cars.Car) -> void:
+	if c == car: hud.toast("차가 불타고 있어요. 빨리 내리세요!")
+	elif c.mode == "police": crime(.5)
+
+func _wanted(dt: float) -> void:
+	if stars == 0: heat = maxf(0, heat - dt * .04); bust = 0; return
+	seen = false; var near := false
+	for c in cars.list:
+		if c.mode != "police" or c.dead: continue
+		var d := Vector2(c.x - px, c.z - pz).length()
+		if d < 20 or (d < 65 and not City.blocked(c.x, c.z, px, pz)): seen = true
+		var slow := car == null or absf(car.speed()) < 4
+		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and state == "play":
+			var f := c.fwd(); var p := people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p
+	for p in people.list:
+		if p.kind == "cop" and p.down <= 0:
+			var d := Vector2(p.x - px, p.z - pz).length()
+			if d < 40: seen = true
+			if d < (3.0 if car else 1.8) and (car == null or absf(car.speed()) < 3): near = true
+	if near: bust += dt / 1.9
+	else: bust = maxf(0, bust - dt * .8)
+	if bust >= 1 and state == "play": go_down("체포됐다")
+	if seen: last_seen = Vector2(px, pz); unseen = 0
+	else: unseen += dt
+	if unseen > 6 + stars * 2.5: clear_stars(); hud.toast("경찰을 따돌렸어요"); Sfx.play("win", .6)
+
+# ---------- 미션 ----------
+func _spawn_npc() -> void:
+	if npc: npc.gone = true; npc = null
+	if mi < missions.size() and active < 0:
+		var m: Dictionary = missions[mi]; npc = people.make("npc", m.at.x, m.at.y); npc.wave = true
+		if m.giver == "유나": npc.top = Color("#1f6f63"); npc.long = true; npc.hair = Color("#7a3b2a"); npc.legs = Color("#23262c")
+		else: npc.top = Color("#5b4636"); npc.long = false; npc.hair = Color("#8d8d8d"); npc.legs = Color("#2b2f36"); npc.size = 1.05
+
+func step_data() -> Dictionary: return missions[active].steps[si] if active >= 0 else {}
+
+func begin_mission() -> void:
+	active = mi; si = -1; timer = -1; mcar = null; hud.title(missions[active].name); Sfx.play("star"); _next_step()
+
+func _next_step() -> void:
+	si += 1; target = null; gps = PackedVector2Array(); gps_t = 0
+	var m: Dictionary = missions[active]
+	if si >= m.steps.size():
+		cash += m.pay; mi += 1; hud.passed(m.name, m.pay); Sfx.play("win"); end_mission(); save(); return
+	var s: Dictionary = m.steps[si]
+	match s.t:
+		"say": say_i = 0; say_t = 0; timer = -1
+		"car":
+			for c in cars.list: if Vector2(c.x - s.at.x, c.z - s.at.y).length() < 7 and c != car: c.gone = true
+			cars.list = cars.list.filter(func(c): return not c.gone)
+			mcar = cars.make(s.type, s.at.x, s.at.y, s.yaw, "park", s.col); mcar.mission = true; mcar.spec = mcar.spec.duplicate(); mcar.spec.hp *= 1.6; mcar.hp = mcar.spec.hp
+		"goto": target = s.at; if s.has("time"): timer = (timer if s.has("add") and timer > 0 else 0.0) + s.time
+		"wreck":
+			if mcar: mcar.mission = false
+			mcar = cars.spawn_road(s.type, "flee", 45, 130)
+			if not mcar: mcar = cars.spawn_road(s.type, "flee", 20, 300)
+			mcar.mission = true; mcar.color = Color(s.col); mcar.hp = 60; timer = 200
+		"stars":
+			if s.n == 0: clear_stars()
+			else: _set_stars(s.n)
+			_next_step()
+	if s.has("text"): hud.objective = s.text
+
+func fail(why: String) -> void:
+	if active < 0: return
+	hud.failed(why); Sfx.play("fail"); end_mission()
+
+func end_mission() -> void:
+	active = -1; target = null; timer = -1; hud.objective = ""; hud.line = ""; gps = PackedVector2Array(); job = {}
+	if mcar: mcar.mission = false; mcar.mode = "traffic" if mcar.mode == "flee" else mcar.mode; mcar = null
+	_spawn_npc()
+
+func skip_line() -> void:
+	if hud.line != "" and say_t > .35: say_t = 99
+
+func _mission(dt: float) -> void:
+	if active < 0 and job.is_empty():
+		if mi < missions.size() and state == "play" and stars == 0 and Vector2(px, pz).distance_to(missions[mi].at) < (4.0 if not car else 6.5) and (not car or absf(car.speed()) < 6): begin_mission()
+		elif mi >= missions.size() and car and car.type == "taxi" and stars == 0: _new_fare()
+		return
+	if timer >= 0:
+		timer -= dt
+		if timer < 0: _job_end("시간 초과") if active < 0 else fail("시간 초과"); return
+	if active < 0:
+		if not car or car.type != "taxi": _job_end("택시에서 내렸어요"); return
+		if Vector2(px, pz).distance_to(target) < 7 and absf(car.speed()) < 5: cash += job.pay; hud.toast("손님을 모셔다드렸어요  +₩%s" % hud.won(job.pay)); Sfx.play("coin"); job = {}; target = null; timer = -1; hud.objective = ""; save()
+		return
+	var s := step_data()
+	if mcar and mcar.dead and s.t != "wreck" and s.t != "say": fail("차가 부서졌어요"); return
+	match s.t:
+		"say":
+			var ln: Array = s.lines
+			if say_t == 0: hud.speaker = s.who; hud.line = ln[say_i]
+			say_t += dt
+			if say_t > 2.2 + ln[say_i].length() * .075:
+				say_i += 1; say_t = 0; hud.line = ""
+				if say_i >= ln.size(): _next_step()
+		"car":
+			target = Vector2(mcar.x, mcar.z)
+			if car == mcar: _next_step()
+		"goto":
+			if s.get("car", false) and car != mcar: target = Vector2(mcar.x, mcar.z); hud.objective = "차로 돌아가세요"
+			else:
+				target = s.at; hud.objective = s.text
+				if Vector2(px, pz).distance_to(s.at) < (14.0 if s.has("race") else 6.0) and (s.has("race") or not car or absf(car.speed()) < 9): Sfx.play("coin"); _next_step()
+		"wreck":
+			target = Vector2(mcar.x, mcar.z)
+			if mcar.dead: _next_step()
+			elif Vector2(px, pz).distance_to(target) > 380: fail("놓쳤어요")
+		"lose": if stars == 0: _next_step()
+
+func _new_fare() -> void: # 이야기를 다 끝내면 택시 일이 열림
+	for _q in 20:
+		var a := Vector2i(randi() % 9, randi() % 9); var b := a + Vector2i(0, 1)
+		if not City.node_ok(a.x, a.y) or not City.node_ok(b.x, b.y): continue
+		var t := Vector2(City.road(a.x) + 5, City.road(a.y) + 42); var d := t.distance_to(Vector2(px, pz))
+		if d < 150: continue
+		target = t; timer = 14 + d / 9; job = {pay = int(d * .5)}; hud.objective = "손님을 %s까지 태워다주세요" % City.place_name(t.x + 20, t.y); gps_t = 0; return
+
+func _job_end(why: String) -> void: job = {}; target = null; timer = -1; hud.objective = ""; hud.toast(why)
+
+# ---------- 매 프레임 ----------
+func _physics_process(dt: float) -> void:
+	City.update_signals(dt); City.update_props(dt)
+	hour = fmod(hour + dt / 60.0, 24.0); _env_t -= dt
+	if _env_t <= 0: _env_t = .5; _set_env()
+	enter_t -= dt
+	if state == "play":
+		if car: _drive(dt)
+		else: _walk(dt)
+	elif car: car.thr = 0; car.brake = .5; car.st = 0
+	cars.tick(dt); people.tick(dt)
+	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
+	px = me.x; pz = me.z
+	if state != "title": _wanted(dt); _mission(dt); _world(dt)
+	if state == "down":
+		down_t -= dt
+		if down_t <= 0:
+			var fee := mini(cash, 100 + cash / 10); cash -= fee
+			var at := Vector2(City.road(4) + 42, City.road(2) - 11) if down_why == "쓰러졌다" else Vector2(City.road(2) + 42, City.road(4) - 11)
+			clear_stars(); respawn(at); state = "play"; fail("미션을 다시 시작할 수 있어요"); hud.toast("%s ₩%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
+			for c in cars.list: if c.mode == "police": c.gone = true
+			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
+	hurt_t -= dt
+	if hurt_t < 0 and health < 100 and state == "play": health = minf(100, health + 6 * dt)
+	_camera(dt); _tick_fx(dt); cars.draw(night); people.draw(); _marker_anim(); _audio(); hud.queue_redraw()
+
+func _world(dt: float) -> void:
+	if car and car.dead and car.burn > 4.5: # 폭발
+		var c := car; toggle_car()
+		for i in 14: puff(Vector3(c.x, c.y + 1, c.z), Vector3(randf() - .5, randf(), randf() - .5) * 11, 1.6, 2.5, .7, Color(3, 1.3, .3, .9))
+		Sfx.play("crash", 1, .5); shake = 1.2; harm(70)
+	for p in City.pickups:
+		if not p.got and Vector2(p.x - px, p.z - pz).length() < (3.0 if car else 1.8):
+			p.got = true; cash += 50; hud.toast("빛나는 부표 %d/20  +₩50,000" % found()); Sfx.play("coin")
+			if found() == 20: cash += 5000; hud.passed("부표 수집 완료", 5000)
+			save()
+	if car and absf(car.speed()) < 3:
+		for s in SHOPS:
+			if s.distance_to(Vector2(px, pz)) < 5 and (car.hp < car.spec.hp - 5 or stars > 0) and not car.dead and enter_t < -1:
+				enter_t = 2
+				if seen and stars > 0: hud.toast("경찰이 보고 있어요. 먼저 따돌리세요")
+				elif cash < SHOP_COST: hud.toast("수리비 ₩100,000이 필요해요")
+				else:
+					cash -= SHOP_COST; car.hp = car.spec.hp; clear_stars(); hud.toast("수리와 도색 완료  -₩100,000"); Sfx.play("win", .6)
+					if car.type != "police" and not car.mission: car.color = Color(Cars.PAINT[randi() % Cars.PAINT.size()])
+	gps_t -= dt
+	if gps_t <= 0:
+		gps_t = 1.0; var t = target
+		if t == null and active < 0 and mi < missions.size(): t = missions[mi].at
+		gps = City.route(px, pz, t.x, t.y) if t != null else PackedVector2Array()
+
+func _marker_anim() -> void:
+	var t := Time.get_ticks_msec() * .001
+	var m: Node3D = _mk.mission; m.visible = active < 0 and mi < missions.size() and state != "title"
+	if m.visible: m.position = Vector3(missions[mi].at.x, .16, missions[mi].at.y)
+	var g: Node3D = _mk.target; g.visible = target != null
+	if target != null:
+		var s := step_data(); var race: bool = s.has("race"); g.position = Vector3(target.x, City.ground(target.x, target.y), target.y); g.get_node("ring").scale = Vector3(7, 7, 7) if race else Vector3(2.4, 2.4, 2.4); g.get_node("gem").position.y = 7.5 if race else 2.9
+	for k in _mk: var gem: Node3D = _mk[k].get_node("gem"); gem.rotation.y = t * 2; gem.scale = Vector3.ONE * (1 + sin(t * 3) * .06)
+	for p in City.pickups:
+		_pick.set_instance_transform(p.i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0)) if p.got else Transform3D(Basis(Vector3.UP, t * 1.5) * Basis(Vector3.RIGHT, .2), Vector3(p.x, City.ground(p.x, p.z) + .5 + sin(t * 2 + p.i) * .12, p.z)))
+
+func _audio() -> void:
+	if state == "title" or get_tree().paused: Sfx.loop("engine", 0); Sfx.loop("skid", 0); Sfx.loop("siren", 0); Sfx.loop("radio", .3); return
+	var v := absf(car.speed()) if car else 0.0
+	if car and not car.dead:
+		var gear := fmod(v, 11.0) / 11.0 if v < 44 else 1.0
+		Sfx.loop("engine", .16 + car.thr * .14, .7 + gear * .75 + v * .012)
+	else: Sfx.loop("engine", 0)
+	Sfx.loop("skid", .22 if car and car.skid else 0.0, .9 + v * .006)
+	var s := 0.0
+	if stars > 0: for c in cars.list: if c.mode == "police" and not c.dead: s = maxf(s, clampf(1 - Vector2(c.x - px, c.z - pz).length() / 130, 0, 1))
+	Sfx.loop("siren", s * s * .4)
+	Sfx.loop("radio", (.28 if hud.radio else 0.0) if car else 0.0)
+	Sfx.loop("sea", clampf((maxf(absf(px), absf(pz)) - 230) / 160, 0, 1) * .5)
+
+func _process(dt: float) -> void:
+	_fps = lerpf(_fps, 1 / maxf(dt, .001), .03)
+	if auto_quality and state == "play":
+		_slow = _slow + dt if _fps < 44 else maxf(0, _slow - dt)
+		if _slow > 5 and quality > 0: _slow = 0; set_quality(quality - 1)
+
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if hud and state == "play" and OS.has_feature("mobile"): hud.open_menu()
+		if state != "title" and hud: save()

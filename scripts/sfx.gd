@@ -1,0 +1,85 @@
+extends Node
+## 모든 소리를 코드로 합성한다 (외부 음원 없음)
+
+const RATE := 22050
+var one := {}
+var loops := {}
+var players: Array[AudioStreamPlayer] = []
+var next := 0
+var enabled := true
+
+func _wav(sec: float, f: Callable, loop := false) -> AudioStreamWAV:
+	var n := int(sec * RATE); var b := PackedByteArray(); b.resize(n * 2)
+	for i in n: b.encode_s16(i * 2, int(clampf(f.call(float(i) / RATE), -1, 1) * 32000))
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = RATE; w.data = b
+	if loop: w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = n
+	return w
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	var lp := [0.0, 0.0]
+	var noise := func(k: float) -> float: lp[0] += (randf() * 2 - 1 - lp[0]) * k; return lp[0]
+	var saw := func(x: float) -> float: return fposmod(x, 1.0) * 2 - 1
+	one.crash = _wav(.55, func(t): return noise.call(.5) * exp(-t * 8) * 1.3 + sin(t * 420 * exp(-t * 6)) * exp(-t * 9) * .6)
+	one.hit = _wav(.2, func(t): return noise.call(.25) * exp(-t * 22) * 1.8 + sin(TAU * 90 * t) * exp(-t * 25))
+	one.coin = _wav(.5, func(t): return (sin(TAU * 988 * t) * (1.0 if t < .08 else 0.0) + sin(TAU * 1319 * t) * (exp(-(t - .08) * 9) if t >= .08 else 0.0)) * .4)
+	one.win = _wav(1.4, func(t): return _chord(t, [523.0, 659.0, 784.0, 1047.0], .13) * .3)
+	one.fail = _wav(1.2, func(t): return _chord(t, [392.0, 330.0, 262.0, 196.0], .16) * .35)
+	one.horn = _wav(.45, func(t): return (signf(sin(TAU * 370 * t)) + signf(sin(TAU * 466 * t))) * .16 * minf(1, (.45 - t) * 20))
+	one.door = _wav(.18, func(t): return noise.call(.12) * exp(-t * 26) * 2.6)
+	one.swing = _wav(.16, func(t): return noise.call(.6) * sin(t / .16 * PI) * .35)
+	one.star = _wav(.35, func(t): return sin(TAU * (700 + 500 * t) * t) * exp(-t * 7) * .4)
+	one.tap = _wav(.06, func(t): return sin(TAU * 620 * t) * exp(-t * 60) * .5)
+	one.step = _wav(.07, func(t): return noise.call(.2) * exp(-t * 60) * .9)
+	loops.engine = _loop(_wav(.5, func(t): return (saw.call(t * 60) * .4 + saw.call(t * 120.0) * .2 + sin(TAU * 30 * t) * .5) * .5, true))
+	loops.skid = _loop(_wav(.5, func(t): return (sin(TAU * 860 * t) * .2 + sin(TAU * 1190 * t) * .12) + (randf() - .5) * .25, true))
+	loops.siren = _loop(_wav(1.0, func(t): return sin(900 * TAU * t - 250 * cos(TAU * t)) * .35, true))
+	var w := [0.0]
+	loops.sea = _loop(_wav(4.0, func(t): w[0] += (randf() * 2 - 1 - w[0]) * .05; return w[0] * (.5 + .4 * sin(TAU * t / 4)) * 1.4, true))
+	loops.radio = _loop(_music())
+	for i in 10: var p := AudioStreamPlayer.new(); add_child(p); players.append(p)
+
+func _chord(t: float, f: Array, step: float) -> float:
+	var s := 0.0
+	for i in f.size():
+		var u: float = t - i * step
+		if u > 0: s += sin(TAU * f[i] * u) * exp(-u * 4)
+	return s
+
+## 라디오: 8마디 신스 루프
+func _music() -> AudioStreamWAV:
+	var beat := 60.0 / 96; var n := int(beat * 32 * RATE); var b := PackedByteArray(); b.resize(n * 2)
+	var roots := [55.0, 43.65, 65.41, 49.0]; var ch := [[220.0, 261.6, 329.6], [174.6, 220.0, 261.6], [196.0, 261.6, 329.6], [196.0, 246.9, 293.7]]
+	var arp := [0, 1, 2, 1, 2, 0, 1, 2]; var lp := 0.0; var hp := 0.0
+	for i in n:
+		var t := float(i) / RATE; var bt := t / beat; var bar := int(bt / 8) % 4; var e := fmod(bt * 2, 1.0) * beat / 2; var st := int(bt * 2)
+		var bf: float = roots[bar]; var s := (fposmod(bf * t, 1.0) * 2 - 1) * exp(-e * 5)
+		lp += (s - lp) * .12; var o := lp * .5
+		var k := fmod(bt, 1.0) * beat; o += sin(TAU * (45 * k + 6 * (1 - exp(-k * 30)))) * exp(-k * 9) * .5
+		var nz := randf() * 2 - 1
+		if int(bt) % 2 == 1: o += nz * exp(-k * 16) * .16
+		hp = nz - hp * .5; o += hp * exp(-e * 45) * .05
+		for f in ch[bar]: o += sin(TAU * f * t + .6 * sin(TAU * 5 * t)) * .035
+		var af: float = ch[bar][arp[st % 8]] * 2; o += (absf(fposmod(af * t, 1.0) * 4 - 2) - 1) * exp(-e * 7) * .11
+		b.encode_s16(i * 2, int(clampf(o, -1, 1) * 30000))
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = RATE; w.data = b; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = n
+	return w
+
+func _loop(s: AudioStream) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -80; add_child(p); return p
+
+func play(id: String, vol := 1.0, pitch := 1.0) -> void:
+	if not enabled or vol < .02: return
+	var p := players[next]; next = (next + 1) % players.size()
+	p.stream = one[id]; p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; p.play()
+
+func loop(id: String, vol: float, pitch := 1.0) -> void:
+	var p: AudioStreamPlayer = loops[id]
+	if vol < .01 or not enabled:
+		if p.playing: p.stop()
+		return
+	p.volume_db = linear_to_db(vol); p.pitch_scale = pitch
+	if not p.playing: p.play()
+
+func quiet() -> void:
+	for k in loops: loop(k, 0)

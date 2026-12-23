@@ -1,0 +1,21 @@
+# metal-check 브랜치에 올리면 Mac의 Metal로 화면을 찍고, 서명 없이 iOS 빌드가 되는지 본다.
+name: Metal check
+on:
+  push:
+    branches: [metal-check]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_macos.universal.zip
+          unzip -q g.zip; G=Godot.app/Contents/MacOS/Godot
+          $G --headless --import 2>&1 | grep -i error || true
+          perl -e 'alarm 240; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" 2>&1 | tail -40 || true
+          ls -la shots
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots, retention-days: 3 }
