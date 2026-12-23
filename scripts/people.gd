@@ -67,7 +67,7 @@ func setup(g) -> void:
 	var sh := Geo.new(); sh.flat(0, 0, 0, 1, 1, Color(0, 0, 0, .7))
 	for e in [["face", face, 1, hm], ["cap", cap, 1, cloth], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]]:
 		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["face", "shirt", "jacket", "hand", "shades", "pistol", "hair", "hairl"])
-	for k in ["hair", "hairl"]: _m[k] = Geo.multi(self, load("res://assets/body/%s.res" % k).duplicate(), CAP, true, true); _m[k].mesh.surface_set_material(0, Geo.mat({roughness = .5, metallic_specular = .5}))
+	for k in ["hair", "hairl"]: _m[k] = Geo.multi(self, load("res://assets/body/%s.res" % k).duplicate(), CAP, true, false); _m[k].mesh.surface_set_material(0, Geo.mat({roughness = .5, metallic_specular = .5}))
 	var bs := ShaderMaterial.new(); bs.shader = load("res://scripts/body.gdshader"); bs.set_shader_parameter("weave", City.tex("weave"))
 	for k in ["hood", "tee", "coat"]: var me: ArrayMesh = load("res://assets/body/%s.res" % k); me.surface_set_material(0, bs); _bm[k] = me
 	var open := .25; _bind = [Vector3(0, HIP, 0), Vector3(0, .99, 0), Vector3(0, 1.568, .002)]
@@ -291,7 +291,7 @@ func draw() -> void:
 			if p.air and p.down <= 0: a = -.7 if q else .1; kn = 1.1 if q else .5
 			var th := H * Transform3D(Basis(Vector3.BACK, spread) * Basis(Vector3.RIGHT, a), Vector3(sd * .085, -.03, 0)); var sh := th * Transform3D(Basis(Vector3.RIGHT, kn), Vector3(0, -.42, 0))
 			bone.call(3 + q * 2, th); bone.call(4 + q * 2, sh)
-			var aa := ph * amp * .85; var el := -lerpf(.15, 1.45, run) * mv - .12; var out := sd * (.08 + (1.2 * p.fall))
+			var aa := ph * amp * .85; var el := -lerpf(.15, 1.45, run) * mv - .12; var out := sd * (.15 + (1.2 * p.fall))
 			if ready: aa = -.85 + sin(p.phase0 + Time.get_ticks_msec() * .004) * .04; el = -1.75; out = -sd * .12
 			if p.guard: aa = -1.25; el = -2.0; out = -sd * .3
 			if swing: aa = lerpf(-1.9, -1.15, ext) if q == 0 else lerpf(-1.6, -1.2, ext); el = lerpf(-1.5, -.15, ext); out = -sd * .35

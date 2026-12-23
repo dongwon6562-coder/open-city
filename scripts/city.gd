@@ -178,7 +178,7 @@ func ground(x: float, z: float) -> float:
 
 # ---------- 생성 ----------
 func _b(m: String, x: float, z: float) -> Geo:
-	var k := "%s|%d|%d" % [m, floori(x / 168), floori(z / 168)]
+	var cs := 42.0 if m in ["prop", "board", "litter"] else 168.0; var k := "%s|%d|%d" % [m, floori(x / cs), floori(z / cs)] # 소품은 잘게 나눠 가까운 것만 그린다
 	if not _batches.has(k): _batches[k] = Geo.new()
 	return _batches[k]
 
@@ -205,13 +205,14 @@ func build(parent: Node3D) -> void:
 	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .55, metallic_specular = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
 	_mats.mark = Geo.mat()
-	_mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _dr.seed = 99
+	_mats.prop = Geo.mat({roughness = .75, metallic_specular = .3}); _mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _dr.seed = 99
 	_ground(); _roads(); _blocks(); _landmarks(); _furniture(); _instances()
 	for k in _batches:
 		var nm: String = k.get_slice("|", 0)
 		var mi := MeshInstance3D.new()
 		mi.mesh = _batches[k].mesh(_mats[nm])
 		if nm in ["mark", "pave", "sign", "ao", "grass", "litter"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nm in ["prop", "board", "litter"]: mi.visibility_range_end = 75; mi.visibility_range_end_margin = 6
 		root.add_child(mi)
 	_batches.clear()
 
@@ -312,10 +313,10 @@ func _litter(x: float, z: float, r: float) -> void:
 func _clutter(x: float, z: float, w: float, d: float, side: int) -> void:
 	var out: Vector2 = [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)][side]; var al := Vector2(-out.y, out.x); var L := w if side < 2 else d; var c0 := Vector2(x, z) + out * ((d if side < 2 else w) / 2); var t := -L / 2 + 1.2
 	while t < L / 2 - 1.2:
-		var k := _dr.randf(); var at := c0 + al * t; var g := _b("plain", at.x, at.y); var y := .16
+		var k := _dr.randf(); var at := c0 + al * t; var g := _b("prop", at.x, at.y); var y := .16
 		var bx := func(u: float, yy: float, o: float, wu: float, h: float, wo: float, c: Color) -> void: var v := at + al * u + out * o; g.box(v.x, y + yy, v.y, wu if absf(al.x) > .5 else wo, h, wo if absf(al.x) > .5 else wu, c)
 		if k < .13: # 쓰레기봉투
-			for q in 2 + _dr.randi() % 3: var v := at + al * (_dr.randf() * 1.1) + out * (.3 + _dr.randf() * .3); var r := .2 + _dr.randf() * .1; var c: Color = Color(["#23262a", "#2b2e33", "#8b8f8a", "#6f7c5c"][_dr.randi() % 4]); g.ball(Vector3(v.x, y + r * .72, v.y), Vector3(r, r * .85, r), c, 9); g.ball(Vector3(v.x, y + r * 1.55, v.y), Vector3(.045, .07, .045), c, 6)
+			for q in 2 + _dr.randi() % 3: var v := at + al * (_dr.randf() * 1.1) + out * (.3 + _dr.randf() * .3); var r := .2 + _dr.randf() * .1; var c: Color = Color(["#23262a", "#2b2e33", "#8b8f8a", "#6f7c5c"][_dr.randi() % 4]); g.ball(Vector3(v.x, y + r * .72, v.y), Vector3(r, r * .85, r), c, 7); g.ball(Vector3(v.x, y + r * 1.55, v.y), Vector3(.045, .07, .045), c, 6)
 			_litter(at.x + out.x * .5, at.y + out.y * .5, .8)
 		elif k < .24: # 종이 상자와 음료 궤짝
 			for q in 3: var s := .36 + _dr.randf() * .14; bx.call(q * .5, 0, .32, s, s * .8, s * .9, Color("#b08a5c").darkened(_dr.randf() * .25)); bx.call(q * .5, s * .8, .32, .06, .006, s * .9, Color("#d8c9a4"))
@@ -325,7 +326,7 @@ func _clutter(x: float, z: float, w: float, d: float, side: int) -> void:
 		elif k < .52: # 화분
 			for q in 1 + _dr.randi() % 3:
 				var v := at + al * q * .55 + out * .32; var h := .3 + _dr.randf() * .14; g.body([[y, .13, .13, v.x, v.y], [y + h, .18, .18, v.x, v.y]], Color(["#9c5a3c", "#d8d2c4", "#4d5458", "#7c6a58"][_dr.randi() % 4]), 2, 10)
-				for e in 9: var a := _dr.randf() * TAU; var len := .22 + _dr.randf() * .34; var b := Vector3(v.x, y + h - .02, v.y); var tip := b + Vector3(cos(a) * len * .6, len, sin(a) * len * .6); var sd := Vector3(-sin(a), 0, cos(a)) * .05; var lc := Color(["#4f7a45", "#5f8a4a", "#3f6b45"][_dr.randi() % 3]); var md := b.lerp(tip, .55) + Vector3.UP * .05; g.tri(b, md + sd, md - sd, lc); g.tri(md - sd, md + sd, tip, lc.lightened(.1)); g.tri(b, md - sd, md + sd, lc.darkened(.2)); g.tri(md + sd, md - sd, tip, lc.darkened(.1))
+				for e in 7: var a := _dr.randf() * TAU; var len := .22 + _dr.randf() * .34; var b := Vector3(v.x, y + h - .02, v.y); var tip := b + Vector3(cos(a) * len * .6, len, sin(a) * len * .6); var sd := Vector3(-sin(a), 0, cos(a)) * .05; var lc := Color(["#4f7a45", "#5f8a4a", "#3f6b45"][_dr.randi() % 3]); var md := b.lerp(tip, .55) + Vector3.UP * .05; g.tri(b, md + sd, md - sd, lc); g.tri(md - sd, md + sd, tip, lc.lightened(.1)); g.tri(b, md - sd, md + sd, lc.darkened(.2)); g.tri(md + sd, md - sd, tip, lc.darkened(.1))
 		elif k < .62: # 입간판
 			var o := out * 1.0; var v := at + o; var kk := _dr.randi() % 4; var ry := Vector3(al.x, 0, al.y) * .27; var up := Vector3(0, .42, 0); var bd := _b("board", v.x, v.y); var n3 := Vector3(out.x, 0, out.y)
 			for f in [1.0, -1.0]: var m := bd.p.size(); bd.quad(Vector3(v.x, y + .46, v.y) + n3 * f * .11, -ry * f, up - n3 * f * .1, n3 * f, Color.WHITE, Vector4(kk * .25, 0, kk * .25 + .25, 1))
@@ -568,8 +569,8 @@ func _instances() -> void:
 		for q in 4: g.n[k + q] = ((g.p[k + q] - c).normalized() * .8 + Vector3.UP * .35).normalized()
 	# 활엽수: 줄기에서 갈라진 가지 끝마다 잎가지를 단다
 	var bk := Color.WHITE; var top := Vector3(0, 4.35, 0); var limb := func(o: Vector3, e: Vector3, r0: float, r1: float) -> void:
-		var pr := []; for q in 4: var u := q / 3.0; var m := o.lerp(e, u) + Vector3.DOWN * sin(u * PI) * .12; pr.append([m.y, lerpf(r0, r1, u), lerpf(r0, r1, u), m.x, m.z])
-		trunks[0].body(pr, bk, 2, 6)
+		var pr := []; for q in 3: var u := q / 2.0; var m := o.lerp(e, u) + Vector3.DOWN * sin(u * PI) * .12; pr.append([m.y, lerpf(r0, r1, u), lerpf(r0, r1, u), m.x, m.z])
+		trunks[0].body(pr, bk, 2, 4 if r0 < .05 else 5)
 	for m in 7:
 		var a := m * 2.39996 + tr.randf() * .4; var o := Vector3(0, 1.9 + m * .24, 0); var up := .55 + m * .17; var e := o + Vector3(cos(a), up, sin(a)).normalized() * (1.7 - m * .07 + tr.randf() * .3); limb.call(o, e, .075 - m * .004, .025)
 		for w in 4:
