@@ -60,7 +60,22 @@ func _run() -> void:
 	if "face" in want:
 		g.hour = 15.0; g._set_env(); g.hud.visible = false; g.set_physics_process(false); g.people.list.clear(); g.cars.list.clear(); g.cars.draw(0); var hx: float = City().HALF + 13
 		for k in 6: var p = g.people.make(["player", "ped", "ped", "cop", "ped", "player"][k], hx, -30 + k * .85); p.yaw = -PI / 2 + (.35 if k < 5 else 3.0); p.long = k == 2; p.jacket = k in [1, 4]; p.speed = 0; p.phase = 0
-		g.people.draw(); g.cam.position = Vector3(hx - 4.2, 1.5, -27.9); g.cam.fov = 38; g.cam.look_at(Vector3(hx, .92, -27.9)); await shot("face"); g.cam.position = Vector3(hx - 1.4, 1.62, -29.0); g.cam.look_at(Vector3(hx, 1.45, -29.4)); await shot("carz"); quit(); return
+		g.people.draw(); g.cam.position = Vector3(hx - 4.2, 1.5, -27.9); g.cam.fov = 38; g.cam.look_at(Vector3(hx, .92, -27.9)); await shot("face"); g.cam.position = Vector3(hx - 1.5, 1.66, -28.6); g.cam.fov = 26; g.cam.look_at(Vector3(hx, 1.56, -28.75)); await shot("carz"); quit(); return
+	if "poses" in want: # 동작별 몸 모양
+		g.hour = 15.0; g._set_env(); g.hud.visible = false; g.set_physics_process(false); g.people.list.clear(); g.cars.list.clear(); g.cars.draw(0); var px: float = City().HALF + 13
+		for k in 9:
+			var p = g.people.make("ped", px, -32 + k * 1.05); p.yaw = -PI / 2 + .6; p.speed = 0; p.phase = 0; p.jacket = k % 3 == 1; p.bare = k % 3 == 2; p.long = k == 1
+			match k:
+				0: p.speed = 1.4; p.phase = 1.4
+				1: p.speed = 1.4; p.phase = 4.0
+				2: p.speed = 5.5; p.phase = 1.2
+				3: p.speed = 5.5; p.phase = 2.6
+				4: p.atk = "cross"; p.ad = .5; p.at = .5 * (1 - g.fight.MOVES.cross.h / .5); p.stance = 2
+				5: p.guard = true; p.stance = 2
+				6: p.aim = true; p.weapon = "pistol"; p.stance = 2
+				7: p.hands = 5
+				8: p.fall = 1.0; p.down = 2
+		g.people.draw(); g.cam.position = Vector3(px - 7.6, 1.7, -27.8); g.cam.fov = 34; g.cam.look_at(Vector3(px, .9, -27.8)); await shot("poses"); quit(); return
 	if has("night"):
 		g.hour = 21.5; g._set_env(); if g.car: g.toggle_car()
 		g.respawn(Vector2(City().road(2) + 25, City().road(5) + 10)); g.cam_yaw = -PI / 2 + .2; g.cam_free = 99; await frames(40); await shot("night"); await frames(150); print("밤 안정된 뒤 fps ", Engine.get_frames_per_second())

@@ -120,6 +120,10 @@ def concrete():
     S = 1024; fine = fbm(S, 90, .8); big = fbm(S, 91, 1.7, 1, 24); mid = fbm(S, 92, 1.3, 10); pit = step(2.0, 2.8, fbm(S, 93, .8, 30))
     save('conc', np.clip(.9 + fine * .022 + big * .028 + mid * .022 - pit * .16, 0, 1)[..., None] * np.array([1, .99, .97], F))
 
+def weave():
+    """옷감: 실의 결과 보풀, 넓은 얼룩"""
+    S = 512; y, x = np.mgrid[0:S, 0:S].astype(F); t = np.sin(x / S * 2 * np.pi * 64) * .5 * np.sin(y / S * 2 * np.pi * 64); save('weave', np.repeat(np.clip(.52 + t * .16 + fbm(S, 95, .8) * .06 + fbm(S, 96, 1.6, 2, 30) * .09, 0, 1)[..., None], 3, -1))
+
 if __name__ == '__main__':
-    jobs = {'shop': shop, 'concrete': concrete, 'asphalt': asphalt, 'pave': pave, 'grass': grass, 'glass': lambda: wall('glass', 40), 'office': lambda: wall('office', 50), 'brick': lambda: wall('brick', 60), 'apt': lambda: wall('apt', 70)}
+    jobs = {'shop': shop, 'concrete': concrete, 'weave': weave, 'asphalt': asphalt, 'pave': pave, 'grass': grass, 'glass': lambda: wall('glass', 40), 'office': lambda: wall('office', 50), 'brick': lambda: wall('brick', 60), 'apt': lambda: wall('apt', 70)}
     for k in sys.argv[1:] or jobs: jobs[k]()

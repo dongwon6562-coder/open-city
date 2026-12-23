@@ -19,6 +19,8 @@ class Person:
 var list: Array[Person] = []
 var game
 var _m := {}
+var _bind := []
+var _body := []; var _bm := {} ## 이어진 몸: 뼈대로 움직이는 그물 하나가 한 사람
 var _blob: MultiMesh ## 발밑 그늘
 var _t := 0.0
 const CAP := 48
@@ -31,48 +33,17 @@ const HAIR := ["#1c1816", "#2a201b", "#3a2a20", "#15161a", "#6b4a30", "#8d8d8d"]
 
 func setup(g) -> void:
 	game = g
-	var w := Color.WHITE; var d1 := w.darkened(.16); var d2 := w.darkened(.4); var sk := w.darkened(.1)
+	var w := Color.WHITE; var d1 := w.darkened(.16)
 	var cloth := Geo.mat({roughness = .88, metallic_specular = .25, rim_enabled = true, rim = .25, rim_tint = .6}); var skin := Geo.mat({roughness = .55, metallic_specular = .35, rim_enabled = true, rim = .2, rim_tint = .7}); var hm := Geo.mat({roughness = .5, metallic_specular = .45})
-	var torso := Geo.new(); torso.body([[-.06, .163, .112], [0, .158, .108], [.12, .152, .102, 0, .004], [.28, .178, .118, 0, .008], [.38, .198, .118, 0, .002], [.44, .2, .1, 0, -.006], [.49, .145, .082, 0, -.012], [.54, .066, .062, 0, -.008]], w, 2.5, 16, 2)
-	torso.body([[-.075, .164, .114], [-.03, .168, .117]], d1, 2.5, 16); torso.body([[.51, .076, .072, 0, -.006], [.555, .066, .064, 0, -.004]], d1, 2.2, 14)
 	# 열린 겉옷: 앞섶과 깃. 안쪽 옷은 shirt가 그린다
-	var jacket := Geo.new()
-	for sd in [-1.0, 1.0]:
-		var pr := [[-.07, .062, .118], [.12, .055, .112], [.28, .05, .131], [.4, .054, .121], [.5, .058, .078]]
-		for q in pr.size() - 1:
-			var e: Array = pr[q]; var f: Array = pr[q + 1]; var g1 := func(v: Array, x: float, zo: float) -> Vector3: return Vector3(sd * x, v[0], v[2] + zo)
-			var A: Vector3 = g1.call(e, e[1], .012); var B: Vector3 = g1.call(e, .125, -.02); var C: Vector3 = g1.call(f, .125, -.024 if q < 3 else -.02); var D: Vector3 = g1.call(f, f[1], .012)
-			if sd > 0: jacket.patch(A, B, C, D, w)
-			else: jacket.patch(B, A, D, C, w)
-		for y in [.05, .16]: jacket.box(sd * .1, y, .1, .06, .012, .02, d2)
-	jacket.body([[.47, .1, .088, 0, -.01], [.53, .082, .082, 0, -.012], [.575, .078, .078, 0, -.016]], d1, 2.2, 14)
-	var shirt := Geo.new(); shirt.body([[-.05, .07, .02, 0, .098], [.12, .062, .02, 0, .096], [.28, .056, .02, 0, .114], [.4, .06, .02, 0, .104], [.5, .055, .02, 0, .062]], w, 3, 10)
-	var hips := Geo.new(); hips.body([[-.13, .09, .085], [-.07, .155, .112, 0, -.006], [-.01, .152, .108, 0, -.006], [.05, .13, .09]], w, 2.5, 14, 2)
-	var head := Geo.new(); head.body([[-.11, .056, .054, 0, -.012], [-.01, .05, .052, 0, -.008], [.015, .042, .058, 0, .022], [.04, .06, .08, 0, .018], [.08, .073, .094, 0, .01], [.13, .078, .1, 0, .004], [.18, .079, .1], [.225, .068, .085, 0, -.004], [.26, .03, .04, 0, -.006]], w, 2.15, 18, 2)
-	head.ball(Vector3(0, .108, .11), Vector3(.0125, .016, .02), w, 8); head.ball(Vector3(0, .13, .1), Vector3(.009, .03, .014), w, 8)
-	for sd in [-1, 1]: head.ball(Vector3(sd * .08, .125, -.004), Vector3(.011, .029, .019), sk, 8)
 	var face := Geo.new()
 	for sd in [-1, 1]:
-		face.ball(Vector3(sd * .031, .137, .0905), Vector3(.0155, .0085, .009), Color("#f4f0ea"), 10); face.ball(Vector3(sd * .0305, .137, .0965), Vector3(.0068, .0074, .005), Color("#2a1c14"), 8)
-		face.box(sd * .031, .144, .0975, .034, .004, .006, Color("#33241c")); face.box(sd * .032, .158, .0965, .036, .0065, .009, Color("#2a201b"))
-	face.box(0, .07, .101, .04, .0065, .008, Color("#a5594c")); face.box(0, .0765, .1015, .034, .003, .007, Color("#6b352e"))
-	var hair := Geo.new(); hair.body([[.05, .062, .03, 0, -.07], [.1, .082, .06, 0, -.045], [.15, .087, .078, 0, -.03], [.185, .09, .108, 0, -.004], [.23, .083, .106, 0, 0], [.268, .058, .07, 0, -.004], [.283, .02, .025, 0, -.006]], w, 2.2, 16, 2)
-	for q in 5: hair.ball(Vector3(-.055 + q * .027, .212 + (q % 2) * .008, .088 - absf(q - 2) * .007), Vector3(.021, .026, .023), w.darkened(.06 * (q % 2)), 7)
-	var hairl := Geo.new(); hairl.body([[-.14, .075, .022, 0, -.095], [-.06, .092, .04, 0, -.082], [.05, .094, .056, 0, -.062], [.13, .093, .077, 0, -.034], [.185, .093, .112, 0, -.002], [.232, .084, .106, 0, 0], [.27, .058, .07, 0, -.004], [.285, .02, .025, 0, -.006]], w, 2.2, 16, 2)
-	for sd in [-1, 1]: hairl.body([[-.06, .012, .022, sd * .083, .01], [.06, .014, .03, sd * .084, .028], [.19, .03, .04, sd * .055, .062]], w.darkened(.07), 2, 7, 2)
+		face.ball(Vector3(sd * .0312, .1375, .0868), Vector3(.0142, .0074, .0082), Color("#e6e0d8"), 12); face.ball(Vector3(sd * .0308, .1375, .0926), Vector3(.0058, .0062, .0034), Color("#3a2418"), 10); face.ball(Vector3(sd * .0308, .1375, .0944), Vector3(.0027, .0028, .002), Color("#0d0a09"), 8)
+		face.ball(Vector3(sd * .0292, .1396, .0955), Vector3(.0011, .0011, .0008), Color(2, 2, 2), 6) # 눈빛
+		face.patch(Vector3(sd * .0312 - .0155, .1375, .0905), Vector3(sd * .0312 + .0155, .1375, .0885 if sd > 0 else .0905), Vector3(sd * .0312 + .011, .1435, .094), Vector3(sd * .0312 - .011, .1435, .094), Color("#2b1c15"))
 	var cap := Geo.new(); cap.body([[.165, .094, .114], [.2, .094, .113], [.215, .108, .124], [.262, .104, .12, 0, .006], [.285, .06, .07]], w, 2.2, 16); cap.body([[.163, .078, .06, 0, .108], [.176, .08, .062, 0, .1]], Color("#15181c"), 2.2, 14); cap.ball(Vector3(0, .235, .124), Vector3(.018, .02, .008), Color(1.0, 3.6, 2.6), 8)
-	var thigh := Geo.new(); thigh.body([[.05, .05, .06], [0, .078, .09], [-.12, .08, .09], [-.3, .064, .072], [-.44, .056, .062]], w, 2.2, 10, 2)
-	var shin := Geo.new(); shin.body([[.05, .015, .02], [.036, .042, .046], [0, .055, .061], [-.1, .058, .068, 0, -.01], [-.28, .051, .058, 0, -.004], [-.4, .053, .062, 0, .004]], w, 2.2, 10, 2); shin.body([[-.415, .054, .064, 0, .004], [-.39, .056, .066, 0, .004]], d1, 2.2, 10)
-	var shoe := Geo.new(); shoe.body([[-.455, .049, .125, 0, .045], [-.43, .048, .122, 0, .043], [-.405, .044, .09, 0, .02], [-.375, .042, .055, 0, -.005]], w, 2.6, 12, 2); shoe.body([[-.475, .052, .13, 0, .046], [-.45, .052, .13, 0, .046]], Color(1.5, 1.5, 1.5), 2.6, 12)
-	for q in 3: shoe.box(0, -.415 + q * .012, .075 - q * .025, .05, .006, .008, d2)
-	var arm := Geo.new(); arm.body([[.052, .012, .014], [.042, .04, .044], [.012, .058, .064], [-.08, .055, .06], [-.2, .049, .052], [-.285, .047, .05]], w, 2.1, 10, 2)
-	var fore := Geo.new(); fore.body([[.042, .012, .012], [.03, .034, .036], [0, .044, .047], [-.07, .045, .048], [-.2, .036, .038], [-.24, .036, .038]], w, 2.1, 10, 2); fore.body([[-.245, .038, .041], [-.215, .038, .041]], d1, 2.1, 10)
-	var hand := Geo.new(); hand.body([[-.22, .024, .028], [-.265, .022, .038], [-.31, .021, .041]], w, 2.3, 10)
-	for q in 4: hand.body([[-.36 + absf(q - 1.4) * .009, .007, .0075, -.004, -.03 + q * .02], [-.305, .0095, .0095, 0, -.03 + q * .02]], w, 2, 6)
-	hand.body([[-.315, .008, .008, 0, .055], [-.26, .011, .012, 0, .032]], w, 2, 6)
 	# 주인공의 후드와 배낭
-	var kit := Geo.new(); var hood := Color("#c06f20"); var bag := Color("#2c3b45"); var strap := Color("#1c262d")
-	kit.body([[.44, .11, .04, 0, -.1], [.49, .125, .065, 0, -.085], [.54, .11, .07, 0, -.065], [.575, .085, .06, 0, -.045]], hood, 2.2, 14, 2)
+	var kit := Geo.new(); var bag := Color("#2c3b45"); var strap := Color("#1c262d")
 	kit.body([[.02, .115, .05, 0, -.17], [.06, .13, .066, 0, -.175], [.3, .125, .066, 0, -.172], [.4, .1, .045, 0, -.15]], bag, 3, 14, 2); kit.body([[.06, .095, .03, 0, -.235], [.21, .09, .028, 0, -.235]], bag.lightened(.1), 3.4, 12); kit.box(0, .2, -.262, .16, .01, .012, Color("#e8b04a"))
 	for sd in [-1, 1]:
 		kit.body([[.08, .02, .012, sd * .115, .108], [.28, .02, .012, sd * .105, .125], [.42, .02, .014, sd * .1, .108], [.49, .02, .03, sd * .1, .03], [.47, .02, .02, sd * .1, -.1]], strap, 3, 8, 2); kit.box(sd * .025, .4, .124, .006, .09, .006, Color("#efe7d8"))
@@ -94,8 +65,18 @@ func setup(g) -> void:
 		umb.patch(B, A, A2, B2, tint); umb.tri(B2, A2, Vector3(0, .98, 0), tint)
 	var hold := Geo.mat({roughness = .45, metallic_specular = .5}); var uc := Geo.mat({roughness = .5, metallic_specular = .4, cull_mode = 2})
 	var sh := Geo.new(); sh.flat(0, 0, 0, 1, 1, Color(0, 0, 0, .7))
-	for e in [["torso", torso, 1, cloth], ["jacket", jacket, 1, cloth], ["shirt", shirt, 1, cloth], ["hips", hips, 1, cloth], ["head", head, 1, skin], ["face", face, 1, hm], ["hair", hair, 1, hm], ["hairl", hairl, 1, hm], ["cap", cap, 1, cloth], ["thigh", thigh, 2, cloth], ["shin", shin, 2, cloth], ["shoe", shoe, 2, cloth], ["arm", arm, 2, cloth], ["fore", fore, 2, cloth], ["hand", hand, 2, skin], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]]:
+	for e in [["face", face, 1, hm], ["cap", cap, 1, cloth], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]]:
 		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["face", "shirt", "jacket", "hand", "shades", "pistol", "hair", "hairl"])
+	for k in ["hair", "hairl"]: _m[k] = Geo.multi(self, load("res://assets/body/%s.res" % k).duplicate(), CAP, true, true); _m[k].mesh.surface_set_material(0, Geo.mat({roughness = .5, metallic_specular = .5}))
+	var bs := ShaderMaterial.new(); bs.shader = load("res://scripts/body.gdshader"); bs.set_shader_parameter("weave", City.tex("weave"))
+	for k in ["hood", "tee", "coat"]: var me: ArrayMesh = load("res://assets/body/%s.res" % k); me.surface_set_material(0, bs); _bm[k] = me
+	var open := .25; _bind = [Vector3(0, HIP, 0), Vector3(0, .99, 0), Vector3(0, 1.568, .002)]
+	for i in 3: _bind[i] = Transform3D(Basis.IDENTITY, _bind[i]).affine_inverse()
+	for sd in [-1.0, 1.0]: for y in [.89, .47]: _bind.append(Transform3D(Basis.IDENTITY, Vector3(sd * .085, y, 0)).affine_inverse())
+	for sd in [-1.0, 1.0]:
+		var at := Transform3D(Basis(Vector3.BACK, sd * open), Vector3(sd * .186, 1.41, -.004)); _bind.append(at.affine_inverse()); _bind.append((at * Transform3D(Basis.IDENTITY, Vector3(0, -.27, 0))).affine_inverse())
+	for i in CAP:
+		var mi := MeshInstance3D.new(); mi.visible = false; mi.custom_aabb = AABB(Vector3(-1.2, -.3, -1.2), Vector3(2.4, 2.6, 2.4)); add_child(mi); var sk2 := RenderingServer.skeleton_create(); RenderingServer.skeleton_allocate_data(sk2, 11); mi.mesh = _bm.hood; RenderingServer.instance_attach_skeleton(mi.get_instance(), sk2); _body.append({mi = mi, sk = sk2, k = "hood"})
 	_blob = Geo.multi(self, sh.mesh(Geo.mat({shading_mode = 0, albedo_texture = City.tex("glow"), transparency = 1, render_priority = -1})), CAP, false, false)
 
 func make(kind: String, x: float, z: float) -> Person:
@@ -139,6 +120,8 @@ func move(p: Person, dx: float, dz: float, sp: float, dt: float) -> void:
 	p.x += dx * sp * dt; p.z += dz * sp * dt
 	for h in City.hits(p.x, p.z, .34, p.y + .5): p.x += h[0] * h[2]; p.z += h[1] * h[2]
 	p.x = clampf(p.x, -City.LIMIT, City.LIMIT); p.z = clampf(p.z, -City.LIMIT, City.LIMIT)
+
+func _exit_tree() -> void: for b in _body: RenderingServer.free_rid(b.sk)
 
 func floor_of(p: Person) -> float: return Rooms.FLOOR if p.inside else City.ground(p.x, p.z)
 
@@ -286,13 +269,17 @@ func draw() -> void:
 		var lean := run * .22 * mv + (-.28 * ext if kick else .14 * ext) - (.32 if p.stag > 0 else 0.0) + (.1 if p.guard else 0.0); var crouch := .06 if ready and not p.aim else 0.0
 		var H := base * Transform3D(Basis.IDENTITY, Vector3(0, HIP + bob - run * .04 - crouch, 0)); var breath := sin(Time.get_ticks_msec() * .002 + p.phase0) * .006
 		var t2 := H * Transform3D(Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, -s * .12 * mv + twist), Vector3(0, .07 + breath * (1 - mv), 0))
-		_put("hips", H, p.legs); _put("torso", t2, p.top)
-		var hd := t2 * Transform3D(Basis(Vector3.RIGHT, -lean * .8) * Basis(Vector3.UP, -twist * .8), Vector3(0, .578, .002))
-		if p.jacket: _put("jacket", t2, p.top); _put("shirt", t2, p.inner)
+		var B: Dictionary = _body[n]; var kn2 := "coat" if p.jacket else "tee" if p.bare else "hood"; var mi: MeshInstance3D = B.mi; mi.visible = true; mi.transform = base; var inv := base.affine_inverse()
+		if B.k != kn2: B.k = kn2; mi.mesh = _bm[kn2]; RenderingServer.instance_attach_skeleton(mi.get_instance(), B.sk)
+		for e in [["top", p.top], ["legs", p.legs], ["skin", p.skin], ["shoes", p.shoes], ["inner", p.inner]]: if B.get(e[0]) != e[1]: B[e[0]] = e[1]; mi.set_instance_shader_parameter(e[0], e[1])
+		var bone := func(i: int, t: Transform3D) -> void: RenderingServer.skeleton_bone_set_transform(B.sk, i, inv * t * _bind[i])
+		bone.call(0, H); bone.call(1, t2)
+		var hd := t2 * Transform3D(Basis(Vector3.RIGHT, -lean * .8) * Basis(Vector3.UP, -twist * .8), Vector3(0, .556, .002))
+		bone.call(2, hd)
 		if p.kit: _put("kit", t2, p.kitc)
 		_put("face", hd)
 		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(p.x, floor_of(p) + .035, p.z)))
-		_put("head", hd, p.skin); _put("hairl" if p.long else "hair", hd, p.hair)
+		_put("hairl" if p.long else "hair", hd, p.hair)
 		if p.cap: _put("cap", hd, Color("#1d2f4d"))
 		if p.hat != "": _put(p.hat, hd, p.hatc)
 		if p.shades: _put("shades", hd)
@@ -303,7 +290,7 @@ func draw() -> void:
 			if kick and q == 0: a = lerpf(-.9 * pull, -1.65, ext); kn = 1.7 * pull * (1 - ext)
 			if p.air and p.down <= 0: a = -.7 if q else .1; kn = 1.1 if q else .5
 			var th := H * Transform3D(Basis(Vector3.BACK, spread) * Basis(Vector3.RIGHT, a), Vector3(sd * .085, -.03, 0)); var sh := th * Transform3D(Basis(Vector3.RIGHT, kn), Vector3(0, -.42, 0))
-			_put("thigh", th, p.legs); _put("shin", sh, p.legs); _put("shoe", sh, p.shoes)
+			bone.call(3 + q * 2, th); bone.call(4 + q * 2, sh)
 			var aa := ph * amp * .85; var el := -lerpf(.15, 1.45, run) * mv - .12; var out := sd * (.08 + (1.2 * p.fall))
 			if ready: aa = -.85 + sin(p.phase0 + Time.get_ticks_msec() * .004) * .04; el = -1.75; out = -sd * .12
 			if p.guard: aa = -1.25; el = -2.0; out = -sd * .3
@@ -318,8 +305,9 @@ func draw() -> void:
 			elif p.hello > 0 and q == 0: aa = -2.6; el = -.3 + sin(Time.get_ticks_msec() * .012) * .4
 			if p.kind == "cop" and p.speed < 1 and p.down <= 0 and not p.aim: aa = -1.3; el = -.15
 			var ar := t2 * Transform3D(Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, aa), Vector3(sd * .186, .42, -.004)); var fo := ar * Transform3D(Basis(Vector3.RIGHT, el), Vector3(0, -.27, 0))
-			_put("arm", ar, p.top); _put("fore", fo, p.skin if p.bare else p.top); _put("hand", fo, p.skin)
+			bone.call(7 + q * 2, ar); bone.call(8 + q * 2, fo)
 			if q == 0 and p.weapon != "fist" and _m.has(p.weapon) and not p.wave: _put(p.weapon, fo)
 		n += 1
+	for i in range(n, CAP): _body[i].mi.visible = false
 	_blob.visible_instance_count = n
 	for k in _m: _m[k].visible_instance_count = _n[k]
