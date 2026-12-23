@@ -32,6 +32,24 @@ func _run() -> void:
 		g.hour = 15.0; g._set_env(); g.hud.visible = false; g.start(); g.set_physics_process(false); g.me.hidden = true; g.people.list.clear(); g.people.draw(); g.cars.list.clear(); var ii := 0
 		for t in ["hatch", "sedan", "sport", "taxi", "van", "truck", "police"]: g.cars.make(t, City().HALF + 14 + (ii % 2) * 1.5, -20.0 - ii * 3.6, -2.2 if ii < 4 else -.7); ii += 1
 		g.cars.draw(0); g.cam.position = Vector3(City().HALF + 3.5, 3.4, -31); g.cam.fov = 78; g.cam.look_at(Vector3(City().HALF + 16, .3, -31)); await shot("cars"); g.cam.fov = 40; g.cam.position = Vector3(City().HALF + 8, 1.7, -24.5); g.cam.look_at(Vector3(City().HALF + 14, .6, -27)); await shot("carz"); quit(); return
+	if "shop" in want:
+		g.mi = 6; g._spawn_npc(); g.hour = 13.0; g._set_env(); g.cash = 5000; g.respawn(g.shops.places[0].at + Vector2(0, 1)); await frames(4); g.hud._down(3, g.hud._pads().shop[0]); g.shops._pick_wear("top", 6); g.shops.set_tab("eye"); g.shops._pick_wear("eye", 1); await shot("shop"); g.hud.close_shop()
+		g.respawn(g.shops.places[7].at); await frames(3); g.shops.open(g.shops.places[7]); g.shops._buy_car("sport", 1); await shot("carz"); quit(); return
+	if "jobs" in want:
+		g.mi = 6; g._spawn_npc(); g.hour = 17.6; g.weather.set_kind("clear", true); g._set_env(); g.jobs.start(g.shops.places.filter(func(p): return p.id == "race0")[0]); await frames(60); g.jobs.count = 0; for c in g.jobs.racers + [g.jobs.mine]: c.vx = sin(c.yaw) * 9; c.vz = cos(c.yaw) * 9
+		await frames(12); await shot("jobs"); g.jobs.stop(); g.toggle_car(); g.cars.list.clear(); g.car = null; g.me.hidden = false; var ar = g.shops.places.filter(func(p): return p.id == "arena")[0]; g.respawn(ar.at); g.jobs.start(ar); g.jobs.wave = 4; g.jobs.rest = .1; g.fight.give("shotgun", 20); g.fight.weapon = "shotgun"; await frames(60); g.cam_yaw = atan2(g.jobs.foes[1].x - g.px, g.jobs.foes[1].z - g.pz); await frames(3); g.fight.attack(); await frames(2); await shot("carz"); quit(); return
+	if "rain" in want:
+		g.mi = 6; g._spawn_npc(); g.hour = 14.0; g.weather.set_kind("storm", true); g._set_env(); g.respawn(Vector2(City().road(2) + 30, City().road(3) + 9.6)); g.cam_yaw = PI / 2 + .3; g.cam_free = 99
+		for k in 5: var p = g.people.make("ped", g.px + 4 + k * 2.4, g.pz + (k % 3) * 1.0); p.rainy = .1; p.tx = g.px - 20; p.tz = p.z
+		await frames(30); await shot("rain"); await frames(100); print("비 안정된 뒤 fps ", Engine.get_frames_per_second()); g.hour = 22.0; g._set_env(); await frames(20); await shot("carz"); quit(); return
+	if "fog" in want: g.hour = 8.0; g.weather.set_kind("fog", true); g._set_env(); await frames(20); await shot("fog")
+	if "fight" in want:
+		g.hour = 15.0; g._set_env(); g.respawn(Vector2(City().road(2) + 40, City().road(3) + 11)); g.cam_yaw = PI / 2; g.cam_free = 99; g.active = 0; g.si = 99; g.fight.owned = {fist = true, bat = true, pistol = true}
+		var fs = g.fight.spawn(Vector2(g.px + 5, g.pz), 4, {w = ["fist", "bat", "pistol", "fist"], hp = 60.0}); g.set_physics_process(true); g.active = -1; g.mi = 6
+		await frames(25); g.fight.weapon = "fist"; for k in 7: g.fight.attack(); await frames(4)
+		await shot("fight"); g.fight.weapon = "pistol"; g.fight.give("pistol", 40); g.cam_yaw = PI / 2; await frames(6); g.fight.attack(); await shot("carz"); await frames(100); print("싸움 안정된 뒤 fps ", Engine.get_frames_per_second()); quit(); return
+	if "garage" in want:
+		g.mi = 6; g.cash = 9000; g.hour = 12.0; g._set_env(); g.shops.homes.home1 = true; g.shops.garage = [{t = "sport", col = "#5b3b8c", eng = 1, tire = 0, body = 2}]; var hp = g.shops.places.filter(func(p): return p.id == "home1")[0]; g.respawn(hp.at); await frames(3); g.shops.open(hp); g.shops.set_tab("garage"); g.shops._take(0); await shot("garage"); g.hud.close_shop(); g.hud.open_menu(); await shot("carz"); quit(); return
 	if "face" in want:
 		g.hour = 15.0; g._set_env(); g.hud.visible = false; g.set_physics_process(false); g.people.list.clear(); g.cars.list.clear(); g.cars.draw(0); var hx: float = City().HALF + 13
 		for k in 6: var p = g.people.make(["player", "ped", "ped", "cop", "ped", "player"][k], hx, -30 + k * .85); p.yaw = -PI / 2 + (.35 if k < 5 else 3.0); p.long = k == 2; p.jacket = k in [1, 4]; p.speed = 0; p.phase = 0

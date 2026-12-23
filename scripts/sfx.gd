@@ -28,6 +28,12 @@ func _ready() -> void:
 	one.horn = _wav(.45, func(t): return (signf(sin(TAU * 370 * t)) + signf(sin(TAU * 466 * t))) * .16 * minf(1, (.45 - t) * 20))
 	one.door = _wav(.18, func(t): return noise.call(.12) * exp(-t * 26) * 2.6)
 	one.swing = _wav(.16, func(t): return noise.call(.6) * sin(t / .16 * PI) * .35)
+	one.shot = _wav(.32, func(t): return noise.call(.8) * exp(-t * 16) * 1.5 + sin(TAU * 130 * exp(-t * 9) * t) * exp(-t * 14))
+	one.boom = _wav(.55, func(t): return noise.call(.4) * exp(-t * 8) * 2.0 + sin(TAU * 75 * exp(-t * 5) * t) * exp(-t * 9))
+	one.ping = _wav(.22, func(t): return (sin(TAU * 1850 * t) + sin(TAU * 2730 * t) * .6) * exp(-t * 24) * .35)
+	one.parry = _wav(.35, func(t): return (sin(TAU * 1240 * t) + sin(TAU * 1866 * t) * .7) * exp(-t * 13) * .4 + noise.call(.7) * exp(-t * 60))
+	one.reload = _wav(.5, func(t): return noise.call(.5) * (exp(-t * 60) + (exp(-(t - .3) * 60) if t > .3 else 0.0)) * 1.2)
+	one.thunder = _wav(2.6, func(t): return noise.call(.06) * (exp(-t * 1.6) + .7 * exp(-absf(t - .5) * 6)) * 4.5)
 	one.star = _wav(.35, func(t): return sin(TAU * (700 + 500 * t) * t) * exp(-t * 7) * .4)
 	one.tap = _wav(.06, func(t): return sin(TAU * 620 * t) * exp(-t * 60) * .5)
 	one.step = _wav(.07, func(t): return noise.call(.2) * exp(-t * 60) * .9)
@@ -36,6 +42,7 @@ func _ready() -> void:
 	loops.siren = _loop(_wav(1.0, func(t): return sin(900 * TAU * t - 250 * cos(TAU * t)) * .35, true))
 	var w := [0.0]
 	loops.sea = _loop(_wav(4.0, func(t): w[0] += (randf() * 2 - 1 - w[0]) * .05; return w[0] * (.5 + .4 * sin(TAU * t / 4)) * 1.4, true))
+	loops.rain = _loop(_wav(2.0, func(t): return noise.call(.55) * .5 + (randf() - .5) * .12, true))
 	loops.radio = _loop(_music())
 	for i in 10: var p := AudioStreamPlayer.new(); add_child(p); players.append(p)
 

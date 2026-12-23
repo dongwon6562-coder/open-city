@@ -221,7 +221,7 @@ func _add(me: Mesh, pos: Vector3, m: Material, shadow := false) -> MeshInstance3
 func _ground() -> void:
 	var W := Color.WHITE
 	var asp := PlaneMesh.new(); asp.size = Vector2.ONE * (HALF + HR) * 2
-	_add(asp, Vector3.ZERO, Geo.mat({albedo_texture = tex("asphalt"), normal_enabled = true, normal_texture = tex("asphalt_n"), normal_scale = .6, uv1_scale = Vector3(62, 62, 1), roughness = .72, metallic_specular = .4}))
+	_mats.asphalt = Geo.mat({albedo_texture = tex("asphalt"), normal_enabled = true, normal_texture = tex("asphalt_n"), normal_scale = .6, uv1_scale = Vector3(62, 62, 1), roughness = .72, metallic_specular = .4}); _add(asp, Vector3.ZERO, _mats.asphalt)
 	var O := HALF + HR; var S := LIMIT + 14 - O
 	for r in [[0, O + S / 2, O * 2 + S * 2, S, "#cdb386"], [0, -O - S / 2, O * 2 + S * 2, S, "#73904f"], [-O - S / 2, 0, S, O * 2, "#cdb386"], [O + S / 2, 0, S, O * 2, "#84827b"]]:
 		_b("grass" if r[1] < -HALF else "plain", r[0], r[1]).flat(r[0], .13, r[1], r[2], r[3], Color(r[4]), 7)
@@ -587,6 +587,16 @@ func set_night(k: float) -> void:
 	for e in _night: e[0].emission_energy_multiplier = maxf(e[2], e[1] * k)
 	_pool_mat.albedo_color = Color("#ffc67a") * (k * .5)
 	_bulb_mat.albedo_color = Color("#fff0c8") * (.45 + k * 1.6)
+
+## 젖은 정도 0~1: 길이 짙어지고 하늘빛이 비친다
+var _wet := -1.0
+func set_wet(w: float) -> void:
+	if absf(w - _wet) < .01: return
+	_wet = w
+	var a: StandardMaterial3D = _mats.asphalt if _mats.has("asphalt") else null
+	for e in [[_mats.pave, .8, .3], [a, .72, .16]]:
+		var m: StandardMaterial3D = e[0]
+		if m: m.roughness = lerpf(e[1], e[2], w); m.metallic_specular = lerpf(.25, .75, w); m.albedo_color = Color.WHITE.lerp(Color(.6, .62, .66), w)
 
 func update_signals(dt: float) -> void:
 	signal_t += dt

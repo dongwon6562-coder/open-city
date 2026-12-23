@@ -7,8 +7,13 @@ class Person:
 	var x := 0.0; var y := 0.0; var z := 0.0; var yaw := 0.0; var vy := 0.0
 	var speed := 0.0; var phase := 0.0; var hidden := false; var gone := false
 	var tx := 0.0; var tz := 0.0; var lx := 0.0; var lz := 0.0; var flee := 0.0; var fx := 0.0; var fz := 0.0
-	var down := 0.0; var fall := 0.0; var kx := 0.0; var kz := 0.0; var punch := 0.0; var air := false; var walk := 1.4; var hp := 100.0; var car = null; var wave := false
-	var top := Color.WHITE; var legs := Color.WHITE; var skin := Color.WHITE; var hair := Color.WHITE; var size := 1.0; var long := false; var cap := false; var jacket := false; var inner := Color.WHITE
+	var down := 0.0; var fall := 0.0; var kx := 0.0; var kz := 0.0; var punch := 0.0; var air := false; var walk := 1.4; var hp := 60.0; var car = null; var wave := false
+	var top := Color.WHITE; var legs := Color.WHITE; var skin := Color.WHITE; var hair := Color.WHITE; var size := 1.0; var long := false; var cap := false; var jacket := false; var kit := false; var bare := false; var shades := false; var hat := ""; var umb := false; var rainy := 1.0; var umbc := Color.WHITE; var inner := Color.WHITE; var kitc := Color.WHITE; var hatc := Color.WHITE; var shoes := Color("#23211f")
+
+	# 싸움
+	var maxhp := 60.0; var atk := ""; var at := 0.0; var ad := 1.0; var struck := false; var stag := 0.0; var stance := 0.0; var guard := false; var aim := false; var kick := 0.0; var weapon := "fist"
+	var ko := false; var boss := false; var ally := false; var wait := false; var token := false; var cool := 0.0; var warn := 0.0; var shot_t := 0.0; var skill := 1.0; var grudge := 0.0; var hurt_t := 0.0; var phase0 := randf() * 6
+	var path := PackedVector2Array(); var pt := 0.0; var follow = null
 
 var list: Array[Person] = []
 var game
@@ -70,17 +75,34 @@ func setup(g) -> void:
 	kit.body([[.02, .115, .05, 0, -.17], [.06, .13, .066, 0, -.175], [.3, .125, .066, 0, -.172], [.4, .1, .045, 0, -.15]], bag, 3, 14, 2); kit.body([[.06, .095, .03, 0, -.235], [.21, .09, .028, 0, -.235]], bag.lightened(.1), 3.4, 12); kit.box(0, .2, -.262, .16, .01, .012, Color("#e8b04a"))
 	for sd in [-1, 1]:
 		kit.body([[.08, .02, .012, sd * .115, .108], [.28, .02, .012, sd * .105, .125], [.42, .02, .014, sd * .1, .108], [.49, .02, .03, sd * .1, .03], [.47, .02, .02, sd * .1, -.1]], strap, 3, 8, 2); kit.box(sd * .025, .4, .124, .006, .09, .006, Color("#efe7d8"))
+	var ball := Geo.new(); ball.body([[.17, .092, .112], [.21, .093, .114], [.255, .08, .098], [.285, .04, .05]], w, 2.1, 16, 2); ball.body([[.17, .075, .065, 0, .125], [.182, .076, .066, 0, .118]], d1, 2.2, 14)
+	var beanie := Geo.new(); beanie.body([[.15, .093, .113], [.2, .095, .115]], d1, 2.1, 16); beanie.body([[.2, .091, .111], [.25, .085, .102], [.295, .05, .06], [.31, .015, .02]], w, 2.1, 16, 2)
+	var shades := Geo.new(); for sd in [-1, 1]: shades.body([[.118, .02, .006, sd * .033, .102], [.137, .027, .007, sd * .034, .103], [.155, .026, .006, sd * .034, .102]], Color("#0c0e11"), 3, 12); shades.box(sd * .076, .143, .05, .005, .008, .1, Color("#0c0e11"))
+	shades.box(0, .146, .103, .02, .006, .006, Color("#0c0e11"))
+	# 손에 드는 것: 팔뚝은 아래(-Y)로 뻗어 있다
+	var bat := Geo.new(); var bp := [[.0, .014], [.1, .014], [.3, .019], [.55, .031], [.72, .034], [.76, .02]]; var br := []
+	for e in bp:
+		var ring := PackedVector3Array(); for q in 10: var a := TAU * q / 10; ring.append(Vector3(cos(a) * e[1], -.31 + sin(a) * e[1], -.09 + e[0]))
+		br.append(ring)
+	bat.loft(br, Color("#c08a4e")); bat.box(0, -.33, -.02, .034, .04, .16, Color("#2a2523"))
+	var pistol := Geo.new(); pistol.box(0, -.5, .045, .03, .2, .04, Color("#2a2d31")); pistol.box(0, -.35, -.005, .028, .045, .1, Color("#1b1d20")); pistol.box(0, -.51, .045, .014, .02, .014, Color("#4a4e54"))
+	var gun := Geo.new(); gun.box(0, -.95, .05, .028, .62, .028, Color("#2a2d31")); gun.box(0, -.78, .015, .044, .2, .044, Color("#6b4528")); gun.box(0, -.42, .03, .04, .16, .06, Color("#33373c")); gun.box(0, -.28, .0, .036, .3, .07, Color("#6b4528"))
+	var umb := Geo.new(); umb.body([[0, .008, .008], [.95, .008, .008]], Color("#2b2e33"), 2, 6)
+	for q in 8:
+		var a := TAU * q / 8; var b := TAU * (q + 1) / 8; var A := Vector3(cos(a) * .58, .78, sin(a) * .58); var B := Vector3(cos(b) * .58, .78, sin(b) * .58); var A2 := Vector3(cos(a) * .34, .92, sin(a) * .34); var B2 := Vector3(cos(b) * .34, .92, sin(b) * .34); var tint := w if q % 2 else w.darkened(.12)
+		umb.patch(B, A, A2, B2, tint); umb.tri(B2, A2, Vector3(0, .98, 0), tint)
+	var hold := Geo.mat({roughness = .45, metallic_specular = .5}); var uc := Geo.mat({roughness = .5, metallic_specular = .4, cull_mode = 2})
 	var sh := Geo.new(); sh.flat(0, 0, 0, 1, 1, Color(0, 0, 0, .7))
-	for e in [["torso", torso, 1, cloth], ["jacket", jacket, 1, cloth], ["shirt", shirt, 1, cloth], ["hips", hips, 1, cloth], ["head", head, 1, skin], ["face", face, 1, hm], ["hair", hair, 1, hm], ["hairl", hairl, 1, hm], ["cap", cap, 1, cloth], ["thigh", thigh, 2, cloth], ["shin", shin, 2, cloth], ["shoe", shoe, 2, cloth], ["arm", arm, 2, cloth], ["fore", fore, 2, cloth], ["hand", hand, 2, skin], ["kit", kit, 1, cloth]]:
-		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["face", "shirt", "jacket", "hand"])
+	for e in [["torso", torso, 1, cloth], ["jacket", jacket, 1, cloth], ["shirt", shirt, 1, cloth], ["hips", hips, 1, cloth], ["head", head, 1, skin], ["face", face, 1, hm], ["hair", hair, 1, hm], ["hairl", hairl, 1, hm], ["cap", cap, 1, cloth], ["thigh", thigh, 2, cloth], ["shin", shin, 2, cloth], ["shoe", shoe, 2, cloth], ["arm", arm, 2, cloth], ["fore", fore, 2, cloth], ["hand", hand, 2, skin], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]]:
+		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["face", "shirt", "jacket", "hand", "shades", "pistol", "hair", "hairl"])
 	_blob = Geo.multi(self, sh.mesh(Geo.mat({shading_mode = 0, albedo_texture = City.tex("glow"), transparency = 1, render_priority = -1})), CAP, false, false)
 
 func make(kind: String, x: float, z: float) -> Person:
 	var p := Person.new(); p.kind = kind; p.x = x; p.z = z; p.y = City.ground(x, z); p.yaw = randf() * TAU; p.phase = randf() * 6
 	p.top = Color(TOPS[randi() % TOPS.size()]); p.legs = Color(LEGS[randi() % LEGS.size()]); p.skin = Color(SKIN[randi() % SKIN.size()]); p.hair = Color(HAIR[randi() % HAIR.size()])
-	p.size = randf_range(.93, 1.05); p.long = randf() < .45; p.jacket = randf() < .5; p.inner = Color(INNER[randi() % INNER.size()]); p.walk = randf_range(1.2, 1.7)
+	p.size = randf_range(.93, 1.05); p.long = randf() < .45; p.jacket = randf() < .5; p.bare = kind == "ped" and not p.long; p.umbc = Color(TOPS[randi() % TOPS.size()]); p.rainy = randf(); p.inner = Color(INNER[randi() % INNER.size()]); p.walk = randf_range(1.2, 1.7)
 	if kind == "cop": p.top = Color("#3f6f9f"); p.legs = Color("#1d2530"); p.cap = true; p.long = false; p.jacket = false; p.size = 1.03
-	if kind == "player": p.top = Color("#d9822b"); p.legs = Color("#26303c"); p.skin = Color("#e2b48c"); p.hair = Color("#17140f"); p.long = false; p.jacket = false; p.size = 1.02
+	if kind == "player": p.top = Color("#d9822b"); p.legs = Color("#26303c"); p.skin = Color("#e2b48c"); p.hair = Color("#17140f"); p.long = false; p.jacket = false; p.size = 1.02; p.kit = true; p.hp = 100
 	list.append(p); return p
 
 # ---------- 보행자 ----------
@@ -105,8 +127,8 @@ func _next(p: Person) -> void:
 	var q: Array = o[randi() % o.size()]; p.lx = p.tx; p.lz = p.tz; p.tx = q[0]; p.tz = q[1]
 
 func knock(p: Person, vx: float, vz: float, f := 1.0) -> void:
-	if p.down > 0: return
-	p.down = 5 + randf() * 3; p.kx = vx * .55 * f; p.kz = vz * .55 * f; p.vy = 2.5 * f; p.air = true; p.fall = 0
+	if p.down > 0 and not p.ko: return
+	p.at = 0; p.stag = 0; p.down = 5 + randf() * 3; p.kx = vx * .55 * f; p.kz = vz * .55 * f; p.vy = 2.5 * f; p.air = true; p.fall = 0
 
 func scare(x: float, z: float, r: float) -> void:
 	for p in list:
@@ -128,16 +150,24 @@ func tick(dt: float) -> void:
 		else:
 			if p.y - g > .5: p.air = true; p.vy = 0
 			else: p.y = lerpf(p.y, g, minf(1, 15 * dt))
-		p.punch = maxf(0, p.punch - dt)
+		p.stance = maxf(0, p.stance - dt); p.kick = maxf(0, p.kick - dt * 6); p.hurt_t -= dt
+		game.fight.progress(p, dt)
 		_cars(p)
 		if p.down > 0:
 			p.fall = minf(1, p.fall + dt * 4); move(p, p.kx, p.kz, 1, dt); var k := exp(-3.0 * dt); p.kx *= k; p.kz *= k; p.speed = 0; p.down -= dt
+			if p.ko:
+				if p.down < 0 and p.kind != "player": p.gone = true
+				continue
 			if p.down <= 0:
 				p.fall = 0
 				if p.kind == "ped": p.flee = 6; p.fx = game.px; p.fz = game.pz
 			elif p.down < .7: p.fall = p.down / .7
 			continue
+		if p.stag > 0:
+			p.stag -= dt; move(p, p.kx, p.kz, 1, dt); var k2 := exp(-7.0 * dt); p.kx *= k2; p.kz *= k2; p.speed = 0; continue
 		match p.kind:
+			"foe": game.fight.foe(p, dt)
+			"ally": _ally(p, dt)
 			"ped": _ped(p, dt)
 			"cop": _cop(p, dt)
 
@@ -154,7 +184,8 @@ func _cars(p: Person) -> void:
 		else: var s := signf(a) * (L - absf(a)); p.x += f.x * s; p.z += f.y * s
 
 func _ped(p: Person, dt: float) -> void:
-	var dx: float; var dz: float; var sp := p.walk
+	var wr: float = game.weather.rain; p.umb = wr > .2 and p.rainy < .7 and p.flee <= 0
+	var dx: float; var dz: float; var sp := p.walk if wr < .3 or p.umb else 3.4
 	if p.flee > 0: p.flee -= dt; dx = p.x - p.fx; dz = p.z - p.fz; sp = 4.6
 	else:
 		dx = p.tx - p.x; dz = p.tz - p.z
@@ -170,6 +201,14 @@ func _ped(p: Person, dt: float) -> void:
 	var ox := p.x; var oz := p.z; move(p, dx, dz, sp, dt)
 	if p.flee <= 0 and Vector2(p.x - ox, p.z - oz).length() < sp * dt * .3: p.x += -dz * dt * 2; p.z += dx * dt * 2
 
+## 함께 다니는 사람: 플레이어를 따라오고, 차에 타면 같이 탄다
+func _ally(p: Person, dt: float) -> void:
+	var d := Vector2(game.px - p.x, game.pz - p.z); var l := d.length() + .001; d /= l; p.speed = 0
+	if game.car:
+		if l < 4.5: p.hidden = true
+	if l > 2.2:
+		var sp := 6.4 if l > 4 else 2.0; p.speed = sp; p.phase += sp * dt * 2.3; p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); move(p, d.x, d.y, sp, dt)
+
 func _cop(p: Person, dt: float) -> void:
 	var tx: float = game.px; var tz: float = game.pz; var c = p.car; var back: bool = game.stars == 0 or c.dead or Vector2(tx - p.x, tz - p.z).length() > 45 or (game.car and absf(game.car.speed()) > 9)
 	if back and not c.dead:
@@ -177,6 +216,7 @@ func _cop(p: Person, dt: float) -> void:
 		if Vector2(tx - p.x, tz - p.z).length() < 2.6: p.gone = true; c.officer = null; return
 	var d := Vector2(tx - p.x, tz - p.z); var l := d.length() + .001; d /= l
 	p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); p.speed = 0
+	if not back and game.fight.cop_gun(p, l, dt): return
 	if l > 1.3: p.speed = 5.4; p.phase += 5.4 * dt * 2.3; move(p, d.x, d.y, 5.4, dt)
 
 func _manage(dt: float) -> void:
@@ -203,8 +243,15 @@ func _manage(dt: float) -> void:
 		return
 
 # ---------- 그리기 ----------
+var _n := {}
+func _put(k: String, t: Transform3D, c := Color.WHITE) -> void:
+	var i: int = _n[k]; var m: MultiMesh = _m[k]
+	if i >= m.instance_count: return
+	m.set_instance_transform(i, t); m.set_instance_color(i, c); _n[k] = i + 1
+
 func draw() -> void:
 	var n := 0
+	for k in _m: _n[k] = 0
 	for p in list:
 		if p.hidden or n >= CAP: continue
 		var run := clampf((p.speed - 1.5) / 3.5, 0, 1); var mv := clampf(p.speed / 1.2, 0, 1); var s := sin(p.phase); var amp := lerpf(.5, .95, run) * mv
@@ -212,30 +259,52 @@ func draw() -> void:
 		var base := Transform3D(Basis(Vector3.UP, p.yaw), Vector3(p.x, p.y, p.z))
 		if p.fall > 0: base = base * Transform3D(Basis(Vector3.RIGHT, -1.5 * p.fall), Vector3(0, .14 * p.fall, 0))
 		base.basis = base.basis.scaled(Vector3.ONE * p.size)
-		var lean := run * .22 * mv; var H := base * Transform3D(Basis.IDENTITY, Vector3(0, HIP + bob - run * .04, 0)); var t2 := H * Transform3D(Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, -s * .12 * mv), Vector3(0, .07, 0))
-		_m.hips.set_instance_transform(n, H); _m.hips.set_instance_color(n, p.legs)
-		_m.torso.set_instance_transform(n, t2); _m.torso.set_instance_color(n, p.top)
-		var hd := t2 * Transform3D(Basis(Vector3.RIGHT, -lean * .8), Vector3(0, .578, .002)); var no := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))
-		_m.jacket.set_instance_transform(n, t2 if p.jacket else no); _m.jacket.set_instance_color(n, p.top); _m.shirt.set_instance_transform(n, t2 if p.jacket else no); _m.shirt.set_instance_color(n, p.inner)
-		_m.kit.set_instance_transform(n, t2 if p.kind == "player" else no); _m.kit.set_instance_color(n, Color.WHITE); _m.face.set_instance_transform(n, hd); _m.face.set_instance_color(n, Color.WHITE)
+		# 공격 동작: pull 뒤로 당김, ext 뻗음
+		var pull := 0.0; var ext := 0.0; var mvn := p.atk if p.at > 0 else ""
+		if p.at > 0:
+			var u := 1 - p.at / p.ad; var hk: float = Fight.MOVES[p.atk].h / p.ad
+			if u < hk * .62: pull = sin(u / (hk * .62) * PI / 2)
+			elif u < hk: ext = (u - hk * .62) / (hk * .38); pull = 1 - ext
+			else: ext = 1 - smoothstep(hk + .08, 1, u)
+		var kick := mvn in ["kick", "foe_kick"]; var swing := mvn in ["bat1", "bat2", "foe_bat"]; var left := mvn in ["jab", "foe_jab"]; var ready := p.stance > 0 and p.down <= 0
+		var twist := 0.0
+		if mvn == "cross": twist = .55 * ext - .3 * pull
+		elif left: twist = -.4 * ext + .25 * pull
+		elif swing: twist = lerpf(-.7, .75, ext) if ext > 0 or pull > 0 else 0.0
+		var lean := run * .22 * mv + (-.28 * ext if kick else .14 * ext) - (.32 if p.stag > 0 else 0.0) + (.1 if p.guard else 0.0); var crouch := .06 if ready and not p.aim else 0.0
+		var H := base * Transform3D(Basis.IDENTITY, Vector3(0, HIP + bob - run * .04 - crouch, 0)); var breath := sin(Time.get_ticks_msec() * .002 + p.phase0) * .006
+		var t2 := H * Transform3D(Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, -s * .12 * mv + twist), Vector3(0, .07 + breath * (1 - mv), 0))
+		_put("hips", H, p.legs); _put("torso", t2, p.top)
+		var hd := t2 * Transform3D(Basis(Vector3.RIGHT, -lean * .8) * Basis(Vector3.UP, -twist * .8), Vector3(0, .578, .002))
+		if p.jacket: _put("jacket", t2, p.top); _put("shirt", t2, p.inner)
+		if p.kit: _put("kit", t2, p.kitc)
+		_put("face", hd)
 		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(p.x, City.ground(p.x, p.z) + .035, p.z)))
-		_m.head.set_instance_transform(n, hd); _m.head.set_instance_color(n, p.skin)
-		_m.hair.set_instance_transform(n, no if p.long else hd); _m.hair.set_instance_color(n, p.hair)
-		_m.hairl.set_instance_transform(n, hd if p.long else no); _m.hairl.set_instance_color(n, p.hair)
-		_m.cap.set_instance_transform(n, hd if p.cap else no); _m.cap.set_instance_color(n, Color("#1d2f4d"))
+		_put("head", hd, p.skin); _put("hairl" if p.long else "hair", hd, p.hair)
+		if p.cap: _put("cap", hd, Color("#1d2f4d"))
+		if p.hat != "": _put(p.hat, hd, p.hatc)
+		if p.shades: _put("shades", hd)
 		for q in 2:
-			var sd := 1.0 if q else -1.0; var ph := s * sd; var k := n * 2 + q
-			var a := -ph * amp; var kn := (maxf(0, cos(p.phase) * -sd) * lerpf(.7, 1.6, run) + .08) * mv
+			var sd := 1.0 if q else -1.0; var ph := s * sd
+			var a := -ph * amp; var kn := (maxf(0, cos(p.phase) * -sd) * lerpf(.7, 1.6, run) + .08) * mv; var spread := 0.0
+			if ready and mv < .3: a = -.32 if q else .22; kn = .4; spread = sd * .07
+			if kick and q == 0: a = lerpf(-.9 * pull, -1.65, ext); kn = 1.7 * pull * (1 - ext)
 			if p.air and p.down <= 0: a = -.7 if q else .1; kn = 1.1 if q else .5
-			var th := H * Transform3D(Basis(Vector3.RIGHT, a), Vector3(sd * .085, -.03, 0)); var sh := th * Transform3D(Basis(Vector3.RIGHT, kn), Vector3(0, -.42, 0))
-			_m.thigh.set_instance_transform(k, th); _m.thigh.set_instance_color(k, p.legs); _m.shin.set_instance_transform(k, sh); _m.shin.set_instance_color(k, p.legs)
-			_m.shoe.set_instance_transform(k, sh); _m.shoe.set_instance_color(k, Color("#e9e6de") if p.kind == "player" else Color("#23211f"))
+			var th := H * Transform3D(Basis(Vector3.BACK, spread) * Basis(Vector3.RIGHT, a), Vector3(sd * .085, -.03, 0)); var sh := th * Transform3D(Basis(Vector3.RIGHT, kn), Vector3(0, -.42, 0))
+			_put("thigh", th, p.legs); _put("shin", sh, p.legs); _put("shoe", sh, p.shoes)
 			var aa := ph * amp * .85; var el := -lerpf(.15, 1.45, run) * mv - .12; var out := sd * (.08 + (1.2 * p.fall))
-			if p.punch > 0 and q == 0: var pp := sin((.35 - p.punch) / .35 * PI); aa = -1.5 * pp - .3; el = -1.6 * (1 - pp)
+			if ready: aa = -.85 + sin(p.phase0 + Time.get_ticks_msec() * .004) * .04; el = -1.75; out = -sd * .12
+			if p.guard: aa = -1.25; el = -2.0; out = -sd * .3
+			if swing: aa = lerpf(-1.9, -1.15, ext) if q == 0 else lerpf(-1.6, -1.2, ext); el = lerpf(-1.5, -.15, ext); out = -sd * .35
+			elif (mvn == "cross" and q == 0) or (left and q == 1): aa = lerpf(-.85 + pull * .7, -1.55, ext); el = lerpf(-1.85, -.05, ext); out = -sd * .12
+			elif p.aim: aa = -1.5 - lean - p.kick * .25 if q == 0 else -1.42 - lean; el = 0.0 if q == 0 else -.12; out = -sd * (.12 if q == 0 else .42)
+			if p.stag > 0: aa = .25; el = -.9; out = sd * .5
 			if p.wave and q == 0: aa = -2.7; el = -.3 + sin(Time.get_ticks_msec() * .008) * .4
-			if p.kind == "cop" and p.speed < 1 and p.down <= 0: aa = -1.3; el = -.15
+			if p.umb and q == 0 and p.down <= 0: aa = -.55; el = -1.75; out = 0.0; _put("umb", t2 * Transform3D(Basis(Vector3.RIGHT, -lean + .08), Vector3(-.17, .22, .3)), p.umbc)
+			if p.kind == "cop" and p.speed < 1 and p.down <= 0 and not p.aim: aa = -1.3; el = -.15
 			var ar := t2 * Transform3D(Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, aa), Vector3(sd * .186, .42, -.004)); var fo := ar * Transform3D(Basis(Vector3.RIGHT, el), Vector3(0, -.27, 0))
-			_m.arm.set_instance_transform(k, ar); _m.arm.set_instance_color(k, p.top); _m.fore.set_instance_transform(k, fo); _m.fore.set_instance_color(k, p.top if p.kind != "ped" or p.long else p.skin); _m.hand.set_instance_transform(k, fo); _m.hand.set_instance_color(k, p.skin)
+			_put("arm", ar, p.top); _put("fore", fo, p.skin if p.bare else p.top); _put("hand", fo, p.skin)
+			if q == 0 and p.weapon != "fist" and _m.has(p.weapon) and not p.wave: _put(p.weapon, fo)
 		n += 1
 	_blob.visible_instance_count = n
-	for k in _m: _m[k].visible_instance_count = n * (2 if _m[k].instance_count > CAP else 1)
+	for k in _m: _m[k].visible_instance_count = _n[k]

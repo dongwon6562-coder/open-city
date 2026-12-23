@@ -25,5 +25,7 @@ func _go() -> void:
 	touch(6, h._pads().brake[0]); await wait(90); ok(absf(c.speed()) < 10, "브레이크"); touch(6, Vector2.ZERO, false); c.vx = 0; c.vz = 0; await wait(3)
 	touch(7, h._pause_at()); touch(7, Vector2.ZERO, false); ok(paused and h.menu, "일시정지"); h._btn.clear(); h._draw_menu(); touch(8, h._btn[0][0].get_center()); touch(8, Vector2.ZERO, false); ok(not paused, "계속하기")
 	touch(9, h._pads().car[0]); touch(9, Vector2.ZERO, false); await wait(2); ok(g.car == null and not g.me.hidden, "차에서 내리기")
+	g.respawn(g.shops.places[4].at); await wait(2); ok(h._pads().has("shop"), "가게 버튼 표시"); touch(10, h._pads().shop[0]); touch(10, Vector2.ZERO, false); ok(h.shop and paused, "가게 열기"); g.cash = 20; g.health = 40; h._btn.clear(); h._draw_shop(); touch(11, h._btn[2][0].get_center()); touch(11, Vector2.ZERO, false); ok(g.cash == 11 and g.health == 100, "국밥 사 먹기"); touch(11, h._btn[0][0].get_center()); ok(not h.shop and not paused, "가게 닫기")
+	g.fight.give("pistol", 20); await wait(1); touch(12, h._pads().weapon[0]); touch(12, Vector2.ZERO, false); ok(g.fight.weapon == "pistol", "무기 바꾸기"); var m0: int = g.fight.mag.pistol; touch(13, h._pads().punch[0]); await wait(50); touch(13, Vector2.ZERO, false); ok(m0 - g.fight.mag.pistol >= 2, "누르고 있으면 계속 발사"); touch(14, h._pads().guard[0]); await wait(3); ok(g.fight.guard, "막기"); touch(14, Vector2.ZERO, false)
 	g.cash = 77; g.mi = 3; g.save(); g.cash = 0; g.mi = 0; g.load_save(); ok(g.cash == 77 and g.mi == 3, "저장과 불러오기")
 	print("실패 %d개" % bad); quit(bad)

@@ -22,7 +22,7 @@ class Car:
 	var mode := "park" # park, traffic, police, flee, player
 	var a := Vector2i.ZERO; var b := Vector2i.ZERO; var nxt := Vector2i.ZERO; var leg := 0
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
-	var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false
+	var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var cp := 0; var place := 0; var skill := 1.0
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
 	func speed() -> float: return vx * sin(yaw) + vz * cos(yaw)
 
@@ -195,7 +195,7 @@ func step(c: Car, dt: float) -> void:
 	c.skid = false
 	if c.dead: c.thr = 0; c.brake = 0; c.st = 0
 	if c.grounded:
-		var top: float = s.max * (.72 if off else 1.0) * (1.0 if c.mode in ["player", "police", "flee"] else .8)
+		var top: float = s.max * (.72 if off else 1.0) * (1.0 if c.mode in ["player", "police", "flee", "race"] else .8)
 		if c.thr > 0: vf += (s.acc * c.thr * maxf(0, 1 - vf / top) if vf >= -.5 else 22.0) * dt
 		if c.brake > 0:
 			if vf > .5: vf = maxf(0, vf - 24 * c.brake * dt)
@@ -203,7 +203,7 @@ func step(c: Car, dt: float) -> void:
 		elif c.thr <= 0: vf -= vf * (1.6 if c.dead or not c.driver else .45) * dt
 		if c.hand: vf -= signf(vf) * minf(absf(vf), 9 * dt)
 		vf -= vf * .02 * dt
-		var grip := 1.5 if c.hand else (5.0 if off else 7.5) * (.75 if absf(vr) > 5 else 1.0)
+		var grip: float = (1.5 if c.hand else (5.0 if off else 7.5) * (.75 if absf(vr) > 5 else 1.0)) * s.get("grip", 1.0) * (game.weather.grip() if c == game.car or c.mode in ["race", "police"] else 1.0)
 		vr *= exp(-grip * dt)
 		c.skid = (absf(vr) > 3.2 or (c.brake > .5 and vf > 9)) and not off
 		c.steer = move_toward(c.steer, c.st, 5.5 * dt)
@@ -410,7 +410,7 @@ func manage(dt: float) -> void:
 	var tr := 0; var cops := 0; var pk := 0
 	for c in list:
 		var d := Vector2(c.x - game.px, c.z - game.pz).length()
-		if c == game.car or c.mission: continue
+		if c == game.car or c.mission or (c.own >= 0 and not c.dead and d < 330): continue
 		var seen: bool = game.on_screen(c.x, c.z)
 		if (d > 210 and not seen) or d > 270 or (c.dead and c.burn > 14 and not seen) or (c.mode == "police" and game.stars == 0 and d > 100 and not seen): c.gone = true; continue
 		if c.mode == "park" and not seen and d > 150: c.gone = true; continue
@@ -435,6 +435,7 @@ func tick(dt: float) -> void:
 		if not c.dead and c != game.car:
 			match c.mode:
 				"traffic", "flee": drive_lane(c, dt)
+				"race": game.jobs.drive(c, dt)
 				"police": drive_police(c, dt)
 				_: c.thr = 0; c.brake = 0; c.st = 0
 		if c.mode == "park" and absf(c.vx) + absf(c.vz) < .05 and c.grounded: c.hit_t -= dt; continue

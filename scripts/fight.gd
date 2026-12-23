@@ -1,0 +1,282 @@
+class_name Fight
+extends Node3D
+## 싸움: 연속 공격, 막기와 받아치기, 무기, 적 AI
+
+const WEAPONS := {
+	fist = {name = "맨주먹", price = 0},
+	bat = {name = "야구방망이", price = 150},
+	pistol = {name = "권총", price = 600, dmg = 26.0, r = 42.0, cd = .3, mag = 12, load = 1.2, box = 36, box_price = 60, spread = .02},
+	shotgun = {name = "산탄총", price = 1400, dmg = 72.0, r = 20.0, cd = .9, mag = 6, load = 1.8, box = 18, box_price = 90, spread = .05},
+}
+const ORDER := ["fist", "bat", "pistol", "shotgun"]
+# d 길이, h 맞는 순간, dmg 피해, r 거리, push 밀기, ko 넘어뜨림
+const MOVES := {
+	jab = {d = .3, h = .12, dmg = 11.0, r = 1.75, push = 2.0, ko = false},
+	cross = {d = .34, h = .14, dmg = 13.0, r = 1.8, push = 2.5, ko = false},
+	kick = {d = .56, h = .24, dmg = 22.0, r = 2.1, push = 6.0, ko = true},
+	bat1 = {d = .46, h = .2, dmg = 24.0, r = 2.2, push = 3.5, ko = false},
+	bat2 = {d = .7, h = .32, dmg = 38.0, r = 2.3, push = 8.0, ko = true},
+	foe_jab = {d = .85, h = .5, dmg = 8.0, r = 1.8, push = 2.0, ko = false},
+	foe_kick = {d = 1.05, h = .66, dmg = 14.0, r = 2.1, push = 5.0, ko = true},
+	foe_bat = {d = 1.0, h = .62, dmg = 15.0, r = 2.25, push = 4.0, ko = false},
+}
+const COMBO := {fist = ["jab", "cross", "jab", "kick"], bat = ["bat1", "bat1", "bat2"]}
+
+var game
+var weapon := "fist"; var owned := {fist = true}; var ammo := {pistol = 0, shotgun = 0}; var mag := {pistol = 0, shotgun = 0}
+var armor := 0.0
+var guard := false; var guard_t := 0.0; var combo := 0; var combo_t := 0.0; var cool := 0.0; var reload := 0.0; var lock: People.Person = null; var kos := 0
+var hits_row := 0; var hits_t := 0.0; var slow := 0.0
+var _tr := []; var _trm: MultiMesh; var _flash: OmniLight3D
+
+func setup(g) -> void:
+	game = g
+	var b := Geo.new(); b.box(0, -.5, 0, 1, 1, 1, Color.WHITE)
+	_trm = Geo.multi(self, b.mesh(Geo.mat({shading_mode = 0, transparency = 1, albedo_color = Color(3, 2.4, 1.2, .8)})), 24, false, false); _trm.visible_instance_count = 0
+	_flash = OmniLight3D.new(); _flash.omni_range = 7; _flash.light_color = Color("#ffd28a"); _flash.light_energy = 0; _flash.visible = false; add_child(_flash)
+
+func is_gun(w: String) -> bool: return WEAPONS.get(w, {}).has("mag")
+func in_fight() -> bool:
+	for p in game.people.list: if p.kind == "foe" and not p.ko and Vector2(p.x - game.px, p.z - game.pz).length() < 45: return true
+	return false
+
+# ---------- 플레이어 ----------
+func give(w: String, n := 0) -> void:
+	owned[w] = true
+	if is_gun(w):
+		ammo[w] += n
+		if mag[w] == 0: _refill(w)
+
+func cycle() -> void:
+	var i := ORDER.find(weapon)
+	for _q in ORDER.size():
+		i = (i + 1) % ORDER.size()
+		if owned.has(ORDER[i]): break
+	weapon = ORDER[i]; reload = 0; combo = 0; Sfx.play("tap"); game.hud.toast(WEAPONS[weapon].name)
+
+func _refill(w: String) -> void:
+	var n := mini(WEAPONS[w].mag - mag[w], ammo[w]); mag[w] += n; ammo[w] -= n
+
+func attack() -> void: # 버튼을 누른 순간
+	var me: People.Person = game.me
+	if game.car or game.state != "play" or me.down > 0 or me.stag > 0 or guard: return
+	if is_gun(weapon): _fire(); return
+	if me.at > .1: return
+	pick_lock(3.4)
+	if lock: me.yaw = atan2(lock.x - me.x, lock.z - me.z)
+	var c: Array = COMBO[weapon]
+	if combo_t <= 0: combo = 0
+	start_move(me, c[combo % c.size()]); combo += 1; combo_t = .85; me.stance = 4; Sfx.play("swing", 1, 1.0 if weapon == "fist" else .7)
+
+func pick_lock(r: float) -> void:
+	var me: People.Person = game.me; var best := 1e9; lock = null; var f := Vector2(sin(game.cam_yaw), cos(game.cam_yaw)); var gun := is_gun(weapon)
+	var s: Vector2 = game.hud.stick
+	if not gun and s.length() > .2: f = (f * -s.y + Vector2(-f.y, f.x) * s.x).normalized()
+	for p in game.people.list:
+		if p == me or p.hidden or p.ko or p == game.npc or p.ally or p.down > .8: continue
+		var d := Vector2(p.x - me.x, p.z - me.z); var l := d.length()
+		if l > r or absf(p.y - me.y) > 2: continue
+		var an := absf(f.angle_to(d))
+		if gun and an > .6 or not gun and an > 1.9: continue
+		var sc := l * (1 + an * (2.5 if gun else 1.0)) + (0.0 if p.kind == "foe" else 14.0 if p.kind == "ped" else 4.0)
+		if sc < best and not City.blocked(me.x, me.z, p.x, p.z, me.y + 1.3): best = sc; lock = p
+
+func _fire() -> void:
+	var w: Dictionary = WEAPONS[weapon]; var me: People.Person = game.me
+	if cool > 0 or reload > 0: return
+	if mag[weapon] <= 0:
+		if ammo[weapon] > 0: reload = w.load; Sfx.play("reload")
+		else: cool = .4; Sfx.play("tap", 1, .6); game.hud.toast("총알이 없어요. 무기점에서 살 수 있어요")
+		return
+	mag[weapon] -= 1; cool = w.cd; me.stance = 3; me.kick = 1
+	pick_lock(w.r)
+	me.yaw = atan2(lock.x - me.x, lock.z - me.z) if lock else game.cam_yaw
+	shoot(me, me.yaw + randf_range(-1, 1) * w.spread, w.r, w.dmg, lock)
+	if weapon == "shotgun": for q in 4: _tracer(_muzzle(me), me.yaw + randf_range(-.13, .13), randf_range(8, 14))
+	Sfx.play("shot" if weapon == "pistol" else "boom"); game.shake = minf(.5, game.shake + (.1 if weapon == "pistol" else .35)); game.people.scare(me.x, me.z, 32)
+	if not _lawful(): game.crime(.12)
+
+func _lawful() -> bool: return in_fight() and (game.active >= 0 or not game.job.is_empty())
+func _muzzle(p: People.Person) -> Vector3: return Vector3(p.x + sin(p.yaw) * .75 - cos(p.yaw) * .1, p.y + 1.42 * p.size, p.z + cos(p.yaw) * .75 + sin(p.yaw) * .1)
+
+func _tracer(a: Vector3, yaw: float, l: float, dy := 0.0) -> void:
+	if _tr.size() < 24: _tr.append([a, yaw, l, .07, dy])
+
+## 방향 yaw로 한 발. 맞은 사람, 차, 벽 중 가장 가까운 것에 피해를 준다
+func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Person = null) -> void:
+	var f := Vector2(sin(yaw), cos(yaw)); var best := r; var who = null; var o := Vector2(p.x, p.z); var step := 0.0
+	while step < best:
+		step += .7
+		if City.solid_at(o.x + f.x * step, o.y + f.y * step, p.y + 1.3): best = step; break
+	for q in game.people.list:
+		if q == p or q.hidden or q.ko or q.down > .8 or (p.kind == "foe" and q.kind == "foe") or q.ally and p == game.me or q == game.npc: continue
+		var d := Vector2(q.x, q.z) - o; var a := d.dot(f)
+		if a > .3 and a < best and absf(d.cross(f)) < (.62 if q == aim else .38): best = a; who = q
+	for c in game.cars.list:
+		var d := Vector2(c.x, c.z) - o; var a := d.dot(f); var side := absf(f.cross(c.fwd())); var w := lerpf(c.spec.W, c.spec.L, side) / 2
+		if a > 1 and a - 1 < best and absf(d.cross(f)) < w: best = a - 1; who = c
+	var m := _muzzle(p); _tracer(m, yaw, best); _flash.position = m; _flash.light_energy = 3; _flash.visible = true
+	game.puff(m, Vector3(f.x, .2, f.y) * 2, .32, .4, .07, Color(3.5, 2.4, .9))
+	var h := m + Vector3(f.x, 0, f.y) * (best - .6)
+	if who is People.Person: damage(who, dmg * (clampf(1.35 - best / r, .25, 1.0) if r < 25 else 1.0), p, dmg > 50 and best < 8, true)
+	elif who is Cars.Car:
+		game.cars.hurt(who, dmg * .45); for q in 4: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 5, .1, 0, .25, Color(3, 2, .8))
+		Sfx.play("ping", game.cars._near(who) * .5, randf_range(.9, 1.2))
+		if who == game.car: game.harm(dmg * .3)
+	elif best < r: for q in 3: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 2, .2, .8, .5, Color(.8, .78, .72, .5))
+
+# ---------- 공통 ----------
+func start_move(p: People.Person, mv: String) -> void:
+	p.atk = mv; p.ad = MOVES[mv].d; p.at = p.ad; p.struck = false
+
+func progress(p: People.Person, dt: float) -> void:
+	if p.at <= 0: return
+	var m: Dictionary = MOVES[p.atk]; p.at -= dt
+	if p.struck or p.ad - p.at < m.h: return
+	p.struck = true; var f := Vector2(sin(p.yaw), cos(p.yaw)); var hit := false
+	for q in game.people.list:
+		if q == p or q.hidden or q.ko or q.down > .8 or q == game.npc or (p.kind == "foe" and q != game.me and not q.ally) or (q.ally and p == game.me): continue
+		var d := Vector2(q.x - p.x, q.z - p.z); var l := d.length()
+		if l < m.r and absf(q.y - p.y) < 1.2 and (d / maxf(l, .01)).dot(f) > .35:
+			damage(q, m.dmg, p, m.ko); hit = true
+			if p != game.me or m.dmg < 20: break
+	if not hit and p == game.me: # 자동차를 때리면 찌그러진다
+		for c in game.cars.list: if Vector2(c.x - p.x - f.x * 1.3, c.z - p.z - f.y * 1.3).length() < 1.5: game.cars.hurt(c, m.dmg * .3); Sfx.play("hit", .7, .7); break
+
+func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gun := false) -> void:
+	var d := Vector2(v.x - src.x, v.z - src.z).normalized(); var at := Vector3(v.x - d.x * .25, v.y + 1.25, v.z - d.y * .25)
+	if v == game.me:
+		if game.state != "play": return
+		if guard and not gun and Vector2(sin(v.yaw), cos(v.yaw)).dot(-d) > .1:
+			if guard_t < .28: src.stag = 1.5; src.at = 0; slow = .25; Sfx.play("parry"); hits_row += 1; hits_t = 2.5; combo = COMBO[weapon].size() - 1 if not is_gun(weapon) else 0; combo_t = 1.4; game.puff(at, Vector3.ZERO, .7, 3, .2, Color(1.5, 2.6, 3)); return
+			game.harm(dmg * .15); Sfx.play("hit", .5, 1.4); v.kx = d.x * 1.5; v.kz = d.y * 1.5; return
+		var a := minf(armor, dmg * .7); armor -= a; game.harm(dmg - a); hits_row = 0; Sfx.play("hit", 1, .85); game.shake = minf(.7, game.shake + .25); v.at = 0
+		bleed(at, d, 3)
+		if game.state != "play": return
+		if heavy: game.people.knock(v, d.x * 6, d.y * 6, .8); v.down = 1.3
+		elif not gun: v.stag = .28; v.kx = d.x * 2.5; v.kz = d.y * 2.5
+		return
+	var ped := v.kind == "ped"; v.hp -= dmg; v.stag = .42 if not v.boss else .18; v.at = 0; v.kx = d.x * 3; v.kz = d.y * 3; v.hurt_t = 4; v.cool = maxf(v.cool, .35)
+	if src == game.me: hits_row += 1; hits_t = 2.5
+	bleed(at, d, 9 if gun or dmg > 30 else 4)
+	Sfx.play("hit", clampf(1 - Vector2(v.x - game.px, v.z - game.pz).length() / 60, 0, 1), randf_range(.85, 1.15))
+	if src == game.me and not _lawful():
+		if v.kind == "cop": game.crime(1.0)
+		elif ped: game.crime(.4)
+	if v.hp <= 0: knock_out(v, d * 7, src)
+	elif heavy and not v.boss: game.people.knock(v, d.x * 7, d.y * 7, .8); v.down = 1.8
+	if ped and not v.ko: # 맞은 시민은 도망가거나 맞선다
+		game.people.scare(v.x, v.z, 14)
+		if src == game.me and randf() < .3: v.kind = "foe"; v.grudge = 16; v.weapon = "fist"; v.flee = 0
+		else: v.flee = 8; v.fx = src.x; v.fz = src.z
+
+func knock_out(v: People.Person, push: Vector2, src = null) -> void:
+	v.ko = true; game.people.knock(v, push.x, push.y, .9); v.down = 11; v.at = 0; v.stance = 0
+	if v == lock: lock = null
+	if src == game.me:
+		slow = .18 if not in_fight() else 0.0; kos += 1
+		if v.kind == "foe" and v.grudge <= 0: var m := randi_range(5, 25) * (6 if v.boss else 1); game.cash += m; game.hud.toast("+₩" + game.hud.won(m)); if is_gun(v.weapon) and owned.has("pistol"): ammo.pistol += 8
+
+func near_foes(r: float) -> Array: return game.people.list.filter(func(p): return p.kind == "foe" and not p.ko and Vector2(p.x - game.px, p.z - game.pz).length() < r)
+
+func spawn(at: Vector2, n: int, o := {}) -> Array:
+	var out := []
+	for i in n:
+		var x := at.x; var z := at.y
+		for _q in 12:
+			var a := TAU * i / n + randf(); var r := 1.2 + randf() * float(o.get("r", 3.0)); x = at.x + cos(a) * r; z = at.y + sin(a) * r
+			if City.hits(x, z, .5, .6).is_empty() and not City.blocked(at.x, at.y, x, z, 1.0): break
+		var p: People.Person = game.people.make("foe", x, z); p.top = Color(["#25272d", "#33363e", "#3a2a2c"][i % 3]); p.jacket = true; p.inner = Color("#b02a2e"); p.legs = Color("#1c1e23"); p.long = i % 4 == 3; p.hp = o.get("hp", 48.0); p.maxhp = p.hp
+		var ws: Array = o.get("w", ["fist"]); p.weapon = ws[i % ws.size()]; p.skill = o.get("skill", 1.0); p.wait = o.get("wait", false); p.yaw = atan2(game.px - x, game.pz - z)
+		if o.has("boss") and i == 0: p.boss = true; p.hp = o.boss; p.maxhp = p.hp; p.top = Color("#e6e1d6"); p.legs = Color("#e6e1d6"); p.inner = Color("#7a1c22"); p.size = 1.12; p.hair = Color("#b9b9b9"); p.long = false; p.shades = true; p.skill = 1.5
+		out.append(p)
+	return out
+
+func bleed(at: Vector3, d: Vector2, n: int) -> void:
+	for q in n: game.puff(at, Vector3((randf() - .5) * 2 + d.x * 1.8, randf() * 1.6 - .2, (randf() - .5) * 2 + d.y * 1.8), randf_range(.05, .13), .12, .38, Color(.42, .01, .01, .9))
+	game.stain(at.x + d.x * randf() * 1.2, at.z + d.y * randf() * 1.2, randf_range(.18, .45))
+
+# ---------- 적 AI ----------
+func foe(p: People.Person, dt: float) -> void:
+	p.cool -= dt; p.speed = 0; p.stance = 1; p.warn = maxf(0, p.warn - dt)
+	if p.grudge > 0:
+		p.grudge -= dt
+		if p.grudge <= 0 or game.state != "play": p.kind = "ped"; p.tx = p.x; p.tz = p.z; p.lx = p.x; p.lz = p.z; p.stance = 0; p.grudge = 0; return
+	var tg: People.Person = game.me
+	for q in game.people.list: if q.ally and q.down <= 0 and Vector2(q.x - p.x, q.z - p.z).length() < Vector2(tg.x - p.x, tg.z - p.z).length() * .5: tg = q
+	var d := Vector2(tg.x - p.x, tg.z - p.z); var l := d.length() + .001; d /= l
+	if p.wait: # 아직 눈치채지 못함
+		p.stance = 0
+		if l < 13 or p.hp < p.maxhp: for q in game.people.list: if q.kind == "foe" and Vector2(q.x - p.x, q.z - p.z).length() < 25: q.wait = false; q.cool = randf_range(.4, 1.6)
+		return
+	if game.state != "play" or l > 90: return
+	var gun := is_gun(p.weapon); var clear := not City.blocked(p.x, p.z, tg.x, tg.z, p.y + 1.3)
+	if p.at <= 0: p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt))
+	else: return
+	var go := Vector2.ZERO; var sp := 4.9
+	if gun and clear and l < 24:
+		p.aim = true
+		if l < 6: go = -d; sp = 2.4
+		elif l > 17: go = d; sp = 2.6
+		else: go = Vector2(-d.y, d.x) * signf(sin(p.phase0 + Time.get_ticks_msec() * .0006)); sp = 1.3
+		if p.cool <= 0: p.cool = randf_range(1.5, 2.6) / p.skill; p.warn = .55; p.shot_t = .55
+		if p.shot_t > 0:
+			p.shot_t -= dt; go = Vector2.ZERO
+			if p.shot_t <= 0:
+				var mv: float = game.me.speed if not game.car else 8.0; var miss := .03 + mv * .012 + l * .0015
+				p.kick = 1; shoot(p, atan2(d.x, d.y) + randf_range(-miss, miss) * 1.6, 30, 8.0 * p.skill, tg); Sfx.play("shot", clampf(1.1 - l / 50, .2, .8), .9)
+	else:
+		p.aim = false; var busy := 0
+		for q in game.people.list: if q.kind == "foe" and q != p and q.token: busy += 1
+		if p.token and (p.cool > 1.0 or l > 6): p.token = false
+		elif not p.token and busy < 2 and l < 7 and p.cool <= 0: p.token = true
+		var want := 1.35 if p.token or gun else 3.1
+		if not clear or l > 14: # 건물을 돌아서 간다
+			p.pt -= dt
+			if p.pt <= 0: p.pt = 1.0; p.path = City.route(p.x, p.z, tg.x, tg.z) if not clear else PackedVector2Array([Vector2(tg.x, tg.z)])
+			p.path = City.trim(p.path, p.x, p.z); go = (p.path[0] - Vector2(p.x, p.z)).normalized() if p.path.size() else d; sp = 5.6; p.yaw = atan2(go.x, go.y)
+		elif l > want + .25: go = d; sp = 5.2 if l > 5 else 3.4
+		elif l < want - .5: go = -d; sp = 2.2
+		elif not p.token: go = Vector2(-d.y, d.x) * (1.0 if p.phase0 > 3 else -1.0); sp = 1.4
+		if p.token and l < 1.75 and p.cool <= 0 and clear and tg.down <= 0:
+			var mv := "foe_bat" if p.weapon == "bat" else ("foe_kick" if randf() < (.45 if p.boss else .22) else "foe_jab"); start_move(p, mv); p.warn = MOVES[mv].h; p.cool = randf_range(1.0, 2.0) / p.skill; p.yaw = atan2(d.x, d.y); return
+	for q in game.people.list: # 서로 겹치지 않기
+		if q != p and not q.hidden and not q.ko and absf(q.x - p.x) < .9 and absf(q.z - p.z) < .9:
+			var e := Vector2(p.x - q.x, p.z - q.z); var el := e.length() + .01
+			if el < .85: go += e / el * .8
+	if go.length() > .05: go = go.normalized(); p.speed = sp; p.phase += sp * dt * (3.4 if sp < 3 else 2.3); game.people.move(p, go.x, go.y, sp, dt)
+
+## 별 3개부터 경찰도 총을 쓴다
+func cop_gun(p: People.Person, l: float, dt: float) -> bool:
+	p.weapon = "pistol" if game.stars >= 3 else "fist"; p.aim = false
+	if game.stars < 3 or game.car or l > 24 or l < 2.5 or game.state != "play" or City.blocked(p.x, p.z, game.px, game.pz, p.y + 1.3): return false
+	p.aim = true; p.cool -= dt
+	if p.cool <= 0: p.cool = randf_range(1.6, 2.6); p.warn = .5; p.shot_t = .5
+	if p.shot_t > 0:
+		p.shot_t -= dt
+		if p.shot_t <= 0: p.kick = 1; var ms: float = .04 + game.me.speed * .015; shoot(p, atan2(game.px - p.x, game.pz - p.z) + randf_range(-ms, ms) * 1.6, 30, 6.0, game.me); Sfx.play("shot", clampf(1.1 - l / 50, .2, .7))
+	return l < 14
+
+func tick(dt: float) -> void:
+	combo_t -= dt; cool -= dt; hits_t -= dt; slow = maxf(0, slow - dt)
+	if hits_t <= 0: hits_row = 0
+	var me: People.Person = game.me; me.weapon = weapon
+	var g: bool = game.hud.guard and not game.car and me.down <= 0 and me.stag <= 0 and game.state == "play"
+	guard_t = guard_t + dt if g and guard else 0.0; guard = g; me.guard = g
+	if g:
+		me.stance = 2; pick_lock(6.0)
+		if lock: me.yaw = lerp_angle(me.yaw, atan2(lock.x - me.x, lock.z - me.z), minf(1, 14 * dt))
+	if reload > 0:
+		reload -= dt
+		if reload <= 0: _refill(weapon)
+	if is_gun(weapon) and game.hud.fire and not game.car: attack()
+	elif is_gun(weapon) and not game.car and Engine.get_physics_frames() % 6 == 0: pick_lock(WEAPONS[weapon].r)
+	me.aim = is_gun(weapon) and me.stance > 0 and not g
+	if lock and (lock.ko or lock.hidden or lock.gone or Vector2(lock.x - me.x, lock.z - me.z).length() > 45): lock = null
+	_flash.light_energy = maxf(0, _flash.light_energy - dt * 45); _flash.visible = _flash.light_energy > 0 or game.state == "title"
+	for i in range(_tr.size() - 1, -1, -1):
+		_tr[i][3] -= dt
+		if _tr[i][3] <= 0: _tr.remove_at(i)
+	for i in _tr.size():
+		var t: Array = _tr[i]; var f := Vector3(sin(t[1]), 0, cos(t[1])); _trm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, t[1]) * Basis.from_scale(Vector3(.025, .025, t[2])), t[0] + f * t[2] / 2))
+	_trm.visible_instance_count = _tr.size()
