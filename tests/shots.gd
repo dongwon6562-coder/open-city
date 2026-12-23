@@ -28,11 +28,11 @@ func _run() -> void:
 		for t in ["hatch", "sedan", "sport", "taxi", "van", "truck", "police"]: g.cars.make(t, City().HALF + 14, -20.0 - i * 4, -.9, "park").mission = true; i += 1
 		if g.car: g.toggle_car()
 		g.respawn(Vector2(City().HALF + 5, -32)); g.cam_yaw = PI / 2; g.cam_pitch = .35; g.cam_free = 99; await frames(30); await shot("types")
-	if has("cars"):
+	if "cars" in want:
 		g.hour = 15.0; g._set_env(); g.hud.visible = false; g.start(); g.set_physics_process(false); g.me.hidden = true; g.people.list.clear(); g.people.draw(); g.cars.list.clear(); var ii := 0
 		for t in ["hatch", "sedan", "sport", "taxi", "van", "truck", "police"]: g.cars.make(t, City().HALF + 14 + (ii % 2) * 1.5, -20.0 - ii * 3.6, -2.2 if ii < 4 else -.7); ii += 1
 		g.cars.draw(0); g.cam.position = Vector3(City().HALF + 3.5, 3.4, -31); g.cam.fov = 78; g.cam.look_at(Vector3(City().HALF + 16, .3, -31)); await shot("cars"); g.cam.fov = 40; g.cam.position = Vector3(City().HALF + 8, 1.7, -24.5); g.cam.look_at(Vector3(City().HALF + 14, .6, -27)); await shot("carz"); quit(); return
-	if has("face"):
+	if "face" in want:
 		g.hour = 15.0; g._set_env(); g.hud.visible = false; g.set_physics_process(false); g.people.list.clear(); g.cars.list.clear(); g.cars.draw(0); var hx: float = City().HALF + 13
 		for k in 6: var p = g.people.make(["player", "ped", "ped", "cop", "ped", "player"][k], hx, -30 + k * .85); p.yaw = -PI / 2 + (.35 if k < 5 else 3.0); p.long = k == 2; p.jacket = k in [1, 4]; p.speed = 0; p.phase = 0
 		g.people.draw(); g.cam.position = Vector3(hx - 4.2, 1.5, -27.9); g.cam.fov = 38; g.cam.look_at(Vector3(hx, .92, -27.9)); await shot("face"); g.cam.position = Vector3(hx - 1.4, 1.62, -29.0); g.cam.look_at(Vector3(hx, 1.45, -29.4)); await shot("carz"); quit(); return
