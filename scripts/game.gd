@@ -205,6 +205,12 @@ func sparks(c: Cars.Car, v: float) -> void:
 	if Vector2(c.x - px, c.z - pz).length() > 60: return
 	for i in mini(8, int(v / 2)): puff(Vector3(c.x, c.y + .6, c.z) + Vector3(randf() - .5, 0, randf() - .5) * 2.5, Vector3(randf() - .5, randf() * .8, randf() - .5) * 9, .16, 0, .35, Color(3, 1.8, .6))
 
+## 유리 조각이 튄다. side 1 앞, -1 뒤
+func shatter(c: Cars.Car, side: float) -> void:
+	if Vector2(c.x - px, c.z - pz).length() > 60: return
+	var f := c.fwd() * side
+	for i in 14: puff(Vector3(c.x + f.x * 1.4, c.y + 1.1, c.z + f.y * 1.4) + Vector3(randf() - .5, randf() * .3, randf() - .5) * 1.4, Vector3(f.x * 3 + c.vx * .4 + (randf() - .5) * 5, randf() * 3 - 2.2, f.y * 3 + c.vz * .4 + (randf() - .5) * 5), .07 + randf() * .06, 0, .7, Color(1.1, 1.25, 1.3, .9))
+
 func _tick_fx(dt: float) -> void:
 	for i in range(_fx.size() - 1, -1, -1):
 		var f: Array = _fx[i]; f[4] -= dt; f[0] += f[1] * dt; f[1] *= 1 - dt; f[2] += f[3] * dt
@@ -516,7 +522,7 @@ func _world(dt: float) -> void:
 				if seen and stars > 0: hud.toast("경찰이 보고 있어요. 먼저 따돌리세요")
 				elif cash < SHOP_COST: hud.toast("수리비 $100이 필요해요")
 				else:
-					cash -= SHOP_COST; car.hp = car.spec.hp; clear_stars(); hud.toast("수리와 도색 완료  -$100"); Sfx.play("win", .6)
+					cash -= SHOP_COST; car.fix(); clear_stars(); hud.toast("수리와 도색 완료  -$100"); Sfx.play("win", .6)
 					if car.type != "police" and not car.mission: car.color = Color(Cars.PAINT[randi() % Cars.PAINT.size()])
 	gps_t -= dt
 	if gps_t <= 0:
@@ -535,14 +541,25 @@ func _marker_anim() -> void:
 	for p in City.pickups:
 		_pick.set_instance_transform(p.i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0)) if p.got else Transform3D(Basis(Vector3.UP, t * 1.5) * Basis(Vector3.RIGHT, .2), Vector3(p.x, City.ground(p.x, p.z) + .5 + sin(t * 2 + p.i) * .12, p.z)))
 
+var _load := 0.0
 func _audio() -> void:
-	if state == "title" or get_tree().paused: Sfx.loop("engine", 0); Sfx.loop("skid", 0); Sfx.loop("siren", 0); Sfx.loop("radio", .3); return
-	var v := absf(car.speed()) if car else 0.0
-	if car and not car.dead:
-		var gear := fmod(v, 11.0) / 11.0 if v < 44 else 1.0
-		Sfx.loop("engine", .16 + car.thr * .14, .7 + gear * .75 + v * .012)
-	else: Sfx.loop("engine", 0)
-	Sfx.loop("skid", .22 if car and car.skid else 0.0, .9 + v * .006)
+	if state == "title" or get_tree().paused: Sfx.quiet_drive(); Sfx.loop("siren", 0); Sfx.loop("radio", .3); return
+	var v := absf(car.speed()) if car else 0.0; var kind: String = car.spec.snd if car and not car.dead else ""
+	_load = lerpf(_load, car.thr if car else 0.0, .2)
+	for k in ["i4", "v8", "dsl"]: # 힘을 줄 때와 뗄 때의 소리를 섞는다
+		var on: float = 1.0 if k == kind else 0.0; var p: float = .55 + car.rpm * (2.1 if k != "dsl" else 1.35) if car else 1.0
+		Sfx.loop(k + "_on", on * (.05 + _load * .3) * (.55 if car and car.shift > 0 else 1.0), p); Sfx.loop(k + "_off", on * (.22 - _load * .12), p)
+	var hard: float = clampf((absf(car.vx * -car.fwd().y + car.vz * car.fwd().x) - 2) / 9, .25, 1) if car else 0.0
+	Sfx.loop("skid", .3 * hard if car and car.skid else 0.0, .82 + hard * .25)
+	Sfx.loop("wind", clampf((v - 16) / 40, 0, 1) * .4, .8 + v * .012)
+	# 옆을 스쳐 가는 차: 다가오면 높고 멀어지면 낮다
+	var pb = null; var bd := 32.0
+	for c in cars.list:
+		if c == car or c.dead or c.mode == "park": continue
+		var d := Vector2(c.x - px, c.z - pz).length()
+		if d < bd and Vector2(c.vx, c.vz).length() > 3: bd = d; pb = c
+	if pb and not me.inside: var u := Vector2(px - pb.x, pz - pb.z) / maxf(bd, 1); Sfx.loop("pass", pow(1 - bd / 32, 2) * .3, clampf(.6 + Vector2(pb.vx, pb.vz).length() * .022 + (Vector2(pb.vx, pb.vz) - (Vector2(car.vx, car.vz) if car else Vector2.ZERO)).dot(u) * .008, .4, 1.8))
+	else: Sfx.loop("pass", 0)
 	var s := 0.0
 	if stars > 0: for c in cars.list: if c.mode == "police" and not c.dead: s = maxf(s, clampf(1 - Vector2(c.x - px, c.z - pz).length() / 130, 0, 1))
 	Sfx.loop("siren", s * s * .4)

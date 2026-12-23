@@ -43,6 +43,12 @@ func _run() -> void:
 		if not nt: L = []; for e in C.subs.slice(2, 4) + C.carts.slice(1, 3): L.append([Vector3(e.x, 1.9, e.y) + (Vector3(4.6, 0, 3.4)), Vector3(e.x, .9, e.y)])
 		for e in L: C.update_steam(e[0], 9.0); g.cam.position = e[0]; g.cam.look_at(e[1]); want.append("p%d" % (q + (10 if nt else 0))); await shot(want[-1]); q += 1
 		quit(); return
+	if "wreck" in want: # 찌그러진 차
+		var C = City(); g.start(); g.weather.set_kind("clear", true); g.hour = 14.0; g._set_env(); g.hud.visible = false; g.set_physics_process(false); g.set_process(false); g.me.hidden = true; g.people.list.clear(); g.people.draw(); g.cars.list.clear(); var x: float = C.road(5); var z: float = C.road(6) - 14; var q := 0
+		for e in [["sedan", "#2f5d8a", Color(.95, 0, 0, 0)], ["taxi", "", Color(.45, 0, .8, 0)], ["truck", "#8c2f28", Color(.7, 0, 0, .5)], ["sport", "#c9302c", Color(0, .9, 0, .4)]]: var c = g.cars.make(e[0], x + (-3.0 if q % 2 else 3.0), z - q / 2 * 9.0, (.6 if q % 2 else -.6) if q < 3 else 2.6, "park", e[1]); c.dmg = e[2]; q += 1
+		g.cars.draw(0); g.cam.fov = 46; q = 0
+		for e in [[Vector3(x + 1, 1.7, z + 6), Vector3(x + 3, .7, z)], [Vector3(x - 1, 1.7, z + 6), Vector3(x - 3, .7, z)], [Vector3(x + 1, 1.7, z - 2.5), Vector3(x + 3, .8, z - 9)], [Vector3(x - 1, 1.7, z - 3), Vector3(x - 3, .7, z - 9)]]: g.cam.position = e[0]; g.cam.look_at(e[1]); want.append("w%d" % q); await shot(want[-1]); q += 1
+		quit(); return
 	if "fleet" in want: # 거리 한가운데 세워 가까이 보기
 		var C = City(); g.start(); g.weather.set_kind("clear", true); g.hour = 14.0; g._set_env(); g.hud.visible = false; g.set_physics_process(false); g.set_process(false); g.me.hidden = true; g.people.list.clear(); g.people.draw(); g.cars.list.clear(); var q := 0; var x: float = C.road(5); var z: float = C.road(6) - 14
 		for e in [["taxi", ""], ["police", ""], ["truck", "#8c2f28"], ["suv", "#1c1f24"], ["sedan", "#2f5d8a"], ["sport", "#c9302c"]]: g.cars.make(e[0], x + (-3.0 if q % 2 else 3.0), z - q / 2 * 9.0, .5 if q % 2 else -.5, "park", e[1]); q += 1

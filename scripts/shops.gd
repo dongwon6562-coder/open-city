@@ -186,11 +186,11 @@ func out_car(i: int) -> Cars.Car:
 func _take(i: int) -> void:
 	var c := out_car(i)
 	if c: c.gone = true
-	clear_curb(cur); var g: Dictionary = garage[i]; var q := curb(cur); c = game.cars.make(g.t, q[0].x, q[0].y, q[1], "park", g.col); c.own = i; last_car = i; c.spec = spec_of(g); c.hp = c.spec.hp; show = {g = i}; note = ""; page = 0; preview()
+	clear_curb(cur); var g: Dictionary = garage[i]; var q := curb(cur); c = game.cars.make(g.t, q[0].x, q[0].y, q[1], "park", g.col); c.own = i; last_car = i; c.spec = spec_of(g); c.fix(); show = {g = i}; note = ""; page = 0; preview()
 
 func _tune(i: int, k: String) -> void:
 	var g: Dictionary = garage[i]
-	if g[k] < 3 and pay(TUNE[k][1] * (g[k] + 1)): g[k] += 1; var c := out_car(i); c.spec = spec_of(g); c.hp = c.spec.hp
+	if g[k] < 3 and pay(TUNE[k][1] * (g[k] + 1)): g[k] += 1; var c := out_car(i); c.spec = spec_of(g); c.fix()
 
 func _paint(i: int) -> void:
 	if not pay(50): return
