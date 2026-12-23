@@ -26,6 +26,7 @@ func _go() -> void:
 	if what != "law": print("실패 ", bad); quit(); return
 	for p in R.list:
 		ok(C.hits(p.at.x, p.at.y, .3, .5).is_empty(), "%s 문 앞이 비어 있음" % p.name)
+		ok(range(4, 14).any(func(m): return C.solid_at(p.at.x - p.out.x * m, p.at.y - p.out.y * m, 2.0)), "%s 뒤에 건물이 있음" % p.name)
 		for q in g.shops.places: if q.at.distance_to(p.at) < 6: ok(false, "%s 문이 %s와 겹침" % [p.name, q.name])
 	ok(C.hits(L.FENCE.x, L.FENCE.y, 2, .5).is_empty(), "장물 창고 자리가 비어 있음")
 	# 목격자

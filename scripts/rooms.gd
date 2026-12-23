@@ -6,7 +6,7 @@ const FLOOR := -40.0
 static func r(i: float) -> float: return i * City.P - City.HALF
 static func all() -> Array:
 	return [
-		{id = "mart0", k = "mart", name = "파도편의점 중앙점", at = Vector2(r(3) + 30, r(3) + 10.6)},
+		{id = "mart0", k = "mart", name = "파도편의점 중앙점", at = Vector2(r(3) + 30, r(3) - 10.6)},
 		{id = "mart1", k = "mart", name = "파도편의점 시장점", at = Vector2(r(2) + 30, r(5) - 10.6)},
 		{id = "mart2", k = "mart", name = "파도편의점 새길점", at = Vector2(r(5) + 10.6, r(6) + 58)},
 		{id = "gem0", k = "gem", name = "진주 금은방", at = Vector2(r(5) + 52, r(2) + 10.6)},
