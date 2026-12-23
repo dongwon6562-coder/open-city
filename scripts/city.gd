@@ -205,13 +205,13 @@ func build(parent: Node3D) -> void:
 	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .55, metallic_specular = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
 	_mats.mark = Geo.mat()
-	_mats.prop = Geo.mat({roughness = .75, metallic_specular = .3}); _mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _dr.seed = 99
+	_mats.prop = Geo.mat({roughness = .75, metallic_specular = .3}); _mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _mats.road = Geo.mat({albedo_texture = tex("road"), transparency = 2, alpha_scissor_threshold = .4, roughness = .5}); _dr.seed = 99
 	_ground(); _roads(); _blocks(); _landmarks(); _furniture(); _instances()
 	for k in _batches:
 		var nm: String = k.get_slice("|", 0)
 		var mi := MeshInstance3D.new()
 		mi.mesh = _batches[k].mesh(_mats[nm])
-		if nm in ["mark", "pave", "sign", "ao", "grass", "litter"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nm in ["mark", "pave", "sign", "ao", "grass", "litter", "road"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm in ["prop", "board", "litter"]: mi.visibility_range_end = 75; mi.visibility_range_end_margin = 6
 		root.add_child(mi)
 	_batches.clear()
@@ -246,10 +246,10 @@ func _ground() -> void:
 
 var lamp_props: Array[Prop] = []
 var _dr := RandomNumberGenerator.new() ## 소품만 따로 뽑아서 도시 배치는 그대로 둔다
-var _lamps := []; var _trees := []; var _sigs := []; var _bins := []
+var _lamps := []; var _trees := []; var _sigs := []; var _bins := []; var _hyd := []
 
 func _roads() -> void:
-	_lamps.clear(); lamp_props.clear(); _trees.clear(); _sigs.clear(); _bins.clear()
+	_lamps.clear(); lamp_props.clear(); _trees.clear(); _sigs.clear(); _bins.clear(); _hyd.clear()
 	var yel := Color("#e8b23a"); var wh := Color("#dcdad2")
 	for i in N + 1: for j in N + 1: for ax in 2:
 		if not node_ok(i, j) or not node_ok(i + (1 - ax), j + ax): continue
@@ -283,7 +283,7 @@ func _roads() -> void:
 	for i in N + 1: for j in N + 1:
 		if not node_ok(i, j): continue
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			if node_ok(i - d.x, j - d.y): _sigs.append([road(i) + d.x * 9 - d.y * 9, road(j) + d.y * 9 + d.x * 9, atan2(-d.x, -d.y), 1 if d.x else 0])
+			if node_ok(i - d.x, j - d.y): _sigs.append([road(i) + d.x * 9 - d.y * 9, road(j) + d.y * 9 + d.x * 9, atan2(-d.x, -d.y), 1 if d.x else 0, i if d.x else 9 + j])
 
 const ROOFS := ["#5f8a68", "#5f8a68", "#8d8a80", "#a7603f", "#777c80"]
 
@@ -530,12 +530,16 @@ func _furniture() -> void:
 				put.call(48.3, 8.8, .15, .08, 2.9, .08, iron); put.call(48.3, 8.8, 2.5, .6, .6, .06, Color("#2f6fb0"))
 				var v: Vector2 = at.call(45.0, 9.9); box_col(v.x, v.y, .2 if ax else 4.0, 4.0 if ax else .2, 2.5)
 			elif k < .5 and D in ["mid", "old", "down"]: # 자판기
-				var t := 60.0 + R() * 4; var v: Vector2 = at.call(t, 11.3); var c := Color(pick(["#c9372c", "#2f62a8", "#e9e7e0"])); put.call(t, 11.3, .15, 1.0, 1.85, .7, c); put.call(t, 10.94, .95, .82, .9, .03, Color("#cfe6ea")); put.call(t, 10.94, .35, .6, .22, .04, Color("#22282b"))
-				for q in 8: put.call(t - .32 + q % 4 * .21, 10.92, 1.05 + q / 4 * .38, .1, .24, .03, Color(pick(["#d9543c", "#e8b23a", "#3f8f7c", "#3f6ea8", "#ffffff"])))
+				var t := 60.0 + R() * 4; var v: Vector2 = at.call(t, 11.3); var c := Color(pick(["#c9372c", "#2f62a8", "#e0a43a"]))
+				for q in 8: R() # 난수 순서를 그대로 둔다
+				for q in 2: # 신문 판매함
+					var u := t - .3 + q * .62; var cc := c if q else Color("#2f7d58"); put.call(u, 11.3, .15, .08, .5, .1, iron, "prop"); put.call(u, 11.3, .6, .5, .75, .45, cc, "prop"); put.call(u, 11.3, 1.35, .5, .1, .3, cc.darkened(.2), "prop")
+					_road_sign(at.call(u, 11.06), Vector2(-s, 0) if ax else Vector2(0, -s), 1.08, .2, .13, Rect2(256, 744, 256, 128))
 				box_col(v.x, v.y, .7 if ax else 1.0, 1.0 if ax else .7, 2.0)
 			elif k < .72 and D != "port": # 화단
 				var t := 26.0; put.call(t, 9.2, .15, 3.2, .42, .8, Color("#8f8a80")); put.call(t, 9.2, .5, 3.0, .1, .62, Color("#4a3a2c"))
 				for q in 7: var v: Vector2 = at.call(t - 1.25 + q * .42, 9.2); _b("plain", v.x, v.y).ball(Vector3(v.x, .78 + R() * .1, v.y), Vector3(.3, .3, .3), Color(pick(["#4f7a45", "#5f8a4a", "#6d9450", "#c4576a"])), 7)
+			_curb(D, at, put, ax, s, i, j)
 			if D == "port" or R() < .5: # 차 막는 말뚝
 				for q in 4: put.call(16.5 + q * 1.5, 8.55, .15, .14, .75, .14, Color("#c9a63a") if D == "port" else iron)
 			if D == "old": # 전봇대와 전선
@@ -546,6 +550,32 @@ func _furniture() -> void:
 					for e in 5:
 						var f0 := e / 5.0; var f1 := (e + 1) / 5.0; var p0 := Vector3(lerpf(a.x, b.x, f0) + off.x, 8.6 - sin(f0 * PI) * .9, lerpf(a.y, b.y, f0) + off.y); var p1 := Vector3(lerpf(a.x, b.x, f1) + off.x, 8.6 - sin(f1 * PI) * .9, lerpf(a.y, b.y, f1) + off.y)
 						_b("plain", a.x, a.y).quad((p0 + p1) / 2, (p1 - p0) / 2, Vector3(0, .02, 0), Vector3.UP, Color("#1c1f21")); _b("plain", a.x, a.y).quad((p0 + p1) / 2, (p0 - p1) / 2, Vector3(0, .02, 0), Vector3.UP, Color("#1c1f21"))
+
+## 도로 표지판 한 장. r은 road.png 안의 자리(픽셀)
+func _road_sign(at: Vector2, n: Vector2, y: float, hw: float, hh: float, r: Rect2, m := "road") -> void:
+	var nn := Vector3(n.x, 0, n.y); _b(m, at.x, at.y).quad(Vector3(at.x, y, at.y), Vector3(nn.z, 0, -nn.x) * hw, Vector3(0, hh, 0), nn, Color.WHITE, Vector4(r.position.x / 512, 1 - r.end.y / 1024, r.end.x / 512, 1 - r.position.y / 1024))
+
+## 차도 옆 물건: 소화전, 우체통, 주차 미터기, 제한 속도와 주차 금지 표지
+func _curb(D: String, at: Callable, put: Callable, ax: int, s: int, i: int, j: int) -> void:
+	var dir := (-s if ax else s); var face := Vector2(0, -dir) if ax else Vector2(-dir, 0); var road_side := Vector2(-s, 0) if ax else Vector2(0, -s); var iron := Color("#5a6266"); var h := _dr.randf()
+	var post := func(t: float, y: float, r: Rect2) -> void:
+		var v: Vector2 = at.call(t, HR + .75); _b("prop", v.x, v.y).body([[.15, .035, .035, v.x, v.y], [y + .5, .035, .035, v.x, v.y]], iron, 2, 6); _road_sign(v + face * .05, face, y, .3, .39, r); var b := face * .045; _b("prop", v.x, v.y).box(v.x + b.x * .4, y - .38, v.y + b.y * .4, .58 if ax else .02, .76, .02 if ax else .58, Color("#8d9496"))
+	if (i + j) % 2 == 0: post.call(17.5 if dir > 0 else P - 17.5, 2.6, Rect2(4, 580, 120, 156))
+	elif h < .5 and D != "port": post.call(35.0, 2.5, Rect2(132, 580, 120, 156))
+	if h < .62: _hyd.append(at.call(28.6, HR + .75))
+	if h > .6 and D != "port": # 파란 우체통
+		var v: Vector2 = at.call(68.0, HR + 1.0); var bl := Color("#23508f"); var g := _b("prop", v.x, v.y)
+		for a in [-.2, .2]: for b in [-.2, .2]: g.box(v.x + a, .15, v.y + b, .05, .2, .05, Color("#1a3a68"))
+		var pr := []; for q in 7: var a := PI * q / 6; pr.append(Vector2(-cos(a) * .27, 1.12 + sin(a) * .25))
+		g.box(v.x, .33, v.y, .52, .8, .52, bl)
+		var al := Vector3(0, 0, 1) if ax else Vector3(1, 0, 0); var ac := Vector3(1, 0, 0) if ax else Vector3(0, 0, 1); var c := Vector3(v.x, 0, v.y)
+		for q in 6: var p0: Vector2 = pr[q]; var p1: Vector2 = pr[q + 1]; var m := (p0 + p1) / 2; var nn := (ac * m.x + Vector3.UP * (m.y - 1.12)).normalized(); var tt := (p1 - p0) / 2; var e := ac * tt.x + Vector3.UP * tt.y; var sd := al * .26; g.quad(c + ac * m.x + Vector3.UP * m.y, sd if sd.cross(e).dot(nn) > 0 else -sd, e, nn, bl)
+		for f: float in [-1.0, 1.0]: for q in 6: var p0: Vector2 = pr[q]; var p1: Vector2 = pr[q + 1]; var o := c + al * .26 * f + Vector3.UP * 1.12; var a := c + al * .26 * f + ac * p0.x + Vector3.UP * p0.y; var b := c + al * .26 * f + ac * p1.x + Vector3.UP * p1.y; var ok: bool = (b - a).cross(o - a).dot(al * f) > 0; g.tri(a if ok else b, b if ok else a, o, bl)
+		for f in [1.0, -1.0]: _road_sign(v + road_side * f * .272, road_side * f, .78, .25, .125, Rect2(0, 744, 256, 128))
+		put.call(68.0, HR + 1.0 - .262, 1.16, .34, .05, .04, Color("#c9ced0"), "prop"); box_col(v.x, v.y, .55, .55, 1.4)
+	if D in ["down", "mid", "old"]: # 주차 미터기
+		for t in [24.0, 38.0, 45.5, 57.0]:
+			var v: Vector2 = at.call(t, HR + .5); var g := _b("prop", v.x, v.y); g.body([[.15, .035, .035, v.x, v.y], [1.05, .03, .03, v.x, v.y]], iron, 2, 6); g.body([[1.03, .06, .06, v.x, v.y], [1.12, .1, .075, v.x, v.y], [1.32, .1, .075, v.x, v.y], [1.42, .045, .04, v.x, v.y]], Color("#7d878b"), 2.4, 8); put.call(t, HR + .42, 1.22, .11, .08, .02, Color("#1b2022"), "prop")
 
 func _ramp(x: float, z: float, dx: int, dz: int) -> void:
 	var l := 13.0; var w := 5.5; var h := 2.7
@@ -630,14 +660,26 @@ func _instances() -> void:
 	var m3 := Geo.multi(root, tg.mesh(Geo.mat()), _bins.size())
 	for k in _bins.size():
 		var p := Prop.new(); p.pos = Vector3(_bins[k].x, .15, _bins[k].y); p.idx = k; p.mms = [m3]; circle_col(_bins[k].x, _bins[k].y, .3, 1.2, p); _set_prop(p)
+	# 소화전
+	var hg := Geo.new(); var hr := Color("#c4372b"); hg.body([[0, .19, .19], [.05, .19, .19], [.06, .13, .13], [.5, .125, .125], [.51, .165, .165], [.56, .165, .165], [.6, .13, .13], [.7, .07, .07], [.72, .035, .035], [.78, .035, .035]], hr, 2, 10)
+	for q in 3: var d := [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)][q] as Vector3; var o := Vector3(0, .4, 0); _rod(hg, o + d * .1, o + d * .2, .062 if q else .08, hr); _rod(hg, o + d * .2, o + d * .235, .072 if q else .092, Color("#d9d5c8"))
+	var hm := Geo.multi(root, hg.mesh(Geo.mat({roughness = .5, metallic_specular = .5})), _hyd.size())
+	for k in _hyd.size(): var p := Prop.new(); p.pos = Vector3(_hyd[k].x, .15, _hyd[k].y); p.idx = k; p.mms = [hm]; circle_col(_hyd[k].x, _hyd[k].y, .22, .9, p); _set_prop(p)
 	# 신호등
-	var sg := Geo.new(); var sc := Color("#3b464b"); sg.body([[0, .1, .1], [5.6, .07, .07]], sc, 2, 6); sg.box(-2.5, 5.45, 0, 5, .1, .1, sc); sg.box(-4.6, 5.25, .05, 1.2, .5, .3, sc)
+	var sg := Geo.new(); var sc := Color("#6b7478"); var hy := Color("#d9a21e"); sg.body([[0, .17, .17], [.3, .17, .17], [.32, .11, .11], [6.1, .08, .08]], sc, 2, 8); _rod(sg, Vector3(0, 5.75, 0), Vector3(-5.3, 6.0, 0), .055, sc); _rod(sg, Vector3(0, 4.9, 0), Vector3(-1.6, 5.82, 0), .03, sc)
+	sg.box(-4.7, 4.72, 0, .4, 1.2, .26, hy); sg.box(-4.7, 5.92, 0, .06, .1, .06, sc); sg.box(-4.7, 4.66, -.14, .56, 1.32, .02, Color("#17191b"))
+	for q in 3: var y := 5.1 + q * .37 - .2; sg.box(-4.7, y + .15, .2, .3, .03, .2, hy); sg.box(-4.86, y - .02, .18, .03, .18, .14, hy); sg.box(-4.54, y - .02, .18, .03, .18, .14, hy) # 등 위의 챙
+	sg.box(.22, 2.2, 0, .3, .36, .24, Color("#22272a")); sg.box(0, 1.1, .12, .1, .16, .06, hy) # 보행 신호와 단추
 	var sm := Geo.multi(root, sg.mesh(Geo.mat()), _sigs.size(), false, false)
-	var lg := Geo.new(); lg.quad(Vector3(-4.6, 5.5, .22), Vector3(.36, 0, 0), Vector3(0, .17, 0), Vector3.BACK, Color.WHITE)
 	for a in 2:
-		var mt := Geo.mat({shading_mode = 0}); _sig_mats.append(mt)
-		var mine := _sigs.filter(func(s): return s[3] == a); var lm := Geo.multi(root, lg.mesh(mt), mine.size(), false, false)
-		for k in mine.size(): lm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, mine[k][2]), Vector3(mine[k][0], .1, mine[k][1])))
+		var mine := _sigs.filter(func(s): return s[3] == a)
+		for q in 3: # 빨강, 노랑, 초록
+			var lg := Geo.new(); var lo := Vector3(-4.7, 5.64 - q * .37, .135); for e in 14: lg.tri(lo, lo + Vector3(cos(TAU * e / 14), sin(TAU * e / 14), 0) * .145, lo + Vector3(cos(TAU * (e + 1) / 14), sin(TAU * (e + 1) / 14), 0) * .145, Color.WHITE)
+			var mt := Geo.mat({shading_mode = 0, cull_mode = 2}); _sig_mats.append(mt); var lm := Geo.multi(root, lg.mesh(mt), mine.size(), false, false)
+			for k in mine.size(): lm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, mine[k][2]), Vector3(mine[k][0], .1, mine[k][1])))
+	for s in _sigs: # 거리 이름판
+		var f := Vector2(sin(s[2]), cos(s[2])); var rt := Vector2(f.y, -f.x); var v := Vector2(s[0], s[1]) - rt * 2.4; var k: int = s[4]
+		for e in [1.0, -1.0]: _road_sign(v + f * e * .04, f * e, 5.6, .95, .22, Rect2(k % 2 * 256, k / 2 * 64, 256, 64))
 	for k in _sigs.size(): sm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, _sigs[k][2]), Vector3(_sigs[k][0], .1, _sigs[k][1])))
 
 # ---------- 매 프레임 ----------
@@ -659,8 +701,8 @@ func set_wet(w: float) -> void:
 func update_signals(dt: float) -> void:
 	signal_t += dt
 	for a in 2:
-		var on := (1 if fmod(signal_t, 24.0) > 12.0 else 0) == a
-		_sig_mats[a].albedo_color = Color("#37e08a") * 1.4 if green(a) else (Color("#ffc02e") * 1.4 if on else Color("#ff3b28") * 1.4)
+		var on := (1 if fmod(signal_t, 24.0) > 12.0 else 0) == a; var lit := 2 if green(a) else (1 if on else 0)
+		for q in 3: var col := Color(["#ff3b28", "#ffc02e", "#37e08a"][q]); _sig_mats[a * 3 + q].albedo_color = col * 1.5 if q == lit else col.darkened(.82)
 
 func _set_prop(p: Prop) -> void:
 	var b := Basis(Vector3.UP, p.yaw)

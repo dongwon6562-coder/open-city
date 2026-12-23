@@ -194,10 +194,23 @@ function signTex() {
     }
   });
 }
+// 도로 표지: 초록 거리 이름판 18개, 제한 속도, 주차 금지, 버스, 우편, 신문
+const roadTex = () => canvasTex(512, 1024, g => {
+  const A = ['SHORE DR', '1ST AVE', '2ND AVE', '3RD AVE', '4TH AVE', '5TH AVE', '6TH AVE', '7TH AVE', 'DOCK RD', 'NORTH ST', 'MAPLE ST', 'HILL ST', 'UNION ST', 'PARK ST', 'MARKET ST', 'CANNERY ST', 'PIER ST', 'SOUTH ST'];
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.clearRect(0, 0, 512, 1024);
+  A.forEach((t, k) => { const x = k % 2 * 256, y = (k >> 1) * 64; g.fillStyle = '#e8efe8'; g.fillRect(x, y, 256, 64); g.fillStyle = '#0d6b45'; g.fillRect(x + 4, y + 4, 248, 56); g.fillStyle = '#f4f8f2'; fit(g, t, 0, 226, 44); g.fillText(t, x + 128, y + 34); });
+  const box = (x, c, f) => { g.fillStyle = f; g.beginPath(); g.roundRect(x, 580, 120, 156, 10); g.fill(); g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.roundRect(x + 5, 585, 110, 146, 7); g.stroke(); g.fillStyle = c; }, T = (t, x, y, s) => { g.font = `900 ${s}px "Liberation Sans"`; g.fillText(t, x, y); };
+  box(4, '#15181a', '#f3f3ee'); T('SPEED', 64, 610, 25); T('LIMIT', 64, 636, 25); T('30', 64, 690, 68);
+  box(132, '#b3261e', '#f3f3ee'); T('NO', 192, 612, 32); T('PARKING', 192, 642, 20); T('8 AM TO', 192, 676, 20); T('6 PM', 192, 702, 22);
+  box(260, '#f4f8f2', '#1d4f91'); T('BUS', 320, 620, 40); T('STOP', 320, 660, 34); T('ROUTE 9', 320, 706, 20);
+  box(388, '#f4f8f2', '#0f1214'); T('ONE', 448, 636, 38); T('WAY', 448, 684, 38);
+  g.fillStyle = '#23508f'; g.fillRect(0, 744, 256, 128); g.fillStyle = '#f2f4f2'; g.font = 'italic 900 58px "Liberation Sans"'; g.fillText('MAIL', 128, 798); g.fillStyle = '#c8372d'; g.fillRect(24, 838, 208, 8);
+  g.fillStyle = '#e7e2d2'; g.fillRect(256, 744, 256, 128); g.fillStyle = '#1a1a1a'; g.font = '700 38px "Liberation Serif"'; g.fillText('The Bay Post', 384, 770, 236); g.fillRect(272, 794, 224, 3); g.fillStyle = '#8a8c88'; g.fillRect(272, 804, 104, 60); g.fillStyle = '#55564f'; for (let q = 0; q < 7; q++) g.fillRect(386, 804 + q * 9, 108 - q * 7 % 30, 4);
+});
 const out = {}, put = (n, c) => out[n] = c.toDataURL('image/png');
 for (const [k, s] of [['glass', 3], ['office', 5], ['brick', 7], ['apt', 9]]) { const t = facade(k, s); put(k, t.map); put(k + '_h', t.h); put(k + '_r', t.r); put(k + '_em', t.em); }
 const sh = shopTex(); put('shop', sh.map); put('shop_em', sh.em); put('shop_r', sh.r); put('awning', awnTex()); put('leaf', sprayTex(11)); put('litter', litterTex()); put('board', boardTex()); put('needle', leafTex(1, 3)); put('grass', grassTex()); put('tuft', tuftTex()); put('roof', roofTex());
-const as = asphaltSet(), pv = paveSet(); put('asphalt', as.map); put('asphalt_n', as.n); put('pave', pv.map); put('pave_n', pv.n); put('sign', signTex());
+const as = asphaltSet(), pv = paveSet(); put('asphalt', as.map); put('asphalt_n', as.n); put('pave', pv.map); put('pave_n', pv.n); put('sign', signTex()); put('road', roadTex());
 put('metal', canvasTex(64, 64, g => { for (let x = 0; x < 64; x++) { const v = 205 + Math.sin(x / 64 * Math.PI * 16) * 40 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, 64); } }));
 put('glow', canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.4, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));
 put('stripe', canvasTex(8, 64, g => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#f4efe4' : '#cf4a34'; g.fillRect(0, k * 16, 8, 16); } }));

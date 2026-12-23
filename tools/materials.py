@@ -58,22 +58,22 @@ def asphalt():
     save('asphalt', col * cavity(h, 2.2, 1.0)[..., None]); save('asphalt_n', normal(h, 1.15)); save('asphalt_r', np.repeat(rough[..., None], 3, -1)[::2, ::2])
 
 def pave():
-    S = 1024; N = 16; B = S // N; r = np.random.default_rng(12); y, x = np.mgrid[0:S, 0:S]; cy, cx = y // B, x // B
-    w = fbm(S, 13, 1.6, 6) * 1.1; u = np.minimum(x % B, B - 1 - x % B) + w * .6; v = np.minimum(y % B, B - 1 - y % B) + w * .6
-    rad = 4.0; q = np.hypot(np.maximum(rad + .6 - u, 0), np.maximum(rad + .6 - v, 0)); body = step(rad + 1.2, rad - 1.6, q)
-    per = lambda s: r.random((N, N)).astype(F)[cy, cx] * s
+    """미국식 콘크리트 인도: 1.3m 판, 쇠솔 자국, 줄눈, 금, 껌 자국"""
+    S = 1024; N = 3; B = S / N; r = np.random.default_rng(12); y, x = np.mgrid[0:S, 0:S].astype(F); cy, cx = np.minimum(y // B, 2).astype(int), np.minimum(x // B, 2).astype(int)
+    w = fbm(S, 13, 1.6, 6) * .7; u = np.minimum(x % B, B - x % B) + w * .5; v = np.minimum(y % B, B - y % B) + w * .5; e = np.minimum(u, v)
+    body = step(1.6, 4.6, e); edge = step(22, 18, e) * body; per = lambda s: r.random((N, N)).astype(F)[cy, cx] * s
     tone = per(1); tilt = ((x % B) / B - .5) * (per(1) - .5) * 2 + ((y % B) / B - .5) * (per(1) - .5) * 2
-    d, i = cells(S, 90000, 14); grain = r.random(90000).astype(F)[i[..., 0]]; fine = fbm(S, 15, .8); big = fbm(S, 16, 1.7, 1, 16); chip = step(1.5, 2.3, fbm(S, 17, 1.3, 8)) * step(16, 4, np.minimum(u, v))
-    pit = step(1.9, 2.8, fbm(S, 18, .7, 20)); h = body * (.75 + tilt * .22) + fine * .025 + grain * .05 * body - chip * .3 - pit * .22 * body
-    red = ((cx + (cy >> 1) * 3) % 8 == 0)[..., None]; stone = np.where(red, mix(rgb('#a87865'), rgb('#bd8a75'), tone[..., None]), mix(rgb('#a8a397'), rgb('#c6c0b2'), tone[..., None]))
-    col = stone * (1 + (grain - .5)[..., None] * .26 + fine[..., None] * .035); col = mix(col, col * 1.13, chip[..., None])
-    dirt = rgb('#77705f') * (1 + fine * .12)[..., None]; col = mix(dirt, col, body[..., None])
-    moss = step(.8, 1.8, big) * (1 - body); col = mix(col, rgb('#55602f'), moss[..., None] * .7)
-    grime = step(-.2, 1.8, big); col = col * (1 - grime * .14)[..., None]
-    gum = np.zeros((S, S), F)
-    for _ in range(46): a, b, t = r.integers(0, S), r.integers(0, S), 3 + r.random() * 4; gum = np.maximum(gum, step(t, t - 1.6, np.hypot((x - a) * (.8 + r.random() * .5), y - b)))
-    col = mix(col, rgb('#38352f'), gum[..., None] * .55)
-    save('pave', col * cavity(h, 4, .55)[..., None]); save('pave_n', normal(h, 2.4)); save('pave_r', np.repeat(np.clip(.7 + (1 - body) * .25 + grain * .12 - grime * .1, 0, 1)[..., None], 3, -1)[::2, ::2])
+    d, i = cells(S, 90000, 14); grain = r.random(90000).astype(F)[i[..., 0]]; fine = fbm(S, 15, .8); big = fbm(S, 16, 1.7, 1, 16); mid = fbm(S, 19, 1.4, 4, 60)
+    broom = blur(r.standard_normal((S, S)).astype(F), (0, 26), mode='wrap'); broom = broom / broom.std() * (1 - edge) # 쇠솔로 쓴 결, 가장자리는 매끈하다
+    wx, wy = fbm(S, 23, 1.8, 3) * 16, fbm(S, 24, 1.8, 3) * 16; dc, _ = cells(S, 9, 25, (wy, wx)); has = (r.random((N, N)) < .34)[cy, cx]; crack = step(2.4, .6, dc[..., 1] - dc[..., 0]) * has
+    pit = step(2.1, 2.9, fbm(S, 18, .7, 20)); h = body * (.8 + tilt * .12) + broom * .03 + fine * .02 + grain * .03 * body - pit * .15 * body - crack * .4
+    col = mix(rgb('#a5a197'), rgb('#bdb8ab'), tone[..., None]) * (1 + (grain - .5)[..., None] * .16 + (fine * .025 + broom * .022 + mid * .03)[..., None]); col = col * (1 + edge * .05)[..., None]
+    col = mix(rgb('#5f5a4d') * (1 + fine * .12)[..., None], col, body[..., None]); col = mix(col, rgb('#4a463d'), crack[..., None] * .75)
+    moss = step(.9, 1.8, big) * (1 - body); col = mix(col, rgb('#55602f'), moss[..., None] * .7)
+    grime = step(-.2, 1.8, big); col = col * (1 - grime * .16)[..., None]; gum = np.zeros((S, S), F)
+    for _ in range(38): a, b, t = r.integers(0, S), r.integers(0, S), 3 + r.random() * 4; gum = np.maximum(gum, step(t, t - 1.6, np.hypot((x - a) * (.8 + r.random() * .5), y - b)))
+    col = mix(col, rgb('#3d3a34'), gum[..., None] * .5)
+    save('pave', col * cavity(h, 4, .55)[..., None]); save('pave_n', normal(h, 2.2)); save('pave_r', np.repeat(np.clip(.72 + (1 - body) * .22 + grain * .1 - grime * .1, 0, 1)[..., None], 3, -1)[::2, ::2])
 
 def grass():
     S = 1024; r = np.random.default_rng(21); h = np.zeros((S, S), F); col = np.zeros((S, S, 3), F) + rgb('#5b6340'); clump = fbm(S, 22, 1.5, 2, 40)

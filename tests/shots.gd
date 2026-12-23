@@ -28,6 +28,10 @@ func _run() -> void:
 		for t in ["hatch", "sedan", "sport", "taxi", "van", "truck", "police"]: g.cars.make(t, City().HALF + 14, -20.0 - i * 4, -.9, "park").mission = true; i += 1
 		if g.car: g.toggle_car()
 		g.respawn(Vector2(City().HALF + 5, -32)); g.cam_yaw = PI / 2; g.cam_pitch = .35; g.cam_free = 99; await frames(30); await shot("types")
+	if "curb" in want: # 거리 물건: 교차로, 우체통과 소화전 쪽
+		var C = City(); g.hour = 10.0; g._set_env(); g.respawn(Vector2(C.road(5) + 30, C.road(5) + 11)); await frames(12); g.set_physics_process(false); g.set_process(false); g.hud.visible = false; g.cam.fov = 60
+		for e in [[Vector3(C.road(5) + 13, 1.8, C.road(5) + 21), Vector3(C.road(5) + 3, 4, C.road(5) - 9)], [Vector3(C.road(5) + 74, 1.7, C.road(5) + 11.5), Vector3(C.road(5) + 62, .9, C.road(5) + 8)], [Vector3(C.road(5) + 34, 1.7, C.road(5) + 11.5), Vector3(C.road(5) + 20, 1.2, C.road(5) + 8.5)], [Vector3(C.road(2) + 9.5, 1.7, C.road(6) + 10), Vector3(C.road(2) + 9, 3, C.road(6) + 50)]]: g.cam.position = e[0]; g.cam.look_at(e[1]); want.append("curb%d" % want.size()); await shot(want[-1])
+		quit(); return
 	if "cars" in want:
 		g.hour = 15.0; g._set_env(); g.hud.visible = false; g.start(); g.set_physics_process(false); g.me.hidden = true; g.people.list.clear(); g.people.draw(); g.cars.list.clear(); var ii := 0
 		for t in ["hatch", "sedan", "sport", "taxi", "van", "truck", "police"]: g.cars.make(t, City().HALF + 14 + (ii % 2) * 1.5, -20.0 - ii * 3.6, -2.2 if ii < 4 else -.7); ii += 1
