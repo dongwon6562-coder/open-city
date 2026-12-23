@@ -213,7 +213,7 @@ func build(parent: Node3D) -> void:
 	for k in _batches:
 		var nm: String = k.get_slice("|", 0)
 		var mi := MeshInstance3D.new()
-		mi.mesh = _batches[k].mesh(_mats[nm]); mi.name = nm
+		mi.mesh = _batches[k].mesh(_mats[nm])
 		if nm in ["mark", "pave", "sign", "ao", "grass", "litter", "road"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm in ["prop", "board", "litter"]: mi.visibility_range_end = 75; mi.visibility_range_end_margin = 6
 		if nm == "rail": mi.visibility_range_end = 150; mi.visibility_range_end_margin = 10
@@ -684,6 +684,19 @@ func _ramp(x: float, z: float, dx: int, dz: int) -> void:
 	for t in [.25, .5, .75]: g.quad(Vector3(0, h * t + .03, -b + l * t), Vector3(-a, 0, 0), Vector3(0, .06, .3), Vector3(0, l, -h).normalized(), Color("#2a2f33"))
 	_add(g.mesh(), Vector3(x, .05, z), Geo.mat({cull_mode = 2}), true).rotation.y = atan2(dx, dz)
 
+## 같은 물건 여러 개를 구역별로 나눠, 보이는 구역만 그린다. 돌려주는 값은 자리마다 [묶음, 번호]
+func _split(me: Mesh, at: Array, shadow := true, far := 0.0) -> Array:
+	var cells := {}; var out := []
+	for v: Vector2 in at:
+		var k := Vector2i(floori(v.x / 84), floori(v.y / 84))
+		if not cells.has(k): cells[k] = [null, 0]
+		out.append([k, cells[k][1]]); cells[k][1] += 1
+	for k: Vector2i in cells:
+		var mm := Geo.multi(root, me, cells[k][1], false, shadow); mm.custom_aabb = AABB(Vector3(k.x * 84 - 7, -1, k.y * 84 - 7), Vector3(98, 10, 98)); cells[k][0] = mm
+		if far > 0: var n: MultiMeshInstance3D = root.get_child(-1); n.visibility_range_end = far
+	for e in out: e[0] = cells[e[0]][0]
+	return out
+
 func _instances() -> void:
 	# 나무
 	var kinds := [Geo.new(), Geo.new()]; var trunks := [Geo.new(), Geo.new()]
@@ -754,20 +767,20 @@ func _instances() -> void:
 	_add(pools.mesh(), Vector3.ZERO, _pool_mat)
 	# 휴지통
 	var tg := Geo.new(); tg.body([[0, .27, .27], [.95, .32, .32]], Color("#2f7d6b"), 2, 8)
-	var m3 := Geo.multi(root, tg.mesh(Geo.mat()), _bins.size())
+	var m3 := _split(tg.mesh(Geo.mat()), _bins, true, 120.0)
 	for k in _bins.size():
-		var p := Prop.new(); p.pos = Vector3(_bins[k].x, .15, _bins[k].y); p.idx = k; p.mms = [m3]; circle_col(_bins[k].x, _bins[k].y, .3, 1.2, p); _set_prop(p)
+		var p := Prop.new(); p.pos = Vector3(_bins[k].x, .15, _bins[k].y); p.idx = m3[k][1]; p.mms = [m3[k][0]]; circle_col(_bins[k].x, _bins[k].y, .3, 1.2, p); _set_prop(p)
 	# 소화전
 	var hg := Geo.new(); var hr := Color("#c4372b"); hg.body([[0, .19, .19], [.05, .19, .19], [.06, .13, .13], [.5, .125, .125], [.51, .165, .165], [.56, .165, .165], [.6, .13, .13], [.7, .07, .07], [.72, .035, .035], [.78, .035, .035]], hr, 2, 10)
 	for q in 3: var d := [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)][q] as Vector3; var o := Vector3(0, .4, 0); _rod(hg, o + d * .1, o + d * .2, .062 if q else .08, hr); _rod(hg, o + d * .2, o + d * .235, .072 if q else .092, Color("#d9d5c8"))
-	var hm := Geo.multi(root, hg.mesh(Geo.mat({roughness = .5, metallic_specular = .5})), _hyd.size())
-	for k in _hyd.size(): var p := Prop.new(); p.pos = Vector3(_hyd[k].x, .15, _hyd[k].y); p.idx = k; p.mms = [hm]; circle_col(_hyd[k].x, _hyd[k].y, .22, .9, p); _set_prop(p)
+	var hm := _split(hg.mesh(Geo.mat({roughness = .5, metallic_specular = .5})), _hyd, true, 110.0)
+	for k in _hyd.size(): var p := Prop.new(); p.pos = Vector3(_hyd[k].x, .15, _hyd[k].y); p.idx = hm[k][1]; p.mms = [hm[k][0]]; circle_col(_hyd[k].x, _hyd[k].y, .22, .9, p); _set_prop(p)
 	# 신호등
 	var sg := Geo.new(); var sc := Color("#6b7478"); var hy := Color("#d9a21e"); sg.body([[0, .17, .17], [.3, .17, .17], [.32, .11, .11], [6.1, .08, .08]], sc, 2, 8); _rod(sg, Vector3(0, 5.75, 0), Vector3(-5.3, 6.0, 0), .055, sc); _rod(sg, Vector3(0, 4.9, 0), Vector3(-1.6, 5.82, 0), .03, sc)
 	sg.box(-4.7, 4.72, 0, .4, 1.2, .26, hy); sg.box(-4.7, 5.92, 0, .06, .1, .06, sc); sg.box(-4.7, 4.66, -.14, .56, 1.32, .02, Color("#17191b"))
 	for q in 3: var y := 5.1 + q * .37 - .2; sg.box(-4.7, y + .15, .2, .3, .03, .2, hy); sg.box(-4.86, y - .02, .18, .03, .18, .14, hy); sg.box(-4.54, y - .02, .18, .03, .18, .14, hy) # 등 위의 챙
 	sg.box(.22, 2.2, 0, .3, .36, .24, Color("#22272a")); sg.box(0, 1.1, .12, .1, .16, .06, hy) # 보행 신호와 단추
-	var sm := Geo.multi(root, sg.mesh(Geo.mat()), _sigs.size(), false, false)
+	var sm := _split(sg.mesh(Geo.mat()), _sigs.map(func(s): return Vector2(s[0], s[1])), false)
 	for a in 2:
 		var mine := _sigs.filter(func(s): return s[3] == a)
 		for q in 3: # 빨강, 노랑, 초록
@@ -777,7 +790,7 @@ func _instances() -> void:
 	for s in _sigs: # 거리 이름판
 		var f := Vector2(sin(s[2]), cos(s[2])); var rt := Vector2(f.y, -f.x); var v := Vector2(s[0], s[1]) - rt * 2.4; var k: int = s[4]
 		for e in [1.0, -1.0]: _road_sign(v + f * e * .04, f * e, 5.6, .95, .22, Rect2(k % 2 * 256, k / 2 * 64, 256, 64))
-	for k in _sigs.size(): sm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, _sigs[k][2]), Vector3(_sigs[k][0], .1, _sigs[k][1])))
+	for k in _sigs.size(): sm[k][0].set_instance_transform(sm[k][1], Transform3D(Basis(Vector3.UP, _sigs[k][2]), Vector3(_sigs[k][0], .1, _sigs[k][1])))
 
 # ---------- 매 프레임 ----------
 func set_night(k: float) -> void:
