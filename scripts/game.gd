@@ -115,9 +115,11 @@ func _lights(dt: float) -> void:
 	_hid.clear()
 	for p in City.lamp_props: # 카메라 바로 앞을 가리는 가로등은 잠깐 숨긴다
 		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt: p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
-	var on := night > .2
-	_head.visible = on and car != null and not car.dead
-	if _head.visible: _head.light_energy = 5.0 * night; _head.position = Vector3(car.x, car.y + .75, car.z) + Vector3(sin(car.yaw), 0, cos(car.yaw)) * (car.spec.L / 2 + .1); _head.rotation = Vector3(-.07, car.yaw + PI, 0)
+	var warm := state == "title" # 첫 화면에서 아주 약하게 켜서 밤이 될 때 끊기지 않게 미리 준비한다
+	var on := night > .2 or warm
+	_head.visible = warm or (on and car != null and not car.dead)
+	if warm: _head.light_energy = .001; _head.position = Vector3(px, 1, pz)
+	elif _head.visible: _head.light_energy = 5.0 * night; _head.position = Vector3(car.x, car.y + .75, car.z) + Vector3(sin(car.yaw), 0, cos(car.yaw)) * (car.spec.L / 2 + .1); _head.rotation = Vector3(-.07, car.yaw + PI, 0)
 	_lamp_t -= dt
 	if _lamp_t > 0: return
 	_lamp_t = .25; var near := []; var n := mini(2 + quality, 4)
@@ -128,7 +130,7 @@ func _lights(dt: float) -> void:
 		near.sort_custom(func(a, b): return a[0] < b[0])
 	for q in 4:
 		var l: OmniLight3D = _lamps[q]; l.visible = q < n and q < near.size()
-		if l.visible: var p = near[q][1]; l.position = p.pos + Vector3(sin(p.yaw) * 1.6, 5.7, cos(p.yaw) * 1.6); l.light_energy = 3.2 * night * clampf((42.0 - near[q][0]) / 14, 0, 1)
+		if l.visible: var p = near[q][1]; l.position = p.pos + Vector3(sin(p.yaw) * 1.6, 5.7, cos(p.yaw) * 1.6); l.light_energy = 3.2 * maxf(night, .001) * clampf((42.0 - near[q][0]) / 14, 0, 1)
 
 func set_quality(q: int) -> void:
 	quality = q; var v := get_viewport()
