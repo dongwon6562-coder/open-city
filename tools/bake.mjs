@@ -8,5 +8,8 @@ const out = await p.evaluate(async ({ code, font }) => {
   const f = new FontFace('Black Han Sans', `url(data:font/ttf;base64,${font})`); await f.load(); document.fonts.add(f);
   return new Function(code)();
 }, { code, font });
-for (const k in out) fs.writeFileSync(root + (k === 'icon' ? 'assets/' : 'assets/tex/') + k + '.png', Buffer.from(out[k].split(',')[1], 'base64'));
+// 벽, 길, 풀은 tools/raw에 밑그림만 두고 tools/materials.py가 실제 재질로 완성한다
+const raw = /^(glass|office|brick|apt|shop)(_h|_r)?$/; fs.mkdirSync(root + 'tools/raw', { recursive: true }); fs.writeFileSync(root + 'tools/raw/.gdignore', '');
+const skip = ['asphalt', 'asphalt_n', 'pave', 'pave_n', 'grass'];
+for (const k in out) if (!skip.includes(k)) fs.writeFileSync(root + (raw.test(k) ? 'tools/raw/' : k === 'icon' ? 'assets/' : 'assets/tex/') + k + '.png', Buffer.from(out[k].split(',')[1], 'base64'));
 await b.close();

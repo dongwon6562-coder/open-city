@@ -195,13 +195,13 @@ func build(parent: Node3D) -> void:
 	for e in [["glass", 1.5, .75], ["office", 1.5, .5], ["brick", 1.5, .5], ["apt", 1.5, .5]]:
 		var k: String = e[0]
 		_lit(k, {albedo_texture = tex(k), emission_texture = tex(k + "_em"), normal_enabled = true, normal_texture = tex(k + "_n"), normal_scale = 1.0, roughness_texture = tex(k + "_r"), roughness_texture_channel = 1, metallic_specular = e[2]}, e[1])
-	_lit("shop", {albedo_texture = tex("shop"), emission_texture = tex("shop_em"), roughness_texture = tex("shop_r"), roughness_texture_channel = 1, metallic_specular = .5}, 1.1, .1)
+	_lit("shop", {albedo_texture = tex("shop"), emission_texture = tex("shop_em"), normal_enabled = true, normal_texture = tex("shop_n"), roughness_texture = tex("shop_r"), roughness_texture_channel = 1, metallic_specular = .5}, 1.1, .1)
 	_lit("sign", {albedo_texture = tex("sign"), emission_texture = tex("sign")}, 1.5, .12)
-	_mats.plain = Geo.mat()
+	_mats.plain = Geo.mat({albedo_texture = tex("conc"), uv1_triplanar = true, uv1_world_triplanar = true, uv1_scale = Vector3.ONE * .3})
 	_mats.awning = Geo.mat({albedo_texture = tex("awning"), cull_mode = 2})
-	_mats.grass = Geo.mat({albedo_texture = tex("grass")})
+	_mats.grass = Geo.mat({albedo_texture = tex("grass"), normal_enabled = true, normal_texture = tex("grass_n"), normal_scale = .7})
 	_mats.roof = Geo.mat({albedo_texture = tex("roof")})
-	_mats.pave = Geo.mat({albedo_texture = tex("pave"), normal_enabled = true, normal_texture = tex("pave_n"), roughness = .8, metallic_specular = .25})
+	_mats.pave = Geo.mat({albedo_texture = tex("pave"), normal_enabled = true, normal_texture = tex("pave_n"), roughness_texture = tex("pave_r"), roughness_texture_channel = 1, roughness = 1.0, metallic_specular = .25})
 	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .55, metallic_specular = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
 	_mats.mark = Geo.mat()
@@ -222,7 +222,7 @@ func _add(me: Mesh, pos: Vector3, m: Material, shadow := false) -> MeshInstance3
 func _ground() -> void:
 	var W := Color.WHITE
 	var asp := PlaneMesh.new(); asp.size = Vector2.ONE * (HALF + HR) * 2
-	_mats.asphalt = Geo.mat({albedo_texture = tex("asphalt"), normal_enabled = true, normal_texture = tex("asphalt_n"), normal_scale = .6, uv1_scale = Vector3(62, 62, 1), roughness = .72, metallic_specular = .4}); _add(asp, Vector3.ZERO, _mats.asphalt)
+	_mats.asphalt = Geo.mat({albedo_texture = tex("asphalt"), normal_enabled = true, normal_texture = tex("asphalt_n"), normal_scale = .8, roughness_texture = tex("asphalt_r"), roughness_texture_channel = 1, uv1_scale = Vector3(86, 86, 1), roughness = 1.0, metallic_specular = .4}); _add(asp, Vector3.ZERO, _mats.asphalt)
 	var O := HALF + HR; var S := LIMIT + 14 - O
 	for r in [[0, O + S / 2, O * 2 + S * 2, S, "#cdb386"], [0, -O - S / 2, O * 2 + S * 2, S, "#73904f"], [-O - S / 2, 0, S, O * 2, "#cdb386"], [O + S / 2, 0, S, O * 2, "#84827b"]]:
 		_b("grass" if r[1] < -HALF else "plain", r[0], r[1]).flat(r[0], .13, r[1], r[2], r[3], Color(r[4]), 7)
@@ -595,7 +595,7 @@ func set_wet(w: float) -> void:
 	if absf(w - _wet) < .01: return
 	_wet = w
 	var a: StandardMaterial3D = _mats.asphalt if _mats.has("asphalt") else null
-	for e in [[_mats.pave, .8, .3], [a, .72, .16]]:
+	for e in [[_mats.pave, 1.0, .36], [a, 1.0, .2]]:
 		var m: StandardMaterial3D = e[0]
 		if m: m.roughness = lerpf(e[1], e[2], w); m.metallic_specular = lerpf(.25, .75, w); m.albedo_color = Color.WHITE.lerp(Color(.6, .62, .66), w)
 

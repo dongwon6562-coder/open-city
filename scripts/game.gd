@@ -80,14 +80,15 @@ func found() -> int: return City.pickups.filter(func(p): return p.got).size()
 
 # ---------- 환경 ----------
 func _environment() -> void:
-	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 95; sun.shadow_bias = .06; sun.shadow_normal_bias = 1.6; sun.shadow_opacity = .92; add_child(sun)
+	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_split_1 = .2; sun.directional_shadow_blend_splits = true; sun.directional_shadow_max_distance = 130; sun.shadow_bias = .06; sun.shadow_normal_bias = 1.6; sun.shadow_opacity = .92; add_child(sun)
 	env = Environment.new(); env.background_mode = Environment.BG_SKY
 	sky = ShaderMaterial.new(); sky.shader = load("res://scripts/sky.gdshader")
 	var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL; env.sky = s
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = .45; # 하늘 쪽 면은 푸르고 땅 쪽 면은 어둡게
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.0; env.tonemap_white = 6
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12
-	env.glow_enabled = true; env.glow_intensity = .5; env.glow_bloom = .02; env.glow_hdr_threshold = 1.0
+	env.glow_enabled = true; env.glow_intensity = .6; env.glow_bloom = .04; env.glow_hdr_threshold = 1.0
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.05
 	for q in 4: var l := OmniLight3D.new(); l.omni_range = 13; l.omni_attenuation = .9; l.light_color = Color("#ffcf8f"); l.shadow_enabled = false; l.visible = false; add_child(l); _lamps.append(l)
 	_head = SpotLight3D.new(); _head.spot_range = 38; _head.spot_angle = 32; _head.spot_attenuation = .8; _head.light_color = Color("#ffe9c4"); _head.shadow_enabled = false; _head.visible = false; add_child(_head)
@@ -122,6 +123,7 @@ func _set_env() -> void:
 	var cl := weather.cloud; var fg := weather.fog; var grey := Color(.62, .66, .72).lerp(Color(.07, .085, .13), night)
 	var tp: Color = c.call(1).lerp(grey * .75, cl * .85); hz = hz.lerp(grey, maxf(cl * .8, fg * .9)); sun.light_energy *= 1 - .82 * cl; sun.light_color = sun.light_color.lerp(Color.WHITE, cl * .6); env.ambient_light_color = env.ambient_light_color.lerp(Color(.8, .85, .95), cl * .5); env.ambient_light_energy *= 1 + cl * .55 * (1 - night)
 	if me and me.inside: env.ambient_light_color = Color("#e8e4da"); env.ambient_light_energy = .36; sun.light_energy = 0
+	env.ambient_light_sky_contribution = 0.0 if me and me.inside else .45
 	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(620, 120, fg); env.fog_density = lerpf(.85, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", night * (1 - maxf(cl, fg)))
 	City.hill_mat.albedo_color = hz.lerp(c.call(1), .22)
