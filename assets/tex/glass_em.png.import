@@ -2,26 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vh0x5enlf75i"
-path="res://.godot/imported/glass_em.png-cf08f86e45f5b40ffcb81ac1eed6881c.ctex"
+uid="uid://cui007gj8127p"
+path.s3tc="res://.godot/imported/glass_em.png-cf08f86e45f5b40ffcb81ac1eed6881c.s3tc.ctex"
+path.etc2="res://.godot/imported/glass_em.png-cf08f86e45f5b40ffcb81ac1eed6881c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/tex/glass_em.png"
-dest_files=["res://.godot/imported/glass_em.png-cf08f86e45f5b40ffcb81ac1eed6881c.ctex"]
+dest_files=["res://.godot/imported/glass_em.png-cf08f86e45f5b40ffcb81ac1eed6881c.s3tc.ctex", "res://.godot/imported/glass_em.png-cf08f86e45f5b40ffcb81ac1eed6881c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

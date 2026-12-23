@@ -21,6 +21,7 @@ var health := 100.0; var cash := 0; var hour := 16.9
 var heat := 0.0; var stars := 0; var unseen := 0.0; var last_seen := Vector2.ZERO; var seen := false; var bust := 0.0
 var cam_yaw := 0.0; var cam_pitch := .2; var cam_free := 0.0; var cam_dist := 5.0; var shake := 0.0; var cam_pos := Vector3.ZERO
 var enter_t := 0.0; var down_t := 0.0; var down_why := ""; var hurt_t := 0.0; var fly_t := 0.0
+var _lamps: Array[OmniLight3D] = []; var _head: SpotLight3D; var _lamp_t := 0.0; var _hid := []
 var traffic_max := 15; var ped_max := 24
 var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
 var sens := 1.0
@@ -41,7 +42,7 @@ func _ready() -> void:
 	people = People.new(); add_child(people); people.setup(self)
 	missions = Missions.all()
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
-	me = people.make("player", City.road(5) + 11, City.road(6) + 22); me.yaw = 0
+	me = people.make("player", City.road(5) + 11, City.road(6) + 16); me.yaw = 0
 	px = me.x; pz = me.z
 	load_save(); set_quality(quality); _set_env(); _spawn_npc()
 
@@ -74,20 +75,23 @@ func _environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.0; env.tonemap_white = 6
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12
 	env.glow_enabled = true; env.glow_intensity = .5; env.glow_bloom = .02; env.glow_hdr_threshold = 1.0
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.05
+	for q in 4: var l := OmniLight3D.new(); l.omni_range = 13; l.omni_attenuation = .9; l.light_color = Color("#ffcf8f"); l.shadow_enabled = false; l.visible = false; add_child(l); _lamps.append(l)
+	_head = SpotLight3D.new(); _head.spot_range = 38; _head.spot_angle = 32; _head.spot_attenuation = .8; _head.light_color = Color("#ffe9c4"); _head.shadow_enabled = false; _head.visible = false; add_child(_head)
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 
 # 시각, 하늘 위, 지평선, 해 색, 해 세기, 주변광 색, 주변광 세기, 밤 정도
 const DAY := [
-	[0.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#6a7fc0", .62, 1.0],
-	[5.0, "#16224e", "#4a4a6e", "#8fa8ff", .35, "#7a84b8", .62, 1.0],
+	[0.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#7086c4", .8, 1.0],
+	[5.0, "#16224e", "#4a4a6e", "#8fa8ff", .35, "#7f89bc", .75, 1.0],
 	[6.3, "#3a5a98", "#f0a888", "#ffb27a", .9, "#a89ab8", .6, .45],
 	[7.6, "#4f90cc", "#f2d2aa", "#ffd9a8", 1.35, "#b8c4d8", .55, 0.0],
 	[12.5, "#3a86d0", "#c4dde6", "#fff2dc", 1.4, "#b4cbe0", .55, 0.0],
 	[16.5, "#4484c4", "#ecd0a4", "#ffd29a", 1.45, "#b8c0d4", .55, 0.0],
 	[18.0, "#40589c", "#f4a066", "#ff9f5c", 1.3, "#b0a4c4", .6, .3],
 	[19.0, "#2a3570", "#d8706a", "#ff7a50", .55, "#7f78aa", .55, .85],
-	[20.2, "#101a40", "#33365e", "#8fa8ff", .4, "#6a7fc0", .62, 1.0],
-	[24.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#6a7fc0", .62, 1.0]]
+	[20.2, "#101a40", "#33365e", "#8fa8ff", .4, "#7086c4", .8, 1.0],
+	[24.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#7086c4", .8, 1.0]]
 
 func _set_env() -> void:
 	var i := 0
@@ -104,6 +108,27 @@ func _set_env() -> void:
 	sky.set_shader_parameter("top", c.call(1)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("sun_col", c.call(3) if day else Color("#cfd9ff")); sky.set_shader_parameter("sun_dir", dir); sky.set_shader_parameter("stars", night); sky.set_shader_parameter("drift", hour * .4)
 	City.hill_mat.albedo_color = hz.lerp(c.call(1), .22)
 	City.set_night(night)
+
+## 밤: 가까운 가로등 몇 개와 내 차 전조등만 진짜 빛으로 켠다
+func _lights(dt: float) -> void:
+	for p in _hid: City._set_prop(p)
+	_hid.clear()
+	for p in City.lamp_props: # 카메라 바로 앞을 가리는 가로등은 잠깐 숨긴다
+		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt: p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
+	var on := night > .2
+	_head.visible = on and car != null and not car.dead
+	if _head.visible: _head.light_energy = 5.0 * night; _head.position = Vector3(car.x, car.y + .75, car.z) + Vector3(sin(car.yaw), 0, cos(car.yaw)) * (car.spec.L / 2 + .1); _head.rotation = Vector3(-.07, car.yaw + PI, 0)
+	_lamp_t -= dt
+	if _lamp_t > 0: return
+	_lamp_t = .25; var near := []; var n := mini(2 + quality, 4)
+	if on:
+		for p in City.lamp_props:
+			var d := Vector2(p.pos.x - px, p.pos.z - pz).length()
+			if d < 42 and not p.tilt: near.append([d, p])
+		near.sort_custom(func(a, b): return a[0] < b[0])
+	for q in 4:
+		var l: OmniLight3D = _lamps[q]; l.visible = q < n and q < near.size()
+		if l.visible: var p = near[q][1]; l.position = p.pos + Vector3(sin(p.yaw) * 1.6, 5.7, cos(p.yaw) * 1.6); l.light_energy = 3.2 * night * clampf((42.0 - near[q][0]) / 14, 0, 1)
 
 func set_quality(q: int) -> void:
 	quality = q; var v := get_viewport()
@@ -493,6 +518,7 @@ func _audio() -> void:
 	Sfx.loop("sea", clampf((maxf(absf(px), absf(pz)) - 230) / 160, 0, 1) * .5)
 
 func _process(dt: float) -> void:
+	_lights(dt)
 	_fps = lerpf(_fps, 1 / maxf(dt, .001), .03)
 	if auto_quality and state == "play":
 		_slow = _slow + dt if _fps < 44 else maxf(0, _slow - dt)

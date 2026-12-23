@@ -191,20 +191,25 @@ func build(parent: Node3D) -> void:
 	root = parent
 	_rng.seed = 20261
 	grid.clear(); ramps.clear(); park_spots.clear(); pickups.clear(); _batches.clear(); _night.clear(); falling.clear(); _sig_mats.clear()
-	_lit("glass", {albedo_texture = tex("glass"), emission_texture = tex("glass_em"), roughness = .22, metallic_specular = .8, metallic = .35}, 1.6)
-	for s in ["office", "brick", "apt"]: _lit(s, {albedo_texture = tex(s), emission_texture = tex(s + "_em")}, 1.6)
-	_lit("shop", {albedo_texture = tex("shop"), emission_texture = tex("shop_em")}, .95, .12)
+	for e in [["glass", 1.5, .75], ["office", 1.5, .5], ["brick", 1.5, .5], ["apt", 1.5, .5]]:
+		var k: String = e[0]
+		_lit(k, {albedo_texture = tex(k), emission_texture = tex(k + "_em"), normal_enabled = true, normal_texture = tex(k + "_n"), normal_scale = 1.0, roughness_texture = tex(k + "_r"), roughness_texture_channel = 1, metallic_specular = e[2]}, e[1])
+	_lit("shop", {albedo_texture = tex("shop"), emission_texture = tex("shop_em"), roughness_texture = tex("shop_r"), roughness_texture_channel = 1, metallic_specular = .5}, 1.1, .1)
 	_lit("sign", {albedo_texture = tex("sign"), emission_texture = tex("sign")}, 1.5, .12)
 	_mats.plain = Geo.mat()
-	_mats.pave = Geo.mat({albedo_texture = tex("pave")})
-	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .6, metallic_specular = .4})
+	_mats.awning = Geo.mat({albedo_texture = tex("awning"), cull_mode = 2})
+	_mats.grass = Geo.mat({albedo_texture = tex("grass")})
+	_mats.roof = Geo.mat({albedo_texture = tex("roof")})
+	_mats.pave = Geo.mat({albedo_texture = tex("pave"), normal_enabled = true, normal_texture = tex("pave_n"), roughness = .8, metallic_specular = .25})
+	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .55, metallic_specular = .45})
+	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
 	_mats.mark = Geo.mat()
-	_ground(); _roads(); _blocks(); _landmarks(); _instances()
+	_ground(); _roads(); _blocks(); _landmarks(); _furniture(); _instances()
 	for k in _batches:
 		var nm: String = k.get_slice("|", 0)
 		var mi := MeshInstance3D.new()
 		mi.mesh = _batches[k].mesh(_mats[nm])
-		if nm in ["mark", "pave", "sign"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nm in ["mark", "pave", "sign", "ao", "grass"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 	_batches.clear()
 
@@ -216,10 +221,10 @@ func _add(me: Mesh, pos: Vector3, m: Material, shadow := false) -> MeshInstance3
 func _ground() -> void:
 	var W := Color.WHITE
 	var asp := PlaneMesh.new(); asp.size = Vector2.ONE * (HALF + HR) * 2
-	_add(asp, Vector3.ZERO, Geo.mat({albedo_texture = tex("asphalt"), uv1_scale = Vector3(60, 60, 1), roughness = .85, metallic_specular = .3}))
+	_add(asp, Vector3.ZERO, Geo.mat({albedo_texture = tex("asphalt"), normal_enabled = true, normal_texture = tex("asphalt_n"), normal_scale = .6, uv1_scale = Vector3(62, 62, 1), roughness = .72, metallic_specular = .4}))
 	var O := HALF + HR; var S := LIMIT + 14 - O
 	for r in [[0, O + S / 2, O * 2 + S * 2, S, "#cdb386"], [0, -O - S / 2, O * 2 + S * 2, S, "#73904f"], [-O - S / 2, 0, S, O * 2, "#cdb386"], [O + S / 2, 0, S, O * 2, "#84827b"]]:
-		_b("plain", r[0], r[1]).flat(r[0], .13, r[1], r[2], r[3], Color(r[4]))
+		_b("grass" if r[1] < -HALF else "plain", r[0], r[1]).flat(r[0], .13, r[1], r[2], r[3], Color(r[4]), 7)
 	for s in [-1, 1]:
 		_b("pave", 0, s * O).box(0, 0, s * (O + 3), O * 2 + 12, .16, 6, W, 4, 4)
 		_b("pave", s * O, 0).box(s * (O + 3), 0, 0, 6, .16, O * 2, W, 4, 4)
@@ -236,10 +241,11 @@ func _ground() -> void:
 	hill_mat = StandardMaterial3D.new(); hill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hill_mat.disable_fog = true
 	_add(g.mesh(), Vector3.ZERO, hill_mat)
 
+var lamp_props: Array[Prop] = []
 var _lamps := []; var _trees := []; var _sigs := []; var _bins := []
 
 func _roads() -> void:
-	_lamps.clear(); _trees.clear(); _sigs.clear(); _bins.clear()
+	_lamps.clear(); lamp_props.clear(); _trees.clear(); _sigs.clear(); _bins.clear()
 	var yel := Color("#e8b23a"); var wh := Color("#dcdad2")
 	for i in N + 1: for j in N + 1: for ax in 2:
 		if not node_ok(i, j) or not node_ok(i + (1 - ax), j + ax): continue
@@ -247,6 +253,13 @@ func _roads() -> void:
 		var at := func(t: float, o: float) -> Vector2: return Vector2(x + o, z + t) if ax else Vector2(x + t, z + o)
 		var put := func(t: float, o: float, l: float, w: float, c: Color):
 			var v: Vector2 = at.call(t, o); _b("mark", v.x, v.y).flat(v.x, .025, v.y, w if ax else l, l if ax else w, c)
+		for s in [-1, 1]: # 경계석과 배수로 그늘
+			var v: Vector2 = at.call(P / 2, s * (HR + .12)); _b("plain", v.x, v.y).box(v.x, 0, v.y, .3 if ax else P - HR * 2, .19, P - HR * 2 if ax else .3, Color("#b9b6ae"))
+			put.call(P / 2, s * (HR - .22), P - HR * 2, .4, Color("#46484a"))
+			if R() < .7: put.call(18 + R() * 48, s * (2.2 + R() * 2), .75, .75, Color("#3c3e40"))
+			if R() < .5: put.call(20 + R() * 40, s * (2.5 + R() * 2.5), 3 + R() * 6, 1.4 + R() * 1.4, Color("#47494c"))
+			# 직진 화살표
+			var tt := 21.0 if s < 0 else P - 21.0; var oo: float = (3.4 if ax else -3.4) * -s; put.call(tt, oo, 3.0, .18, wh); for q in 5: put.call(tt + s * (1.7 + q * .28), oo, .3, 1.0 - q * .2, wh)
 		put.call(P / 2, -.16, P - 30, .13, yel); put.call(P / 2, .16, P - 30, .13, yel)
 		for s in [-1, 1]:
 			put.call(P / 2, s * 5.5, P - 30, .1, wh)
@@ -275,7 +288,9 @@ func _sign(x: float, z: float, w: float, d: float, side: int, y: float, k: int) 
 	var hw := minf(3, (d if side % 2 else w) / 2 - .5)
 	var o := Vector3(x, y, z) + nn * ((w if side % 2 else d) / 2 + .32)
 	var uv := Vector4(k % 4 / 4.0 + .002, 1 - (k / 4 + 1) / 16.0 + .001, (k % 4 + 1) / 4.0 - .002, 1 - (k / 4) / 16.0 - .001)
-	_b("sign", x, z).quad(o, Vector3(nn.z, 0, -nn.x) * hw, Vector3(0, hw / 4, 0), nn, Color.WHITE, uv)
+	var a := Vector3(nn.z, 0, -nn.x); var g := _b("plain", x, z); var e := (a.abs() * (hw * 2 + .16)) + nn.abs() * .3
+	g.box(o.x - nn.x * .17, y - hw / 4 - .08, o.z - nn.z * .17, e.x, hw / 2 + .16, e.z, Color("#3a3f42"))
+	_b("sign", x, z).quad(o, a * hw, Vector3(0, hw / 4, 0), nn, Color.WHITE, uv)
 
 func _vsign(x: float, z: float, w: float, d: float, side: int, y: float) -> void:
 	var nn: Vector3 = [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)][side]
@@ -285,20 +300,66 @@ func _vsign(x: float, z: float, w: float, d: float, side: int, y: float) -> void
 	_b("sign", x, z).quad(o + a * .1, -nn * .6, Vector3(0, 2.4, 0), a, Color.WHITE, uv)
 	_b("sign", x, z).quad(o - a * .1, nn * .6, Vector3(0, 2.4, 0), -a, Color.WHITE, uv)
 
+## 바닥에 깔리는 어두운 그늘 띠 (건물이 땅에 붙어 보이게)
+func _shade(x: float, z: float, w: float, d: float, r := 1.5, y := .165, k := .5) -> void:
+	var g := _b("ao", x, z); var a := w / 2; var b := d / 2
+	var c := [Vector3(x - a, y, z + b), Vector3(x + a, y, z + b), Vector3(x + a, y, z - b), Vector3(x - a, y, z - b)]
+	var o := [Vector3(x - a - r, y, z + b + r), Vector3(x + a + r, y, z + b + r), Vector3(x + a + r, y, z - b - r), Vector3(x - a - r, y, z - b - r)]
+	for q in 4:
+		var e := (q + 1) % 4; var m := g.p.size()
+		for v in [[o[q], 0.0], [o[e], 0.0], [c[e], k], [c[q], k]]: g.p.append(v[0]); g.n.append(Vector3.UP); g.u.append(Vector2.ZERO); g.c.append(Color(.03, .03, .05, v[1])); g.t.append_array([1.0, 0.0, 0.0, 1.0])
+		g.i.append_array([m, m + 2, m + 1, m, m + 3, m + 2])
+
+func _awning(x: float, z: float, w: float, d: float, side: int) -> void:
+	var nn: Vector3 = [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)][side]; var a := Vector3(nn.z, 0, -nn.x)
+	var L := d if side % 2 else w; var dep := (w if side % 2 else d) / 2 + .16; var m := maxi(1, int(L / 5)); var g := _b("awning", x, z)
+	for q in m:
+		if R() < .22: continue
+		var o := Vector3(x, 0, z) + a * (-L / 2 + (q + .5) * L / m) + nn * dep; var hw := L / m / 2 - .25; var v := (_rng.randi() % 8) / 8.0
+		var up := Vector3(0, .32, 0) - nn * .6
+		g.quad(o + Vector3(0, 3.18, 0) + nn * .6, a * hw, up, (nn * .47 + Vector3.UP * .88).normalized(), Color.WHITE, Vector4(0, 1 - v - .12, hw / 1.2, 1 - v - .005))
+		g.quad(o + Vector3(0, 2.75, 0) + nn * 1.2, a * hw, Vector3(0, .11, 0), nn, Color(.86, .86, .86), Vector4(0, 1 - v - .12, hw / 1.2, 1 - v - .08))
+
+func _roofgear(x: float, z: float, w: float, d: float, y: float, h: float, pc: Color) -> void:
+	var pb := _b("plain", x, z); var me := _b("metal", x, z)
+	pb.box(x + w * .2, y, z - d * .2, minf(4, w * .35), 2.6, minf(4, d * .35), pc); pb.box(x + w * .2, y + 2.6, z - d * .2, minf(4.4, w * .38), .18, minf(4.4, d * .38), pc.darkened(.25))
+	pb.quad(Vector3(x + w * .2, y + 1.05, z - d * .2 + minf(4, d * .35) / 2 + .02), Vector3(.45, 0, 0), Vector3(0, 1.0, 0), Vector3.BACK, Color("#56605f"))
+	for q in 1 + _rng.randi() % 3: # 에어컨 실외기
+		var ax := x - w * .3 + R() * w * .3; var az := z + (R() - .5) * d * .6
+		me.box(ax, y + .15, az, 1.3, 1.1, .8, Color("#cfd3d0")); pb.box(ax, y, az, 1.4, .15, .9, Color("#6b7072")); pb.disc(Vector3(ax + .66, y + .7, az), .32, 1, Color("#3f4648"), 10)
+	if h < 40 and R() < .7: # 물탱크
+		var tx := x - w * .24; var tz := z + d * .24; var g := _b("plain", tx, tz); g.body([[y + .5, .95, .95, tx, tz], [y + 2.0, .95, .95, tx, tz], [y + 2.3, .5, .5, tx, tz]], Color(pick(["#3f78a8", "#e0b23c", "#d9dcdc"])), 2, 12)
+		for s in [-1, 1]: for e in [-1, 1]: g.box(tx + s * .6, y, tz + e * .6, .12, .5, .12, Color("#555b5d"))
+	pb.box(x - w * .1, y, z - d * .1, .07, 3.6, .07, Color("#8a9294")); pb.box(x - w * .1, y + 3.0, z - d * .1, 1.1, .05, .05, Color("#8a9294")); pb.box(x - w * .1, y + 3.3, z - d * .1, .7, .05, .05, Color("#8a9294"))
+
 func _bld(x: float, z: float, w: float, d: float, h: float, style: String, tint: String, shop := false) -> void:
 	var t := Color(tint); var sh := 3.7 if shop else 0.0; var y := .15 + h
-	_b(style, x, z).box(x, .15 + sh, z, w, h - sh, d, t, 24, 26, (_rng.randi() % 8) / 8.0, (_rng.randi() % 8) / 8.0, false)
-	if shop: _b("shop", x, z).box(x, .15, z, w + .3, sh, d + .3, Color.WHITE, 40, sh, (_rng.randi() % 8) / 8.0)
-	var pb := _b("plain", x, z); var pc := t.darkened(.2)
-	pb.flat(x, y, z, w, d, Color(pick(ROOFS)))
+	# 창이 반쪽에서 잘리지 않게 벽 길이를 창 폭(3m)에 맞춰 늘인다
+	var uo := (_rng.randi() % 8) / 8.0; var vo := (_rng.randi() % 8) / 8.0; var st := _b(style, x, z); var k := st.p.size()
+	st.box(x, .15 + sh, z, w, h - sh, d, t, 24, 26, uo, vo, false)
+	for f in 4:
+		var l := d if f > 1 else w; var fit := maxf(1, roundf(l / 3)) / 8.0
+		for q in [1, 2]: st.u[k + f * 4 + q].x = uo + fit
+	var pb := _b("plain", x, z); var pc := t.darkened(.22); var tr := t.lightened(.12)
+	if shop:
+		_b("shop", x, z).box(x, .15, z, w + .3, sh, d + .3, Color.WHITE, 40, sh, (_rng.randi() % 8) / 8.0, 0, false)
+		pb.box(x, .15 + sh - .05, z, w + .62, .32, d + .62, tr)
+		_shade(x, z, w + .3, d + .3)
+		for s in 4: _awning(x, z, w, d, s)
+	else: _shade(x, z, w, d, 1.5, .185 if sh == 0 else .165)
+	_b("roof", x, z).flat(x, y, z, w, d, Color(pick(ROOFS)), 6)
+	if style != "glass": # 처마 띠와 모서리 기둥
+		pb.box(x, y - .55, z, w + .5, .3, d + .5, tr)
+		for s in [-1, 1]: for e in [-1, 1]: pb.box(x + s * (w / 2 - .12), .15 + sh, z + e * (d / 2 - .12), .5, h - sh - .5, .5, tr, 0, 0, 0, 0, false)
+	else:
+		for s in [-1, 1]: for e in [-1, 1]: pb.box(x + s * (w / 2 - .05), .15 + sh, z + e * (d / 2 - .05), .35, h - sh + .8, .35, Color("#77858c"))
 	for s in [-1, 1]:
-		pb.box(x, y, z + s * (d / 2 - .15), w, .8, .3, pc); pb.box(x + s * (w / 2 - .15), y, z, .3, .8, d, pc)
-	pb.box(x + w * .2, y, z - d * .2, minf(4, w * .35), 2.6, minf(4, d * .35), pc)
-	if R() < .6 and h < 40: pb.box(x - w * .22, y, z + d * .2, 1.8, 2, 1.8, Color(pick(["#3f78a8", "#e0b23c", "#d9dcdc"])))
+		pb.box(x, y, z + s * (d / 2 - .15), w, .9, .3, pc); pb.box(x + s * (w / 2 - .15), y, z, .3, .9, d, pc)
+	_roofgear(x, z, w, d, y, h, pc)
 	box_col(x, z, w + (.3 if shop else 0.0), d + (.3 if shop else 0.0), y)
 	if shop:
 		for s in 4:
-			if R() < .8: _sign(x, z, w, d, s, 4.65, _rng.randi() % 28)
+			if R() < .8: _sign(x, z, w, d, s, 4.85, _rng.randi() % 28)
 			if h > 11 and R() < .5: _vsign(x, z, w, d, s, 9.5)
 
 func _crate(x: float, z: float, y: float, rot: bool) -> void:
@@ -329,7 +390,7 @@ func _blocks() -> void:
 				var market := bx == 1 and bz == 6
 				for a in 4: for b in 4:
 					if market and a in [1, 2] and b in [1, 2]: continue
-					_bld(x - 23 + a * 15.3, z - 23 + b * 15.3, 12 + R() * .8, 12 + R() * .8, 6.95 + (_rng.randi() % 3) * 3.25, "brick", pick(["#c9785a", "#b9654a", "#e2c49a", "#d99b76", "#cfd3c6", "#e6ddc9"]), a in [0, 3] or b in [0, 3])
+					_bld(x - 23 + a * 15.3, z - 23 + b * 15.3, 12 + R() * .8, 12 + R() * .8, 6.95 + (_rng.randi() % 3) * 3.25, "brick", pick(["#bd8468", "#a8705c", "#e2c49a", "#d99b76", "#cfd3c6", "#e6ddc9"]), a in [0, 3] or b in [0, 3])
 				if market:
 					for k in 6:
 						var px := x - 8 + k % 3 * 8; var pz := z - 4 + k / 3 * 8; var g := _b("plain", px, pz)
@@ -337,7 +398,7 @@ func _blocks() -> void:
 						for s in [-1, 1]: g.box(px + s * 1.6, .15, pz - 1.1, .1, 2.3, .1, Color("#cccccc"))
 						box_col(px, pz, 3, 2, 2.4)
 			"apt":
-				_b("plain", x, z).flat(x, .17, z, 58, 58, Color("#6f8f4c"))
+				_b("grass", x, z).flat(x, .17, z, 58, 58, Color("#7f9d58"), 7)
 				for k in 3:
 					var az := z - 21 + k * 21; var h := 39 + (_rng.randi() % 4) * 3.25
 					_bld(x, az, 46, 10, h, "apt", pick(["#f3e6d0", "#e8ecea", "#f0d8c4"]))
@@ -381,7 +442,7 @@ func _landmarks() -> void:
 	_add(lc, Vector3(lx, 29.7, lz), Geo.mat({albedo_color = Color("#cf4a34")}))
 	# 공원
 	var PS := P * 2 - HR * 2
-	_b("pave", 1, 1).box(0, 0, 0, PS, .15, PS, Color.WHITE, 4, 4); _b("plain", 1, 1).flat(0, .17, 0, PS - 10, PS - 10, Color("#648a45"))
+	_b("pave", 1, 1).box(0, 0, 0, PS, .15, PS, Color.WHITE, 4, 4); _b("grass", 1, 1).flat(0, .17, 0, PS - 10, PS - 10, Color("#79a052"), 7)
 	_b("mark", 1, 1).flat(0, .2, 0, 7, PS - 8, Color("#cdb98f")); _b("mark", 1, 1).flat(0, .205, 0, PS - 8, 7, Color("#cdb98f"))
 	var pd := CylinderMesh.new(); pd.top_radius = 17; pd.bottom_radius = 17; pd.height = .2; pd.radial_segments = 40; _add(pd, Vector3(38, .16, 36), water_mat)
 	var rim := TorusMesh.new(); rim.inner_radius = 16.6; rim.outer_radius = 17.8; rim.rings = 40; rim.ring_segments = 6; _add(rim, Vector3(38, .2, 36), Geo.mat({albedo_color = Color("#a39c8c")}))
@@ -399,6 +460,45 @@ func _landmarks() -> void:
 	var spots := [[0, 0], [38, 58], [-36, -34], [O + 40, 150], [O + 40, 230], [O + 14, 45], [O + 14, -175], [-O - 30, O + 24], [-O - 16, 120], [-95, O + 18], [115, O + 18], [road(1) + 42, road(6) + 42], [LIMIT - 8, -LIMIT + 8], [-LIMIT + 10, -LIMIT + 10], [0, -O - 45], [LIMIT - 10, LIMIT - 10], [road(6) + 4 + P / 2, road(1) + 31.5], [road(2) + P / 2, road(0) + 52.5], [0, O + 45], [-O - 16, -92]]
 	for k in spots.size(): pickups.append({x = float(spots[k][0]), z = float(spots[k][1]), i = k, got = false})
 
+## 벤치, 자판기, 버스 정류장, 화분, 전봇대
+func _furniture() -> void:
+	var wood := Color("#9a6f48"); var iron := Color("#434b50")
+	for i in N + 1: for j in N + 1: for ax in 2:
+		if not node_ok(i, j) or not node_ok(i + (1 - ax), j + ax): continue
+		for s in [-1, 1]:
+			var at := func(t: float, o: float) -> Vector2: return Vector2(road(i) + s * o, road(j) + t) if ax else Vector2(road(i) + t, road(j) + s * o)
+			var bx := clampi(floori((at.call(42.0, 12.0).x + HALF) / P), 0, N - 1); var bz := clampi(floori((at.call(42.0, 12.0).y + HALF) / P), 0, N - 1); var D := district(bx, bz)
+			var put := func(t: float, o: float, y: float, l: float, h: float, w: float, c: Color, m := "plain") -> void:
+				var v: Vector2 = at.call(t, o); _b(m, v.x, v.y).box(v.x, y, v.y, w if ax else l, h, l if ax else w, c)
+			var k := R()
+			if k < .22 and D != "port": # 벤치
+				for q in 3: put.call(36.5, 9.0 + q * .17, .6, 1.8, .05, .13, wood)
+				for q in 2: put.call(36.5, 8.86, .78 + q * .17, 1.8, .11, .05, wood)
+				for e in [-.75, .75]: put.call(36.5 + e, 9.17, .15, .07, .45, .5, iron); put.call(36.5 + e, 8.84, .6, .06, .5, .05, iron)
+			elif k < .36 and D in ["down", "mid", "apt"]: # 버스 정류장
+				for e in [-1.9, 1.9]: put.call(45.0 + e, 9.9, .15, .1, 2.5, .1, iron)
+				put.call(45.0, 9.5, 2.6, 4.4, .12, 1.7, Color("#3d6f8c")); put.call(45.0, 9.9, .9, 3.7, 1.5, .04, Color("#a9c4cc")); put.call(45.0, 9.55, .55, 2.6, .07, .42, wood)
+				for e in [-1.0, 1.0]: put.call(45.0 + e, 9.6, .15, .08, .4, .3, iron)
+				put.call(48.3, 8.8, .15, .08, 2.9, .08, iron); put.call(48.3, 8.8, 2.5, .6, .6, .06, Color("#2f6fb0"))
+				var v: Vector2 = at.call(45.0, 9.9); box_col(v.x, v.y, .2 if ax else 4.0, 4.0 if ax else .2, 2.5)
+			elif k < .5 and D in ["mid", "old", "down"]: # 자판기
+				var t := 60.0 + R() * 4; var v: Vector2 = at.call(t, 11.3); var c := Color(pick(["#c9372c", "#2f62a8", "#e9e7e0"])); put.call(t, 11.3, .15, 1.0, 1.85, .7, c); put.call(t, 10.94, .95, .82, .9, .03, Color("#cfe6ea")); put.call(t, 10.94, .35, .6, .22, .04, Color("#22282b"))
+				for q in 8: put.call(t - .32 + q % 4 * .21, 10.92, 1.05 + q / 4 * .38, .1, .24, .03, Color(pick(["#d9543c", "#e8b23a", "#3f8f7c", "#3f6ea8", "#ffffff"])))
+				box_col(v.x, v.y, .7 if ax else 1.0, 1.0 if ax else .7, 2.0)
+			elif k < .72 and D != "port": # 화단
+				var t := 26.0; put.call(t, 9.2, .15, 3.2, .42, .8, Color("#8f8a80")); put.call(t, 9.2, .5, 3.0, .1, .62, Color("#4a3a2c"))
+				for q in 7: var v: Vector2 = at.call(t - 1.25 + q * .42, 9.2); _b("plain", v.x, v.y).ball(Vector3(v.x, .78 + R() * .1, v.y), Vector3(.3, .3, .3), Color(pick(["#4f7a45", "#5f8a4a", "#6d9450", "#c4576a"])), 7)
+			if D == "port" or R() < .5: # 차 막는 말뚝
+				for q in 4: put.call(16.5 + q * 1.5, 8.55, .15, .14, .75, .14, Color("#c9a63a") if D == "port" else iron)
+			if D == "old": # 전봇대와 전선
+				var pc := Color("#8d8a82"); var ps := []
+				for t in [12.0, 42.0, 72.0]: var v: Vector2 = at.call(t, 11.0); _b("plain", v.x, v.y).body([[.1, .17, .17, v.x, v.y], [9.2, .11, .11, v.x, v.y]], pc, 2, 7); put.call(t, 11.0, 8.4, .1, .12, 1.7, iron); put.call(t + .35, 11.0, 6.9, .5, .8, .5, Color("#7f8a8c")); ps.append(v); circle_col(v.x, v.y, .2, 9)
+				for q in 2: for w in 3:
+					var a: Vector2 = ps[q]; var b: Vector2 = ps[q + 1]; var off := Vector2(w - 1, 0) * .75 if ax else Vector2(0, w - 1) * .75
+					for e in 5:
+						var f0 := e / 5.0; var f1 := (e + 1) / 5.0; var p0 := Vector3(lerpf(a.x, b.x, f0) + off.x, 8.6 - sin(f0 * PI) * .9, lerpf(a.y, b.y, f0) + off.y); var p1 := Vector3(lerpf(a.x, b.x, f1) + off.x, 8.6 - sin(f1 * PI) * .9, lerpf(a.y, b.y, f1) + off.y)
+						_b("plain", a.x, a.y).quad((p0 + p1) / 2, (p1 - p0) / 2, Vector3(0, .02, 0), Vector3.UP, Color("#1c1f21")); _b("plain", a.x, a.y).quad((p0 + p1) / 2, (p0 - p1) / 2, Vector3(0, .02, 0), Vector3.UP, Color("#1c1f21"))
+
 func _ramp(x: float, z: float, dx: int, dz: int) -> void:
 	var l := 13.0; var w := 5.5; var h := 2.7
 	ramps.append({x = x, z = z, dx = float(dx), dz = float(dz), l = l, w = w, h = h})
@@ -411,26 +511,50 @@ func _ramp(x: float, z: float, dx: int, dz: int) -> void:
 
 func _instances() -> void:
 	# 나무
-	var kinds := [Geo.new(), Geo.new()]
-	for s in 5: # 은행나무: 겹친 잎 덩어리
-		var o: Vector3 = [Vector3(0, 4.7, 0), Vector3(.75, 3.7, .35), Vector3(-.7, 3.6, -.3), Vector3(.1, 3.5, -.8), Vector3(-.2, 3.9, .75)][s]; var r: float = [1.05, .85, .9, .8, .8][s]
-		var pf := []; for q in 7: var an := -PI / 2 + PI * q / 6; pf.append([o.y + sin(an) * r, maxf(.03, cos(an) * r), maxf(.03, cos(an) * r), o.x, o.z])
-		kinds[0].body(pf, Color.WHITE.darkened(.1 * (s % 3)), 2, 9)
-	for s in 3: kinds[1].body([[1.6 + s * 1.3, 1.75 - s * .45, 1.75 - s * .45], [3.9 + s * 1.3, .05, .05]], Color(1, 1, 1).darkened(.12 - s * .06), 2, 8)
-	for t in 2: kinds[t].body([[0, .2, .2], [2.8, .12, .12]], Color(.42, .34, .3), 2, 6)
+	var kinds := [Geo.new(), Geo.new()]; var trunks := [Geo.new(), Geo.new()]
+	var tr := RandomNumberGenerator.new(); tr.seed = 7
+	var card := func(g: Geo, o: Vector3, c: Vector3, sz: float, tilt: float) -> void:
+		var d := (o - c).normalized(); var a := d.cross(Vector3.UP).normalized()
+		if a.length() < .5: a = Vector3.RIGHT
+		a = a.rotated(d, tr.randf() * tilt); var b := a.cross(d).normalized(); var k := g.p.size()
+		g.quad(o, a * sz, b * sz, d, Color.WHITE.darkened(clampf(.16 - (o.y - c.y) * .1, 0, .3)))
+		for q in 4: g.n[k + q] = ((g.p[k + q] - c).normalized() * .8 + Vector3.UP * .35).normalized()
+	for q in 34: # 활엽수: 공 모양을 덮는 잎 카드
+		var y := 1 - 2 * (q + .5) / 34; var r := sqrt(1 - y * y); var a := q * 2.39996
+		var c := Vector3(0, 4.3, 0); card.call(kinds[0], c + Vector3(cos(a) * r * 1.25, y * 1.35, sin(a) * r * 1.25), c, .95 + tr.randf() * .3, TAU)
+	for lv in 6: # 침엽수: 층층이 처진 가지
+		var rad := 1.75 - lv * .27; var y := 1.7 + lv * .82
+		for q in 7: var a := TAU * q / 7 + lv * .5; card.call(kinds[1], Vector3(cos(a) * rad * .55, y, sin(a) * rad * .55), Vector3(0, y - .55, 0), .5 + rad * .42, .5)
+	for q in 3: card.call(kinds[1], Vector3(cos(q * 2.1) * .12, 6.6, sin(q * 2.1) * .12), Vector3(0, 5.4, 0), .5, .3)
+	for t in 2:
+		trunks[t].body([[0, .26, .26], [.25, .19, .19], [1.6, .15, .15], [3.2, .11, .11, .05, 0], [4.4, .05, .05]], Color("#6a5546") if t == 0 else Color("#5a4638"), 2, 8)
+		if t == 0: trunks[t].body([[2.3, .07, .07], [3.6, .04, .04, .75, .2]], Color("#6a5546"), 2, 6); trunks[t].body([[2.5, .07, .07], [3.7, .04, .04, -.65, -.35]], Color("#6a5546"), 2, 6)
 	var cells := {}
 	for t in _trees:
 		var k := Vector3i(floori(t[0] / 168), floori(t[1] / 168), t[2])
 		if not cells.has(k): cells[k] = []
 		cells[k].append(t)
-	var fm := Geo.mat()
+	var fm := []
+	for f in ["leaf", "needle"]: fm.append(Geo.mat({albedo_texture = tex(f), transparency = 2, alpha_scissor_threshold = .42, cull_mode = 2, albedo_color = Color(1.55, 1.55, 1.5)}))
+	var bark := Geo.mat()
 	for k: Vector3i in cells:
-		var list: Array = cells[k]; var mm := Geo.multi(root, kinds[k.z].mesh(fm), list.size(), true)
+		var list: Array = cells[k]; var mm := Geo.multi(root, kinds[k.z].mesh(fm[k.z]), list.size(), true); var mt := Geo.multi(root, trunks[k.z].mesh(bark), list.size())
+		mt.custom_aabb = AABB(Vector3(k.x * 168 - 4, 0, k.y * 168 - 4), Vector3(176, 10, 176))
 		mm.custom_aabb = AABB(Vector3(k.x * 168 - 4, 0, k.y * 168 - 4), Vector3(176, 10, 176))
 		for q in list.size():
-			var s := .85 + R() * .5; mm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, R() * TAU).scaled(Vector3(s, s, s)), Vector3(list[q][0], .1, list[q][1])))
-			mm.set_instance_color(q, Color(pick(["#e3b341", "#d99a2f", "#c9b04a", "#8fa54a", "#e0a035"] if k.z == 0 else ["#3f6b4f", "#4d7a52", "#35604f", "#5c8250"])))
+			var s := .85 + R() * .5; mm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, R() * TAU).scaled(Vector3(s, s, s)), Vector3(list[q][0], .1, list[q][1]))); mt.set_instance_transform(q, mm.get_instance_transform(q))
+			if absf(list[q][0]) < HALF + 10 and absf(list[q][1]) < HALF + 10: _shade(list[q][0], list[q][1], .5, .5, .7, .19, .45)
+			mm.set_instance_color(q, Color(pick(["#e8bb45", "#dda236", "#cdb552", "#93aa52", "#7f9f52", "#e4a83c"] if k.z == 0 else ["#4f7f5a", "#5d8c5e", "#46755c", "#6b935c"])))
 			circle_col(list[q][0], list[q][1], .3, 5)
+	# 풀
+	var tg2 := Geo.new()
+	for q in 3: var a := q * PI / 3; tg2.quad(Vector3(0, .22, 0), Vector3(cos(a), 0, sin(a)) * .42, Vector3(0, .24, 0), Vector3.UP, Color.WHITE)
+	var gm := Geo.mat({albedo_texture = tex("tuft"), transparency = 2, alpha_scissor_threshold = .4, cull_mode = 2, albedo_color = Color(1.3, 1.3, 1.3)}); var spots := []
+	for q in 900:
+		var x := (R() - .5) * 140; var z := (R() - .5) * 140
+		if absf(x) > 4.5 and absf(z) > 4.5 and Vector2(x - 38, z - 36).length() > 18.6: spots.append(Vector2(x, z))
+	var tm := Geo.multi(root, tg2.mesh(gm), spots.size(), true, false); tm.custom_aabb = AABB(Vector3(-72, 0, -72), Vector3(144, 2, 144))
+	for q in spots.size(): var s := .7 + R() * .8; tm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, R() * TAU).scaled(Vector3(s, s, s)), Vector3(spots[q].x, .16, spots[q].y))); tm.set_instance_color(q, Color(pick(["#7ea152", "#8fae5a", "#6f9448", "#a3b566"])))
 	# 가로등
 	var g := Geo.new(); g.body([[0, .12, .12], [6.4, .07, .07]], Color("#4a565c"), 2, 6); g.box(0, 6.35, .9, .1, .1, 2, Color("#4a565c"))
 	var bg := Geo.new(); bg.box(0, 6.25, 1.6, .3, .12, .8, Color.WHITE)
@@ -439,7 +563,7 @@ func _instances() -> void:
 	var pools := Geo.new()
 	for k in _lamps.size():
 		var l: Array = _lamps[k]; var p := Prop.new(); p.pos = Vector3(l[0], .15, l[1]); p.yaw = l[2]; p.idx = k; p.mms = [m1, m2]
-		circle_col(l[0], l[1], .15, 6, p); _set_prop(p)
+		circle_col(l[0], l[1], .15, 6, p); _set_prop(p); lamp_props.append(p)
 		pools.flat(l[0] + sin(l[2]) * 2.4, .22, l[1] + cos(l[2]) * 2.4, 15, 15, Color.WHITE)
 	_pool_mat = Geo.mat({shading_mode = 0, albedo_texture = tex("glow"), transparency = 1, blend_mode = 1, disable_fog = true})
 	_add(pools.mesh(), Vector3.ZERO, _pool_mat)

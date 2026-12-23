@@ -6,14 +6,16 @@ var n := PackedVector3Array()
 var u := PackedVector2Array()
 var c := PackedColorArray()
 var i := PackedInt32Array()
+var t := PackedFloat32Array() ## 접선 (노멀맵용)
 
 ## o 중심, a 가로 반벡터, b 세로 반벡터, uv = (u0, v0, u1, v1), v는 아래에서 위로
 func quad(o: Vector3, a: Vector3, b: Vector3, nor: Vector3, col: Color, uv := Vector4(0, 0, 1, 1)) -> void:
 	var k := p.size()
 	p.append(o - a - b); p.append(o + a - b); p.append(o + a + b); p.append(o - a + b)
 	u.append(Vector2(uv.x, 1 - uv.y)); u.append(Vector2(uv.z, 1 - uv.y)); u.append(Vector2(uv.z, 1 - uv.w)); u.append(Vector2(uv.x, 1 - uv.w))
+	var ta := a.normalized()
 	for _q in 4:
-		n.append(nor); c.append(col)
+		n.append(nor); c.append(col); t.append_array([ta.x, ta.y, ta.z, 1.0])
 	for q in [0, 2, 1, 0, 3, 2]: i.append(k + q)
 
 ## 바닥이 y인 상자. tw, th: 텍스처 한 장이 덮는 미터
@@ -34,11 +36,18 @@ func flat(x: float, y: float, z: float, w: float, d: float, col: Color, tw := 0.
 func tri(a: Vector3, b: Vector3, d: Vector3, col: Color) -> void:
 	var nor := (b - a).cross(d - a).normalized()
 	for v in [a, d, b]:
-		i.append(p.size()); p.append(v); n.append(nor); u.append(Vector2.ZERO); c.append(col)
+		i.append(p.size()); p.append(v); n.append(nor); u.append(Vector2.ZERO); c.append(col); t.append_array([1.0, 0.0, 0.0, 1.0])
 
 ## 단면 고리들을 이어 매끈한 껍질을 만든다. 각 고리는 같은 개수의 점 (바깥에서 볼 때 반시계)
 func loft(rings: Array, col: Color, cap := true) -> void:
 	var m: int = rings[0].size()
+	# 고리 순서가 반대면 안팎이 뒤집히므로 바로잡는다
+	var out := 0.0
+	for r in rings.size() - 1:
+		var ctr := Vector3.ZERO
+		for v in rings[r]: ctr += v / m
+		for q in m: out += (rings[r][(q + 1) % m] - rings[r][q]).cross(rings[r + 1][q] - rings[r][q]).dot(rings[r][q] - ctr)
+	if out < 0: rings = rings.duplicate(); rings.reverse()
 	var k0 := p.size()
 	var nn := PackedVector3Array(); nn.resize(rings.size() * m)
 	for r in rings.size() - 1:
@@ -49,7 +58,7 @@ func loft(rings: Array, col: Color, cap := true) -> void:
 			i.append_array([k0 + r * m + q, k0 + (r + 1) * m + q, k0 + r * m + q2, k0 + r * m + q2, k0 + (r + 1) * m + q, k0 + (r + 1) * m + q2])
 	for r in rings.size():
 		for q in m:
-			p.append(rings[r][q]); n.append(nn[r * m + q].normalized()); u.append(Vector2.ZERO); c.append(col)
+			p.append(rings[r][q]); n.append(nn[r * m + q].normalized()); u.append(Vector2.ZERO); c.append(col); t.append_array([1.0, 0.0, 0.0, 1.0])
 	if cap:
 		for e in [0, rings.size() - 1]:
 			var ctr := Vector3.ZERO
@@ -62,7 +71,8 @@ func loft(rings: Array, col: Color, cap := true) -> void:
 				else: tri(ctr, a, b, col)
 
 ## y축을 따라 쌓는 둥근 사각 단면. prof 항목: [y, 반폭x, 반폭z, 중심x, 중심z]
-func body(prof: Array, col: Color, power := 2.6, seg := 12) -> void:
+func body(prof: Array, col: Color, power := 2.6, seg := 12, smooth := 1) -> void:
+	if smooth > 1: prof = spline(prof, smooth)
 	var rings := []
 	for r in prof:
 		var ring := PackedVector3Array()
@@ -72,6 +82,31 @@ func body(prof: Array, col: Color, power := 2.6, seg := 12) -> void:
 			ring.append(Vector3((r[3] if r.size() > 3 else 0.0) + signf(cx) * pow(absf(cx), 2 / power) * r[1], r[0], (r[4] if r.size() > 4 else 0.0) - signf(sz) * pow(absf(sz), 2 / power) * r[2]))
 		rings.append(ring)
 	loft(rings, col)
+
+## 단면 값들을 부드럽게 이어 중간 단면을 채운다 (Catmull-Rom)
+static func spline(prof: Array, k: int) -> Array:
+	var o := []
+	for q in prof.size() - 1:
+		var a: Array = prof[maxi(q - 1, 0)]; var b: Array = prof[q]; var d: Array = prof[q + 1]; var e: Array = prof[mini(q + 2, prof.size() - 1)]
+		for j in k:
+			var f := float(j) / k; var r := []
+			for m in 5:
+				var g := func(v: Array) -> float: return v[m] if v.size() > m else 0.0
+				r.append(cubic_interpolate(g.call(b), g.call(d), g.call(a), g.call(e), f) if m else lerpf(b[0], d[0], f))
+			for m in [1, 2]: r[m] = maxf(r[m], .004)
+			o.append(r)
+	var l: Array = prof[-1].duplicate()
+	while l.size() < 5: l.append(0.0)
+	o.append(l); return o
+
+## 네 점을 잇는 휜 면 (유리창 등). 점은 바깥에서 볼 때 반시계
+func patch(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color) -> void:
+	tri(a, b, d, col); tri(a, d, e, col)
+
+func ball(o: Vector3, r: Vector3, col: Color, seg := 10) -> void:
+	var pf := []
+	for q in 7: var an := -PI / 2 + PI * q / 6; pf.append([o.y + sin(an) * r.y, maxf(.001, cos(an) * r.x), maxf(.001, cos(an) * r.z), o.x, o.z])
+	body(pf, col, 2, seg)
 
 func disc(o: Vector3, r: float, side: float, col: Color, seg := 14, from := 0.0, to := TAU) -> void:
 	for q in seg:
@@ -83,6 +118,7 @@ func disc(o: Vector3, r: float, side: float, col: Color, seg := 14, from := 0.0,
 func mesh(mat: Material = null) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = p; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = i
+	if t.size() == p.size() * 4: a[Mesh.ARRAY_TANGENT] = t
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	if mat: m.surface_set_material(0, mat)
