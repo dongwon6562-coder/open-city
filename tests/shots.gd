@@ -38,12 +38,12 @@ func _run() -> void:
 		g.people.draw(); g.cam.position = Vector3(hx - 4.2, 1.5, -27.9); g.cam.fov = 38; g.cam.look_at(Vector3(hx, .92, -27.9)); await shot("face"); g.cam.position = Vector3(hx - 1.4, 1.62, -29.0); g.cam.look_at(Vector3(hx, 1.45, -29.4)); await shot("carz"); quit(); return
 	if has("night"):
 		g.hour = 21.5; g._set_env(); if g.car: g.toggle_car()
-		g.respawn(Vector2(City().road(2) + 25, City().road(5) + 10)); g.cam_yaw = -PI / 2 + .2; g.cam_free = 99; await frames(40); await shot("night")
+		g.respawn(Vector2(City().road(2) + 25, City().road(5) + 10)); g.cam_yaw = -PI / 2 + .2; g.cam_free = 99; await frames(40); await shot("night"); await frames(150); print("밤 안정된 뒤 fps ", Engine.get_frames_per_second())
 	if has("chase"):
 		g.hour = 18.2; g._set_env(); if g.car: g.toggle_car()
 		var c = g.cars.make("sedan", City().road(5) + 3.4, 100, PI, "park", "#2f5d8a"); g.me.x = c.x; g.me.z = c.z; g.px = c.x; g.pz = c.z; g.toggle_car(); g._set_stars(3); c.vz = -15
 		for k in 2: var p = g.cars.make("police", c.x - 3 + k * 5, c.z + 11 + k * 5, PI, "police"); p.a = Vector2i(5, 6); p.b = Vector2i(5, 5); p.vz = -15
-		g.cam_yaw = .3; g.cam_free = 99; await frames(20); await shot("chase")
+		g.cam_yaw = .3; g.cam_free = 99; await frames(20); await shot("chase"); await frames(150); print("추격 안정된 뒤 fps ", Engine.get_frames_per_second())
 	if has("menu"): g.hud.open_menu(); await frames(4); await shot("menu")
 	quit()
 func City(): return root.get_node("City")
