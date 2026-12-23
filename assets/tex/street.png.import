@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5ary4nhanm2a"
-path.s3tc="res://.godot/imported/apt_em.png-33c7379da3d3972ab45263d6d1707f5a.s3tc.ctex"
-path.etc2="res://.godot/imported/apt_em.png-33c7379da3d3972ab45263d6d1707f5a.etc2.ctex"
+uid="uid://3eng1k852r84"
+path="res://.godot/imported/street.png-0e30acfeac115c3174d4831e8d63be78.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tex/apt_em.png"
-dest_files=["res://.godot/imported/apt_em.png-33c7379da3d3972ab45263d6d1707f5a.s3tc.ctex", "res://.godot/imported/apt_em.png-33c7379da3d3972ab45263d6d1707f5a.etc2.ctex"]
+source_file="res://assets/tex/street.png"
+dest_files=["res://.godot/imported/street.png-0e30acfeac115c3174d4831e8d63be78.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

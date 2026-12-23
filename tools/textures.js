@@ -33,10 +33,10 @@ function stains(g, S, n, a, q) { for (let i = 0; i < n; i++) { const x = q() * S
 function facade(kind, seed) {
   const R = rng(seed), S = 1024, C = 128, win = [], K = kind;
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) win.push({ x: x * C, y: y * C, lit: R() < (K === 'glass' ? .3 : .36), col: LIT[R() * LIT.length | 0], s: R(), c: R(), u: R() });
-  const [a, b, c, d] = { glass: [5, 7, 118, 96], office: [14, 26, 100, 72], brick: [32, 26, 64, 74], apt: [10, 24, 108, 70] }[K];
+  const [a, b, c, d] = { glass: [5, 7, 118, 96], office: [14, 26, 100, 72], brick: [32, 26, 64, 74], deco: [32, 12, 64, 80] }[K];
   const map = canvasTex(S, S, g => {
     const q = rng(seed + 9);
-    g.fillStyle = { glass: '#b9c4c8', office: '#ebe6db', brick: '#e2d3c4', apt: '#f3f0e8' }[K]; g.fillRect(0, 0, S, S);
+    g.fillStyle = { glass: '#b9c4c8', office: '#ebe6db', brick: '#e2d3c4', deco: '#ece4d2' }[K]; g.fillRect(0, 0, S, S);
     if (K === 'office') { g.fillStyle = 'rgba(80,70,60,.22)'; for (let y = 0; y < S; y += C) g.fillRect(0, y + 4, S, 3); for (let x = 0; x < S; x += C) g.fillRect(x, 0, 2, S); }
     stains(g, S, 26, .22, q); speckle(g, S, 9000, .07, q);
     for (const w of win) {
@@ -54,14 +54,13 @@ function facade(kind, seed) {
       g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.moveTo(X + c * .1, Y + d); g.lineTo(X + c * .45, Y); g.lineTo(X + c * .62, Y); g.lineTo(X + c * .27, Y + d); g.fill();
       const sh = g.createLinearGradient(0, Y, 0, Y + 14); sh.addColorStop(0, 'rgba(0,0,0,.6)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(X, Y, c, 14); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X, Y, 4, d);
       g.fillStyle = K === 'glass' ? '#56636b' : K === 'brick' ? '#f2ede2' : '#d6d7d3';
-      if (K === 'glass') g.fillRect(X + c / 2 - 2, Y, 4, d); else { g.fillRect(X + c / 2 - 3, Y, 6, d); if (K !== 'apt') g.fillRect(X, Y + d * .3, c, 4); }
+      if (K === 'glass') g.fillRect(X + c / 2 - 2, Y, 4, d); else { g.fillRect(X + c / 2 - 3, Y, 6, d); g.fillRect(X, Y + d * (K === 'deco' ? .5 : .3), c, 4); }
       if (K === 'glass') { g.fillStyle = 'rgba(28,46,58,.85)'; g.fillRect(w.x, w.y + 108, C, 20); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(w.x, w.y + 108, C, 2); }
       if (K === 'brick' || K === 'office') { g.fillStyle = '#e9e3d6'; g.fillRect(X - 9, Y + d + 3, c + 18, 9); g.fillStyle = 'rgba(0,0,0,.34)'; g.fillRect(X - 9, Y + d + 12, c + 18, 5); }
       if (K === 'brick' && w.s > .74) { const x = X + c - 8, y = Y + d - 32; g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x + 4, y + 6, 40, 34); g.fillStyle = '#dfe1dd'; g.fillRect(x, y, 40, 34); g.fillStyle = '#7d8584'; g.beginPath(); g.arc(x + 16, y + 17, 12, 0, 7); g.fill(); g.fillStyle = '#aab1af'; for (let k = -10; k < 12; k += 5) g.fillRect(x + 5, y + 17 + k, 22, 1.5); }
-      if (K === 'apt') { // 난간과 실외기
-        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(w.x, w.y + 94, C, 6); g.fillStyle = '#dcdcd6'; g.fillRect(w.x, w.y + 100, C, 20); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(w.x, w.y + 118, C, 5);
-        g.fillStyle = 'rgba(210,222,226,.4)'; g.fillRect(X, Y + 44, c, 28); g.fillStyle = '#9aa6aa'; g.fillRect(X, Y + 43, c, 3); for (let k = 0; k <= c; k += 18) g.fillRect(X + k, Y + 43, 2, 28);
-        g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(w.x, w.y, 3, C);
+      if (K === 'deco') { // 창 사이의 짙은 금속판과 위로 뻗은 돌기둥
+        const m = g.createLinearGradient(0, Y + d, 0, w.y + C + b); m.addColorStop(0, '#5b5a52'); m.addColorStop(1, '#3f403c'); g.fillStyle = m; g.fillRect(X, Y + d + 4, c, C - d - 8); g.fillStyle = '#8d8568'; for (let k = 0; k < 5; k++) g.fillRect(X + 7 + k * 12, Y + d + 10, 3, C - d - 20);
+        g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(X - 6, w.y, 4, C); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(X + c + 3, w.y, 3, C); g.fillStyle = 'rgba(70,60,45,.25)'; g.fillRect(w.x, w.y, 2, C);
       }
     }
   }, 2);
@@ -75,7 +74,7 @@ function facade(kind, seed) {
       g.fillStyle = '#b0b0b0'; g.fillRect(X + c / 2 - 3, Y, 6, d);
       if (K === 'brick' || K === 'office') { g.fillStyle = '#f4f4f4'; g.fillRect(X - 9, Y + d + 3, c + 18, 9); }
       if (K === 'brick' && w.s > .74) { const x = X + c - 8, y = Y + d - 32; g.fillStyle = '#fafafa'; g.fillRect(x, y, 40, 34); g.fillStyle = '#c0c0c0'; g.beginPath(); g.arc(x + 16, y + 17, 12, 0, 7); g.fill(); } // 실외기
-      if (K === 'apt') { g.fillStyle = '#f0f0f0'; g.fillRect(w.x, w.y + 100, C, 20); }
+      if (K === 'deco') { g.fillStyle = '#585858'; g.fillRect(X, Y + d + 4, c, C - d - 8); g.fillStyle = '#8a8a8a'; for (let k = 0; k < 5; k++) g.fillRect(X + 7 + k * 12, Y + d + 10, 3, C - d - 20); g.fillStyle = '#c4c4c4'; g.fillRect(w.x, w.y, 10, C); g.fillRect(w.x + C - 10, w.y, 10, C); }
     }
   }, 2);
   const rough = canvasTex(S, S, g => { g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, S, S); for (const w of win) { const v = (K === 'glass' ? 24 : 40) + w.s * 30 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(w.x + a, w.y + b, c, d); g.fillStyle = '#b0b0b0'; g.fillRect(w.x + a + c / 2 - 3, w.y + b, 6, d); } });
@@ -206,11 +205,18 @@ const roadTex = () => canvasTex(512, 1024, g => {
   box(388, '#f4f8f2', '#0f1214'); T('ONE', 448, 636, 38); T('WAY', 448, 684, 38);
   g.fillStyle = '#23508f'; g.fillRect(0, 744, 256, 128); g.fillStyle = '#f2f4f2'; g.font = 'italic 900 58px "Liberation Sans"'; g.fillText('MAIL', 128, 798); g.fillStyle = '#c8372d'; g.fillRect(24, 838, 208, 8);
   g.fillStyle = '#e7e2d2'; g.fillRect(256, 744, 256, 128); g.fillStyle = '#1a1a1a'; g.font = '700 38px "Liberation Serif"'; g.fillText('The Bay Post', 384, 770, 236); g.fillRect(272, 794, 224, 3); g.fillStyle = '#8a8c88'; g.fillRect(272, 804, 104, 60); g.fillStyle = '#55564f'; for (let q = 0; q < 7; q++) g.fillRect(386, 804 + q * 9, 108 - q * 7 % 30, 4);
+  ['HARBOR PARK', 'OLD MARKET'].forEach((t, i) => { const y = 876 + i * 64; g.fillStyle = '#121416'; g.fillRect(0, y, 256, 64); g.fillStyle = '#e8e8e4'; g.fillRect(0, y + 5, 256, 3); fit(g, t, 0, 168, 28); g.fillText(t, 100, y + 36); g.fillStyle = i ? '#c8a02c' : '#2f6fb0'; g.beginPath(); g.arc(220, y + 36, 20, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '900 28px "Liberation Sans"'; g.fillText(i ? 'K' : '8', 220, y + 38); });
+  g.fillStyle = '#16335f'; g.font = '900 34px "Liberation Sans"'; g.fillText('POLICE', 320, 945, 124); g.fillStyle = '#15171a'; g.font = '900 40px "Liberation Sans"'; g.fillText('TAXI', 448, 945); for (let q = 0; q < 32; q++) for (let r = 0; r < 2; r++) if ((q + r) % 2) g.fillRect(256 + q * 8, 976 + r * 8, 8, 8);
+  g.fillStyle = '#c8372d'; g.fillRect(256, 876, 256, 40); g.fillStyle = '#fff3c4'; g.font = 'italic 900 30px "Liberation Sans"'; g.fillText('HOT DOGS  $3', 384, 898, 240);
 });
+// 비상계단과 울타리의 쇠살. 위 절반은 난간, 아래 절반은 발판
+const railTex = () => canvasTex(128, 128, g => { g.fillStyle = '#fff'; for (let x = 4; x < 128; x += 16) g.fillRect(x, 0, 6, 64); g.fillRect(0, 0, 128, 8); g.fillRect(0, 54, 128, 7); for (let y = 66; y < 128; y += 10) g.fillRect(0, y, 128, 6); for (const x of [0, 61, 122]) g.fillRect(x, 64, 6, 64); });
+// 차에 비치는 거리: R 벽 밝기, G 켜진 창, B 건물이 있는 곳
+const streetTex = () => canvasTex(1024, 128, g => { const q = rng(41); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 128); for (let x = 0; x < 1024;) { const w = Math.min(26 + q() * 60 | 0, 1024 - x), h = q() < .16 ? 0 : 34 + q() * q() * 94, v = 90 + q() * 130 | 0; if (h) { g.fillStyle = `rgb(${v},0,255)`; g.fillRect(x, 128 - h, w, h); for (let yy = 128 - h + 5; yy < 116; yy += 8) for (let xx = x + 3; xx < x + w - 5; xx += 8) { g.fillStyle = `rgb(${v * .35 | 0},${q() < .4 ? 150 + q() * 105 | 0 : 0},255)`; g.fillRect(xx, yy, 5, 5); } } x += w; } });
 const out = {}, put = (n, c) => out[n] = c.toDataURL('image/png');
-for (const [k, s] of [['glass', 3], ['office', 5], ['brick', 7], ['apt', 9]]) { const t = facade(k, s); put(k, t.map); put(k + '_h', t.h); put(k + '_r', t.r); put(k + '_em', t.em); }
+for (const [k, s] of [['glass', 3], ['office', 5], ['brick', 7], ['deco', 9]]) { const t = facade(k, s); put(k, t.map); put(k + '_h', t.h); put(k + '_r', t.r); put(k + '_em', t.em); }
 const sh = shopTex(); put('shop', sh.map); put('shop_em', sh.em); put('shop_r', sh.r); put('awning', awnTex()); put('leaf', sprayTex(11)); put('litter', litterTex()); put('board', boardTex()); put('needle', leafTex(1, 3)); put('grass', grassTex()); put('tuft', tuftTex()); put('roof', roofTex());
-const as = asphaltSet(), pv = paveSet(); put('asphalt', as.map); put('asphalt_n', as.n); put('pave', pv.map); put('pave_n', pv.n); put('sign', signTex()); put('road', roadTex());
+const as = asphaltSet(), pv = paveSet(); put('asphalt', as.map); put('asphalt_n', as.n); put('pave', pv.map); put('pave_n', pv.n); put('sign', signTex()); put('road', roadTex()); put('rail', railTex()); put('street', streetTex());
 put('metal', canvasTex(64, 64, g => { for (let x = 0; x < 64; x++) { const v = 205 + Math.sin(x / 64 * Math.PI * 16) * 40 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, 64); } }));
 put('glow', canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.4, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));
 put('stripe', canvasTex(8, 64, g => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#f4efe4' : '#cf4a34'; g.fillRect(0, k * 16, 8, 16); } }));

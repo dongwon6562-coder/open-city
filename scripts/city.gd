@@ -33,7 +33,9 @@ var _pool_mat: StandardMaterial3D
 var _bulb_mat: StandardMaterial3D
 var _sig_mats: Array[StandardMaterial3D] = []
 var water_mat: StandardMaterial3D
-var hill_mat: StandardMaterial3D
+var hill_mat: StandardMaterial3D ## 강 건너 도시
+var _far_mat: StandardMaterial3D ## 그 도시의 밤 불빛
+var vents: Array[Vector3] = [] ## 김이 나는 맨홀
 
 func road(k: int) -> float: return k * P - HALF
 func R() -> float: return _rng.randf()
@@ -178,7 +180,7 @@ func ground(x: float, z: float) -> float:
 
 # ---------- 생성 ----------
 func _b(m: String, x: float, z: float) -> Geo:
-	var cs := 42.0 if m in ["prop", "board", "litter"] else 168.0; var k := "%s|%d|%d" % [m, floori(x / cs), floori(z / cs)] # 소품은 잘게 나눠 가까운 것만 그린다
+	var cs := 42.0 if m in ["prop", "board", "litter", "rail"] else 168.0; var k := "%s|%d|%d" % [m, floori(x / cs), floori(z / cs)] # 소품은 잘게 나눠 가까운 것만 그린다
 	if not _batches.has(k): _batches[k] = Geo.new()
 	return _batches[k]
 
@@ -189,10 +191,10 @@ func _lit(name: String, o: Dictionary, k: float, mn := 0.0) -> void:
 	_mats[name] = m; _night.append([m, k, mn])
 
 func build(parent: Node3D) -> void:
-	root = parent
+	root = parent; _steam = null
 	_rng.seed = 20261
 	grid.clear(); ramps.clear(); park_spots.clear(); pickups.clear(); _batches.clear(); _night.clear(); falling.clear(); _sig_mats.clear()
-	for e in [["glass", 1.5, .75], ["office", 1.5, .5], ["brick", 1.5, .5], ["apt", 1.5, .5]]:
+	for e in [["glass", 1.5, .75], ["office", 1.5, .5], ["brick", 1.5, .5], ["deco", 1.5, .5]]:
 		var k: String = e[0]
 		_lit(k, {albedo_texture = tex(k), emission_texture = tex(k + "_em"), normal_enabled = true, normal_texture = tex(k + "_n"), normal_scale = 1.0, roughness_texture = tex(k + "_r"), roughness_texture_channel = 1, metallic_specular = e[2]}, e[1])
 	_lit("shop", {albedo_texture = tex("shop"), emission_texture = tex("shop_em"), normal_enabled = true, normal_texture = tex("shop_n"), roughness_texture = tex("shop_r"), roughness_texture_channel = 1, metallic_specular = .5}, 1.1, .1)
@@ -205,7 +207,7 @@ func build(parent: Node3D) -> void:
 	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .55, metallic_specular = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
 	_mats.mark = Geo.mat()
-	_mats.prop = Geo.mat({roughness = .75, metallic_specular = .3}); _mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _mats.road = Geo.mat({albedo_texture = tex("road"), transparency = 2, alpha_scissor_threshold = .4, roughness = .5}); _dr.seed = 99
+	_mats.prop = Geo.mat({roughness = .75, metallic_specular = .3}); _mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _mats.rail = Geo.mat({albedo_texture = tex("rail"), transparency = 2, alpha_scissor_threshold = .35, cull_mode = 2, roughness = .7}); _mats.road = Geo.mat({albedo_texture = tex("road"), transparency = 2, alpha_scissor_threshold = .4, roughness = .5}); _dr.seed = 99
 	_ground(); _roads(); _blocks(); _landmarks(); _furniture(); _instances()
 	for k in _batches:
 		var nm: String = k.get_slice("|", 0)
@@ -213,6 +215,7 @@ func build(parent: Node3D) -> void:
 		mi.mesh = _batches[k].mesh(_mats[nm])
 		if nm in ["mark", "pave", "sign", "ao", "grass", "litter", "road"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm in ["prop", "board", "litter"]: mi.visibility_range_end = 75; mi.visibility_range_end_margin = 6
+		if nm == "rail": mi.visibility_range_end = 150; mi.visibility_range_end_margin = 10
 		root.add_child(mi)
 	_batches.clear()
 
@@ -237,10 +240,14 @@ func _ground() -> void:
 	water_mat.normal_enabled = true; water_mat.normal_texture = nt; water_mat.normal_scale = .5; water_mat.uv1_scale = Vector3(130, 130, 1)
 	var wp := PlaneMesh.new(); wp.size = Vector2(2600, 2600); _add(wp, Vector3(0, -.4, 0), water_mat)
 	var g := Geo.new()
-	for k in 44:
-		var a := k / 44.0 * TAU; var r := 880 + R() * 140; var h := 40 + R() * 110; var w := 90 + R() * 70
-		var o := Vector3(cos(a) * r, -5, sin(a) * r); var t := Vector3(-sin(a), 0, cos(a)) * w
-		g.tri(o - t, o + t, o + Vector3(0, h, 0), Color.WHITE); g.tri(o + t, o - t, o + Vector3(0, h, 0), Color.WHITE)
+	var fr := RandomNumberGenerator.new(); fr.seed = 5; var lg := Geo.new()
+	for k in 44: for _q in 4: R() # 도시 배치의 난수 순서를 그대로 둔다
+	for k in 210: # 강 건너편 도시의 윤곽
+		var a := k / 210.0 * TAU + fr.randf() * .02; var rr := 860 + fr.randf() * 170; var tall := pow(maxf(0, sin(a * 2.5 + 1.0)), 3) + .5 * pow(maxf(0, sin(a * 4.0 + 4.0)), 4); var h := 14 + fr.randf() * 26 + tall * (40 + fr.randf() * 150); var w := 9 + fr.randf() * 15
+		var o := Vector3(cos(a) * rr, -5, sin(a) * rr); var tg := Vector3(-sin(a), 0, cos(a)); var nn := -Vector3(cos(a), 0, sin(a)); var sh := Color.WHITE.darkened(fr.randf() * .12)
+		g.quad(o + Vector3.UP * h / 2, tg * w, Vector3.UP * h / 2, nn, sh); if h > 95: g.quad(o + Vector3.UP * (h + 7), tg * w * .55, Vector3.UP * 7, nn, sh); g.quad(o + Vector3.UP * (h + 24), tg * .7, Vector3.UP * 10, nn, sh)
+		for q in int(h / 7): var s := fr.randf_range(-.85, .85) * w; lg.quad(o + tg * s + nn * 3 + Vector3.UP * (9 + fr.randf() * (h - 9)), tg * 1.1, Vector3.UP * 1.0, nn, Color(["#ffd98f", "#ffe7bb", "#cfe6ff"][fr.randi() % 3]))
+	_far_mat = Geo.mat({shading_mode = 0, blend_mode = 1, transparency = 1, disable_fog = true, albedo_color = Color.BLACK}); _add(lg.mesh(), Vector3.ZERO, _far_mat)
 	hill_mat = StandardMaterial3D.new(); hill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hill_mat.disable_fog = true
 	_add(g.mesh(), Vector3.ZERO, hill_mat)
 
@@ -249,7 +256,7 @@ var _dr := RandomNumberGenerator.new() ## 소품만 따로 뽑아서 도시 배�
 var _lamps := []; var _trees := []; var _sigs := []; var _bins := []; var _hyd := []
 
 func _roads() -> void:
-	_lamps.clear(); lamp_props.clear(); _trees.clear(); _sigs.clear(); _bins.clear(); _hyd.clear()
+	_lamps.clear(); lamp_props.clear(); _trees.clear(); _sigs.clear(); _bins.clear(); vents.clear(); _hyd.clear()
 	var yel := Color("#e8b23a"); var wh := Color("#dcdad2")
 	for i in N + 1: for j in N + 1: for ax in 2:
 		if not node_ok(i, j) or not node_ok(i + (1 - ax), j + ax): continue
@@ -285,7 +292,7 @@ func _roads() -> void:
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			if node_ok(i - d.x, j - d.y): _sigs.append([road(i) + d.x * 9 - d.y * 9, road(j) + d.y * 9 + d.x * 9, atan2(-d.x, -d.y), 1 if d.x else 0, i if d.x else 9 + j])
 
-const ROOFS := ["#5f8a68", "#5f8a68", "#8d8a80", "#a7603f", "#777c80"]
+const ROOFS := ["#8a8c8c", "#6a6b6b", "#a9aaa6", "#7d7368", "#777c80"]
 
 func _sign(x: float, z: float, w: float, d: float, side: int, y: float, k: int) -> void:
 	var nn: Vector3 = [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)][side]
@@ -375,13 +382,21 @@ func _roofgear(x: float, z: float, w: float, d: float, y: float, h: float, pc: C
 	for q in 1 + _rng.randi() % 3: # 에어컨 실외기
 		var ax := x - w * .3 + R() * w * .3; var az := z + (R() - .5) * d * .6
 		me.box(ax, y + .15, az, 1.3, 1.1, .8, Color("#cfd3d0")); pb.box(ax, y, az, 1.4, .15, .9, Color("#6b7072")); pb.disc(Vector3(ax + .66, y + .7, az), .32, 1, Color("#3f4648"), 10)
-	if h < 40 and R() < .7: # 물탱크
-		var tx := x - w * .24; var tz := z + d * .24; var g := _b("plain", tx, tz); g.body([[y + .5, .95, .95, tx, tz], [y + 2.0, .95, .95, tx, tz], [y + 2.3, .5, .5, tx, tz]], Color(pick(["#3f78a8", "#e0b23c", "#d9dcdc"])), 2, 12)
-		for s in [-1, 1]: for e in [-1, 1]: g.box(tx + s * .6, y, tz + e * .6, .12, .5, .12, Color("#555b5d"))
+	if h < 80 and R() < .72: # 나무 물탱크
+		var k := 1.0 if w > 9 else .72; var tx := x - w * .24; var tz := z + d * .24; var g := _b("plain", tx, tz); var wd := Color(["#8a6a4c", "#75583f", "#98805f"][_dr.randi() % 3]); var dk := Color("#33302d"); var y0 := y + 2.6 * k
+		g.body([[y0, 1.5 * k, 1.5 * k, tx, tz], [y0 + 3.1 * k, 1.42 * k, 1.42 * k, tx, tz]], wd, 2, 14); g.body([[y0 + 3.1 * k, 1.62 * k, 1.62 * k, tx, tz], [y0 + 4.3 * k, .08, .08, tx, tz]], Color("#4d4a44"), 2, 14)
+		for q in 4: g.body([[y0 + (.25 + q * .8) * k, 1.53 * k, 1.53 * k, tx, tz], [y0 + (.32 + q * .8) * k, 1.53 * k, 1.53 * k, tx, tz]], dk, 2, 14)
+		g.box(tx, y0 - .16, tz, 2.7 * k, .16, 2.7 * k, dk)
+		for s in [-1, 1]: for e in [-1, 1]: g.box(tx + s * 1.05 * k, y, tz + e * 1.05 * k, .16, 2.5 * k, .16, dk)
+		for s in [-1, 1]: _rod(g, Vector3(tx - 1.05 * k, y + .2, tz + s * 1.05 * k), Vector3(tx + 1.05 * k, y0 - .3, tz + s * 1.05 * k), .04, dk); _rod(g, Vector3(tx + s * 1.05 * k, y + .2, tz - 1.05 * k), Vector3(tx + s * 1.05 * k, y0 - .3, tz + 1.05 * k), .04, dk)
 	pb.box(x - w * .1, y, z - d * .1, .07, 3.6, .07, Color("#8a9294")); pb.box(x - w * .1, y + 3.0, z - d * .1, 1.1, .05, .05, Color("#8a9294")); pb.box(x - w * .1, y + 3.3, z - d * .1, .7, .05, .05, Color("#8a9294"))
 
+## 벽돌은 재질에 이미 붉은색이 있어서 칠은 옅게 한다
+func _soft(tint: String, style: String) -> Color:
+	var c := Color(tint); return c.lerp(Color(c.v, c.v, c.v), .55) if style == "brick" else c
+
 func _bld(x: float, z: float, w: float, d: float, h: float, style: String, tint: String, shop := false) -> void:
-	var t := Color(tint); var sh := 3.7 if shop else 0.0; var y := .15 + h
+	var t := _soft(tint, style); var sh := 3.7 if shop else 0.0; var y := .15 + h
 	# 창이 반쪽에서 잘리지 않게 벽 길이를 창 폭(3m)에 맞춰 늘인다
 	var uo := (_rng.randi() % 8) / 8.0; var vo := (_rng.randi() % 8) / 8.0; var st := _b(style, x, z); var k := st.p.size()
 	st.box(x, .15 + sh, z, w, h - sh, d, t, 24, 26, uo, vo, false)
@@ -410,8 +425,57 @@ func _bld(x: float, z: float, w: float, d: float, h: float, style: String, tint:
 			if R() < .8: _sign(x, z, w, d, s, 4.85, _rng.randi() % 28)
 			if h > 11 and R() < .5: _vsign(x, z, w, d, s, 9.5)
 
+const NN := [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)]
+const RAIL := Vector4(0, .52, 1, 1); const GRATE := Vector4(0, 0, 1, .5)
+
+## 건물 앞면을 지그재그로 내려오는 쇠 비상계단. off는 벽 가운데에서 옆으로 떨어진 거리
+func _escape(x: float, z: float, w: float, d: float, h: float, side: int, y0: float, off := 0.0) -> void:
+	var nn: Vector3 = NN[side]; var a := Vector3(nn.z, 0, -nn.x); var o := Vector3(x, 0, z) + a * off + nn * ((w if side % 2 else d) / 2 + .62); var g := _b("rail", o.x, o.z); var c := Color(["#23282b", "#23282b", "#3b2a26", "#2c3d36"][_dr.randi() % 4]); var n := int((h - y0 - .8) / 3.25); var hw := 2.1
+	var up := Vector3(0, .5, 0)
+	for q in n:
+		var y := y0 + .55 + q * 3.25; var m := o + Vector3.UP * y; var fl := 1.0 if q % 2 else -1.0
+		g.quad(m, a * hw, nn * -.55, Vector3.UP, c, GRATE); g.quad(m + nn * .55 + up, a * hw, up, nn, c, RAIL)
+		for s in [-1.0, 1.0]: g.quad(m + a * hw * s + up, nn * .55, up, a * s, c, Vector4(0, .52, .3, 1))
+		if q < n - 1: # 다음 층으로 올라가는 계단
+			var p0 := m + a * -1.5 * fl; var p1 := m + a * 1.2 * fl + Vector3.UP * 3.25; var mid := (p0 + p1) / 2; var half := (p1 - p0) / 2
+			g.quad(mid + nn * .2, nn * .3, half, half.cross(nn).normalized() * -fl, c, GRATE); g.quad(mid + nn * .5 + up * .8, half, up * .8, nn, c, RAIL)
+		elif q == n - 1: g.quad(m - nn * .2 + a * 1.6 * fl + Vector3.UP * 1.6, a * .22, Vector3(0, 1.6, 0), nn, c, GRATE)
+	g.quad(o + nn * .5 + a * 1.5 + Vector3.UP * (y0 - .55), a * .22, Vector3(0, 1.1, 0), nn, c, GRATE) # 접힌 사다리
+
+## 갈색 돌계단 주택 한 채. side는 길을 보는 쪽(0 남, 2 북)
+func _brown(x: float, z: float, w: float, d: float, h: float, side: int, tint: Color) -> void:
+	var nn: Vector3 = NN[side]; var st := _b("brick", x, z); var k := st.p.size(); st.box(x, .15, z, w, h, d, tint, 24, 26, (_dr.randi() % 8) / 8.0, (_dr.randi() % 8) / 8.0, false)
+	for f in 4: var l := d if f > 1 else w; var u: float = st.u[k + f * 4].x + maxf(1, roundf(l / 2.7)) / 8.0; st.u[k + f * 4 + 1].x = u; st.u[k + f * 4 + 2].x = u
+	var pb := _b("plain", x, z); var y := .15 + h; var tr := tint.darkened(.32); var fz := z + nn.z * d / 2; var stone := tint.lerp(Color("#8a6a55"), .5)
+	_b("roof", x, z).flat(x, y, z, w, d, Color(ROOFS[4]), 6); pb.box(x, y - .1, z - nn.z * (d / 2 - .1), w, .6, .2, tr)
+	pb.box(x, y - .75, fz + nn.z * .12, w - .1, .5, .3, tr); pb.box(x, y - .25, fz + nn.z * .28, w, .4, .75, tr); for q in 6: pb.box(x + (q - 2.5) * (w - .7) / 5, y - .7, fz + nn.z * .35, .16, .48, .4, tr.darkened(.2))
+	pb.box(x, .15, fz + nn.z * .05, w - .06, 1.05, .16, stone) # 밑단 돌
+	var dx := x + w * .27; var g := _b("prop", dx, fz); var fl := .15
+	for q in 7: pb.box(dx, fl, fz + nn.z * (2.45 - q * .32 - .16) , 1.5, .17 * (q + 1), .33, stone.lightened(.08 if q % 2 else .02))
+	for s in [-1, 1]: pb.box(dx + s * .86, fl, fz + nn.z * 1.05, .24, 1.35, 2.1, stone); pb.box(dx + s * .86, fl, fz + nn.z * 2.3, .34, 1.25, .34, stone.darkened(.12)); pb.box(dx + s * .86, fl + 1.25, fz + nn.z * 2.3, .42, .1, .42, stone)
+	var dc: Color = Color(["#2b3a33", "#5a1f1c", "#1d2733", "#3b2a1c", "#1c1c1e"][_dr.randi() % 5])
+	pb.box(dx, 1.34, fz + nn.z * .1, 1.75, 2.75, .26, stone.lightened(.1)); pb.box(dx, 4.05, fz + nn.z * .22, 2.0, .22, .5, stone.lightened(.05)); g.box(dx, 1.36, fz + nn.z * .2, 1.25, 2.1, .1, dc)
+	for s in [-1, 1]: g.box(dx + s * .3, 1.75, fz + nn.z * .255, .4, 1.4, .02, dc.lightened(.12)); g.box(dx + s * .3, 2.3, fz + nn.z * .27, .3, .75, .02, Color("#6d7f86"))
+	g.box(dx, 3.52, fz + nn.z * .22, 1.2, .4, .06, Color("#cdb98a"))
+	var fx := x - w * .2; _b("rail", fx, fz).quad(Vector3(fx, .62, fz + nn.z * 1.5), Vector3(nn.z, 0, 0) * w * .28, Vector3(0, .47, 0), nn, Color("#1c1f21"), RAIL) # 앞마당 울타리
+	_b("grass", fx, fz).flat(fx, .18, fz + nn.z * .8, w * .55, 1.35, Color("#6f8a4c"), 7)
+	for q in 3: var r := .3 + _dr.randf() * .16; g.ball(Vector3(fx - w * .2 + q * w * .19, .4, fz + nn.z * .6), Vector3(r, r, r), Color(["#4f7a45", "#5f8a4a", "#3f6b45"][_dr.randi() % 3]), 6)
+	box_col(dx, fz + nn.z * 1.25, 2.1, 2.5, 1.3)
+
 func _crate(x: float, z: float, y: float, rot: bool) -> void:
 	_b("metal", x, z).box(x, y, z, 2.6 if rot else 9.0, 2.7, 9.0 if rot else 2.6, Color(pick(["#c8553d", "#2f7d8c", "#e0a43a", "#5a7d4a", "#3d5a8c", "#d8d4c8"])), 2.4, 2.7)
+
+var _oh := 0.0
+func _old_h() -> float: _oh = 3.7 + 3.25 * (2 + _rng.randi() % 4); return _oh
+
+## 높은 건물의 한 단
+func _tier(x: float, z: float, w: float, y0: float, y1: float, style: String, tint: String) -> void:
+	var t := _soft(tint, style); var st := _b(style, x, z); var k := st.p.size(); st.box(x, y0, z, w, y1 - y0, w, t, 24, 26, (_rng.randi() % 8) / 8.0, 0, false); var fit := maxf(1, roundf(w / 3)) / 8.0
+	for f in 4: for q in [1, 2]: st.u[k + f * 4 + q].x = st.u[k + f * 4].x + fit
+	var pb := _b("plain", x, z); _b("roof", x, z).flat(x, y1, z, w, w, Color(ROOFS[4]), 6); var tr := t.lightened(.1)
+	pb.box(x, y1 - .9, z, w + .5, .5, w + .5, tr); for s in [-1, 1]: pb.box(x, y1, z + s * (w / 2 - .2), w, 1.1, .4, t.darkened(.15)); pb.box(x + s * (w / 2 - .2), y1, z, .4, 1.1, w, t.darkened(.15))
+	for s in [-1, 1]: for e in [-1, 1]: pb.box(x + s * (w / 2 - .5), y0, z + e * (w / 2 - .5), 1.4, y1 - y0 + 1.6, 1.4, tr)
+	box_col(x, z, w, w, y1)
 
 func _blocks() -> void:
 	for bx in N: for bz in N:
@@ -419,42 +483,48 @@ func _blocks() -> void:
 		if D == "park": continue
 		_b("pave", x, z).box(x, 0, z, P - HR * 2, .15, P - HR * 2, Color.WHITE, 4, 4)
 		match D:
-			"down":
-				var one := R() < .3
-				for t in ([[0, 0, 44.0]] if one else [[-15, -15, 27.0], [15, -15, 27.0], [-15, 15, 27.0], [15, 15, 27.0]]):
-					var h := 92 + R() * 30 if one else 24 + R() * 52
-					var st := "glass" if R() < .55 else "office"
-					var tint: String = pick(["#a8c9cf", "#8fb0bf", "#c0d3cf", "#9fb7a9"] if st == "glass" else ["#e8d9bd", "#d9cfc2", "#c9b49a", "#e6e0d6"])
-					var tx: float = x + t[0]; var tz: float = z + t[1]; var w: float = t[2]
-					_bld(tx, tz, w, w, 9, "office", "#d9d2c6", true)
-					var w2 := w - 5 - R() * 4; var d2 := w - 5 - R() * 4
-					_bld(tx, tz, w2, d2, h, st, tint)
-					if h > 60:
-						_bld(tx, tz, w2 * .6, d2 * .6, h + 12, st, tint); _b("plain", tx, tz).box(tx, h + 12, tz, .5, 14, .5, Color("#d8553c"))
-			"mid":
+			"down": # 위로 갈수록 좁아지는 높은 건물
+				var one := R() < .34
+				for t in ([[0, 0, 56.0]] if one else [[-14.5, -14.5, 27.0], [14.5, -14.5, 27.0], [-14.5, 14.5, 27.0], [14.5, 14.5, 27.0]]):
+					var h := 128 + R() * 62 if one else 38 + R() * 74; var q0 := R(); var st := "glass" if q0 < .3 else ("deco" if q0 < .72 else ("office" if q0 < .88 else "brick"))
+					var tint: String = pick(["#a8c9cf", "#8fb0bf", "#c0d3cf", "#9fb7a9"] if st == "glass" else (["#c98f74", "#b9785e", "#d6a98a"] if st == "brick" else ["#e8d9bd", "#d9cfc2", "#c9b49a", "#e6e0d6", "#cfc3ae"]))
+					var tx: float = x + t[0]; var tz: float = z + t[1]; var w: float = t[2]; var base := 13.0 if one else 9.9
+					_bld(tx, tz, w, w, base, "office" if st == "glass" else st, "#d9d2c6" if st == "glass" else tint, true)
+					if st == "glass": # 곧게 선 유리 건물
+						var w2 := w - 5 - R() * 4; _bld(tx, tz, w2, w2, h, st, tint)
+						if h > 90: _b("plain", tx, tz).box(tx, h, tz, w2 * .55, 7, w2 * .55, Color("#6b767b")); _b("plain", tx, tz).body([[h + 7, .5, .5, tx, tz], [h + 26, .08, .08, tx, tz]], Color("#c9ced0"), 2, 8)
+					else:
+						var y0 := base; var ww := w - 3.0; var tiers := 4 if one else (3 if h > 62 else 2)
+						for q in tiers: var y1: float = h * [.42, .7, .88, 1.0][q + 4 - tiers] if tiers == 4 else (h * [.55, .82, 1.0][q] if tiers == 3 else h * [.7, 1.0][q]); _tier(tx, tz, ww, y0, y1, st, tint); y0 = y1; ww *= .8 if q else .84
+						if h > 62: # 꼭대기: 계단 모양 왕관과 첨탑
+							var g := _b("plain", tx, tz); var cc := Color(tint).darkened(.1); var cp := Color(["#6f9c88", "#6f9c88", "#b08d4a"][_dr.randi() % 3]); for q in 3: g.box(tx, h + q * 2.2, tz, ww * (.86 - q * .2), 2.2, ww * (.86 - q * .2), cc if q < 2 else cp)
+							g.body([[h + 6.6, ww * .22, ww * .22, tx, tz], [h + 11, ww * .1, ww * .1, tx, tz], [h + 20 + (12 if one else 0), .08, .08, tx, tz]], cp, 2, 8)
+			"mid": # 벽돌 아파트와 1층 가게, 앞면에 비상계단
 				for ox in [-20, 0, 20]: for oz in [-15, 15]:
-					_bld(x + ox, z + oz, 17.5, 26, 9.9 + (_rng.randi() % 6) * 3.25, "office" if R() < .5 else "brick", pick(["#e9dcc3", "#d6a98a", "#c98f74", "#d8dcd6", "#b7c4bd", "#e7c9a0"]), true)
+					var h := 3.7 + 3.25 * (4 + _rng.randi() % 4); var br := R() < .8; _bld(x + ox, z + oz, 19.0, 26, h, "brick" if br else "office", pick(["#d6a98a", "#c98f74", "#b5694f", "#a85f4a", "#d9b48f", "#c27a5c"]) if br else pick(["#e9dcc3", "#d8dcd6", "#cfc3ae"]), true)
+					if br: _escape(x + ox, z + oz, 19.0, 26, h, 0 if oz > 0 else 2, 3.9, -2.5)
+					if ox and R() < .7: _escape(x + ox, z + oz, 19.0, 26, h, 1 if ox > 0 else 3, 3.9, 3.5)
 			"old":
 				var market := bx == 1 and bz == 6
 				for a in 4: for b in 4:
 					if market and a in [1, 2] and b in [1, 2]: continue
-					_bld(x - 23 + a * 15.3, z - 23 + b * 15.3, 12 + R() * .8, 12 + R() * .8, 6.95 + (_rng.randi() % 3) * 3.25, "brick", pick(["#bd8468", "#a8705c", "#e2c49a", "#d99b76", "#cfd3c6", "#e6ddc9"]), a in [0, 3] or b in [0, 3])
+					_bld(x - 23 + a * 15.3, z - 23 + b * 15.3, 12 + R() * .8, 12 + R() * .8, _old_h(), "brick", pick(["#bd8468", "#a8705c", "#e2c49a", "#d99b76", "#b5694f", "#c98f74"]), a in [0, 3] or b in [0, 3])
+					if (a + b) % 2 == 0 and (b in [0, 3] or a in [0, 3]): _escape(x - 23 + a * 15.3, z - 23 + b * 15.3, 12.6, 12.6, _oh, (0 if b == 3 else 2) if b in [0, 3] else (1 if a == 3 else 3), 3.9)
 				if market:
 					for k in 6:
 						var px := x - 8 + k % 3 * 8; var pz := z - 4 + k / 3 * 8; var g := _b("plain", px, pz)
 						g.box(px, .15, pz, 3, .9, 2, Color("#a8754a")); g.box(px, 2.4, pz, 3.8, .15, 2.8, Color(pick(["#d9543c", "#e0a43a", "#2f7d6b", "#355a8c"])))
 						for s in [-1, 1]: g.box(px + s * 1.6, .15, pz - 1.1, .1, 2.3, .1, Color("#cccccc"))
 						box_col(px, pz, 3, 2, 2.4)
-			"apt":
-				_b("grass", x, z).flat(x, .17, z, 58, 58, Color("#7f9d58"), 7)
-				for k in 3:
-					var az := z - 21 + k * 21; var h := 39 + (_rng.randi() % 4) * 3.25
-					_bld(x, az, 46, 10, h, "apt", pick(["#f3e6d0", "#e8ecea", "#f0d8c4"]))
-					_b("plain", x, az).box(x, .15, az, 46.2, 3, 10.2, Color("#b0785c"))
-					for s in [-1, 1]:
-						var q := 28 + (k + bx) % 4
-						_b("sign", x, az).quad(Vector3(x + s * 23.15, h - 5, az), Vector3(0, 0, -s * 4), Vector3(0, 1, 0), Vector3(s, 0, 0), Color.WHITE, Vector4(q % 4 / 4.0 + .002, .5626, (q % 4 + 1) / 4.0 - .002, .6245))
-					for q in 5: _trees.append([x - 22 + q * 11, az + 9.6, 1])
+			"apt": # 갈색 돌계단 주택이 늘어선 골목, 가운데는 안뜰
+				_b("grass", x, z).flat(x, .17, z, 30, 28, Color("#7f9d58"), 7)
+				for s in [-1, 1]:
+					var tints := ["#8a5a46", "#9c6a52", "#7a4a3a", "#a87a60", "#b5694f", "#8f6550", "#c49a7c"]; var bh := 13.0 + (_dr.randi() % 2) * 3.25
+					for q in 8: _brown(x - 26.25 + q * 7.5, z + s * 21, 7.46, 12, bh + (_dr.randi() % 3) * .35, 0 if s > 0 else 2, _soft(tints[(q * 3 + bx + _dr.randi() % 2) % 7], "brick"))
+					box_col(x, z + s * 21, 60, 12, bh + 1); _shade(x, z + s * 21, 60, 12)
+					var h := 16.4 + (_dr.randi() % 3) * 3.25; _bld(x + s * 22.5, z, 15, 26, h, "brick", pick(["#b5694f", "#c98f74", "#d9b48f"])); _escape(x + s * 22.5, z, 15, 26, h, 1 if s > 0 else 3, .8, 5.0)
+					_b("plain", x, z).box(x + s * 30.06, .15, z - 1, .3, 3.0, 2.6, Color("#cfc3ae")); _b("prop", x + s * 30.2, z).box(x + s * 30.18, .16, z - 1, .1, 2.4, 1.7, Color("#24302b")); _b("awning", x, z).quad(Vector3(x + s * 31.0, 3.0, z - 1), Vector3(0, 0, -s * 1.3), Vector3(-s * 1.0, .3, 0), Vector3(s * .3, 1, 0).normalized(), Color.WHITE, Vector4(0, .01, 1, .12))
+					for q in 3: _trees.append([x + s * 8, z - 8 + q * 8, 0])
 			"port":
 				_b("plain", x, z).flat(x, .17, z, 60, 60, Color("#858379"))
 				if (bx + bz) % 2:
@@ -560,6 +630,9 @@ func _curb(D: String, at: Callable, put: Callable, ax: int, s: int, i: int, j: i
 	var dir := (-s if ax else s); var face := Vector2(0, -dir) if ax else Vector2(-dir, 0); var road_side := Vector2(-s, 0) if ax else Vector2(0, -s); var iron := Color("#5a6266"); var h := _dr.randf()
 	var post := func(t: float, y: float, r: Rect2) -> void:
 		var v: Vector2 = at.call(t, HR + .75); _b("prop", v.x, v.y).body([[.15, .035, .035, v.x, v.y], [y + .5, .035, .035, v.x, v.y]], iron, 2, 6); _road_sign(v + face * .05, face, y, .3, .39, r); var b := face * .045; _b("prop", v.x, v.y).box(v.x + b.x * .4, y - .38, v.y + b.y * .4, .58 if ax else .02, .76, .02 if ax else .58, Color("#8d9496"))
+	if D in ["down", "mid", "old"] and (i * 3 + j * 5 + ax + (s + 1) / 2) % 9 == 0: _subway(at, ax, 53.5, 9.65, i + j)
+	elif D in ["down", "mid"] and h > .45 and h < .62: _cart(at, ax, s, 53.5)
+	if D != "port" and h < .3 and s > 0: var mh: Vector2 = at.call(30.0 + h * 80, 2.3); vents.append(Vector3(mh.x, .04, mh.y)); _b("prop", mh.x, mh.y).body([[.026, .42, .42, mh.x, mh.y], [.034, .42, .42, mh.x, mh.y]], Color("#2f3133"), 2, 14)
 	if (i + j) % 2 == 0: post.call(17.5 if dir > 0 else P - 17.5, 2.6, Rect2(4, 580, 120, 156))
 	elif h < .5 and D != "port": post.call(35.0, 2.5, Rect2(132, 580, 120, 156))
 	if h < .62: _hyd.append(at.call(28.6, HR + .75))
@@ -576,6 +649,29 @@ func _curb(D: String, at: Callable, put: Callable, ax: int, s: int, i: int, j: i
 	if D in ["down", "mid", "old"]: # 주차 미터기
 		for t in [24.0, 38.0, 45.5, 57.0]:
 			var v: Vector2 = at.call(t, HR + .5); var g := _b("prop", v.x, v.y); g.body([[.15, .035, .035, v.x, v.y], [1.05, .03, .03, v.x, v.y]], iron, 2, 6); g.body([[1.03, .06, .06, v.x, v.y], [1.12, .1, .075, v.x, v.y], [1.32, .1, .075, v.x, v.y], [1.42, .045, .04, v.x, v.y]], Color("#7d878b"), 2.4, 8); put.call(t, HR + .42, 1.22, .11, .08, .02, Color("#1b2022"), "prop")
+
+## 지하철 입구: 계단통, 초록 난간, 둥근 등, 노선 표지. 도로와 나란히 놓인다
+func _subway(at: Callable, ax: int, t0: float, o0: float, k: int) -> void:
+	var v: Vector2 = at.call(t0, o0); var gn := Color("#1f4a3a"); var al := Vector3(0, 0, 1) if ax else Vector3(1, 0, 0); var ac := Vector3(1, 0, 0) if ax else Vector3(0, 0, 1); var c := Vector3(v.x, .17, v.y); var pb := _b("plain", v.x, v.y); var L := 2.4; var W := .85
+	pb.quad(c, al * L, ac * (W if al.cross(ac).y > 0 else -W), Vector3.UP, Color("#0b0c0d"))
+	for q in 7: var m := c + al * (L - .18 - q * .42) + Vector3.UP * .006; pb.quad(m, al * .19, ac * (W if al.cross(ac).y > 0 else -W), Vector3.UP, Color("#a9a59b").darkened(q * .135)) # 어둠 속으로 내려가는 계단
+	for s: float in [-1.0, 1.0]: var e := c + ac * W * s; pb.box(e.x, .16, e.z, .16 if ax else L * 2, .22, L * 2 if ax else .16, Color("#8f8b82")); _b("rail", e.x, e.z).quad(e + Vector3.UP * .72, al * L, Vector3.UP * .5, ac * s, gn, Vector4(0, .52, 3, 1)); box_col(e.x, e.z, .16 if ax else L * 2, L * 2 if ax else .16, 1.3)
+	var bk := c - al * L; _b("rail", bk.x, bk.z).quad(bk + Vector3.UP * .72, ac * W, Vector3.UP * .5, -al, gn, RAIL); box_col(bk.x, bk.z, W * 2 if ax else .16, .16 if ax else W * 2, 1.3)
+	for s: float in [-1.0, 1.0]:
+		var p: Vector3 = c + al * L + ac * W * s; var g := _b("prop", p.x, p.z); g.body([[.15, .09, .09, p.x, p.z], [2.5, .06, .06, p.x, p.z]], gn, 2, 8); _b("sign", p.x, p.z).ball(Vector3(p.x, 2.68, p.z), Vector3(.2, .2, .2), Color("#8fe0a8"), 10); circle_col(p.x, p.z, .1, 2.6)
+	var tp := c + al * L + Vector3.UP * 2.1; pb.box(tp.x, 1.98, tp.z, .06 if not ax else W * 2, .5, W * 2 if not ax else .06, Color("#121416"))
+	for f in [1.0, -1.0]: _road_sign(Vector2(tp.x, tp.z) + Vector2(al.x, al.z) * .045 * f, Vector2(al.x, al.z) * f, 2.23, W - .03, .22, Rect2(0, 876 + k % 2 * 64, 256, 64))
+
+## 핫도그 수레와 줄무늬 파라솔
+func _cart(at: Callable, ax: int, s: int, t0: float) -> void:
+	var v: Vector2 = at.call(t0, HR + 1.25); var g := _b("prop", v.x, v.y); var W := Vector3(.8, 0, 1.7) if ax else Vector3(1.7, 0, .8); var st := Color("#b9c0c2"); g.box(v.x, .55, v.y, W.x, .55, W.z, st); g.box(v.x, 1.1, v.y, W.x + .1, .05, W.z + .1, Color("#dfe4e5")); g.box(v.x, .72, v.y, W.x + .02, .22, W.z + .02, Color("#c8372d"))
+	var al := Vector3(0, 0, 1) if ax else Vector3(1, 0, 0); var ac := Vector3(1, 0, 0) if ax else Vector3(0, 0, 1); var c := Vector3(v.x, 0, v.y)
+	for e: float in [-.55, .55]: for f: float in [-.42, .42]: var p := c + al * e + ac * f + Vector3.UP * .4; _rod(g, p - ac * .04, p + ac * .04, .25, Color("#1b1d20"))
+	for q in 3: var p := c + al * (-.5 + q * .28); g.box(p.x, 1.15, p.z, .2, .12, .2, Color(["#c8372d", "#e0b23c", "#5f8a4a"][q]))
+	g.box(v.x + al.x * .5, 1.15, v.y + al.z * .5, .5, .22, .5, st.darkened(.2)); g.body([[1.1, .03, .03, v.x, v.y], [2.5, .03, .03, v.x, v.y]], Color("#d8d8d4"), 2, 6)
+	for q in 10: var a0 := TAU * q / 10; var a1 := TAU * (q + 1) / 10; var tp := c + Vector3.UP * 2.75; var p0 := c + Vector3(cos(a0) * 1.25, 2.3, sin(a0) * 1.25); var p1 := c + Vector3(cos(a1) * 1.25, 2.3, sin(a1) * 1.25); var col := Color("#e0b23c") if q % 2 else Color("#24457a"); g.tri(p1, p0, tp, col); g.tri(p0, p1, tp, col.darkened(.35)); g.quad((p0 + p1) / 2 - Vector3.UP * .09, (p0 - p1) / 2, Vector3.UP * .09, Vector3(cos(a0 + .3), 0, sin(a0 + .3)), col.darkened(.1))
+	for f: float in [1.0, -1.0]: _road_sign(v + Vector2(ac.x, ac.z) * .425 * f, Vector2(ac.x, ac.z) * f, .83, .8, .11, Rect2(256, 876, 256, 40))
+	box_col(v.x, v.y, W.x, W.z, 1.4)
 
 func _ramp(x: float, z: float, dx: int, dz: int) -> void:
 	var l := 13.0; var w := 5.5; var h := 2.7
@@ -685,6 +781,7 @@ func _instances() -> void:
 # ---------- 매 프레임 ----------
 func set_night(k: float) -> void:
 	for e in _night: e[0].emission_energy_multiplier = maxf(e[2], e[1] * k)
+	_far_mat.albedo_color = Color.WHITE * (k * .9)
 	_pool_mat.albedo_color = Color("#ffc67a") * (k * .5)
 	_bulb_mat.albedo_color = Color("#fff0c8") * (.45 + k * 1.6)
 
@@ -697,6 +794,18 @@ func set_wet(w: float) -> void:
 	for e in [[_mats.pave, 1.0, .36], [a, 1.0, .2]]:
 		var m: StandardMaterial3D = e[0]
 		if m: m.roughness = lerpf(e[1], e[2], w); m.metallic_specular = lerpf(.25, .75, w); m.albedo_color = Color.WHITE.lerp(Color(.6, .62, .66), w)
+
+## 맨홀에서 오르는 김. 가까운 세 곳만 그린다
+var _steam: MultiMesh
+func update_steam(cam: Vector3, t: float) -> void:
+	if not _steam:
+		var g := Geo.new(); g.quad(Vector3.ZERO, Vector3(.5, 0, 0), Vector3(0, .5, 0), Vector3.BACK, Color.WHITE)
+		_steam = Geo.multi(root, g.mesh(Geo.mat({shading_mode = 0, transparency = 1, cull_mode = 2, albedo_texture = tex("glow"), vertex_color_use_as_albedo = true})), 36, true, false)
+	var near := vents.filter(func(v): return Vector2(v.x - cam.x, v.z - cam.z).length_squared() < 4900); near.sort_custom(func(a, b): return a.distance_squared_to(cam) < b.distance_squared_to(cam)); var n := mini(3, near.size()); _steam.visible_instance_count = n * 12
+	for q in n: for e in 12:
+		var f := fposmod(t * .22 + e / 12.0 + q * .37, 1.0); var p: Vector3 = near[q] + Vector3(sin(e * 2.4 + t * .5) * .3 * f + f * f * 1.4, .2 + f * 3.4, cos(e * 1.7 + t * .4) * .3 * f); var d := cam - p; d.y = 0
+		if d.length() < .3: d = Vector3.BACK
+		_steam.set_instance_transform(q * 12 + e, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)).scaled(Vector3.ONE * (.7 + f * 2.6)), p)); _steam.set_instance_color(q * 12 + e, Color(.86, .87, .88, .3 * sin(f * PI) * clampf((d.length() - 1.5) / 3, 0, 1)))
 
 func update_signals(dt: float) -> void:
 	signal_t += dt

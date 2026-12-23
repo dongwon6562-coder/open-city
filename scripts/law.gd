@@ -4,7 +4,7 @@ extends Node
 
 const REP := ["조용한 이웃", "거친 손", "골칫거리", "무법자", "도시의 공포"]
 const FENCE := Vector2(247, 126)
-const PRICE := {hatch = 120, sedan = 180, sport = 600, van = 160, truck = 170, taxi = 150, police = 400}
+const PRICE := {hatch = 120, sedan = 180, sport = 600, van = 160, suv = 220, truck = 170, taxi = 150, police = 400}
 const HELLO := ["안녕하세요!", "오늘 바람이 좋네요.", "어, 반가워요.", "로지스 다이너 가 봤어요? 끝내줘요.", "조심히 다녀요.", "그 배낭 멋진데요?", "비 온다던데 우산 챙겼어요?"]
 const RAIN_HELLO := ["비가 많이 오네요.", "우산도 없이 다녀요?", "길 미끄러워요, 조심해요."]
 const SCARED := ["가, 가져가요!", "제발 때리지 마요!", "다 드릴게요!", "신고 안 할게요, 정말요!"]

@@ -28,7 +28,7 @@ const WEAR := {
 	eye = [["없음", 0, false], ["선글라스", 80, true]],
 	hair = [["검은 짧은 머리", 0, ["#17140f", false]], ["갈색 짧은 머리", 60, ["#5a3b22", false]], ["금발 짧은 머리", 90, ["#d9b25a", false]], ["은색 짧은 머리", 90, ["#c9ccd0", false]], ["검은 긴 머리", 80, ["#17140f", true]], ["붉은 긴 머리", 120, ["#8a2f22", true]]],
 }
-const CARS := [["hatch", 1800], ["van", 2500], ["truck", 2800], ["sedan", 3200], ["sport", 12000]]
+const CARS := [["hatch", 1800], ["van", 2500], ["truck", 2800], ["sedan", 3200], ["suv", 4200], ["sport", 12000]]
 const TUNE := {eng = ["엔진", 700], tire = ["타이어", 500], body = ["차체", 600]}
 
 var game; var places := []; var cur := {}; var tab := ""; var page := 0; var show := {}; var note := ""

@@ -124,10 +124,11 @@ func _set_env() -> void:
 	var tp: Color = c.call(1).lerp(grey * .75, cl * .85); hz = hz.lerp(grey, maxf(cl * .8, fg * .9)); sun.light_energy *= 1 - .82 * cl; sun.light_color = sun.light_color.lerp(Color.WHITE, cl * .6); env.ambient_light_color = env.ambient_light_color.lerp(Color(.8, .85, .95), cl * .5); env.ambient_light_energy *= 1 + cl * .55 * (1 - night)
 	if me and me.inside: env.ambient_light_color = Color("#e8e4da"); env.ambient_light_energy = .36; sun.light_energy = 0
 	env.ambient_light_sky_contribution = 0.0 if me and me.inside else .45
-	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(620, 120, fg); env.fog_density = lerpf(.85, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
+	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(1150, 120, fg); env.fog_density = lerpf(.8, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", night * (1 - maxf(cl, fg)))
 	City.hill_mat.albedo_color = hz.lerp(c.call(1), .22)
 	City.set_night(night)
+	if cars: cars.set_sky(tp.lerp(hz, fg * .8), hz, night)
 
 ## 밤: 가까운 가로등 몇 개와 내 차 전조등만 진짜 빛으로 켠다
 func _lights(dt: float) -> void:
@@ -474,7 +475,7 @@ func _job_end(why: String) -> void:
 
 # ---------- 매 프레임 ----------
 func _physics_process(dt: float) -> void:
-	City.update_signals(dt); City.update_props(dt)
+	City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.update_props(dt)
 	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
 	if _env_t <= 0: _env_t = .5; _set_env()
 	enter_t -= dt

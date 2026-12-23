@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://da2twt0excv2j"
-path.s3tc="res://.godot/imported/apt_r.png-494e3c4c86e90a04b590daa775248c0f.s3tc.ctex"
-path.etc2="res://.godot/imported/apt_r.png-494e3c4c86e90a04b590daa775248c0f.etc2.ctex"
+uid="uid://dlnjpe11nii5p"
+path="res://.godot/imported/rail.png-ac4b21945721ae2dfe804459d42b0618.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tex/apt_r.png"
-dest_files=["res://.godot/imported/apt_r.png-494e3c4c86e90a04b590daa775248c0f.s3tc.ctex", "res://.godot/imported/apt_r.png-494e3c4c86e90a04b590daa775248c0f.etc2.ctex"]
+source_file="res://assets/tex/rail.png"
+dest_files=["res://.godot/imported/rail.png-ac4b21945721ae2dfe804459d42b0618.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

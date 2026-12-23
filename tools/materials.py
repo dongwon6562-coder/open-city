@@ -99,7 +99,7 @@ def wall(kind, seed):
     else:
         if kind == 'office': # 판석: 이음매와 돌결
             P = 128; e = np.minimum(np.minimum(x % P, P - 1 - x % P), np.minimum(y % (P // 2), P // 2 - 1 - y % (P // 2))).astype(F); seam = step(2.6, .6, e); v = r.random((S * 2 // P, S // P)).astype(F)[y // (P // 2), x // P]; d = (1 - seam) * .22 + fine * .02 + (v - .5) * .05; t = (1 + (v - .5) * .13 + mid * .035 + fine * .035 - seam * .36)[..., None] * np.ones(3, F)
-        elif kind == 'apt': # 뿜칠한 콘크리트와 실금
+        elif kind == 'deco': # 뿜칠한 콘크리트와 실금
             w = (fbm(S, seed + 5, 1.7, 3) * 30, fbm(S, seed + 6, 1.7, 3) * 30); c, _ = cells(S, 40, seed + 7, w); crack = step(2.2, .5, c[..., 1] - c[..., 0]) * step(.7, 1.3, big); d = fine * .05 + mid * .03 - crack * .2; t = (1 + fine * .035 + mid * .04 - crack * .3)[..., None] * np.ones(3, F)
         else: t = (1 + fine * .01)[..., None] * np.ones(3, F)
         m = mix(m, m * t, flat[..., None])
@@ -128,5 +128,5 @@ def bark():
     S = 512; w = blur(fbm(S, 97, 1.2, 5), (14, 1), mode='wrap'); w /= w.std(); h = np.abs(w) ** .7 * .5 + fbm(S, 98, .9) * .04; save('bark', (rgb('#8a7a68') * (.62 + h[..., None] * .5)) * cavity(h, 4, .6)[..., None]); save('bark_n', normal(h, 3.0))
 
 if __name__ == '__main__':
-    jobs = {'shop': shop, 'concrete': concrete, 'weave': weave, 'bark': bark, 'asphalt': asphalt, 'pave': pave, 'grass': grass, 'glass': lambda: wall('glass', 40), 'office': lambda: wall('office', 50), 'brick': lambda: wall('brick', 60), 'apt': lambda: wall('apt', 70)}
+    jobs = {'shop': shop, 'concrete': concrete, 'weave': weave, 'bark': bark, 'asphalt': asphalt, 'pave': pave, 'grass': grass, 'glass': lambda: wall('glass', 40), 'office': lambda: wall('office', 50), 'brick': lambda: wall('brick', 60), 'deco': lambda: wall('deco', 70)}
     for k in sys.argv[1:] or jobs: jobs[k]()
