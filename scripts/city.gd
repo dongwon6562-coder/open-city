@@ -35,6 +35,7 @@ var _sig_mats: Array[StandardMaterial3D] = []
 var water_mat: StandardMaterial3D
 var hill_mat: StandardMaterial3D ## 강 건너 도시
 var _far_mat: StandardMaterial3D ## 그 도시의 밤 불빛
+var subs: Array[Vector2] = []; var carts: Array[Vector2] = [] ## 지하철 입구와 핫도그 수레 자리
 var vents: Array[Vector3] = [] ## 김이 나는 맨홀
 
 func road(k: int) -> float: return k * P - HALF
@@ -212,7 +213,7 @@ func build(parent: Node3D) -> void:
 	for k in _batches:
 		var nm: String = k.get_slice("|", 0)
 		var mi := MeshInstance3D.new()
-		mi.mesh = _batches[k].mesh(_mats[nm])
+		mi.mesh = _batches[k].mesh(_mats[nm]); mi.name = nm
 		if nm in ["mark", "pave", "sign", "ao", "grass", "litter", "road"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm in ["prop", "board", "litter"]: mi.visibility_range_end = 75; mi.visibility_range_end_margin = 6
 		if nm == "rail": mi.visibility_range_end = 150; mi.visibility_range_end_margin = 10
@@ -256,7 +257,7 @@ var _dr := RandomNumberGenerator.new() ## 소품만 따로 뽑아서 도시 배�
 var _lamps := []; var _trees := []; var _sigs := []; var _bins := []; var _hyd := []
 
 func _roads() -> void:
-	_lamps.clear(); lamp_props.clear(); _trees.clear(); _sigs.clear(); _bins.clear(); vents.clear(); _hyd.clear()
+	_lamps.clear(); lamp_props.clear(); _trees.clear(); _sigs.clear(); _bins.clear(); vents.clear(); subs.clear(); carts.clear(); _hyd.clear()
 	var yel := Color("#e8b23a"); var wh := Color("#dcdad2")
 	for i in N + 1: for j in N + 1: for ax in 2:
 		if not node_ok(i, j) or not node_ok(i + (1 - ax), j + ax): continue
@@ -652,7 +653,7 @@ func _curb(D: String, at: Callable, put: Callable, ax: int, s: int, i: int, j: i
 
 ## 지하철 입구: 계단통, 초록 난간, 둥근 등, 노선 표지. 도로와 나란히 놓인다
 func _subway(at: Callable, ax: int, t0: float, o0: float, k: int) -> void:
-	var v: Vector2 = at.call(t0, o0); var gn := Color("#1f4a3a"); var al := Vector3(0, 0, 1) if ax else Vector3(1, 0, 0); var ac := Vector3(1, 0, 0) if ax else Vector3(0, 0, 1); var c := Vector3(v.x, .17, v.y); var pb := _b("plain", v.x, v.y); var L := 2.4; var W := .85
+	var v: Vector2 = at.call(t0, o0); subs.append(v); var gn := Color("#1f4a3a"); var al := Vector3(0, 0, 1) if ax else Vector3(1, 0, 0); var ac := Vector3(1, 0, 0) if ax else Vector3(0, 0, 1); var c := Vector3(v.x, .17, v.y); var pb := _b("plain", v.x, v.y); var L := 2.4; var W := .85
 	pb.quad(c, al * L, ac * (W if al.cross(ac).y > 0 else -W), Vector3.UP, Color("#0b0c0d"))
 	for q in 7: var m := c + al * (L - .18 - q * .42) + Vector3.UP * .006; pb.quad(m, al * .19, ac * (W if al.cross(ac).y > 0 else -W), Vector3.UP, Color("#a9a59b").darkened(q * .135)) # 어둠 속으로 내려가는 계단
 	for s: float in [-1.0, 1.0]: var e := c + ac * W * s; pb.box(e.x, .16, e.z, .16 if ax else L * 2, .22, L * 2 if ax else .16, Color("#8f8b82")); _b("rail", e.x, e.z).quad(e + Vector3.UP * .72, al * L, Vector3.UP * .5, ac * s, gn, Vector4(0, .52, 3, 1)); box_col(e.x, e.z, .16 if ax else L * 2, L * 2 if ax else .16, 1.3)
@@ -664,9 +665,9 @@ func _subway(at: Callable, ax: int, t0: float, o0: float, k: int) -> void:
 
 ## 핫도그 수레와 줄무늬 파라솔
 func _cart(at: Callable, ax: int, s: int, t0: float) -> void:
-	var v: Vector2 = at.call(t0, HR + 1.25); var g := _b("prop", v.x, v.y); var W := Vector3(.8, 0, 1.7) if ax else Vector3(1.7, 0, .8); var st := Color("#b9c0c2"); g.box(v.x, .55, v.y, W.x, .55, W.z, st); g.box(v.x, 1.1, v.y, W.x + .1, .05, W.z + .1, Color("#dfe4e5")); g.box(v.x, .72, v.y, W.x + .02, .22, W.z + .02, Color("#c8372d"))
+	var v: Vector2 = at.call(t0, HR + 1.25); carts.append(v); var g := _b("prop", v.x, v.y); var W := Vector3(.8, 0, 1.7) if ax else Vector3(1.7, 0, .8); var st := Color("#b9c0c2"); g.box(v.x, .55, v.y, W.x, .55, W.z, st); g.box(v.x, 1.1, v.y, W.x + .1, .05, W.z + .1, Color("#dfe4e5")); g.box(v.x, .72, v.y, W.x + .02, .22, W.z + .02, Color("#c8372d"))
 	var al := Vector3(0, 0, 1) if ax else Vector3(1, 0, 0); var ac := Vector3(1, 0, 0) if ax else Vector3(0, 0, 1); var c := Vector3(v.x, 0, v.y)
-	for e: float in [-.55, .55]: for f: float in [-.42, .42]: var p := c + al * e + ac * f + Vector3.UP * .4; _rod(g, p - ac * .04, p + ac * .04, .25, Color("#1b1d20"))
+	for e: float in [-.55, .55]: for f: float in [-.42, .42]: var p := c + al * e + ac * f + Vector3.UP * .4; for h in 12: var a0 := TAU * h / 12; var a1 := TAU * (h + 1) / 12; _rod(g, p + (al * cos(a0) + Vector3.UP * sin(a0)) * .23, p + (al * cos(a1) + Vector3.UP * sin(a1)) * .23, .028, Color("#1b1d20")); if h % 3 == 0: _rod(g, p, p + (al * cos(a0) + Vector3.UP * sin(a0)) * .23, .014, Color("#8c9296"))
 	for q in 3: var p := c + al * (-.5 + q * .28); g.box(p.x, 1.15, p.z, .2, .12, .2, Color(["#c8372d", "#e0b23c", "#5f8a4a"][q]))
 	g.box(v.x + al.x * .5, 1.15, v.y + al.z * .5, .5, .22, .5, st.darkened(.2)); g.body([[1.1, .03, .03, v.x, v.y], [2.5, .03, .03, v.x, v.y]], Color("#d8d8d4"), 2, 6)
 	for q in 10: var a0 := TAU * q / 10; var a1 := TAU * (q + 1) / 10; var tp := c + Vector3.UP * 2.75; var p0 := c + Vector3(cos(a0) * 1.25, 2.3, sin(a0) * 1.25); var p1 := c + Vector3(cos(a1) * 1.25, 2.3, sin(a1) * 1.25); var col := Color("#e0b23c") if q % 2 else Color("#24457a"); g.tri(p1, p0, tp, col); g.tri(p0, p1, tp, col.darkened(.35)); g.quad((p0 + p1) / 2 - Vector3.UP * .09, (p0 - p1) / 2, Vector3.UP * .09, Vector3(cos(a0 + .3), 0, sin(a0 + .3)), col.darkened(.1))

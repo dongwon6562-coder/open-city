@@ -18,7 +18,7 @@ func walk(p: Vector2, limit := 420) -> bool: # 스틱으로 걸어간다
 	H.stick = Vector2.ZERO; return false
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); var what: String = a[0]; seed(int(a[1]) if a.size() > 1 else 1); C = root.get_node("City"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json")
-	g = load("res://main.tscn").instantiate(); root.add_child(g); H = g.hud; H.set_process(false); g.auto_quality = false; g.mi = 6; g._spawn_npc(); g.start(); await f(3)
+	g = load("res://main.tscn").instantiate(); root.add_child(g); H = g.hud; H.set_process(false); g.auto_quality = false; g.start(); await f(3)
 	var R = g.rooms; var L = g.law; var o := Vector2(C.road(2) + 30, C.road(3) + 10.6); var w; var c0: int
 	if what.begins_with("rob"): await _rob(R.list[int(what.right(1))])
 	elif what == "loud": await _loud()

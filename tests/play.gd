@@ -4,7 +4,7 @@ var g; var H; var C; var t := 0.0; var what := ""; var stuck := 0.0; var rev := 
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); what = a[0]; seed(int(a[1]) if a.size() > 1 else 1); C = root.get_node("City"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json")
-	g = load("res://main.tscn").instantiate(); root.add_child(g); H = g.hud; H.set_process(false); g.auto_quality = false; g.mi = 6; g._spawn_npc(); g.start()
+	g = load("res://main.tscn").instantiate(); root.add_child(g); H = g.hud; H.set_process(false); g.auto_quality = false; g.start()
 	if what == "shops": _shops(); return
 	for p in g.shops.places: if p.id == what: g.respawn(p.at); g.fight.give("bat"); g.fight.weapon = "bat"; if what == "bounty": g.fight.give("pistol", 90)
 	await physics_frame; await physics_frame; var n: Dictionary = g.shops.near(); if n.is_empty(): print("실패: 가게 앞이 아님"); quit(1); return

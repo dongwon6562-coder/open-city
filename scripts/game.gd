@@ -260,7 +260,7 @@ func look(d: Vector2) -> void:
 	cam_yaw = wrapf(cam_yaw - d.x * .0055 * sens, -PI, PI); cam_pitch = clampf(cam_pitch + d.y * .004 * sens, -.25, 1.1); cam_free = 1.6
 
 # ---------- 플레이어 ----------
-func start() -> void: state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if mi > 0 or cash > 0 else "노란 표시의 백 사장에게 가보세요")
+func start() -> void: state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요")
 
 func nearest_car() -> Cars.Car:
 	var best: Cars.Car = null; var bd := 4.2

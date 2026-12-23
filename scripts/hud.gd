@@ -369,8 +369,8 @@ func _draw_title() -> void:
 	var s := sz(); var x := ins.x + 50
 	draw_texture_rect(_side, Rect2(0, 0, s.x * .62, s.y), false)
 	_t(big, Vector2(x, s.y * .45), "open-city", 150, SUNC, 0, -1, false)
-	_t(txt, Vector2(x + 6, s.y * .45 + 74), "안개 낀 항구 도시에서 사라진 형을 찾아라", 27, PAPER, 0, -1, false)
-	var r := Rect2(x, s.y * .62, 280, 76); _box(r, RED, 16); _t(big, Vector2(r.get_center().x, r.get_center().y + 13), "이어하기" if game.mi > 0 or game.cash > 0 else "시작하기", 36, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false); _btn.append([r.grow(20), game.start])
+	_t(txt, Vector2(x + 6, s.y * .45 + 74), "밤에도 잠들지 않는 항구 도시를 마음대로 누벼라", 27, PAPER, 0, -1, false)
+	var r := Rect2(x, s.y * .62, 280, 76); _box(r, RED, 16); _t(big, Vector2(r.get_center().x, r.get_center().y + 13), "이어하기" if game.cash > 0 else "시작하기", 36, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false); _btn.append([r.grow(20), game.start])
 
 func _draw_shop() -> void:
 	var s := sz(); var S: Shops = game.shops; var x := s.x * .47; var w := s.x - ins.z - x; var y := ins.y
