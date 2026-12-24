@@ -228,7 +228,7 @@ func make(type: String, x: float, z: float, yaw: float, mode := "park", col := "
 func step(c: Car, dt: float) -> void:
 	var f := c.fwd(); var r := Vector2(-f.y, f.x)
 	var vf := c.vx * f.x + c.vz * f.y; var vr := c.vx * r.x + c.vz * r.y; var s := c.spec
-	var off: bool = World.sdf(c.x, c.z) > 4.8 and World.on_way(c.x, c.z, c.y).is_empty()
+	var off: bool = not World.paved(c.x, c.z) and World.on_way(c.x, c.z, c.y).is_empty()
 	c.skid = false; var vf0 := vf
 	if c.dead: c.thr = 0; c.brake = 0; c.st = 0
 	var top: float = s.max * (.72 if off else 1.0) * (1.0 if c.mode in ["player", "police", "flee", "race"] else .8)

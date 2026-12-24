@@ -1,7 +1,7 @@
 extends SceneTree
 var W = load("res://scripts/world.gd")
 ## 봇이 부업과 싸움, 가게를 해본다: -s tests/play.gd -- deliver|race0|race1|race2|arena|bounty|shops [씨앗]
-var g; var H; var C; var t := 0.0; var what := ""; var stuck := 0.0; var rev := 0.0; var pt := 0.0; var path := PackedVector2Array(); var lp := Vector2.ZERO; var saw := 0.0; var worst := 0.0; var went := false; var title := ""; var fin := []; var rc := []
+var g; var H; var C; var t := 0.0; var what := ""; var stuck := 0.0; var rev := 0.0; var pt := 0.0; var path := PackedVector2Array(); var lp := Vector2.ZERO; var saw := 0.0; var worst := 0.0; var went := false; var title := ""; var fin := []; var rc := []; var gap := []
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); what = a[0]; seed(int(a[1]) if a.size() > 1 else 1); C = root.get_node("City"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json")
@@ -54,7 +54,7 @@ func drive(p: Vector2, dt: float, stop: bool) -> void:
 	H.steer = clampf(an * 2, -1, 1); H.gas = 1.0 if v < want else 0.0; H.brake = 1.0 if v > want + 2 else 0.0
 	if rev > 0: rev -= dt; H.gas = 0; H.brake = 1; H.steer = -H.steer
 	elif stuck > 1.5: rev = 1.4; stuck = 0
-func end(s: String) -> void: print("%s  %s (%.0f초, 번 돈 %d, 체력 %d, 쓰러뜨림 %d) %s, 가장 느린 프레임 %.1fms" % [what, s, t, g.cash, g.health, g.fight.kos, H._sub, worst], " 상대 도착 ", fin); quit()
+func end(s: String) -> void: print("상대 위치 ", gap, " 코스 ", g.jobs.line.size() * 8); print("%s  %s (%.0f초, 번 돈 %d, 체력 %d, 쓰러뜨림 %d) %s, 가장 느린 프레임 %.1fms" % [what, s, t, g.cash, g.health, g.fight.kos, H._sub, worst], " 상대 도착 ", fin); quit()
 func _tick() -> void:
 	var dt := 1.0 / 60; t += dt; if t > 8: worst = maxf(worst, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000)
 	var st0: Vector2 = H.stick
@@ -63,9 +63,9 @@ func _tick() -> void:
 	var me := Vector2(g.px, g.pz); stuck = stuck + dt if me.distance_to(lp) * 60 < .7 else 0.0; lp = me
 	if not is_finite(g.px): end("버그: 위치 이상"); return
 	if g.state == "down": end("쓰러짐, 단계 %d" % g.jobs.wave); return
-	if g.jobs.racers.size(): rc = g.jobs.racers
+	if g.jobs.racers.size(): rc = g.jobs.racers; gap = rc.map(func(c): return int(c.s))
 	for c in rc: if c.place and fin.size() < c.place: fin.append("%.0f" % t)
-	if not g.jobs.on(): end("끝남: " + (H._title if H._title_t > 0 else H._toast)); return
+	if not g.jobs.on(): end("끝남: %s | %s" % [H._title, H._toast]); return
 	if t > (420 if not what.begins_with("haul") else 700): end("시간 끝: " + H.objective); return
 	if g.jobs.wave > 6: end("싸움터 6단계 통과"); return
 	var fs: Array = g.fight.near_foes(40.0)

@@ -19,17 +19,17 @@ func walk(p: Vector2, limit := 420) -> bool: # 스틱으로 걸어간다
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); var what: String = a[0]; seed(int(a[1]) if a.size() > 1 else 1); C = root.get_node("City"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json")
 	g = load("res://main.tscn").instantiate(); root.add_child(g); H = g.hud; H.set_process(false); g.auto_quality = false; g.start(); await f(3)
-	var R = g.rooms; var L = g.law; var o := Vector2(C.road(2) + 30, C.road(3) + 10.6); var w; var c0: int
+	var R = g.rooms; var L = g.law; var o: Vector2 = g.shops.places[10].at + g.shops.places[10].out * 2.0; var w; var c0: int
 	if what.begins_with("rob"): await _rob(R.list[int(what.right(1))])
 	elif what == "loud": await _loud()
 	elif what == "car": await _car(o)
 	if what != "law": print("실패 ", bad); quit(); return
 	for p in R.list:
 		C.stream(p.at.x, p.at.y, true); await f(1)
-		ok(C.hits(p.at.x, p.at.y, .3, .5).is_empty(), "%s 문 앞이 비어 있음" % p.name)
-		ok(range(4, 14).any(func(m): return C.solid_at(p.at.x - p.out.x * m, p.at.y - p.out.y * m, 2.0)), "%s 뒤에 건물이 있음" % p.name)
+		ok(C.hits(p.at.x, p.at.y, .3, C.ground(p.at.x, p.at.y) + .5).is_empty(), "%s 문 앞이 비어 있음" % p.name)
+		ok(range(4, 14).any(func(m): return C.solid_at(p.at.x - p.street.x * m, p.at.y - p.street.y * m, C.ground(p.at.x, p.at.y) + 2.0)), "%s 뒤에 건물이 있음" % p.name)
 		for q in g.shops.places: if q.at.distance_to(p.at) < 6: ok(false, "%s 문이 %s와 겹침" % [p.name, q.name])
-	ok(C.hits(L.FENCE.x, L.FENCE.y, 2, .5).is_empty(), "장물 창고 자리가 비어 있음")
+	var F: Vector2 = load("res://scripts/town.gd").fence; C.stream(F.x, F.y, true); ok(C.hits(F.x, F.y, 2, C.ground(F.x, F.y) + .5).is_empty(), "장물 창고 자리가 비어 있음")
 	# 목격자
 	g.respawn(o); calm()
 	g.crime(1.0); await f(500); ok(g.stars == 0, "아무도 못 보면 수배되지 않음")
@@ -42,7 +42,7 @@ func _go() -> void:
 	calm(); g.respawn(o); calm(); L.learn(); g.me.top = Color("#123456"); cop = g.people.make("cop", g.px + 8, g.pz); await f(200); ok(g.stars == 0, "옷을 바꾸면 못 알아봄")
 	calm(); L.learn(); g.me.top = Color("#654321"); await f(40); ok(not L.known.has("wear"), "안 보이는 곳에서 갈아입으면 단서가 지워짐")
 	# 추적 벗어나기
-	calm(); g.respawn(o); calm(); g.last_seen = o; g.unseen = 0; L.add(1.0); g.respawn(o + Vector2(0, 168)); g.heat = 1.0; g._set_stars(1); g.last_seen = o; var n := 0
+	calm(); g.respawn(o); calm(); g.last_seen = o; g.unseen = 0; L.add(1.0); g.respawn(load("res://scripts/world.gd").spot(o.x, o.y, 165, 190).p); g.heat = 1.0; g._set_stars(1); g.last_seen = o; var n := 0
 	while g.stars > 0 and n < 3000: g.cars.list.clear(); await f(1); n += 1
 	ok(g.stars == 0, "수색 구역 밖에서 %.0f초 뒤 추적이 풀림" % (n / 60.0))
 	# 시민
@@ -80,5 +80,5 @@ func _car(o: Vector2) -> void:
 	# 잠긴 차와 장물
 	calm(); g.respawn(o); calm(); var car = g.cars.make("sport", g.px + 2, g.pz + 1, 0, "park"); car.lock = true; g.toggle_car(); ok(g.car == null and g.brk == car, "잠긴 차는 바로 못 탐"); await f(80); ok(g.car == car and car.alarm > 0, "유리를 깨면 경보가 울림")
 	calm(); g.respawn(o); calm(); g.pick = true; car = g.cars.make("sport", g.px + 2, g.pz + 1, 0, "park"); car.lock = true; g.toggle_car(); await f(130); ok(g.car == car and car.alarm == 0, "만능 열쇠는 조용히 염")
-	car.x = L.FENCE.x; car.z = L.FENCE.y; car.vx = 0; car.vz = 0; c0 = g.cash; await f(40); ok(g.car == null and g.cash > c0, "장물 창고에 차 팔기 +%d" % (g.cash - c0))
+	var F: Vector2 = load("res://scripts/town.gd").fence; car.x = F.x; car.z = F.y; car.y = C.ground(F.x, F.y); car.vx = 0; car.vz = 0; c0 = g.cash; await f(40); ok(g.car == null and g.cash > c0, "장물 창고에 차 팔기 +%d" % (g.cash - c0))
 	L.rep = 55.0; g.save(); L.rep = 0; g.pick = false; g.load_save(); ok(L.level() == 3 and g.pick, "평판과 열쇠가 저장됨")

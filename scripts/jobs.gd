@@ -97,7 +97,7 @@ func _next_haul() -> void:
 		if g.is_empty() or World.region(g.p.x, g.p.y) == here: continue
 		var v: Vector2 = g.p + g.n * (g.e.w - 1.8); var L := _len(World.route(mine.x, mine.z, v.x, v.y, true, mine.y))
 		if L < 800 or L > 3000: continue
-		game.target = v; full = 25 + L / 13.5; game.timer = full; far = L; game.gps_t = 0; return
+		game.target = v; full = 35 + L / 11.5; game.timer = full; far = L; game.gps_t = 0; return
 	stop("지금은 맡길 짐이 없어요")
 
 var far := 0.0
@@ -206,7 +206,7 @@ func drive(c: Cars.Car, dt: float) -> void:
 		if f > 2 and f < 9 + absf(v) * .8 and absf(side) < 2.6 and o.speed() * o.fwd().dot(here) < v - 2: tg += s * (-3.4 if (me - pt(c.s)).dot(s) + side > 0 else 3.4); break
 	var gap := c.s - mine.s; var want := 33.0 * c.skill - clampf(gap * .05, -6, 5); var an: float = game.cars._aim(c, tg)
 	for k in 6: # 앞의 굽은 정도를 보고 미리 줄인다
-		var q := c.s + k * 12.0; var bend := absf(way(q - 6).angle_to(way(q + 10))); if bend > .12: want = minf(want, sqrt(pow(clampf(3.4 / bend, 7.5, 34), 2) + 2 * 7.5 * k * 12))
+		var q := c.s + k * 12.0; var bend := absf(way(q - 6).angle_to(way(q + 10))); if bend > .12: want = minf(want, sqrt(pow(clampf(4.0 / bend, 8, 36), 2) + 2 * 7.5 * k * 12))
 	if absf(an) > .5: want = minf(want, 10)
 	c.st = clampf(an * 2.2, -1, 1); game.cars._throttle(c, want, v, dt)
 

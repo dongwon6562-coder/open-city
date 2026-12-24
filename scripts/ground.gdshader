@@ -23,10 +23,10 @@ void fragment() {
 	// 위: 도심 물가는 돌
 	 vec3 sandc = texture(conc, p / 7.0).rgb * vec3(.74, .63, .46); float sand = max(g.g, shore * step(d, 60.0));
 	c = mix(c, sandc, sand); c = mix(c, c * .55, smoothstep(.5, -.1, wp.y)); bump *= 1.0 - sand * .6;
-	c = mix(c, texture(conc, p / 8.0).rgb * vec3(.60, .59, .56) * (.8 + .3 * v), g.b);
+	c = mix(c, texture(conc, p / 8.0).rgb * vec3(.30, .30, .29) * (.75 + .35 * v), g.b);
 	float rough = 1.0; float spec = .15;
 	// 보도
-	float walk = clamp(g.r * 1.3, 0.0, 1.0) * step(0.0, d + .3); vec3 pv = texture(pave, p / 4.0).rgb * (.86 + .2 * v); c = mix(c, pv, walk); nm = mix(nm, texture(pave_n, p / 4.0).rgb, walk); bump = mix(bump, 1.0, walk);
+	float walk = clamp(g.r * 1.3, 0.0, 1.0) * step(0.0, d + .3); vec3 pv = texture(pave, p / 4.0).rgb * (.70 + .22 * v); c = mix(c, pv, walk); nm = mix(nm, texture(pave_n, p / 4.0).rgb, walk); bump = mix(bump, 1.0, walk);
 	// 차도와 연석
 	float aa = clamp(dist * .004, .02, 1.5); float road = smoothstep(aa, -aa, d);
 	if (d < 1.6 + aa) {

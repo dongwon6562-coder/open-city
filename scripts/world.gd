@@ -113,6 +113,8 @@ static func sdf(x: float, z: float) -> float:
 
 ## 바닥 종류 [인도, 모래, 콘크리트, 숲] 0~255
 static func soil(x: float, z: float, c: int) -> int: return gnd[(clampi(roundi((z + R) / 2.5), 0, GN - 1) * GN + clampi(roundi((x + R) / 2.5), 0, GN - 1)) * 4 + c]
+## 차가 제 힘으로 달릴 수 있는 바닥인가: 차도 둘레, 광장과 콘크리트, 활주로
+static func paved(x: float, z: float) -> bool: return sdf(x, z) < 4.8 or maxi(soil(x, z, 0), soil(x, z, 2)) > 110 or (absf(x - sites.runway[0]) < 24 and absf(z - sites.runway[1]) < 300)
 static func _p(x: float, z: float) -> int: return clampi(roundi((z + R) / 10), 0, PN - 1) * PN + clampi(roundi((x + R) / 10), 0, PN - 1)
 static func dry(x: float, z: float, _m := 0.0) -> bool: return land(x, z) > .35
 static func on_grid(x: float, z: float) -> bool: return sdf(x, z) < 6

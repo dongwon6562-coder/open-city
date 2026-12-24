@@ -13,7 +13,7 @@ void fragment() {
 		float blur = clamp(max(w.x, w.y) * 1.4 - .3, 0.0, 1.0);
 		float win = mix(m.x * m.y, half_w.x * half_w.y * 4.0, blur);
 		a = mix(a, a * .28 + vec3(.012, .02, .028), win);
-		float h = hash(floor(g) + 7.0); float lit = mix(step(.62, h), .38, blur);
+		float h = hash(floor(g) + 7.0); float lit = mix(step(.68, h), .13, blur); a *= 1.0 - .35 * night;
 		EMISSION = mix(vec3(1.0, .72, .4), vec3(.75, .88, 1.0), step(.9, h) * (1.0 - blur)) * win * lit * night * .75;
 		ROUGHNESS = mix(.9, .35, win); SPECULAR = mix(.2, .5, win);
 	} else { ROUGHNESS = .95; SPECULAR = .1; }
