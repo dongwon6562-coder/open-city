@@ -222,6 +222,9 @@ func _place(e: Dictionary, b: Builder) -> void:
 func _gap(k: Vector2i, x: float, z: float) -> float:
 	var a := k.x * CH - World.R; var c := k.y * CH - World.R; return maxf(maxf(a - x, x - a - CH), maxf(c - z, z - c - CH))
 
+const DOING := ["stream", "spins", "lawn", "props", "env", "weather", "cars", "fight", "people", "law", "rooms", "folk", "sights", "mission", "camera", "cars.draw", "people.draw", "audio", "physics.end", "process", "engine", "place", "part", "far", "refresh", "todo", "draw", "after"]
+var at := 0 ## 지금 하는 일. 멈칫거림을 찾는 검사(tests/world.gd)가 읽는다
+
 ## 가까운 조각은 자세히, 먼 조각은 간단히 불러오고 아주 먼 것은 지운다. now면 발밑 조각이 올 때까지 기다린다
 func stream(x: float, z: float, now := false) -> void:
 	var changed := false; var busy := 0
@@ -231,10 +234,10 @@ func stream(x: float, z: float, now := false) -> void:
 			if not WorkerThreadPool.is_task_completed(e.job): busy += 1; continue
 			WorkerThreadPool.wait_for_task_completion(e.job); e.job = -1
 			if e.full and not e.out[0].lite: e.out[0].root.free(); continue # 기다리지 못하고 먼저 만들었다
-			_place(e, e.out[0]); changed = changed or not e.out[0].lite; _t = 0; break
-		elif e.full and d > KEEP: _part(e.full); e.full = null; changed = true; if e.lite: e.lite.root.visible = true
+			at = 21; _place(e, e.out[0]); at = 0; changed = changed or not e.out[0].lite; _t = 0; break
+		elif e.full and d > KEEP: at = 22; _part(e.full); e.full = null; changed = true; if e.lite: e.lite.root.visible = true
 		elif d > FAR + 150:
-			if e.lite: e.lite.root.queue_free()
+			at = 23; if e.lite: e.lite.root.queue_free()
 			live.erase(k)
 	if now: # 순간 이동한 자리는 바로 만든다. 다른 스레드를 기다리면 서로 멈춘다
 		for a in range(floori((x - 40 + World.R) / CH), floori((x + 40 + World.R) / CH) + 1): for b in range(floori((z - 40 + World.R) / CH), floori((z + 40 + World.R) / CH) + 1):
@@ -242,7 +245,8 @@ func stream(x: float, z: float, now := false) -> void:
 			if not World.has_land(k) or (live.has(k) and live[k].full): continue
 			if not live.has(k): live[k] = {full = null, lite = null, job = -1, out = [null]}
 			_place(live[k], Builder.make_chunk(a, b, false)); changed = true
-	if changed: _refresh()
+	if changed: at = 24; _refresh()
+	at = 25
 	_t -= 1
 	if _t > 0: return
 	_t = 6

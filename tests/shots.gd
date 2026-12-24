@@ -50,6 +50,11 @@ func _run() -> void:
 	if "talk" in want:
 		g.hour = 16.0; g._set_env(); g.respawn(side(Vector2(-230, 280))[0]); g.people.list.assign([g.me]); g.cam_yaw = side(Vector2(-230, 280))[1]; g.cam_free = 99
 		var a = g.people.make("ped", g.px + 3, g.pz + .4); var b = g.people.make("ped", g.px + 6, g.pz - 1.2); await frames(3); g.law.greet(a); b.call = 6.0; b.callk = .5; b.calltag = "fight"; g.law.learn(); g.law.post("shot"); await frames(8); await shot("talk"); g.respawn(g.rooms.list[0].at + Vector2(0, 2)); g.cam_yaw = PI; g._set_stars(2); g.last_seen = Vector2(g.px, g.pz + 20); await frames(20); await shot("carz"); quit(); return
+	if "aim" in want or "wheel" in want: # 조준 화면, 좌우 버튼 운전과 조작 설정
+		var a := side(Vector2(-230, 280)); g.hour = 15.0; g.weather.set_kind("clear", true); g._set_env(); g.respawn(a[0]); g.cam_yaw = a[1]; g.cam_free = 99; g.people.list.assign([g.me])
+		if "aim" in want: g.fight.give("pistol", 40); g.fight.weapon = "pistol"; var f = g.people.make("ped", g.px + sin(a[1] - .05) * 9, g.pz + cos(a[1] - .05) * 9); f.stop = 1e9; g.hud._down(5, g.hud._pads().guard[0]); await frames(40); await shot("aim")
+		else: var c = g.cars.make("sedan", a[0].x, a[0].y, a[1], "park"); c.lock = false; g._enter(c); g.opt.arrows = true; await frames(20); g.next_fm(); await frames(3); await shot("wheel"); g.hud.open_menu(); g.hud.tune = true; await frames(4); await shot("carz")
+		quit(); return
 	if "fight" in want:
 		g.hour = 15.0; g._set_env(); g.respawn(side(Vector2(-230, 280))[0]); g.cam_yaw = side(Vector2(-230, 280))[1]; g.cam_free = 99; g.active = 0; g.si = 99; g.fight.owned = {fist = true, bat = true, pistol = true}
 		var fs = g.fight.spawn(Vector2(g.px + 5, g.pz), 4, {w = ["fist", "bat", "pistol", "fist"], hp = 60.0}); g.set_physics_process(true); g.active = -1

@@ -549,18 +549,18 @@ func _job_end(why: String) -> void:
 
 # ---------- 매 프레임 ----------
 func _physics_process(dt: float) -> void:
-	City.stream(px, pz); City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.update_lawn(cam_pos); City.update_props(dt)
+	City.at = 0; City.stream(px, pz); City.at = 1; City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.at = 2; City.update_lawn(cam_pos); City.at = 3; City.update_props(dt)
 	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
-	if _env_t <= 0: _env_t = .5; _set_env()
+	if _env_t <= 0: City.at = 4; _env_t = .5; _set_env()
 	enter_t -= dt; Engine.time_scale = .3 if fight.slow > 0 and state == "play" else 1.0
 	if state == "play":
 		if car: _drive(dt)
 		elif not sights.ride: _walk(dt)
 	elif car: car.thr = 0; car.brake = .5; car.st = 0
-	weather.tick(dt); cars.tick(dt); fight.tick(dt); people.tick(dt)
+	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); City.at = 8; people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": law.tick(dt); rooms.tick(dt); folk.tick(dt); tipsy = maxf(0, tipsy - dt / 45); sights.tick(dt); outdoors.tick(dt); _breaking(dt); _mission(dt); _world(dt)
+	if state != "title": City.at = 9; law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:
@@ -571,7 +571,7 @@ func _physics_process(dt: float) -> void:
 			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 	hurt_t -= dt
 	if hurt_t < 0 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)
-	_camera(dt); _tick_fx(dt); cars.draw(night); people.draw(); _marker_anim(); _audio(); hud.queue_redraw()
+	City.at = 14; _camera(dt); _tick_fx(dt); City.at = 15; cars.draw(night); City.at = 16; people.draw(); _marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
 
 func _world(dt: float) -> void:
 	if car and car.dead and car.burn > 4.5: # 폭발
@@ -667,7 +667,7 @@ func _audio() -> void:
 	if _far_t <= 0: _far_t = randf_range(70, 200); if busy > .3 and stars == 0: Sfx.play("sirenfar", .16)
 
 func _process(dt: float) -> void:
-	_lights(dt)
+	City.at = 19; _lights(dt); City.at = 20
 	_fps = lerpf(_fps, 1 / maxf(dt, .001), .03)
 	if auto_quality and state == "play":
 		_slow = _slow + dt if _fps < 44 else maxf(0, _slow - dt)
