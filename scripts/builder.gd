@@ -145,7 +145,9 @@ func _lots() -> void:
 		var l: Array = World.lots[j]; var k: String = l[5]; var w: float = l[3]; var d: float = l[4]; begin(l[0], l[1], l[2], l[6], j * 131 + 17); _sides = [0]
 		if not lite and k in ["tower", "mid", "old", "beach"]: # 옆이나 뒤가 길을 보면 거기에도 가게를 낸다
 			for s in [1, 2, 3]: var v := w2(NN[s].x * (w / 2 + 4), NN[s].z * (d / 2 + 4)); if World.sdf(v.x, v.y) < 4.4: _sides.append(s)
-		call("_lot_" + k, j, w, d); end()
+		if Metro.lots.has(j): Metro.house(self, j, w, d)
+		else: call("_lot_" + k, j, w, d)
+		end()
 
 ## 위로 갈수록 좁아지는 높은 건물. 도심 한가운데일수록 높다
 func _lot_tower(j: int, w: float, d: float) -> void:

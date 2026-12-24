@@ -16,6 +16,8 @@ class Person:
 	var fem := false; var style := "hair"; var shape := Vector4.ZERO; var beard := 0.0; var iris := 0.0; var cheer := 0.0; var mood := Vector4.ZERO; var gaze := Vector2.ZERO; var blink := randf() * 4; var hd := Vector2.ZERO # 얼굴
 	var sv := 0.0; var yaw0 := 0.0; var bank := 0.0 # 동작
 	var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
+	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
+	var id := -1; var why := ""; var dest := -1; var plan := []; var goal := {}; var seen := 0.0; var tries := 0; var base := Rooms.FLOOR; var sit := 0.0; var way := []; var bag := 0 ## 1 가방을 뺏긴 사람, 2 가방을 든 도둑
 	# 싸움
 	var maxhp := 60.0; var atk := ""; var at := 0.0; var ad := 1.0; var struck := false; var stag := 0.0; var stance := 0.0; var guard := false; var aim := false; var kick := 0.0; var weapon := "fist"
 	var ko := false; var boss := false; var ally := false; var wait := false; var token := false; var cool := 0.0; var warn := 0.0; var shot_t := 0.0; var skill := 1.0; var grudge := 0.0; var hurt_t := 0.0; var phase0 := randf() * 6
@@ -101,9 +103,18 @@ static func _side(e: World.Edge) -> float: return e.w + (2.5 if e.k != "bridge" 
 ## 모퉁이 다음에 갈 곳: 길을 따라 걷거나, 옆 길 모퉁이로 돌거나, 차가 빨간불일 때 건넌다
 func _next(p: Person) -> void:
 	if not p.e: _join(p); return
+	if p.did == "enter": _arrive(p); return
 	var e: World.Edge = p.e; var n: int = p.en; var r := randf(); var came := p.did; p.did = "turn"
+	if p.goal.size(): # 갈 곳이 있으면 다음 길이 나올 때까지 교차로를 돌아간다
+		if p.plan.size() and p.plan[0] == e.i: p.plan.pop_front(); p.tries = 0; p.did = "walk"; p.s = e.sa + 1.6 if n == e.a else e.len - e.sb - 1.6; return
+		p.tries += 1
+		if p.plan.is_empty() or p.tries > 14: p.goal = {}; p.plan = []
+		elif came == "turn":
+			if World.sig[n] and City.green(e.pa if n == e.a else e.pb): p.did = came; p.stop = .5; p.tries -= 1; return # 빨간불이 될 때까지 기다린다
+			r = 1.0; came = "go"
+		else: r = .6; came = "go"
 	if r < .5 and came != "walk" or came == "cross" and r < .8: p.did = "walk"; p.s = e.sa + 1.6 if n == e.a else e.len - e.sb - 1.6; return
-	if r > .72 and came != "cross" and (not World.sig[n] or not City.green(e.pa if n == e.a else e.pb)) and e.k == "st" or World.adj[n].size() < 2: p.q = -p.q; p.did = "cross"
+	if came == "go" and r == 1.0 or r > .72 and came not in ["cross", "go"] and (not World.sig[n] or not City.green(e.pa if n == e.a else e.pb)) and e.k == "st" or World.adj[n].size() < 2: p.q = -p.q; p.did = "cross"
 	else:
 		var l: Array = World.adj[n]; var i := l.find(e.i)
 		for _k in l.size():
@@ -122,8 +133,36 @@ func _join(p: Person) -> void:
 func _along(p: Person) -> void:
 	var e: World.Edge = p.e; var d := 1.0 if p.en == e.a else -1.0; var here := e.at(p.s); p.s = clampf(p.s + clampf((Vector2(p.x, p.z) - here[0]).dot(here[1]), -4, 4), 0, e.len)
 	var end := e.len - e.sb - 1.6 if d > 0 else e.sa + 1.6
+	if p.goal.size() and p.plan.is_empty() and p.goal.e == e and (p.goal.s - p.s) * d < 1.2: p.did = "enter"; p.tx = p.goal.at.x; p.tz = p.goal.at.y; return
 	if (end - p.s) * d < .8: p.en = e.other(p.en) if e.a != e.b else p.en; p.q = -p.q; p.did = "end"; _next(p); return
 	var t := p.s + d * minf(4, absf(end - p.s)); var f := e.dir(t) * d; var v: Vector2 = e.at(t)[0] + Vector2(-f.y, f.x) * p.q * _side(e); p.tx = v.x; p.tz = v.y
+
+## 집이나 가게 문까지 갈 길을 정한다
+func send(p: Person, to: Vector2) -> bool:
+	var a := World.near(p.x, p.z); var b := World.near(to.x, to.y); if a.e.k in ["hw", "ramp"] or b.e.k in ["hw", "ramp"]: return false
+	p.goal = {e = b.e, s = b.s, at = to}; p.plan = []; p.e = a.e; p.s = a.s; p.did = "walk"; p.was = 0.0; var fwd: bool = b.s > a.s
+	if a.e != b.e:
+		var q := World.path(a, b, false); if q.is_empty(): return false
+		fwd = q[0][1] == a.e.b; for i in range(1, q.size()): p.plan.append(q[i][0])
+		p.plan.append(b.e.i)
+	p.en = a.e.a if fwd else a.e.b; var f: Vector2 = a.e.dir(a.s) * (1.0 if fwd else -1.0); p.q = 1.0 if Vector2(p.x - a.x, p.z - a.z).dot(Vector2(-f.y, f.x)) > 0 else -1.0
+	var v: Vector2 = a.e.at(a.s)[0] + Vector2(-f.y, f.x) * p.q * _side(a.e); p.tx = v.x; p.tz = v.y; return true
+## 문 앞에 닿았다: 안으로 들어간다
+func _arrive(p: Person) -> void: p.gone = true
+
+## 주민의 나이와 일에 맞는 차림. 씨앗이 정해져 있어 늘 같다
+func dress(p: Person, s: Folk.Soul) -> void:
+	p.long = s.fem; p.size = randf_range(.9, .98) if s.fem else randf_range(.95, 1.05); p.style = ["hairl", "bob", "bun", "curl", "hairl"].pick_random() if s.fem else ["hair", "part", "buzz", "curl", "hair"].pick_random()
+	if s.fem: p.beard = 0.0
+	if p.style == "curl" and p.skin.v > .75: p.hair = Color(HAIR[4 + randi() % 4])
+	if s.old: p.hair = Color(["#b9b6b0", "#d8d5cd", "#8d8d8d"].pick_random()); p.walk = randf_range(.95, 1.2); p.style = "bob" if s.fem else ["part", "buzz", "hair"].pick_random()
+	p.bare = not p.jacket and randf() < .5
+	if s.job in Folk.SUIT: p.jacket = true; p.bare = false; p.top = Color(["#23272f", "#2f3a4d", "#4a4640", "#5a4a3c", "#6a6d72"].pick_random()); p.inner = Color(["#efece4", "#dfe6ea", "#e8dccb"].pick_random()); p.legs = p.top.darkened(.12); p.shoes = Color("#1d1713")
+	elif s.job in Folk.HARD: p.jacket = false; p.bare = randf() < .4; p.top = Color(["#e0701f", "#c8b32a", "#3f5a78", "#5b6a4a"].pick_random()); p.legs = Color(["#3b4a5e", "#4a4038"].pick_random()); p.shoes = Color("#6b4a2a"); p.hat = "beanie" if randf() < .3 else "ball" if randf() < .5 else ""; p.hatc = Color(["#d8a21f", "#33383f", "#7a2f28"].pick_random())
+	elif s.job in ["간호사", "치과 의사"]: p.jacket = false; p.bare = true; p.top = Color("#6fa9b8"); p.legs = Color("#5d94a3"); p.shoes = Color("#e9e6de")
+	elif s.job in ["요리사", "제빵사", "튀김집 직원"]: p.jacket = false; p.bare = true; p.top = Color("#ece8dd"); p.legs = Color("#33363c")
+	elif randf() < .16: p.hat = ["ball", "beanie"].pick_random(); p.hatc = Color(TOPS.pick_random())
+	if randf() < .1 and p.hat == "": p.shades = true
 
 func knock(p: Person, vx: float, vz: float, f := 1.0) -> void:
 	if p.down > 0 and not p.ko: return
@@ -139,11 +178,12 @@ static func pace(p: Person, sp: float, dt: float) -> void: p.phase += sp * dt * 
 func move(p: Person, dx: float, dz: float, sp: float, dt: float) -> void:
 	p.x += dx * sp * dt; p.z += dz * sp * dt
 	for h in City.hits(p.x, p.z, .34, p.y + .5): p.x += h[0] * h[2]; p.z += h[1] * h[2]
+	if p.inside: return
 	var q := City.keep(p.x, p.z, p.y); p.x = q.x; p.z = q.y
 
 func _exit_tree() -> void: for b in _body: RenderingServer.free_rid(b.sk)
 
-func floor_of(p: Person) -> float: return Rooms.FLOOR if p.inside else City.ground(p.x, p.z, p.y)
+func floor_of(p: Person) -> float: return p.base if p.inside else City.ground(p.x, p.z, p.y)
 
 func tick(dt: float) -> void:
 	_manage(dt)
@@ -168,6 +208,7 @@ func tick(dt: float) -> void:
 				continue
 			if p.down <= 0:
 				p.fall = 0
+				if p.bag == 1: p.stop = 1e9; p.hands = 0; continue # 가방을 뺏긴 사람은 그 자리에서 기다린다
 				if p.kind == "ped": p.flee = 6; p.fx = game.px; p.fz = game.pz
 			elif p.down < .7: p.fall = p.down / .7
 			continue
@@ -178,6 +219,7 @@ func tick(dt: float) -> void:
 			"ally": _ally(p, dt)
 			"ped": _ped(p, dt)
 			"cop": _cop(p, dt)
+			"thief": game.folk.thief(p, dt)
 
 func _cars(p: Person) -> void:
 	for c in game.cars.list:
@@ -191,15 +233,29 @@ func _cars(p: Person) -> void:
 		if W - absf(b) < L - absf(a): var s := signf(b) * (W - absf(b)); p.x += -f.y * s; p.z += f.x * s
 		else: var s := signf(a) * (L - absf(a)); p.x += f.x * s; p.z += f.y * s
 
+## 실내에서 정해진 자리들을 차례로 걷는다. 끝에 닿으면 선다(또는 나간다)
+func _indoor(p: Person, dt: float) -> void:
+	p.speed = 0
+	if p.way.is_empty(): return
+	var t = p.way[0]
+	if t is String: p.gone = t == "out"; p.way.pop_front(); return
+	if t is Dictionary: p.sit = t.sit; p.way.pop_front(); return
+	if t is float: p.yaw = lerp_angle(p.yaw, t, minf(1, 8 * dt)); if absf(angle_difference(p.yaw, t)) < .08: p.way.pop_front()
+	else:
+		var d: Vector2 = t - Vector2(p.x, p.z); var l := d.length(); if l < .12: p.way.pop_front(); return
+		d /= l; var sp := minf(p.walk, l / dt); p.speed = p.walk; pace(p, p.walk, dt); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); p.x += d.x * sp * dt; p.z += d.y * sp * dt
+
 func _ped(p: Person, dt: float) -> void:
 	if p.stop > 0: p.stop -= dt; p.speed = 0; p.umb = false; if not p.inside or p.stop > 0: return
 	if game.law.calling(p, dt): return
+	if p.inside and p.flee <= 0: _indoor(p, dt); return
 	var wr: float = game.weather.rain; p.umb = wr > .2 and p.rainy < .7 and p.flee <= 0
 	var dx: float; var dz: float; var sp := p.walk if wr < .3 or p.umb else 3.4
 	if p.flee > 0: p.flee -= dt; dx = p.x - p.fx; dz = p.z - p.fz; sp = 4.6
 	else:
 		if not p.inside:
-			if not p.e or p.was > 0: _join(p)
+			if p.was > 0 and p.goal.size(): if not send(p, p.goal.at): p.goal = {} # 도망친 뒤에는 다시 길을 찾는다
+			if not p.e or p.was > 0 and p.goal.is_empty(): _join(p)
 			if p.did == "walk": _along(p)
 			elif Vector2(p.tx - p.x, p.tz - p.z).length() < .9: _next(p)
 		dx = p.tx - p.x; dz = p.tz - p.z
@@ -249,14 +305,10 @@ func _manage(dt: float) -> void:
 			if d > 110 or (d > 60 and not game.on_screen(p.x, p.z)): p.gone = true
 		if p.kind == "cop" and d > 160 and p.car: p.gone = true; p.car.officer = null
 	list = list.filter(func(q): return not q.gone)
-	if n >= game.ped_max: return
-	for _q in 6:
-		var g := World.spot(game.px, game.pz, 14, 90, ["st", "main", "st", "bridge"])
-		if g.is_empty(): return
-		var q: float = [1.0, -1.0].pick_random(); var v: Vector2 = g.p + g.n * q * _side(g.e); var y: float = g.e.y_at(g.s) if g.e.k == "bridge" else -999.0
-		if v.distance_to(Vector2(game.px, game.pz)) < (48 if game.on_screen(v.x, v.y) else 16) or (y < -900 and (World.land(v.x, v.y) < .6 or City.hits(v.x, v.y, .3, World.land(v.x, v.y) + .5).size())): continue
-		if World.district(v.x, v.y) in ["sub", "fact"] and randf() < .55: return # 주택가와 공장가는 한산하다
-		var p := make("ped", v.x, v.y, y); _join(p); return
+	if not game.folk: return
+	var want: int = roundi(game.ped_max * game.folk.busy())
+	if n >= want: return
+	for _q in (want - n if game.folk.moved() else 3 if n < want / 2 else 1): if not game.folk.spawn_one(): game.folk.errand()
 
 # ---------- 그리기 ----------
 var _n := {}
@@ -326,6 +378,7 @@ func draw() -> void:
 		var hy := HIP - .012 - c2 * .02 * walk - (.045 - .045 * cos((u * 2 - .36) * TAU)) * jog - crouch + hop - absf(sway) * .012
 		var hx := -s1 * .02 * walk + sway * .035; var hz := .1 * ext * float(mvn != "" and not kick) - .05 * pull - .08 * hurt - (.06 * ext if kick else 0.0)
 		if p.air or p.down > 0: hy = HIP; hx = 0; hz = 0
+		var sat := p.sit > 0 and p.down <= 0 and mv < .1; if sat: hy = p.sit + .1; hx = 0; hz = 0
 		var pyaw := -c1 * (.1 * walk + .16 * jog) + twist * .45; var proll := s1 * .045 * walk + s1 * .03 * jog + sway * .06 + p.bank * .4
 		var H := Transform3D(Basis(Vector3.UP, pyaw) * Basis(Vector3.BACK, proll) * Basis(Vector3.RIGHT, .1 * jog), Vector3(hx, hy, hz)); var breath := sin(t0 * 1.9) * .006 * (1 + 1.5 * jog)
 		var lean := .2 * jog + .035 * walk + (-.42 * ext if kick else .2 * ext - .08 * pull) - .42 * hurt + (.16 if p.guard else .1 if ready and not p.aim else 0.0) + .03 * c2 * walk
@@ -363,6 +416,7 @@ func draw() -> void:
 			var sd := 1.0 if q else -1.0; var g := gait(u + (.0 if q else .5), run, clampf(p.sv / lerpf(1.4, 5.0, run), .75, 1.25)); var hip := H * Vector3(sd * .085, -.03, 0)
 			# 가만히 섰을 때, 싸울 때의 발자리
 			var rest := Vector3(sd * (.1 + .012 * sway * sd), 0, -.02 + sd * .025); var ry := sd * .16
+			if sat: rest = Vector3(sd * .11, maxf(0, p.sit - .5), .4); ry = sd * .1
 			if plant: rest = Vector3(sd * .13, 0, .19 if q == 0 else -.2); ry = .1 if q == 0 else .65
 			if hurt > 0: rest.z -= (.25 if q else .02) * hurt
 			if mvn in ["cross", "bat1", "bat2", "foe_bat"] and q == 1: rest.y = .05 * ext; ry = lerpf(.65, .0, ext)
@@ -379,6 +433,7 @@ func draw() -> void:
 			bone.call(3 + q * 2, th); bone.call(4 + q * 2, sh); bone.call(11 + q, ft)
 			# 팔: 반대쪽 다리와 함께 흔들리고, 앞으로 올 때 팔꿈치가 더 굽는다
 			var fw := c1 * -sd; var aa := -fw * (.36 * walk + .8 * jog) + .06 * walk + .12 * jog - .03 * sway; var el := -.16 - .2 * idle - (.12 + .2 * maxf(0, fw)) * walk - (1.35 + .3 * fw) * jog; var out := sd * (.13 - .06 * jog + 1.1 * p.fall) + sway * .02; var tw := -sd * .25 * jog
+			if sat: aa = -.62; el = -.75; out = -sd * .02
 			if ready: aa = -.95 + sin(t0 * 4) * .04 if q == 0 else -.7 + sin(t0 * 4 + 1) * .04; el = -1.9 if q == 0 else -2.15; out = -sd * .1; tw = -sd * .2
 			if p.guard: aa = -1.3; el = -2.1; out = -sd * .28
 			if swing: aa = lerpf(-1.9, -1.15, ext) if q == 0 else lerpf(-1.6, -1.2, ext); el = lerpf(-1.5, -.15, ext); out = -sd * .35

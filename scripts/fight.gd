@@ -97,7 +97,7 @@ func _fire() -> void:
 	if me.inside: game.rooms.start_rob()
 	if not _lawful() and not me.inside: game.law.crime(.4, "shot")
 
-func _lawful() -> bool: return in_fight() and (game.active >= 0 or not game.job.is_empty())
+func _lawful() -> bool: return in_fight() and (game.active >= 0 or not game.job.is_empty()) or (lock != null and lock.kind == "thief")
 func _muzzle(p: People.Person) -> Vector3: return Vector3(p.x + sin(p.yaw) * .75 - cos(p.yaw) * .1, p.y + 1.42 * p.size, p.z + cos(p.yaw) * .75 + sin(p.yaw) * .1)
 
 func _tracer(a: Vector3, yaw: float, l: float, dy := 0.0) -> void:
@@ -167,11 +167,12 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 	if src == game.me and not _lawful():
 		if v.kind == "cop": game.law.crime(1.0); game.law.shame(4)
 		elif ped or v.kind == "clerk": game.law.crime(.4); game.law.shame(1.5 if v.hp > 0 else 4.0)
+		if ped or v.kind == "clerk": game.folk.feel(v, -3, "hit")
 		if v.inside: game.rooms.start_rob()
 	if v.hp <= 0: knock_out(v, d * 7, src)
 	elif heavy and not v.boss: game.people.knock(v, d.x * 7, d.y * 7, .8); v.down = 1.8
 	v.call = 0; v.hands = 0
-	if v.inside and not v.ko and ped: v.hands = 1e9
+	if v.inside and not v.ko and ped and game.rooms.cur and game.rooms.cur.k != "sub": v.hands = 1e9
 	elif ped and not v.ko: # 맞은 시민은 도망가거나 맞선다
 		game.people.scare(v.x, v.z, 14)
 		if src == game.me and randf() < .3: v.kind = "foe"; v.grudge = 16; v.weapon = "fist"; v.flee = 0
@@ -180,6 +181,7 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 func knock_out(v: People.Person, push: Vector2, src = null) -> void:
 	v.ko = true; game.people.knock(v, push.x, push.y, .9); v.down = 11; v.at = 0; v.stance = 0
 	if v == lock: lock = null
+	game.folk.hurt(v)
 	if src == game.me:
 		slow = .18 if not in_fight() else 0.0; kos += 1
 		if v.kind == "foe" and v.grudge <= 0: var m := randi_range(5, 25) * (6 if v.boss else 1); game.cash += m; game.hud.toast("+$" + game.hud.won(m)); if is_gun(v.weapon) and owned.has("pistol"): ammo.pistol += 8

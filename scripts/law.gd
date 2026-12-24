@@ -58,7 +58,7 @@ func crime(k: float, tag := "fight") -> void:
 	if game.stars > 0: add(k * .6); return
 	var w := []
 	for p in game.people.list:
-		if p.kind != "ped" or p.ko or p.down > 0 or p.hidden or p.hands > 0 or p.inside != game.me.inside: continue
+		if p.kind != "ped" or game.folk.like(p) >= 3 or p.ko or p.down > 0 or p.hidden or p.hands > 0 or p.inside != game.me.inside: continue
 		var d := Vector2(p.x - game.px, p.z - game.pz).length()
 		if d < 30 and not City.blocked(p.x, p.z, game.px, game.pz, 1.3, p.y, game.me.y): w.append([d, p])
 	w.sort_custom(func(a, b): return a[0] < b[0])
@@ -98,7 +98,10 @@ func near_ped(r := 4.2) -> People.Person:
 func say(p: People.Person, s: String) -> void: p.say = s; p.say_t = 2.8
 func greet(p: People.Person) -> void:
 	game.me.yaw = atan2(p.x - game.px, p.z - game.pz); game.me.hello = 1.2; p.stop = 2.6; p.yaw = atan2(game.px - p.x, game.pz - p.z)
-	if level() >= 3 and p.kind == "ped": say(p, "히익…!"); p.flee = 5; p.fx = game.px; p.fz = game.pz; return
+	if p.kind == "ped" and (level() >= 3 and game.folk.like(p) < 1 or game.folk.like(p) <= -3): say(p, "히익…!"); p.flee = 5; p.fx = game.px; p.fz = game.pz; return
+	if p.id >= 0:
+		p.hello = 1.4; say(p, game.folk.line(p)); p.say_t = 4.2; p.stop = 4.2; game.folk.meet(p); if not p.met: p.met = true; rep = maxf(0, rep - .8)
+		return
 	p.hello = 1.4; var a := RAIN_HELLO if game.weather.rain > .3 and randf() < .6 else HELLO; say(p, "어서 오세요!" if p.kind == "clerk" else a[randi() % a.size()])
 	if not p.met: p.met = true; rep = maxf(0, rep - .8); if randf() < .15: post("hello")
 
@@ -110,7 +113,7 @@ func threaten(p: People.Person) -> void:
 	var r := randf() + (.35 if armed else 0.0) + level() * .08
 	if p.robbed: say(p, "이제 아무것도 없어요!"); p.hands = 3; p.stop = 3; return
 	if r > .5:
-		p.hands = 4; p.stop = 4; p.robbed = true; var n := randi_range(4, 32); game.cash += n; say(p, SCARED[randi() % SCARED.size()]); Sfx.play("coin", .7); game.hud.toast("+$" + game.hud.won(n)); crime(.35, "rob"); p.after = true
+		p.hands = 4; p.stop = 4; p.robbed = true; var n := randi_range(4, 32); game.cash += n; say(p, SCARED[randi() % SCARED.size()]); Sfx.play("coin", .7); game.hud.toast("+$" + game.hud.won(n)); crime(.35, "rob"); p.after = true; game.folk.feel(p, -3, "rob")
 	elif r > .25: say(p, LAUGH[randi() % LAUGH.size()]); p.stop = 1
 	else: say(p, "한번 해보자는 거야?"); p.kind = "foe"; p.grudge = 16; p.weapon = "fist"; p.flee = 0
 
@@ -129,7 +132,7 @@ func tick(dt: float) -> void:
 		if game.seen: learn()
 		return
 	if level() >= 3 and not game.rooms.cur and not game.car: # 악명이 높으면 시민이 피한다
-		for p in game.people.list: if p.kind == "ped" and p.flee <= 0 and p.down <= 0 and Vector2(p.x - game.px, p.z - game.pz).length() < 7: p.flee = 4; p.fx = game.px; p.fz = game.pz
+		for p in game.people.list: if p.kind == "ped" and p.flee <= 0 and p.down <= 0 and p.bag == 0 and game.folk.like(p) < 1 and Vector2(p.x - game.px, p.z - game.pz).length() < 7: p.flee = 4; p.fx = game.px; p.fz = game.pz
 	if known.is_empty() or game.state != "play": sus = 0; return
 	var hot: bool = match_car() if game.car else match_wear() or (known.has("wear") and game.fight.weapon != "fist")
 	var see := cop_sees(26)

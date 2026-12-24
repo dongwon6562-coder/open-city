@@ -12,6 +12,7 @@ var weather: Weather
 var jobs: Jobs
 var law: Law
 var rooms: Rooms
+var folk: Folk; var metro: Metro; var tipsy := 0.0
 var pick := false; var clock := 0.0; var brk: Cars.Car = null; var brk_t := 0.0
 var hud: Hud
 var cam: Camera3D
@@ -53,28 +54,29 @@ func _ready() -> void:
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
 	me = people.make("player", Town.start.x, Town.start.y); me.yaw = Town.curb(Town.start)[1]
 	px = me.x; pz = me.z
-	law = Law.new(); add_child(law); law.setup(self); rooms = Rooms.new(); add_child(rooms); rooms.setup(self)
+	law = Law.new(); add_child(law); law.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	shops = Shops.new(); add_child(shops); shops.setup(self)
+	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
 	sights = Sights.new(); add_child(sights); sights.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc()
 
 # ---------- 저장 ----------
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({v = 2, cash = cash, mission = mi, hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack()}))
+	if f: f.store_string(JSON.stringify({v = 2, cash = cash, mission = mi, hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
 
 func load_save() -> void:
 	if not FileAccess.file_exists(SAVE): return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if not d is Dictionary: return
-	cash = int(d.get("cash", 0)); mi = clampi(int(d.get("mission", 0)), 0, missions.size()); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
+	cash = int(d.get("cash", 0)); mi = clampi(int(d.get("mission", 0)), 0, missions.size()); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
 	health = shops.max_hp
 	if Weather.KINDS.has(d.get("weather", "")): weather.set_kind(d.weather, true)
 	for i in d.get("found", []): if int(i) < City.pickups.size(): City.pickups[int(i)].got = true
 
 func reset_save() -> void:
-	cash = 0; mi = 0; hour = 15.5; shops.wipe()
+	cash = 0; mi = 0; hour = 15.5; shops.wipe(); folk.mem = {}; folk.away = {}; tipsy = 0
 	for p in City.pickups: p.got = false
 	jobs.stop(); end_mission(); clear_stars(); respawn(Town.start); save()
 
@@ -198,7 +200,7 @@ func _effects() -> void:
 
 var _stain: MultiMesh; var _stain_i := 0
 func stain(x: float, z: float, r: float) -> void:
-	_stain.set_instance_transform(_stain_i, Transform3D(Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(r * randf_range(1.2, 2.2), 1, r * 1.6)), Vector3(x, (Rooms.FLOOR if me.inside else City.ground(x, z)) + .045, z))); _stain_i = (_stain_i + 1) % 60
+	_stain.set_instance_transform(_stain_i, Transform3D(Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(r * randf_range(1.2, 2.2), 1, r * 1.6)), Vector3(x, (me.base if me.inside else City.ground(x, z)) + .045, z))); _stain_i = (_stain_i + 1) % 60
 
 func splash(x: float, z: float) -> void:
 	for q in 16: puff(Vector3(x, World.SEA, z), Vector3(randf() - .5, randf() * 1.6, randf() - .5) * 8, 1.2, 2.0, .9, Color(.8, .9, .95, .6))
@@ -267,7 +269,9 @@ func _camera(dt: float) -> void:
 	cam_dist = d if d < cam_dist else lerpf(cam_dist, d, 4 * dt)
 	cam_pos = tgt + side + back * cam_dist; cam_pos = rooms.fit(cam_pos) if rooms.cur else Vector3(cam_pos.x, maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z, tgt.y) + .35), cam_pos.z)
 	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
-	cam.position = cam_pos + j; cam.look_at(tgt + side + Vector3(f.x, 0, f.y) * 3); cam.fov = lerpf(cam.fov, 62 + clampf(absf(v) - 14, 0, 30) * .55, 3 * dt)
+	cam.position = cam_pos + j; cam.look_at(tgt + side + Vector3(f.x, 0, f.y) * 3)
+	if tipsy > .5: var tk := clampf((tipsy - .5) / 4, 0, 1); var tt := Time.get_ticks_msec() * .001; cam.rotate_object_local(Vector3.BACK, sin(tt * 1.1) * .09 * tk); cam.rotate_object_local(Vector3.UP, sin(tt * .7) * .05 * tk) # 취하면 흔들린다
+	cam.fov = lerpf(cam.fov, 62 + clampf(absf(v) - 14, 0, 30) * .55, 3 * dt)
 
 func look(d: Vector2) -> void:
 	cam_yaw = wrapf(cam_yaw - d.x * .0055 * sens, -PI, PI); cam_pitch = clampf(cam_pitch + d.y * .004 * sens, -.25, 1.1); cam_free = 1.6
@@ -379,6 +383,8 @@ func run_over(p, c: Cars.Car, v: float) -> void:
 		p.hp -= v * 4
 		if p.hp <= 0 and not p.ko: fight.knock_out(p, Vector2(c.vx, c.vz) * .5, me if c == car else null)
 		return
+	if c == car:
+		folk.feel(p, -4, "run"); if v > 13: folk.hurt(p)
 	if c == car: people.scare(c.x, c.z, 18); law.shame(2); crime(1.0 if p.kind == "cop" else .55, "run")
 
 func car_hit(c: Cars.Car, by: Cars.Car, v: float) -> void:
@@ -499,7 +505,7 @@ func _physics_process(dt: float) -> void:
 	weather.tick(dt); cars.tick(dt); fight.tick(dt); people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": law.tick(dt); rooms.tick(dt); sights.tick(dt); _breaking(dt); _mission(dt); _world(dt)
+	if state != "title": law.tick(dt); rooms.tick(dt); folk.tick(dt); tipsy = maxf(0, tipsy - dt / 45); sights.tick(dt); _breaking(dt); _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:

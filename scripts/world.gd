@@ -143,6 +143,7 @@ static func shore(x: float, z: float) -> float:
 	return 150.0
 
 static func district(x: float, z: float) -> String: return places[plc[_p(x, z)]][3]
+static func district_name(x: float, z: float) -> String: return places[plc[_p(x, z)]][0]
 static func region(x: float, z: float) -> int: return 0 if absf(x + 50) < 480 and z < 800 and z > -1340 else (1 if x < -480 else 2) if z < 1000 or absf(x - 150) > 600 else 3
 static func place_name(x: float, z: float, y := -999.0) -> String:
 	if y > -900: var w := on_way(x, z, y); if not w.is_empty() and w.y > land(x, z) + 2.5: return "루프 고속도로" if w.w.k in ["hw", "ramp"] else "다리"

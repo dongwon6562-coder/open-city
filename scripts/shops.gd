@@ -2,7 +2,7 @@ class_name Shops
 extends Node3D
 ## 가게, 내 집, 옷장, 차고. 화면은 hud.gd가 items()를 받아 그린다.
 
-const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], job = ["일", "#ffe14d"]}
+const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], bar = ["술", "#ff9a5a"], job = ["일", "#ffe14d"]}
 static func all() -> Array:
 	return Town.seat([
 		{id = "wear0", k = "wear", name = "웨이브 의류점", near = Vector2(60, 300)},
@@ -60,7 +60,7 @@ func setup(g) -> void:
 
 func near() -> Dictionary:
 	if game.me.inside or game.car or game.state != "play" or game.stars > 0 or game.jobs.on() or game.active >= 0: return {}
-	for p in places: if absf(p.at.x - game.px) < 2.2 and absf(p.at.y - game.pz) < 2.2: return p
+	for p in places: if absf(p.at.x - game.px) < 2.2 and absf(p.at.y - game.pz) < 2.2 and (p.k in ["cars", "job"] or p.k == "home" and not homes.has(p.id)): return p # 나머지는 안으로 걸어 들어간다
 	return {}
 
 # ---------- 옷 ----------
@@ -111,7 +111,7 @@ func preview() -> void:
 func tabs() -> Array:
 	match cur.get("k", ""):
 		"wear": return TABS.keys().map(func(k): return [k, TABS[k]])
-		"home": return ([["rest", "쉬기"], ["garage", "차고"]] + TABS.keys().map(func(k): return [k, TABS[k]])) if homes.has(cur.id) else []
+		"home": return ([["rest", "쉬기"]] + ([["garage", "차고"]] if not cur.has("y") else []) + TABS.keys().map(func(k): return [k, TABS[k]])) if homes.has(cur.id) else []
 	return []
 
 func set_tab(k: String) -> void: tab = k; page = 0; show = {}; note = ""; wear(); preview()
@@ -133,6 +133,9 @@ func items() -> Array:
 				o.append({n = W.name, d = "가지고 있어요" if has else "가까이서 강하게 때려요" if w == "bat" else "총알 %d발 포함" % W.box, p = -1 if has else W.price, on = has, f = _buy_gun.bind(w)})
 				if has and W.has("box"): o.append({n = W.name + " 총알 %d발" % W.box, d = "지금 %d발" % (game.fight.ammo[w] + game.fight.mag[w]), p = W.box_price, f = _buy_ammo.bind(w)})
 			o.append({n = "방탄조끼", d = "피해를 70%% 막아요. 지금 %d%%" % int(game.fight.armor), p = 200, on = game.fight.armor >= 100, f = _buy_armor})
+		"bar":
+			for e in [["생맥주", "체력 +15. 많이 마시면 앞이 흔들려요", 6, 15, 1.0], ["위스키 한 잔", "체력 +10. 금방 취해요", 12, 10, 2.0], ["감자튀김", "체력 +35", 8, 35, -.5], ["얼음물", "술이 조금 깨요", 0, 0, -1.5]]: o.append({n = e[0], d = e[1], p = e[2], f = _drink.bind(e[2], e[3], e[4])})
+			o.append({n = "모두에게 한 잔씩", d = "여기 있는 사람들이 좋아해요", p = 60, f = _round})
 		"food":
 			for e in [["핫도그", "체력 +40", 4, 40], ["더블 치즈버거 세트", "체력을 가득 채워요", 9, 999]]: o.append({n = e[0], d = e[1], p = e[2], f = _eat.bind(e[2], e[3])})
 			o.append({n = "비타민 주스 한 첩", d = "최대 체력 +10 (지금 %d, 최대 200)" % int(max_hp), p = 250, on = max_hp >= 200, f = _tonic})
@@ -160,7 +163,7 @@ func _pick_wear(t: String, i: int) -> void:
 func _buy_home() -> void:
 	if pay(cur.price): homes[cur.id] = true; tab = "rest"; note = "이제 여기가 집이에요"; Sfx.play("win", .7)
 func _sleep(h: float) -> void:
-	game.hour = h; game.health = max_hp; game.weather.next(); game._set_env(); game.save(); note = ""; game.hud.close_shop(); game.hud.toast("푹 쉬었어요. 저장했어요")
+	game.clock += fposmod(h - game.hour, 24.0); game.hour = h; game.health = max_hp; game.weather.next(); game._set_env(); game.save(); note = ""; game.hud.close_shop(); game.hud.toast("푹 쉬었어요. 저장했어요")
 func _buy_gun(w: String) -> void:
 	if game.fight.owned.has(w) or not pay(Fight.WEAPONS[w].price): return
 	game.fight.give(w, Fight.WEAPONS[w].get("box", 0)); game.fight.weapon = w
@@ -171,6 +174,13 @@ func _buy_armor() -> void:
 func _eat(p: int, h: int) -> void:
 	if game.health >= max_hp - 1: note = "배가 불러요. 체력이 이미 가득해요"
 	elif pay(p): game.health = minf(max_hp, game.health + h)
+func _drink(p: int, h: int, k: float) -> void:
+	if game.tipsy > 5 and k > 0: note = "바텐더: 오늘은 그만 마셔요"; return
+	if pay(p): game.health = minf(max_hp, game.health + h); game.tipsy = maxf(0, game.tipsy + k); note = "캬!" if k > 0 else ""
+func _round() -> void:
+	if not pay(60): return
+	note = "다들 잔을 들었어요!"
+	for q in game.people.list: if q.inside and q.id >= 0: game.folk.meet(q); game.folk.feel(q, 1.5, "treat"); game.law.say(q, ["잘 마실게요!", "건배!", "오늘 최고네요!"].pick_random())
 func _tonic() -> void:
 	if max_hp < 200 and pay(250): max_hp += 10; game.health = max_hp
 
