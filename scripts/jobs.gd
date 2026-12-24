@@ -2,35 +2,37 @@ class_name Jobs
 extends Node
 ## 부업: 배달, 길거리 레이스, 부두 싸움터, 현상금 사냥
 
-static func r(i: float) -> float: return i * City.P - City.HALF
 static func places() -> Array:
-	return [
-		{id = "deliver", k = "job", name = "번개배달", d = "음식을 흔들지 말고 다섯 집에 배달", at = Vector2(r(5) + 10.6, r(4) + 30)},
-		{id = "race0", k = "job", name = "도심 레이스", d = "상대 세 명, 짧은 코스", at = Vector2(r(2) + 60, r(2) + 10.6)},
-		{id = "race1", k = "job", name = "메이플 힐 레이스", d = "상대 세 명, 꺾는 길이 많은 코스", at = Vector2(r(1) + 60, r(0) + 10.6)},
-		{id = "race2", k = "job", name = "해안 레이스", d = "상대 세 명, 도시 한 바퀴", at = Vector2(r(0) + 10.6, r(3) + 30)},
-		{id = "arena", k = "job", name = "부두 싸움터", d = "끝없이 몰려오는 상대", at = Vector2(r(7) + 30, r(7) + 10.6)},
-		{id = "bounty", k = "job", name = "현상금 게시판", d = "숨어 있는 무리를 찾아 쓰러뜨리기", at = Vector2(r(3) + 10.6, r(4) + 52)},
-		{id = "race3", k = "job", name = "세 섬 레이스", d = "상대 세 명, 다리 셋을 건너는 긴 코스", at = Vector2(r(2) + 60, r(-4) + 10.6)},
-		{id = "race4", k = "job", name = "스카이라인 레이스", d = "상대 세 명, 고층 건물 사이", at = Vector2(r(14) + 60, r(-2) + 10.6)},
-		{id = "race5", k = "job", name = "오크리지 레이스", d = "상대 세 명, 주택가 골목", at = Vector2(r(-10) + 60, r(-6) + 10.6)},
-		{id = "haul", k = "job", name = "루프 택배", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", at = Vector2(r(-5) + 30, r(8) + 10.6)},
-		{id = "haul2", k = "job", name = "공항 화물", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", at = Vector2(r(12) + 30, r(8) + 10.6)},
-	]
+	return Town.seat([
+		{id = "deliver", k = "job", name = "번개배달", d = "음식을 흔들지 말고 다섯 집에 배달", near = Vector2(200, 320)},
+		{id = "race0", k = "job", name = "도심 레이스", d = "상대 세 명, 짧은 코스", near = Vector2(140, 200)},
+		{id = "race1", k = "job", name = "메이플 힐 레이스", d = "상대 세 명, 꺾는 길이 많은 코스", near = Vector2(20, -860), kinds = ["row"]},
+		{id = "race2", k = "job", name = "해안 레이스", d = "상대 세 명, 바닷가 놀이공원 둘레", near = Vector2(60, 1130)},
+		{id = "arena", k = "job", name = "부두 싸움터", d = "끝없이 몰려오는 상대", near = Vector2(640, 520), kinds = ["fact"]},
+		{id = "bounty", k = "job", name = "현상금 게시판", d = "숨어 있는 무리를 찾아 쓰러뜨리기", near = Vector2(-190, 240)},
+		{id = "race3", k = "job", name = "큰 다리 레이스", d = "상대 세 명, 다리 셋을 건너는 긴 코스", near = Vector2(-180, 60)},
+		{id = "race4", k = "job", name = "린던 레이스", d = "상대 세 명, 길고 빠른 큰길", near = Vector2(760, -360)},
+		{id = "race5", k = "job", name = "오크리지 레이스", d = "상대 세 명, 주택가 골목", near = Vector2(-1020, -880), kinds = ["sub"]},
+		{id = "haul", k = "job", name = "루프 택배", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", near = Vector2(-860, 800), kinds = ["fact"]},
+		{id = "haul2", k = "job", name = "공항 화물", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", near = Vector2(880, 640), kinds = ["fact"]},
+	])
+## 지나갈 곳들. 그 사이는 길 찾기가 진짜 도로로 잇는다
 const TRACKS := {
-	race0 = {pay = 500, nodes = [Vector2i(2, 2), Vector2i(6, 2), Vector2i(6, 5), Vector2i(2, 5), Vector2i(2, 7), Vector2i(5, 7)]},
-	race1 = {pay = 700, nodes = [Vector2i(1, 0), Vector2i(3, 0), Vector2i(3, 1), Vector2i(7, 1), Vector2i(7, 3), Vector2i(5, 3), Vector2i(5, 2), Vector2i(1, 2), Vector2i(1, 0)]},
-	race2 = {pay = 1000, nodes = [Vector2i(0, 3), Vector2i(0, 0), Vector2i(8, 0), Vector2i(8, 8), Vector2i(0, 8), Vector2i(0, 4)]},
-	race3 = {pay = 2200, nodes = [Vector2i(2, -4), Vector2i(2, 2), Vector2i(-4, 2), Vector2i(-4, 6), Vector2i(2, 6), Vector2i(2, 4), Vector2i(12, 4)]},
-	race4 = {pay = 1300, nodes = [Vector2i(14, -2), Vector2i(17, -2), Vector2i(17, 2), Vector2i(14, 2), Vector2i(14, 5), Vector2i(18, 5), Vector2i(18, -2)]},
-	race5 = {pay = 1300, nodes = [Vector2i(-10, -6), Vector2i(-6, -6), Vector2i(-6, -9), Vector2i(-9, -9), Vector2i(-9, -7), Vector2i(-5, -7), Vector2i(-5, -4)]},
+	race0 = {pay = 500, via = [Vector2(140, 200), Vector2(260, -40), Vector2(20, -200), Vector2(-180, 60), Vector2(-60, 330), Vector2(180, 420)]},
+	race1 = {pay = 700, via = [Vector2(20, -860), Vector2(260, -960), Vector2(120, -1180), Vector2(-160, -1060), Vector2(-240, -800), Vector2(20, -720)]},
+	race2 = {pay = 1000, via = [Vector2(60, 1130), Vector2(-240, 1180), Vector2(60, 1230), Vector2(400, 1130), Vector2(560, 1220), Vector2(150, 1100)]},
+	race3 = {pay = 2200, via = [Vector2(-180, 60), Vector2(-880, 60), Vector2(-960, -420), Vector2(-820, 180), Vector2(-200, 260), Vector2(300, 100), Vector2(760, 160)]},
+	race4 = {pay = 1300, via = [Vector2(760, -360), Vector2(1050, -300), Vector2(1080, 60), Vector2(800, 180), Vector2(680, -120), Vector2(860, -560)]},
+	race5 = {pay = 1300, via = [Vector2(-1020, -880), Vector2(-820, -960), Vector2(-900, -1200), Vector2(-1120, -1080), Vector2(-1160, -780), Vector2(-900, -700)]},
 }
 const RIVALS := [["까치", "#e5b32b"], ["번개", "#1f7a8c"], ["밤톨", "#5b3b8c"]]
 
 var game; var id := ""; var rec := {}
-var foes := []; var racers: Array[Cars.Car] = []; var mine: Cars.Car = null; var count := 0.0; var t := 0.0; var step := 0; var food := 100.0; var earned := 0; var wave := 0; var rest := 0.0; var full := 1.0; var center := Vector2.ZERO; var house = null
+var foes := []; var racers: Array[Cars.Car] = []; var mine: Cars.Car = null; var count := 0.0; var t := 0.0; var step := 0; var food := 100.0; var earned := 0; var wave := 0; var rest := 0.0; var full := 1.0; var center := Vector2.ZERO; var house = null; var target_y := -999.0
+var line := PackedVector2Array(); var ls := PackedFloat32Array(); var cps := PackedFloat32Array() ## 레이스 길: 점, 거리, 통과할 곳의 거리
 
 func setup(g) -> void: game = g
+func fresh() -> void: for k in rec.keys(): if (k.begins_with("race") and not k.ends_with("_wins")) or k.begins_with("cam") or k.begins_with("haul"): rec.erase(k)
 func on() -> bool: return id != ""
 func say(s: String) -> void: game.hud.toast(s)
 
@@ -67,9 +69,15 @@ func bump(v: float) -> void: if id in ["deliver", "haul", "haul2"] and game.car 
 # ---------- 배달 ----------
 func _next_house() -> void:
 	for _q in 60:
-		var a := Vector2i(World.idx(game.px) + randi_range(-4, 4), World.idx(game.pz) + randi_range(-4, 4)); var v := Vector2(r(a.x) + 5.5, r(a.y) + randf_range(26, 58)); var d := v.distance_to(Vector2(game.px, game.pz))
-		if not World.edge_ok(a.x, a.y, 1) or d < 140 or d > 380: continue
-		game.target = v; full = 16 + d / 9.5; game.timer = full; game.gps_t = 0; return
+		var g := World.spot(game.px, game.pz, 140, 380)
+		if g.is_empty(): continue
+		var v: Vector2 = g.p + g.n * (g.e.w - 1.6); var L := _len(World.route(game.px, game.pz, v.x, v.y, false, game.me.y))
+		if L > 750: continue
+		game.target = v; full = 16 + L / 11.0; game.timer = full; game.gps_t = 0; return
+
+static func _len(p: PackedVector2Array) -> float:
+	var L := 0.0; for i in p.size() - 1: L += p[i].distance_to(p[i + 1])
+	return L
 
 func _deliver() -> void:
 	if mine.dead: stop("배달차가 부서졌어요"); return
@@ -83,12 +91,12 @@ func _deliver() -> void:
 
 # ---------- 다른 섬으로 가는 택배 ----------
 func _next_haul() -> void:
-	var here := World.region(clampi(World.idx(mine.x), World.B0, World.B1), clampi(World.idx(mine.z), World.B0, World.B1))
-	for _q in 200:
-		var a := Vector2i(randi_range(-11, 18), randi_range(-11, 18)); var g := World.region(a.x, a.y)
-		if g < 0 or g == here or not World.edge_ok(a.x, a.y, 1) or World.district(a.x, a.y) in ["yard", "park"]: continue
-		var v := Vector2(r(a.x) + 5.5, r(a.y) + 42); var p := World.route(mine.x, mine.z, v.x, v.y, true, mine.y); var L := 0.0; for i in p.size() - 1: L += p[i].distance_to(p[i + 1])
-		if L < 800 or L > 2600: continue
+	var here := World.region(mine.x, mine.z)
+	for _q in 60:
+		var g := World.spot(mine.x, mine.z, 450, 2200)
+		if g.is_empty() or World.region(g.p.x, g.p.y) == here: continue
+		var v: Vector2 = g.p + g.n * (g.e.w - 1.8); var L := _len(World.route(mine.x, mine.z, v.x, v.y, true, mine.y))
+		if L < 800 or L > 3000: continue
 		game.target = v; full = 25 + L / 13.5; game.timer = full; far = L; game.gps_t = 0; return
 	stop("지금은 맡길 짐이 없어요")
 
@@ -97,36 +105,70 @@ func _haul() -> void:
 	if mine.dead: stop("트럭이 부서졌어요"); return
 	if game.car != mine: game.hud.objective = "트럭에 타세요"; house = game.target if house == null else house; game.target = Vector2(mine.x, mine.z); return
 	if house != null: game.target = house; house = null; game.gps_t = 0
-	game.hud.objective = "%s까지 배달 %d/3  ·  짐 상태 %d%%" % [World.place_name(game.target.x + 6, game.target.y), step + 1, int(food)]
+	game.hud.objective = "%s까지 배달 %d/3  ·  짐 상태 %d%%" % [World.place_name(game.target.x, game.target.y), step + 1, int(food)]
 	if Vector2(game.px, game.pz).distance_to(game.target) < 8 and absf(mine.speed()) < 4:
 		var pay := int(far * .28 * (.4 + food / 100 * .6)); earned += pay; game.cash += pay; Sfx.play("coin"); step += 1
 		if step >= 3: var b := best(id, earned); win("택배 세 건, 모두 $%s%s" % [game.hud.won(earned), "  새 기록!" if b else ""], 600); return
 		say("배달 완료  +$%s" % game.hud.won(pay)); _next_haul()
 
 # ---------- 레이스 ----------
-func _pt(v: Vector2i) -> Vector2: return Vector2(City.road(v.x), City.road(v.y))
+## 지나갈 곳들을 도로로 이어 레이스 길을 만든다
+static func course(k: String) -> PackedVector2Array:
+	var via: Array = TRACKS[k].via; var ns := []
+	for v in via:
+		var best := -1; var bd := 1e9
+		for n in World.nodes.size():
+			var d: float = World.nodes[n].distance_to(v); if d < bd and n not in ns and World.adj[n].filter(func(e): return World.edges[e].k in ["st", "main"]).size() > 2: bd = d; best = n
+		ns.append(best)
+	var raw := PackedVector2Array(); var prev := -1
+	for i in ns.size() - 1:
+		var q := World.trip(ns[i], ns[i + 1], prev)
+		for j in q:
+			var e: World.Edge = World.edges[j[0]]; var o := PackedVector2Array(); World._stretch(o, e, 0.0 if j[1] == e.b else e.len, e.len if j[1] == e.b else 0.0)
+			if raw.is_empty(): raw.append(World.nodes[ns[0]])
+			raw.append_array(o); prev = j[0]
+	var out := PackedVector2Array([raw[0]]); var left := 8.0 # 8m마다 한 점
+	for i in raw.size() - 1:
+		var a := raw[i]; var b := raw[i + 1]; var L := a.distance_to(b); var at := left
+		while at < L: out.append(a.lerp(b, at / L)); at += 8.0
+		left = at - L
+	for _k in 2: # 모퉁이를 부드럽게
+		var c := out.duplicate(); for i in range(1, out.size() - 1): c[i] = (out[i - 1] + out[i] * 2 + out[i + 1]) / 4
+		out = c
+	return out
+
+func pt(q: float) -> Vector2: var f := clampf(q / 8.0, 0, line.size() - 1.001); return line[int(f)].lerp(line[int(f) + 1], f - int(f))
+func way(q: float) -> Vector2: return (pt(q + 4) - pt(q - 4)).normalized()
+func _track(c: Cars.Car) -> void: # 레이스 길 위의 거리
+	var v := Vector2(c.x, c.z); var b := c.s; var bd := 1e9; var q := c.s - 24
+	while q < c.s + 48:
+		var d := pt(q).distance_to(v); q += 4
+		if d < bd: bd = d; b = q - 4
+	c.s = clampf(b + (v - pt(b)).dot(way(b)), 0, (line.size() - 1) * 8.0)
+
 func _grid(_p: Dictionary) -> void:
-	var n: Array = TRACKS[id].nodes; var a := _pt(n[0]); var d := (_pt(n[1]) - a).normalized(); var s := Vector2(-d.y, d.x); var yaw := atan2(d.x, d.y); var cs: Cars = game.cars
+	line = course(id); cps = PackedFloat32Array([0]); var L := (line.size() - 1) * 8.0; var k0 := maxi(3, roundi((L - 50) / 190)); for q in k0: cps.append(50 + (L - 58) * (q + 1) / k0)
+	var a := pt(0); var d := way(24); var s := Vector2(-d.y, d.x); var yaw := atan2(d.x, d.y); var cs: Cars = game.cars
 	for c in cs.list:
 		var q := Vector2(c.x, c.z) - a
-		if absf(q.dot(s)) < 9 and q.dot(d) > 0 and q.dot(d) < 75: c.gone = true
+		if absf(q.dot(s)) < 11 and q.dot(d) > -12 and q.dot(d) < 75: c.gone = true
 	cs.list = cs.list.filter(func(c): return not c.gone)
 	var i: int = game.shops.last_car; var own: bool = i >= 0 and i < game.shops.garage.size(); var g: Dictionary = game.shops.garage[i] if own else {t = "sport", col = "#c9302c"}
 	if own: var o = game.shops.out_car(i); if o: o.gone = true; cs.list.erase(o)
 	for k in 4:
-		var q := a + d * (46.0 - (k / 2) * 9) + s * (3.2 if k % 2 else -3.2); var c: Cars.Car
+		var at := 34.0 - (k / 2) * 9; d = way(at); s = Vector2(-d.y, d.x); yaw = atan2(d.x, d.y); var q := pt(at) + s * (2.0 if k % 2 else -2.0); var c: Cars.Car
 		if k == 3:
 			c = cs.make(g.t, q.x, q.y, yaw, "park", g.col); mine = c
 			if own: c.spec = game.shops.spec_of(g); c.hp = c.spec.hp; c.own = i
 		else: c = cs.make("sport", q.x, q.y, yaw, "race", RIVALS[k][1]); c.skill = .86 + k * .04 + .03 * minf(5, rec.get(id + "_wins", 0)); racers.append(c)
-		c.mission = true; c.cp = 1; c.driver = true
+		c.mission = true; c.cp = 1; c.s = at; c.driver = true
 	mine.mode = "player"; game.car = mine; game.me.hidden = true; game.cam_yaw = yaw; game.cam_pitch = .17; game.cam_dist = 7; count = 3.6; _mark()
 
-func _mark() -> void: var n: Array = TRACKS[id].nodes; game.target = _pt(n[mini(mine.cp, n.size() - 1)]); game.gps_t = 0
-func _along(c: Cars.Car) -> float: var n: Array = TRACKS[id].nodes; return c.cp * 10000 - Vector2(c.x, c.z).distance_to(_pt(n[mini(c.cp, n.size() - 1)])) + (1e6 - c.place * 1000 if c.place else 0.0)
+func _mark() -> void: game.target = pt(cps[mini(mine.cp, cps.size() - 1)]); game.gps_t = 0
+func _along(c: Cars.Car) -> float: return c.s + (1e6 - c.place * 1000 if c.place else 0.0)
 
 func _race(dt: float) -> void:
-	var n: Array = TRACKS[id].nodes
+	target_y = mine.y
 	if count > 0:
 		var was := ceili(count - .6); count -= dt; var now := ceili(count - .6)
 		if now != was and now >= 0: game.hud._title = str(now) if now > 0 else "출발!"; game.hud._sub = ""; game.hud._title_t = 1.0; game.hud._title_c = Hud.SUNC; Sfx.play("coin" if now > 0 else "star")
@@ -138,13 +180,15 @@ func _race(dt: float) -> void:
 	var done := 0
 	for c in racers:
 		if c.place: done += 1; continue
-		if Vector2(c.x, c.z).distance_to(_pt(n[c.cp])) < 13: c.cp += 1; if c.cp >= n.size(): done += 1; c.place = done; c.mode = "traffic"; game.cars.join_lane(c)
-	if Vector2(mine.x, mine.z).distance_to(_pt(n[mine.cp])) < 15:
+		_track(c); if c.s >= cps[-1] - 5: done += 1; c.place = done; c.mode = "traffic"; game.cars.join_lane(c)
+	_track(mine)
+	if Vector2(mine.x, mine.z).distance_to(pt(cps[mine.cp])) < 16:
+		mine.s = maxf(mine.s, cps[mine.cp] - 8)
 		mine.cp += 1; Sfx.play("coin")
-		if mine.cp >= n.size(): _finish(done + 1); return
+		if mine.cp >= cps.size(): _finish(done + 1); return
 		_mark()
 	var pos := 1; for c in racers: if _along(c) > _along(mine): pos += 1
-	game.hud.objective = "%d위 / 4   ·   %d/%d   ·   %.1f초" % [pos, mine.cp, n.size() - 1, t]
+	game.hud.objective = "%d위 / 4   ·   %d/%d   ·   %.1f초" % [pos, mine.cp, cps.size() - 1, t]
 	if done == 3 and t > 400: stop("너무 늦었어요")
 
 func _finish(pos: int) -> void:
@@ -155,20 +199,15 @@ func _finish(pos: int) -> void:
 ## 상대 레이서 운전
 func drive(c: Cars.Car, dt: float) -> void:
 	if count > 0 or not on(): c.thr = 0; c.brake = 1; return
-	var n: Array = TRACKS[id].nodes; var g := _pt(n[c.cp]); var me := Vector2(c.x, c.z); var from := _pt(n[c.cp - 1]); var d := (g - from).normalized(); var s := Vector2(-d.y, d.x); var left := me.distance_to(g); var v := c.speed(); var lane := 2.6 + (racers.find(c) - 1) * 1.6
-	var tg := from + d * minf((me - from).dot(d) + 9 + absf(v) * .5, from.distance_to(g)) + s * lane
-	if left < 16 and c.cp + 1 < n.size(): tg = g + (_pt(n[c.cp + 1]) - g).normalized() * 16
-	if absf((me - from).dot(s)) > 9: # 도로에서 밀려났으면 돌아온다
-		var e := City.edge_at(c.x, c.z); tg = Vector2(e.x, e.z) + d * 6
+	var v := c.speed(); var me := Vector2(c.x, c.z); var a := c.s + 8 + absf(v) * .5; var d := way(a); var lane := 1.6 + (racers.find(c) - 1) * 1.5; var tg := pt(a) + Vector2(-d.y, d.x) * lane; var here := way(c.s); var s := Vector2(-here.y, here.x)
 	for o in game.cars.list: # 앞차 비켜 가기
-		if o == c: continue
-		var q := Vector2(o.x, o.z) - me; var a := q.dot(d); var side := q.dot(s)
-		if a > 2 and a < 9 + absf(v) * .8 and absf(side) < 2.6 and o.speed() * o.fwd().dot(d) < v - 2: tg += s * (-3.6 if (me - from).dot(s) + side > 0 else 3.6); break
-	var turn := c.cp + 1 < n.size() and absf(d.dot((_pt(n[c.cp + 1]) - g).normalized())) < .5
-	var gap := (_along(c) - _along(mine)) if c.cp == mine.cp else (120.0 if c.cp > mine.cp else -120.0)
-	var want := 33.0 * c.skill - clampf(gap * .05, -6, 5); var an: float = game.cars._aim(c, tg)
-	if turn and left < 20 + v * 1.4: want = minf(want, maxf(13.0, left * .55))
-	if absf(an) > .5: want = minf(want, 11)
+		if o == c or absf(o.y - c.y) > 3: continue
+		var q := Vector2(o.x, o.z) - me; var f := q.dot(here); var side := q.dot(s)
+		if f > 2 and f < 9 + absf(v) * .8 and absf(side) < 2.6 and o.speed() * o.fwd().dot(here) < v - 2: tg += s * (-3.4 if (me - pt(c.s)).dot(s) + side > 0 else 3.4); break
+	var gap := c.s - mine.s; var want := 33.0 * c.skill - clampf(gap * .05, -6, 5); var an: float = game.cars._aim(c, tg)
+	for k in 6: # 앞의 굽은 정도를 보고 미리 줄인다
+		var q := c.s + k * 12.0; var bend := absf(way(q - 6).angle_to(way(q + 10))); if bend > .12: want = minf(want, sqrt(pow(clampf(3.4 / bend, 7.5, 34), 2) + 2 * 7.5 * k * 12))
+	if absf(an) > .5: want = minf(want, 10)
 	c.st = clampf(an * 2.2, -1, 1); game.cars._throttle(c, want, v, dt)
 
 # ---------- 싸움터 ----------
@@ -187,10 +226,11 @@ func _arena(dt: float) -> void:
 
 # ---------- 현상금 ----------
 func _hideout() -> void:
-	for _q in 60:
-		var a := Vector2i(World.idx(game.px) + randi_range(-5, 5), World.idx(game.pz) + randi_range(-5, 5)); var v := Vector2(r(a.x) + 10.6, r(a.y) + randf_range(25, 60)); var d := v.distance_to(Vector2(game.px, game.pz))
-		if World.region(a.x, a.y) < 0 or World.merged(a.x, a.y) >= 0 or not World.edge_ok(a.x, a.y, 1) or d < 160 or d > 420 or not City.hits(v.x, v.y, 1.0, .5).is_empty(): continue
-		center = v; game.target = v; game.gps_t = 0; break
+	for _q in 900:
+		var l: Array = World.lots.pick_random(); var f := Vector2(sin(l[2]), cos(l[2])); var v: Vector2 = Vector2(l[0], l[1]) + f * (l[4] / 2 + 1.6); var d: float = v.distance_to(Vector2(game.px, game.pz))
+		if d < 160 or d > 420 or World.land(v.x, v.y) < 1 or not City.hits(v.x, v.y, 1.0, World.land(v.x, v.y) + .5).is_empty(): continue
+		center = v; game.target = v; game.gps_t = 0; return
+	stop("지금은 붙은 현상금이 없어요")
 
 func _bounty() -> void:
 	var lv: int = int(rec.get("bounty", 0)); var d := Vector2(game.px, game.pz).distance_to(center)

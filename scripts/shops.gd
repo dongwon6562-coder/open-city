@@ -2,37 +2,36 @@ class_name Shops
 extends Node3D
 ## 가게, 내 집, 옷장, 차고. 화면은 hud.gd가 items()를 받아 그린다.
 
-static func r(i: float) -> float: return i * City.P - City.HALF
 const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], job = ["일", "#ffe14d"]}
 static func all() -> Array:
-	return [
-		{id = "wear0", k = "wear", name = "웨이브 의류점", at = Vector2(r(2) + 30, r(3) + 10.6)},
-		{id = "wear1", k = "wear", name = "올드 마켓 구제옷", at = Vector2(r(1) + 30, r(6) + 10.6)},
-		{id = "gun0", k = "gun", name = "철물점 뒷방", at = Vector2(r(1) + 10.6, r(5) + 30)},
-		{id = "gun1", k = "gun", name = "피어 공구점", at = Vector2(r(7) + 10.6, r(5) + 30)},
-		{id = "food0", k = "food", name = "로지스 다이너", at = Vector2(r(5) + 30, r(6) + 10.6)},
-		{id = "food1", k = "food", name = "힐탑 버거", at = Vector2(r(3) + 30, r(1) + 10.6)},
-		{id = "food2", k = "food", name = "라이트하우스 피자", at = Vector2(r(2) + 10.6, r(6) + 52)},
-		{id = "cars0", k = "cars", name = "베이 모터스", at = Vector2(r(6) + 30, r(3) + 10.6)},
-		{id = "home0", k = "home", name = "올드 마켓 다락방", price = 500, at = Vector2(r(1) + 10.6, r(7) + 30)},
-		{id = "home1", k = "home", name = "메이플 힐 아파트", price = 4000, at = Vector2(r(4) + 10.6, r(1) + 30)},
-		{id = "home2", k = "home", name = "다운타운 펜트하우스", price = 15000, at = Vector2(r(4) + 52, r(2) + 10.6)},
+	return Town.seat([
+		{id = "wear0", k = "wear", name = "웨이브 의류점", near = Vector2(60, 300)},
+		{id = "wear1", k = "wear", name = "올드 마켓 구제옷", near = Vector2(-230, 280)},
+		{id = "gun0", k = "gun", name = "철물점 뒷방", near = Vector2(-300, 340)},
+		{id = "gun1", k = "gun", name = "피어 공구점", near = Vector2(700, 440), kinds = ["fact"]},
+		{id = "food0", k = "food", name = "로지스 다이너", near = Vector2(30, 20)},
+		{id = "food1", k = "food", name = "힐탑 버거", near = Vector2(-40, -800), kinds = ["row"]},
+		{id = "food2", k = "food", name = "라이트하우스 피자", near = Vector2(-260, 240)},
+		{id = "cars0", k = "cars", name = "베이 모터스", near = Vector2(170, 150)},
+		{id = "home0", k = "home", name = "올드 마켓 다락방", price = 500, near = Vector2(-280, 380), kinds = ["old"]},
+		{id = "home1", k = "home", name = "메이플 힐 아파트", price = 4000, near = Vector2(-60, -900), kinds = ["row"]},
+		{id = "home2", k = "home", name = "다운타운 펜트하우스", price = 15000, near = Vector2(110, 400), kinds = ["tower"]},
 		# 새 동네
-		{id = "wear2", k = "wear", name = "웨스트게이트 스포츠", at = Vector2(r(-9) + 30, r(5) + 10.6)},
-		{id = "wear3", k = "wear", name = "유니언 정장", at = Vector2(r(5) + 30, r(-7) + 10.6)},
-		{id = "wear4", k = "wear", name = "스크린 스퀘어 스타일", at = Vector2(r(16) + 60, r(1) + 10.6)},
-		{id = "gun2", k = "gun", name = "브릭야드 전당포", at = Vector2(r(-6) + 10.6, r(1) + 30)},
-		{id = "gun3", k = "gun", name = "카고 로드 창고", at = Vector2(r(17) + 10.6, r(4) + 30)},
-		{id = "food3", k = "food", name = "오크리지 다이너", at = Vector2(r(-6) + 30, r(-6) + 10.6)},
-		{id = "food4", k = "food", name = "스카이라인 핫도그", at = Vector2(r(15) + 30, r(2) + 10.6)},
-		{id = "food5", k = "food", name = "칼리지 피자", at = Vector2(r(5) + 10.6, r(-5) + 52)},
-		{id = "food6", k = "food", name = "코랄 비치 튀김집", at = Vector2(r(5) + 30, r(12) + 10.6)},
-		{id = "cars1", k = "cars", name = "스카이라인 모터스", at = Vector2(r(14) + 30, r(3) + 10.6)},
-		{id = "cars2", k = "cars", name = "웨스트게이트 중고차", at = Vector2(r(-5) + 30, r(4) + 10.6)},
-		{id = "home3", k = "home", name = "오크리지 이층집", price = 22000, at = Vector2(r(-6) + 10.6, r(-9) + 36)},
-		{id = "home4", k = "home", name = "코랄 비치 해변집", price = 35000, at = Vector2(r(5) + 10.6, r(13) + 28)},
-		{id = "home5", k = "home", name = "스카이라인 꼭대기층", price = 80000, at = Vector2(r(15) + 28, r(-2) + 10.6)},
-	]
+		{id = "wear2", k = "wear", name = "웨스트게이트 스포츠", near = Vector2(-880, -240)},
+		{id = "wear3", k = "wear", name = "벨포드 정장", near = Vector2(280, -300), kinds = ["row"]},
+		{id = "wear4", k = "wear", name = "스크린 스퀘어 스타일", near = Vector2(0, -120)},
+		{id = "gun2", k = "gun", name = "브릭야드 전당포", near = Vector2(-840, 200), kinds = ["row"]},
+		{id = "gun3", k = "gun", name = "카고 로드 창고", near = Vector2(860, 560), kinds = ["fact"]},
+		{id = "food3", k = "food", name = "오크리지 다이너", near = Vector2(-1000, -820), kinds = ["sub"]},
+		{id = "food4", k = "food", name = "스크린 스퀘어 핫도그", near = Vector2(60, -220)},
+		{id = "food5", k = "food", name = "캐너리 피자", near = Vector2(1150, 150), kinds = ["row"]},
+		{id = "food6", k = "food", name = "코랄 비치 튀김집", near = Vector2(180, 1160)},
+		{id = "cars1", k = "cars", name = "린던 모터스", near = Vector2(840, -380)},
+		{id = "cars2", k = "cars", name = "웨스트게이트 중고차", near = Vector2(-940, -120)},
+		{id = "home3", k = "home", name = "오크리지 이층집", price = 22000, near = Vector2(-1080, -940), kinds = ["sub"]},
+		{id = "home4", k = "home", name = "코랄 비치 해변집", price = 35000, near = Vector2(60, 1180), kinds = ["beach"]},
+		{id = "home5", k = "home", name = "미드타운 꼭대기층", price = 80000, near = Vector2(-30, -200), kinds = ["tower"]},
+	])
 
 const TABS := {top = "상의", legs = "하의", shoes = "신발", hat = "모자", eye = "안경", hair = "머리"}
 const WEAR := {
@@ -55,8 +54,7 @@ func setup(g) -> void:
 	for t in WEAR: got[t + "0"] = true
 	var font: Font = load("res://assets/font/BlackHanSans-Regular.ttf")
 	for p in places:
-		var e := City.edge_at(p.at.x, p.at.y); p.out = (Vector2(e.x, e.z) - p.at).normalized()
-		var col := Color(KIND[p.k][1]); var n: Node3D = game.make_marker(col); n.position = Vector3(p.at.x, .16, p.at.y); n.visible = true; n.get_node("ring").scale = Vector3(.95, .55, .95); p.node = n
+		var col := Color(KIND[p.k][1]); var n: Node3D = game.make_marker(col); n.position = Vector3(p.at.x, City.ground(p.at.x, p.at.y) + .05, p.at.y); n.visible = true; n.get_node("ring").scale = Vector3(.95, .55, .95); p.node = n
 		var l := Label3D.new(); l.text = p.name; l.font = font; l.font_size = 72; l.pixel_size = .0042; l.outline_size = 18; l.modulate = col.lightened(.45); l.outline_modulate = Color("#10151c"); l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; l.position.y = 2.45; l.visibility_range_end = 45; n.add_child(l); n.get_node("gem").visible = false
 	wear()
 
@@ -89,7 +87,7 @@ func close() -> void:
 	game.people.draw(); game.cars.draw(game.night); game.save()
 
 func curb(p: Dictionary) -> Array: # 가게 앞 길가 [위치, 방향]
-	var e := City.edge_at(p.at.x, p.at.y); var o: Vector2 = p.out; var c := Vector2(e.x, e.z) - o * 5.8; return [c, atan2(o.y, -o.x)]
+	return Town.curb(p.at)
 
 func clear_curb(p: Dictionary) -> void:
 	var c: Vector2 = curb(p)[0]
@@ -102,8 +100,10 @@ func view_car(t: String) -> void:
 
 func preview() -> void:
 	if cur.is_empty(): return
-	var o := Vector3(cur.out.x, 0, cur.out.y); var sd: Vector3 = o.cross(Vector3.UP); var at := Vector3(cur.at.x, cur.get("y", .15), cur.at.y)
-	if cur.k == "cars" or tab == "garage": game.cam.position = at + o * 11 + Vector3(0, 2.3, 0) - sd * 3.5; game.cam.fov = 48; game.cam.look_at(at + o * 4.8 + Vector3(0, .7, 0) - sd * 3.2)
+	var o := Vector3(cur.out.x, 0, cur.out.y); var sd: Vector3 = o.cross(Vector3.UP); var at := Vector3(cur.at.x, cur.get("y", City.ground(cur.at.x, cur.at.y)), cur.at.y)
+	if cur.k == "cars" or tab == "garage": # 길 건너에서 차를 본다
+		var q := curb(cur); var c := Vector3(q[0].x, City.ground(q[0].x, q[0].y), q[0].y); o = Basis(Vector3.UP, q[1]) * Vector3.RIGHT; if o.dot(c - at) < 0: o = -o
+		sd = o.cross(Vector3.UP); game.cam.position = c + o * 6.2 + Vector3(0, 2.3, 0) - sd * 3.5; game.cam.fov = 48; game.cam.look_at(c + Vector3(0, .7, 0) - sd * 3.2)
 	else: game.cam.position = at + o * (3.7 if not cur.has("y") else 2.6) + Vector3(0, 1.35, 0) - sd * .2; game.cam.fov = 44; game.cam.look_at(at + Vector3(0, .98, 0) - sd * .8)
 	cur.node.visible = false; game.cam_pos = game.cam.position; game.people.draw(); game.cars.draw(game.night)
 

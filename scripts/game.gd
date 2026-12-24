@@ -2,7 +2,6 @@ extends Node3D
 ## 게임 진행: 플레이어, 카메라, 시간, 수배, 미션, 저장
 
 const SAVE := "user://save.json"
-const SHOPS := [Vector2(-1.0 * 84 + 5, 84 * 2 + 42), Vector2(84 * 2 - 5, -84 * 2 + 42), Vector2(-84 * 3 + 5, 0 + 42), Vector2(-84 * 8 + 5, 84 * 2 + 42), Vector2(-84 * 12 + 5, -84 * 7 + 42), Vector2(84 * 10 + 5, -84 * 2 + 42), Vector2(84 * 13 + 5, 84 * 1 + 42), Vector2(84 * 2 + 5, -84 * 10 + 42), Vector2(84 * 0 + 5, 84 * 8 + 42)]
 const SHOP_COST := 100
 
 var cars: Cars
@@ -45,14 +44,14 @@ func _ready() -> void:
 	randomize()
 	City.build(self)
 	_environment(); _markers(); _effects()
-	cam = Camera3D.new(); cam.far = 1300; cam.near = .15; add_child(cam); cam.current = true
+	cam = Camera3D.new(); cam.far = 3600; cam.near = .15; add_child(cam); cam.current = true
 	cars = Cars.new(); add_child(cars); cars.setup(self)
 	people = People.new(); add_child(people); people.setup(self)
 	fight = Fight.new(); add_child(fight); fight.setup(self)
 	weather = Weather.new(); add_child(weather); weather.setup(self)
 	missions = Missions.all()
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
-	me = people.make("player", City.road(5) + 11, City.road(6) + 16); me.yaw = 0
+	me = people.make("player", Town.start.x, Town.start.y); me.yaw = Town.curb(Town.start)[1]
 	px = me.x; pz = me.z
 	law = Law.new(); add_child(law); law.setup(self); rooms = Rooms.new(); add_child(rooms); rooms.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
@@ -63,20 +62,21 @@ func _ready() -> void:
 # ---------- 저장 ----------
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({v = 1, cash = cash, mission = mi, hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack()}))
+	if f: f.store_string(JSON.stringify({v = 2, cash = cash, mission = mi, hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack()}))
 
 func load_save() -> void:
 	if not FileAccess.file_exists(SAVE): return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if not d is Dictionary: return
-	cash = int(d.get("cash", 0)); mi = clampi(int(d.get("mission", 0)), 0, missions.size()); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); health = shops.max_hp
+	cash = int(d.get("cash", 0)); mi = clampi(int(d.get("mission", 0)), 0, missions.size()); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
+	health = shops.max_hp
 	if Weather.KINDS.has(d.get("weather", "")): weather.set_kind(d.weather, true)
 	for i in d.get("found", []): if int(i) < City.pickups.size(): City.pickups[int(i)].got = true
 
 func reset_save() -> void:
 	cash = 0; mi = 0; hour = 15.5; shops.wipe()
 	for p in City.pickups: p.got = false
-	jobs.stop(); end_mission(); clear_stars(); respawn(Vector2(City.road(5) + 11, City.road(6) + 22)); save()
+	jobs.stop(); end_mission(); clear_stars(); respawn(Town.start); save()
 
 func found() -> int: return City.pickups.filter(func(p): return p.got).size()
 
@@ -177,13 +177,13 @@ func make_marker(col: Color) -> Node3D:
 	n.visible = false; return n
 
 func _markers() -> void:
-	for e in [["mission", "#ffc22e"], ["target", "#3fe0c0"], ["shop0", "#5aa9ff"], ["shop1", "#5aa9ff"], ["shop2", "#5aa9ff"]]: _mk[e[0]] = make_marker(Color(e[1]))
-	for i in 3: _mk["shop%d" % i].position = Vector3(SHOPS[i].x, .05, SHOPS[i].y); _mk["shop%d" % i].visible = true
+	for e in [["mission", "#ffc22e"], ["target", "#3fe0c0"]] + range(Town.garages.size()).map(func(i): return ["shop%d" % i, "#5aa9ff"]): _mk[e[0]] = make_marker(Color(e[1]))
+	for i in Town.garages.size(): var v: Vector2 = Town.garages[i]; _mk["shop%d" % i].position = Vector3(v.x, City.ground(v.x, v.y) + .02, v.y); _mk["shop%d" % i].visible = true
 	var pg := Geo.new(); pg.body([[0, .3, .3], [.35, .42, .42], [.8, .12, .12], [1.2, .1, .1]], Color("#ff6a3d"), 2.2, 10); pg.body([[1.15, .1, .1], [1.3, .17, .17], [1.48, .05, .05]], Color("#fff3b8"), 2, 8)
 	_pick = Geo.multi(self, pg.mesh(Geo.mat({emission_enabled = true, emission = Color("#ff7a3a"), emission_energy_multiplier = .6})), 20, false, false)
 
 func near_marker(x: float, z: float) -> bool:
-	for s in SHOPS: if s.distance_to(Vector2(x, z)) < 13: return true
+	for s in Town.garages: if s.distance_to(Vector2(x, z)) < 13: return true
 	return (target != null and target.distance_to(Vector2(x, z)) < 10) or (mi < missions.size() and missions[mi].at.distance_to(Vector2(x, z)) < 9)
 
 func _effects() -> void:
@@ -201,7 +201,7 @@ func stain(x: float, z: float, r: float) -> void:
 	_stain.set_instance_transform(_stain_i, Transform3D(Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(r * randf_range(1.2, 2.2), 1, r * 1.6)), Vector3(x, (Rooms.FLOOR if me.inside else City.ground(x, z)) + .045, z))); _stain_i = (_stain_i + 1) % 60
 
 func splash(x: float, z: float) -> void:
-	for q in 16: puff(Vector3(x, 0, z), Vector3(randf() - .5, randf() * 1.6, randf() - .5) * 8, 1.2, 2.0, .9, Color(.8, .9, .95, .6))
+	for q in 16: puff(Vector3(x, World.SEA, z), Vector3(randf() - .5, randf() * 1.6, randf() - .5) * 8, 1.2, 2.0, .9, Color(.8, .9, .95, .6))
 	Sfx.play("crash", .5, .6)
 
 func puff(p: Vector3, v: Vector3, size: float, grow: float, life: float, col: Color) -> void:
@@ -249,7 +249,7 @@ func on_screen(x: float, z: float) -> bool: return cam.is_position_in_frustum(Ve
 func _camera(dt: float) -> void:
 	if state == "title":
 		fly_t += dt; var a := fly_t * .05 + 2.3
-		cam_pos = Vector3(cos(a) * 190, 46 + sin(fly_t * .13) * 9, sin(a) * 190); cam.position = cam_pos; cam.look_at(Vector3(0, 26, 0)); cam.fov = 58; return
+		var c := Vector3(20, World.land(20, 130), 130); cam_pos = c + Vector3(cos(a) * 210, 74 + sin(fly_t * .13) * 9, sin(a) * 210); cam.position = cam_pos; cam.look_at(c + Vector3(0, 34, 0)); cam.fov = 58; return
 	if sights.view(cam, dt): return
 	var v := 0.0; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 4.3 if not me.inside else 3.3; var f := Vector2(sin(cam_yaw), cos(cam_yaw))
 	cam_free -= dt
@@ -297,7 +297,7 @@ func toggle_car() -> void:
 	if c.driver and c.mode in ["traffic", "police"]: # 운전자를 내리게 함
 		var f := c.fwd(); var p := people.make("cop" if c.mode == "police" and stars > 0 else "ped", c.x + f.y * 1.9, c.z - f.x * 1.9)
 		if p.kind == "cop": p.car = c; c.officer = p
-		else: p.flee = 8; p.fx = px; p.fz = pz; p.tx = p.x; p.tz = p.z; p.lx = p.x; p.lz = p.z
+		else: p.flee = 8; p.fx = px; p.fz = pz; p.tx = p.x; p.tz = p.z
 		crime(1.0 if c.mode == "police" else .6, "car")
 	elif c.type == "police" and not c.mission: crime(1.0, "car")
 	elif c.lock: # 잠긴 차: 열쇠로 조용히 열거나 유리를 깬다
@@ -360,7 +360,7 @@ func respawn(at: Vector2) -> void:
 	sights.leave()
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car = null
-	me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = .15; me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
+	me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
 
 # ---------- 수배 ----------
 func crime(k: float, tag := "fight") -> void: law.crime(k, tag)
@@ -477,11 +477,10 @@ func _mission(dt: float) -> void:
 
 func _new_fare() -> void: # 이야기를 다 끝내면 택시 일이 열림
 	for _q in 20:
-		var a := Vector2i(World.idx(px) + randi_range(-7, 7), World.idx(pz) + randi_range(-7, 7))
-		if not World.edge_ok(a.x, a.y, 1): continue
-		var t := Vector2(City.road(a.x) + 5, City.road(a.y) + 42); var d := t.distance_to(Vector2(px, pz))
-		if d < 150: continue
-		target = t; timer = 14 + d / 9; job = {pay = int(d * .5)}; hud.objective = "손님을 %s까지 태워다주세요" % City.place_name(t.x + 20, t.y); gps_t = 0; return
+		var g := World.spot(px, pz, 160, 700)
+		if g.is_empty(): continue
+		var t: Vector2 = g.p + g.n * (g.e.w - 1.6); var d := t.distance_to(Vector2(px, pz)) * 1.25
+		target = t; timer = 14 + d / 9; job = {pay = int(d * .5)}; hud.objective = "손님을 %s까지 태워다주세요" % City.place_name(t.x, t.y); gps_t = 0; return
 
 func _job_end(why: String) -> void:
 	if jobs.on(): jobs.stop(why); return
@@ -505,7 +504,7 @@ func _physics_process(dt: float) -> void:
 		down_t -= dt
 		if down_t <= 0:
 			var fee := mini(cash, 100 + cash / 10); cash -= fee
-			var at := Vector2(City.road(4) + 42, City.road(2) - 11) if down_why == "쓰러졌다" else Vector2(City.road(2) + 42, City.road(4) - 11)
+			var at := Town.hospital if down_why == "쓰러졌다" else Town.police
 			clear_stars(); jobs.stop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; fail("미션을 다시 시작할 수 있어요"); hud.toast("%s $%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
 			for c in cars.list: if c.mode == "police": c.gone = true
 			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
@@ -519,12 +518,12 @@ func _world(dt: float) -> void:
 		for i in 14: puff(Vector3(c.x, c.y + 1, c.z), Vector3(randf() - .5, randf(), randf() - .5) * 11, 1.6, 2.5, .7, Color(3, 1.3, .3, .9))
 		Sfx.play("crash", 1, .5); shake = 1.2; harm(70)
 	for p in City.pickups:
-		if not p.got and Vector2(p.x - px, p.z - pz).length() < (3.0 if car else 1.8):
+		if not p.got and Vector2(p.x - px, p.z - pz).length() < (3.0 if car else 1.8) and absf(City.ground(p.x, p.z) - me.y) < 3:
 			p.got = true; cash += 50; hud.toast("빛나는 부표 %d/20  +$50" % found()); Sfx.play("coin")
 			if found() == 20: cash += 5000; hud.passed("부표 수집 완료", 5000)
 			save()
 	if car and absf(car.speed()) < 3:
-		for s in SHOPS:
+		for s in Town.garages:
 			if s.distance_to(Vector2(px, pz)) < 5 and (car.hp < car.spec.hp - 5 or stars > 0) and not car.dead and enter_t < -1:
 				enter_t = 2
 				if seen and stars > 0: hud.toast("경찰이 보고 있어요. 먼저 따돌리세요")
@@ -543,10 +542,10 @@ func _world(dt: float) -> void:
 func _marker_anim() -> void:
 	var t := Time.get_ticks_msec() * .001
 	var m: Node3D = _mk.mission; m.visible = active < 0 and not jobs.on() and mi < missions.size() and state != "title"
-	if m.visible: m.position = Vector3(missions[mi].at.x, .16, missions[mi].at.y)
+	if m.visible: m.position = Vector3(missions[mi].at.x, City.ground(missions[mi].at.x, missions[mi].at.y) + .05, missions[mi].at.y)
 	var g: Node3D = _mk.target; g.visible = target != null
 	if target != null:
-		var s := step_data(); var race: bool = s.has("race") or jobs.id.begins_with("race"); g.position = Vector3(target.x, City.ground(target.x, target.y), target.y); g.get_node("ring").scale = Vector3(7, 7, 7) if race else Vector3(2.4, 2.4, 2.4); g.get_node("gem").position.y = 7.5 if race else 2.9
+		var s := step_data(); var race: bool = s.has("race") or jobs.id.begins_with("race"); g.position = Vector3(target.x, City.ground(target.x, target.y, jobs.target_y if jobs.target_y > -900 and jobs.on() else -999.0), target.y); g.get_node("ring").scale = Vector3(7, 7, 7) if race else Vector3(2.4, 2.4, 2.4); g.get_node("gem").position.y = 7.5 if race else 2.9
 	for k in _mk: var gem: Node3D = _mk[k].get_node("gem"); gem.rotation.y = t * 2; gem.scale = Vector3.ONE * (1 + sin(t * 3) * .06)
 	for p in City.pickups:
 		_pick.set_instance_transform(p.i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0)) if p.got else Transform3D(Basis(Vector3.UP, t * 1.5) * Basis(Vector3.RIGHT, .2), Vector3(p.x, City.ground(p.x, p.z) + .5 + sin(t * 2 + p.i) * .12, p.z)))

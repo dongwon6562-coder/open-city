@@ -16,7 +16,7 @@ func press(n: String) -> void:
 	for e in g.shops.items(): if e.n.begins_with(n): e.f.call(); return
 	print("실패  항목 없음: ", n)
 func _shops() -> void:
-	for p in g.shops.places: ok(C.hits(p.at.x, p.at.y, .3, .5).is_empty(), "%s 자리가 비어 있음" % p.name)
+	for p in g.shops.places: C.stream(p.at.x, p.at.y, true); ok(C.hits(p.at.x, p.at.y, .3, C.ground(p.at.x, p.at.y) + .5).is_empty(), "%s 자리가 비어 있음" % p.name)
 	g.cash = 40000; var P = {}; for p in g.shops.places: P[p.id] = p
 	var go := func(id: String): g.respawn(P[id].at); g.shops.open(g.shops.near()); 
 	go.call("wear0"); press("가죽 재킷"); ok(g.cash == 40000, "입어 보기는 무료"); press("가죽 재킷"); ok(g.cash == 39760 and g.me.jacket, "옷 사기"); H.close_shop()
@@ -28,23 +28,27 @@ func _shops() -> void:
 func aim(p: Vector2) -> float:
 	var d := p - Vector2(g.px, g.pz); var y: float = g.car.yaw; var f := Vector2(sin(y), cos(y)); return atan2(f.x * d.y - f.y * d.x, f.dot(d))
 func walk(p: Vector2) -> void:
-	if C.blocked(g.px, g.pz, p.x, p.y, 1.0): p = C.trim(C.route(g.px, g.pz, p.x, p.y), g.px, g.pz)[0]
+	if C.blocked(g.px, g.pz, p.x, p.y, 1.0, g.me.y): p = C.trim(C.route(g.px, g.pz, p.x, p.y), g.px, g.pz)[0]
 	var d := (p - Vector2(g.px, g.pz)).normalized(); var f := Vector2(sin(g.cam_yaw), cos(g.cam_yaw)); H.stick = Vector2(d.dot(Vector2(-f.y, f.x)), -d.dot(f))
 	if stuck > .8: H.stick = H.stick.rotated(1.3)
 	if stuck > 2: stuck = 0
 func drive(p: Vector2, dt: float, stop: bool) -> void:
 	pt -= dt
 	if pt <= 0: pt = .8; path = C.route(g.px, g.pz, p.x, p.y, what.begins_with("haul"), g.me.y)
-	var me := Vector2(g.px, g.pz)
-	if not stop: var pr: Vector2 = g.jobs._pt(g.jobs.TRACKS[what].nodes[g.jobs.mine.cp - 1]); var dd := (p - pr).normalized(); path = PackedVector2Array([pr + dd * minf((me - pr).dot(dd) + 25, pr.distance_to(p))])
-	path = C.trim(path, g.px, g.pz); var q := path[0]; var v: float = g.car.speed(); var want := 32.0 if not stop else 26.0; var l := me.distance_to(p)
-	if not stop: want = 38.0 if l > 90 else 32.0
-	elif path.size() == 1 or l < 25: q = p; want = clampf((l - 3) * .8, 2, 26) if stop else 16.0
-	elif q.distance_to(me) < 38: want = 12
-	if not stop and l < 60: want = minf(want, maxf(14.0, l * .55))
-	if what.begins_with("haul") and l > 30: # 오른쪽 차로로
-		var prv: Vector2 = path[0] if path.size() < 2 else path[1]; var hd := (q - me).normalized() if q.distance_to(me) > 30 or prv == q else (prv - q).normalized(); q = me + (q + Vector2(-hd.y, hd.x) * (3.2 if g.me.y < 1 or g.me.y < 7.9 else 4.4) - me).limit_length(30)
-		if W.on_way(g.px, g.pz, g.me.y).get("y", 0.0) > .2 and W.on_way(g.px, g.pz, g.me.y).w.k == "ramp": var rw = W.on_way(g.px, g.pz, g.me.y).w; q = rw.at(minf(rw.near(g.px, g.pz).s + 12, rw.length()))[0]; want = 14
+	var me := Vector2(g.px, g.pz); var v: float = g.car.speed(); var l := me.distance_to(p); var line := PackedVector2Array()
+	if not stop: # 레이스: 코스를 따라간다
+		var J = g.jobs; for k in 14: line.append(J.pt(J.mine.s + 8 + k * 8))
+	else:
+		var best := 0; for k in path.size(): if path[k].distance_to(me) < path[best].distance_to(me): best = k
+		line = path.slice(best + 1) if best + 1 < path.size() else PackedVector2Array([p])
+	var q := line[-1]; var look := 8 + absf(v) * .5
+	for k in line.size(): if line[k].distance_to(me) > look: q = line[k]; break
+	var want := 36.0 if not stop else 22.0; var run := me.distance_to(line[0])
+	for k in range(1, line.size() - 1): # 굽은 곳 앞에서 줄인다
+		run += line[k].distance_to(line[k - 1]); if run > 100: break
+		var bend := absf((line[k] - line[k - 1]).angle_to(line[k + 1] - line[k])); if bend > .15: want = minf(want, sqrt(pow(clampf(4.5 / bend, 7, 36), 2) + 2 * 6 * maxf(0, run - 8)))
+	if stop and l < 25: q = p; want = clampf((l - 3) * .8, 2, 26)
+	elif stop: var hd := (q - me).normalized(); q += Vector2(-hd.y, hd.x) * 3.0 # 오른쪽 차로로
 	var an := aim(q)
 	if absf(an) > .6: want = 8
 	H.steer = clampf(an * 2, -1, 1); H.gas = 1.0 if v < want else 0.0; H.brake = 1.0 if v > want + 2 else 0.0

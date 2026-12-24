@@ -15,14 +15,14 @@ const TYPES := {
 const PAINT := ["#e9e7e1", "#e9e7e1", "#2a2e35", "#8e969c", "#5a6670", "#2f5d8a", "#a63a30", "#d8a23a", "#3e6b58", "#7a4a35"]
 
 class Car:
-	var hd := 1.0; var lane := 6.1; var cruise := 25.0; var exit := -1; var out := false; var ways := [] ## 고속도로: 방향, 차로, 빠르기, 나갈 나들목, 따라갈 진출입로
+	var e: World.Edge = null; var dr := 1.0; var s := 0.0; var ne: World.Edge = null; var nd := 1.0; var leg := 0; var lane := 6.1; var cruise := 1.0; var slowt := 0.0 ## 달리는 길, 방향(1이면 a에서 b로), 길 위의 거리, 다음 길과 방향, 교차로 안인가, 고속도로 차로, 성격(빠르기 배율)
+	var bank := 0.0 ## 길이 옆으로 기운 만큼
 	var type := "sedan"; var spec: Dictionary; var color := Color.WHITE
 	var x := 0.0; var y := 0.0; var z := 0.0; var yaw := 0.0; var pitch := 0.0; var roll := 0.0
 	var vx := 0.0; var vy := 0.0; var vz := 0.0; var w := 0.0; var steer := 0.0; var spin := 0.0
 	var thr := 0.0; var brake := 0.0; var st := 0.0; var hand := false
 	var hp := 100.0; var air := 0.0; var grounded := true; var dead := false; var burn := 0.0; var skid := false
 	var mode := "park" # park, traffic, police, flee, player
-	var a := Vector2i.ZERO; var b := Vector2i.ZERO; var nxt := Vector2i.ZERO; var leg := 0
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
 	var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
@@ -218,7 +218,7 @@ func setup(g) -> void:
 	var fg := Geo.new(); fg.box(0, 0, 0, .5, .13, .22, Color.WHITE)
 	_flash = Geo.multi(self, fg.mesh(Geo.mat({shading_mode = 0})), 24, true, false)
 
-func make(type: String, x: float, z: float, yaw: float, mode := "park", col := "", y := .5) -> Car:
+func make(type: String, x: float, z: float, yaw: float, mode := "park", col := "", y := -999.0) -> Car:
 	var c := Car.new(); c.type = type; c.spec = TYPES[type]; c.hp = c.spec.hp; c.x = x; c.z = z; c.yaw = yaw; c.y = City.ground(x, z, y); c.mode = mode; c.driver = mode != "park"
 	c.color = Color(col) if col else Color("#f2b61c") if type == "taxi" else Color("#eef0f0") if type == "police" else Color(PAINT[randi() % PAINT.size()])
 	if type == "sport" and not col: c.color = Color(["#c9302c", "#e5b32b", "#1f7a8c", "#efefef"][randi() % 4])
@@ -228,7 +228,7 @@ func make(type: String, x: float, z: float, yaw: float, mode := "park", col := "
 func step(c: Car, dt: float) -> void:
 	var f := c.fwd(); var r := Vector2(-f.y, f.x)
 	var vf := c.vx * f.x + c.vz * f.y; var vr := c.vx * r.x + c.vz * r.y; var s := c.spec
-	var off: bool = c.y < 1.5 and not World.on_grid(c.x, c.z) and World.on_way(c.x, c.z, c.y).is_empty()
+	var off: bool = World.sdf(c.x, c.z) > 4.8 and World.on_way(c.x, c.z, c.y).is_empty()
 	c.skid = false; var vf0 := vf
 	if c.dead: c.thr = 0; c.brake = 0; c.st = 0
 	var top: float = s.max * (.72 if off else 1.0) * (1.0 if c.mode in ["player", "police", "flee", "race"] else .8)
@@ -268,6 +268,7 @@ func step(c: Car, dt: float) -> void:
 		if g < c.y - .14 and c.vy > 1.0: c.grounded = false; c.air = 0
 		else:
 			var slope := (hf - hb) / (L * 2); c.vy = vf * slope if absf(hf - hb) > .2 else 0.0
+			var wd: float = s.W * .4; var bk := atan((City.ground(c.x - r.x * wd, c.z - r.y * wd, c.y) - City.ground(c.x + r.x * wd, c.z + r.y * wd, c.y)) / (wd * 2)); c.bank = lerpf(c.bank, clampf(bk, -.5, .5), minf(1, 12 * dt))
 			c.y += (g - c.y) * minf(1, 20 * dt); c.pitch = lerpf(c.pitch, -atan(slope), minf(1, 14 * dt))
 	if not c.grounded:
 		c.air += dt; c.vy -= 17 * dt; c.y += c.vy * dt; c.pitch = lerpf(c.pitch, clampf(-c.vy * .025, -.3, .3), 2 * dt)
@@ -292,7 +293,7 @@ func step(c: Car, dt: float) -> void:
 	var q := City.keep(c.x, c.z, c.y)
 	var here := Vector2(c.x, c.z)
 	if q != here: # 물가. 다리에서 떨어졌으면 물이 튀고 가까운 땅으로 올라온다
-		if q.distance_to(here) > 4: game.splash(c.x, c.z); hurt(c, 25); c.y = .2; c.vy = 0; c.grounded = true; c.vx = 0; c.vz = 0
+		if q.distance_to(here) > 4: game.splash(c.x, c.z); hurt(c, 25); c.y = World.land(q.x, q.y); c.vy = 0; c.grounded = true; c.vx = 0; c.vz = 0
 		if q.x != here.x: c.vx *= -.2
 		if q.y != here.y: c.vz *= -.2
 		c.x = q.x; c.z = q.y
@@ -357,61 +358,87 @@ func collide_pairs() -> void:
 						if v > 4: var t := A.hit_t; _dent(A, v, B, -nx, -nz); B.hit_t = minf(B.hit_t, t); _dent(B, v, A, nx, nz)
 
 # ---------- AI ----------
-func _lane(a: Vector2i, b: Vector2i, off := 3.4) -> Array:
-	var d := Vector2(b - a).normalized(); var r := Vector2(-d.y, d.x) * off
-	var A := Vector2(City.road(a.x), City.road(a.y)); var B := Vector2(City.road(b.x), City.road(b.y))
-	return [A + d * 10 + r, B - d * 12 + r, d]
+## 길 끝에서 교차로가 차지하는 길이. end가 1이면 b 쪽
+static func cut_of(e: World.Edge, end: int) -> float:
+	var k := minf(1, maxf(e.len - 5, 1) / maxf(e.sa + e.sb, .1)); return (e.sb if end else e.sa) * k
 
+## 길 e를 dr 방향으로 q만큼 간 자리의 차로 가운데 [위치, 방향]
+static func lane_at(e: World.Edge, dr: float, q: float, off: float) -> Array:
+	var s := clampf(q if dr > 0 else e.len - q, 0, e.len); var v: Vector2 = e.at(s)[0]; var d := e.dir(s) * dr; return [v + Vector2(-d.y, d.x) * off, d]
+
+func _off(c: Car, e: World.Edge) -> float: return c.lane if e.k == "hw" else e.lane()
+static func end_node(e: World.Edge, dr: float) -> int: return e.b if dr > 0 else e.a
+
+## 다음 길 고르기. 고속도로와 진출입로에서는 앞으로 이어지는 길만
 func _pick_next(c: Car) -> void:
-	var o: Array[Vector2i] = []
-	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var v := World.step(c.b, d)
-		if v != c.b and v != c.a: o.append(v)
-	c.nxt = o[randi() % o.size()] if o.size() else c.a
-	if c.mode == "flee": # 플레이어에게서 멀어지는 쪽
-		var best := -1.0
-		for v in o:
-			var d := Vector2(City.road(v.x) - game.px, City.road(v.y) - game.pz).length() + randf() * 60
-			if d > best: best = d; c.nxt = v
+	var n := end_node(c.e, c.dr); var o := []; var d0: Vector2 = lane_at(c.e, c.dr, c.e.len, 0)[1]; c.ne = null
+	if World.shut(n): return
+	for i: int in World.adj[n]:
+		var e := World.edges[i]
+		if e == c.e or (e.one and e.a != n): continue
+		var d := World.out_dir(e, n); var k := d0.dot(d)
+		if (c.e.k in ["hw", "ramp"] and (e.k == "hw" or c.e.k == "hw") and k < (.2 if e.k == c.e.k else .5)) or k < -.88: continue
+		var w := 1.0
+		if e.k == "ramp": w = .4 if c.e.k != "hw" else (.5 if c.lane > 4 else .08)
+		elif e.k in ["main", "bridge"]: w = 1.8
+		elif e.k == "hw": w = 1.5 * k
+		if c.mode == "flee": # 플레이어에게서 멀어지는 쪽
+			var far := World.nodes[e.other(n)]; w = Vector2(far.x - game.px, far.y - game.pz).length() * (1.0 if e.k != "ramp" else .1) / 60.0
+		o.append([w, e])
+	var sum := 0.0; for q in o: sum += q[0]
+	var r := randf() * sum
+	for q in o:
+		r -= q[0]
+		if r <= 0: c.ne = q[1]; break
+	if c.ne: c.nd = 1.0 if c.ne.a == n and (c.ne.b != n or randf() < .5) else -1.0
 
 func _aim(c: Car, t: Vector2) -> float:
 	var d := t - Vector2(c.x, c.z); var f := c.fwd()
 	return atan2(f.x * d.y - f.y * d.x, f.dot(d)) # 양수 = 오른쪽
 
+## 길을 따라 달린다. 교차로에서는 들어온 차로 끝에서 나갈 차로 처음까지 이어 간다
 func drive_lane(c: Car, dt: float) -> void:
-	var flee := c.mode == "flee"; var pos := Vector2(c.x, c.z); var ln := _lane(c.a, c.b); var d: Vector2 = ln[2]; var v := c.speed()
-	var cruise := (18.5 if flee else 11.5); var look := 5 + absf(v) * .55
-	var t: Vector2
-	if c.leg == 0:
-		var s := clampf((pos - ln[0]).dot(d) + look, 0, (ln[1] - ln[0]).length()); t = ln[0] + d * s
-		var left: float = (ln[1] - pos).dot(d)
-		if left < 3: c.leg = 1
-		if left < 26: cruise = minf(cruise, 13.0 if flee else 8.5)
-		if not flee and left < 13 and left > -1 and not City.green(0 if absf(d.y) > .5 else 1): cruise = 0 if left < 8 else 4.0
+	if not c.e: join_lane(c)
+	var flee := c.mode == "flee"; var pos := Vector2(c.x, c.z); var v := c.speed(); var look := 5 + absf(v) * .55; var e := c.e
+	for _q in 2: var a := e.at(c.s); c.s = clampf(c.s + (pos - a[0]).dot(a[1]), 0, e.len)
+	var q := c.s if c.dr > 0 else e.len - c.s; var stop_at := e.len - cut_of(e, 1 if c.dr > 0 else 0); var cruise := e.pace() * c.cruise * (1.65 if flee and e.k != "hw" else 1.0); var t: Vector2; var left := stop_at - q; var off := _off(c, e); var n := end_node(e, c.dr)
+	var turn := 0.0
+	if not c.ne: # 지도 끝이나 막다른 곳
+		var edge := 40.0 if World.shut(n) else 0.0
+		if left < 45 + edge and Vector2(c.x - game.px, c.z - game.pz).length() > 40 and not game.on_screen(c.x, c.z): c.gone = true; return
+		if left < 12 + edge: c.dr = -c.dr; _pick_next(c); return
+		t = lane_at(e, c.dr, q + look, off)[0]
 	else:
-		var l2 := _lane(c.b, c.nxt); var d2: Vector2 = l2[2]; var straight := d.dot(d2) > .5
-		t = l2[0] if not straight else l2[0] + d2 * look
-		cruise = minf(cruise, (12.0 if flee else 6.5) if not straight else cruise)
-		if (pos - l2[0]).dot(d2) > -1.5:
-			if c.mode == "traffic" and randf() < .3 and _to_ramp(c, c.b, d2): return
-			c.a = c.b; c.b = c.nxt; c.leg = 0; _pick_next(c)
+		var P1: Vector2 = lane_at(e, c.dr, stop_at, off)[0]; var c2 := cut_of(c.ne, 0 if c.nd > 0 else 1); var l2 := lane_at(c.ne, c.nd, c2, _off(c, c.ne)); var P2: Vector2 = l2[0]; var gap := maxf(P1.distance_to(P2), .5); var d1: Vector2 = lane_at(e, c.dr, stop_at, 0)[1]; turn = absf(d1.angle_to(l2[1]))
+		if c.leg == 0 and left < .5: c.leg = 1
+		var over := look - left if c.leg == 0 else clampf((pos - P1).dot((P2 - P1) / gap), 0, gap) + look
+		if over <= 0: t = lane_at(e, c.dr, q + look, off)[0]
+		elif over < gap: t = P1.lerp(P2, over / gap)
+		else: t = lane_at(c.ne, c.nd, c2 + over - gap, _off(c, c.ne))[0]
+		if turn > .45 and left < 30: cruise = minf(cruise, (12.0 if flee else 6.5) if left < 9 else (15.0 if flee else 9.0))
+		if c.ne.k == "ramp" and left < 50: cruise = minf(cruise, 17)
+		if not flee and World.sig[n] and c.leg == 0 and left < 16 and left > -.5 and not City.green(e.pb if c.dr > 0 else e.pa): cruise = 0 if left < 7.5 else 4.0
+		elif not flee and not World.sig[n] and left < 12 and e.k == "st" and c.ne.k == "main": cruise = minf(cruise, 5.0)
+		if c.leg == 1 and (pos - P2).dot(l2[1]) > -1.5: c.e = c.ne; c.dr = c.nd; c.s = c2 if c.dr > 0 else c.e.len - c2; c.leg = 0; _pick_next(c)
 	var an := _aim(c, t); c.st = clampf(an * 1.9, -1, 1)
 	if absf(an) > .5: cruise = minf(cruise, 6.0)
-	# 앞에 있는 것 피하기
-	c.ignore -= dt
-	if not flee and c.ignore <= 0:
-		var f := c.fwd(); var reach := 5.5 + absf(v) * .9
-		var see := func(x: float, z: float, wide: float) -> bool:
-			var dx := x - c.x; var dz := z - c.z; var a := dx * f.x + dz * f.y
-			return a > 1 and a < reach and absf(-dx * f.y + dz * f.x) < wide
-		var stop := false
+	if c.leg == 0: # 굽은 길에서는 줄인다
+		var bend: float = absf(lane_at(e, c.dr, q, 0)[1].angle_to(lane_at(e, c.dr, minf(q + 12 + absf(v) * 1.2, stop_at), 0)[1])); if bend > .25: cruise = minf(cruise, lerpf(17.0, 7.0, clampf((bend - .25) / 1.0, 0, 1)) * (1.4 if flee else 1.0) * (1.5 if e.k == "hw" else 1.0))
+	c.ignore -= dt; c.slowt -= dt
+	if not flee and c.ignore <= 0: # 앞에 있는 것 피하기
+		var f := c.fwd(); var hw := e.k == "hw"; var reach := 5.5 + absf(v) * (.9 if not hw else 1.1); var hit: Car = null; var stop := false
 		for o in list:
-			if o != c and absf(o.x - c.x) < 18 and absf(o.z - c.z) < 18 and absf(o.y - c.y) < 3 and see.call(o.x, o.z, 1.75): stop = true; break
-		if not stop:
+			if o == c or absf(o.x - c.x) > 40 or absf(o.z - c.z) > 40 or absf(o.y - c.y) > 3: continue
+			var dx := o.x - c.x; var dz := o.z - c.z; var a := dx * f.x + dz * f.y
+			if a > 1 and a < reach and absf(-dx * f.y + dz * f.x) < 1.75: hit = o; stop = true; break
+		if not stop and not hw:
 			for p in game.people.list:
-				if not p.hidden and absf(p.x - c.x) < 12 and absf(p.z - c.z) < 12 and see.call(p.x, p.z, 1.5): stop = true; break
+				if p.hidden or absf(p.x - c.x) > 12 or absf(p.z - c.z) > 12 or absf(p.y - c.y) > 3: continue
+				var dx: float = p.x - c.x; var dz: float = p.z - c.z; var a := dx * f.x + dz * f.y
+				if a > 1 and a < reach and absf(-dx * f.y + dz * f.x) < 1.5: stop = true; break
 		if stop:
-			cruise = 0; c.wait += dt; c.honk -= dt
+			cruise = minf(cruise, maxf(0, Vector2(hit.vx, hit.vz).dot(f) - 1)) if hit and hw and Vector2(hit.x - c.x, hit.z - c.z).length() > 8 else 0.0; c.wait += dt; c.honk -= dt
+			if hw and c.wait > .8 and c.slowt <= 0: c.slowt = 4; c.lane = 6.1 if c.lane < 4 else 2.7 # 옆 차로로 비킨다
 			if c.wait > 2.5 and c.honk <= 0 and _near(c) > .4: c.honk = 3 + randf() * 4; Sfx.play("horn", _near(c) * .35, randf_range(.85, 1.15))
 			if c.wait > 7: c.ignore = 2.5; c.wait = 0
 		else: c.wait = 0
@@ -440,14 +467,14 @@ func drive_police(c: Car, dt: float) -> void:
 		drive_lane(c, dt); return
 	var t := Vector2(tx, tz); var want := 38.0
 	var foot: bool = game.car == null
-	if c.y > 5 and game.me.y < 4 and d > 14 or c.ways.size(): # 고속도로에서 내려가 쫓는다
-		_cop_down(c, dt); return
-	if c.y > 5 and game.me.y > 5 and d > 45: _cop_loop(c, dt, tx, tz); return
-	if not game.seen and d < 18: join_lane(c); tx = City.road(c.nxt.x); tz = City.road(c.nxt.y); d = 99.0
+	var ty: float = game.me.y; var apart := absf(c.y - ty) > 3.5 # 고속도로 위와 아래처럼 높이가 다르면 길로 돌아간다
+	if not game.seen and d < 25: # 마지막으로 본 자리 근처를 뒤진다
+		if c.path.size(): c.path = PackedVector2Array(); join_lane(c)
+		drive_lane(c, dt); return
 	var pv := Vector2(game.car.vx, game.car.vz) if not foot else Vector2.ZERO; var ps := pv.length()
 	if game.seen and c.role % 3 == 1 and ps > 9 and d > 34: # 앞질러 막기: 달아나는 쪽 교차로로 먼저 간다
-		var ah := Vector2(tx, tz) + pv * clampf(d / 26, 1.2, 4.0); var ae := World.edge_at(ah.x, ah.y); var an2: Vector2i = ae.b if Vector2(ae.b - ae.a).dot(pv) > 0 else ae.a; tx = City.road(an2.x); tz = City.road(an2.y); d = 99.0
-	if d < 60 and not City.blocked(c.x, c.z, tx, tz):
+		var ah := Vector2(tx, tz) + pv * clampf(d / 26, 1.2, 4.0); var ae := World.near(ah.x, ah.y, ty, true); var an2 := World.nodes[end_node(ae.e, 1.0 if ae.e.dir(ae.s).dot(pv) > 0 else -1.0)]; tx = an2.x; tz = an2.y; d = 99.0
+	if d < 60 and not apart and (d < 9 or not City.blocked(c.x, c.z, tx, tz, 1.2, c.y, ty)):
 		if not foot and ps > 11 and d < 13 and c.fwd().dot(pv / ps) > .7: # 옆구리 뒤쪽을 밀어 돌려세우기
 			var pf := pv / ps; var pr := Vector2(-pf.y, pf.x); var sd := 1.0 if Vector2(c.x - tx, c.z - tz).dot(pr) > 0 else -1.0
 			t = Vector2(tx, tz) - pf * 1.4 + pr * sd * (1.9 if Vector2(c.x - tx, c.z - tz).dot(pf) < -2.5 else .2) + pv * .25; want = ps + 7
@@ -456,9 +483,9 @@ func drive_police(c: Car, dt: float) -> void:
 		if foot or absf(game.car.speed()) < 3: want = clampf((d - 7) * 1.3, 0, 26)
 	else:
 		c.pt -= dt
-		if c.pt <= 0 or c.path.size() < 2: c.pt = 1.2; c.path = City.route(c.x, c.z, tx, tz)
+		if c.pt <= 0 or c.path.size() < 2: c.pt = 1.2; c.path = City.route(c.x, c.z, tx, tz, true, c.y, ty)
 		var f := c.fwd()
-		c.path = City.trim(c.path, c.x, c.z)
+		c.path = City.trim(c.path, c.x, c.z, c.y)
 		t = c.path[0]
 		if t.distance_to(Vector2(c.x, c.z)) < 26 and c.path.size() > 1:
 			var turn := absf(f.angle_to(c.path[1] - t))
@@ -468,107 +495,38 @@ func drive_police(c: Car, dt: float) -> void:
 	_throttle(c, want * (.6 + .05 * game.stars) if want >= 38 or foot else minf(want, 38 * (.64 + .06 * game.stars)), v, dt)
 	if c.rev <= 0 and absf(an) > 1.0 and v > 11: c.hand = true
 
-# ---------- 고속도로 ----------
 const TRAFFIC := ["sedan", "sedan", "hatch", "suv", "suv", "taxi", "van", "truck", "sport"]
-func _loop_s(c: Car) -> float:
-	var w := World.on_way(c.x, c.z, c.y); return w.w.s[w.i] + w.t if not w.is_empty() and w.w == World.ways.loop else World.ways.loop.near(c.x, c.z).s
-
-func spawn_hw(type: String, mode: String, mn: float, mx: float) -> Car:
-	var L := World.ways.loop; var n := L.near(game.px, game.pz)
-	if n.d > 190: return null
-	for _q in 6:
-		var s: float = n.s + randf_range(-mx, mx); var dir := 1.0 if randf() < .5 else -1.0; var e := L.at(s); var d: Vector2 = e[1] * dir; var lane: float = [2.7, 6.1][randi() % 2]; var p: Vector2 = e[0] + Vector2(-d.y, d.x) * lane; var dist := p.distance_to(Vector2(game.px, game.pz))
-		if dist < mn or dist > mx or (dist < 160 and game.on_screen(p.x, p.y)): continue
-		if list.any(func(o): return absf(o.x - p.x) < 11 and absf(o.z - p.y) < 11 and o.y > 3): continue
-		var c := make(type, p.x, p.y, atan2(d.x, d.y), mode, "", 30.0); c.hd = dir; c.lane = lane; c.cruise = randf_range(20, 27) if type in ["truck", "van"] else randf_range(23, 31); c.vx = d.x * 22; c.vz = d.y * 22; c.a = Vector2i(0, 0); return c
-	return null
-
-## 고속도로 본선. 앞차가 느리면 옆 차로로 비키고, 가끔 나들목으로 나간다
-func drive_hw(c: Car, dt: float) -> void:
-	var L := World.ways.loop; var s := _loop_s(c); var v := c.speed(); var want := c.cruise; var f := c.fwd()
-	for o in list:
-		if o == c or absf(o.y - c.y) > 2: continue
-		var dx := o.x - c.x; var dz := o.z - c.z; var a := dx * f.x + dz * f.y; var side := -dx * f.y + dz * f.x
-		if a > 0 and a < 12 + v * 1.1 and absf(side) < 1.9:
-			want = minf(want, maxf(0, Vector2(o.vx, o.vz).dot(f) - 1 if a > 9 else 0.0)); c.wait += dt
-			if c.wait > .8: c.wait = 0; c.lane = 6.1 if c.lane < 4 else 2.7
-			if o == game.car and a < 20: c.honk -= dt; if c.honk <= 0: c.honk = 4; Sfx.play("horn", _near(c) * .4, randf_range(.85, 1.15))
-	for q in World.JCT.size(): # 나갈 곳이 가까우면 바깥 차로로
-		var g := fposmod((World.ways.jct_s[q] - s) * c.hd, L.length())
-		if g < 220 and g > 90 and c.exit != q: c.exit = q; c.out = randf() < .3; if c.out: c.lane = 6.1
-		if c.out and c.exit == q and g < 97 and g > 60: c.ways = [World.ways.ramps[q][0 if c.hd > 0 else 1]]; c.mode = "on"; c.leg = 1; c.out = false; return
-	var e := L.at(s + c.hd * (7 + v * .6)); var d: Vector2 = e[1] * c.hd; var an := _aim(c, e[0] + Vector2(-d.y, d.x) * c.lane); c.st = clampf(an * 2.0, -1, 1); _throttle(c, want, v, dt)
-	if c.y < 3: c.mode = "traffic"; join_lane(c)
-
-## 진출입로를 따라간다. 끝나면 도로나 본선으로 이어진다
-func _follow(c: Car, w: World.Way, up: float, dt: float) -> bool:
-	var n := w.near(c.x, c.z); var v := c.speed(); var e := w.at(minf(n.s + 4 + absf(v) * .45, w.length())); var an := _aim(c, e[0]); c.st = clampf(an * 2.2, -1, 1); _throttle(c, minf(up, 7.0 if absf(an) > .5 else up), v, dt); return n.s > w.length() - 5
-
-func drive_ramp(c: Car, dt: float) -> void:
-	if c.ways.is_empty(): c.mode = "traffic"; join_lane(c); return
-	var off := c.leg == 1; var w: World.Way = c.ways[0]
-	if _follow(c, w, 13.0 if off else 19.0, dt):
-		c.ways = []
-		if off: c.mode = "traffic"; join_lane(c)
-		else: c.mode = "hw"; c.lane = 6.1; c.cruise = randf_range(21, 29)
-
-## 교차로에서 진입로로 접어든다
-func _to_ramp(c: Car, n: Vector2i, _d: Vector2) -> bool:
-	for q in World.JCT.size():
-		var j: Array = World.JCT[q]
-		if (Vector2i(j[1], j[2]) if j[0] else Vector2i(j[2], j[1])) != n: continue
-		var T: Vector2 = World.ways.loop.at(World.ways.jct_s[q] + .5)[1]; var f := c.fwd()
-		for k in 2:
-			var dir := 1.0 if k == 0 else -1.0
-			if f.dot(T * dir) > .7 or f.dot(Vector2(-T.y, T.x) * dir) > .7: c.ways = [World.ways.ramps[q][2 + k]]; c.hd = dir; c.mode = "on"; c.leg = 0; return true
-	return false
-
-func _cop_loop(c: Car, dt: float, tx: float, tz: float) -> void:
-	var L := World.ways.loop; var s := _loop_s(c); var g := fposmod(L.near(tx, tz).s - s, L.length()); c.hd = 1.0 if g < L.length() / 2 else -1.0
-	var e := L.at(s + c.hd * 24); var d: Vector2 = e[1] * c.hd; c.path = PackedVector2Array([e[0] + Vector2(-d.y, d.x) * 4.4]); var an := _aim(c, c.path[0]); c.st = clampf(an * 2.2, -1, 1); _throttle(c, 39.0 if absf(an) < .6 else 10.0, c.speed(), dt)
-
-func _cop_down(c: Car, dt: float) -> void:
-	if c.ways.is_empty():
-		var L := World.ways.loop; var s := _loop_s(c); var bd := 1e9; var bq := 0; var f := c.fwd(); c.hd = 1.0 if f.dot(L.at(s)[1]) > 0 else -1.0
-		for q in World.JCT.size(): var g := fposmod((World.ways.jct_s[q] - s) * c.hd, L.length()); if g > 80 and g < bd: bd = g; bq = q
-		if bd < 100: c.ways = [World.ways.ramps[bq][0 if c.hd > 0 else 1]]
-		else: var e := L.at(s + c.hd * 24); var d: Vector2 = e[1] * c.hd; c.st = clampf(_aim(c, e[0] + Vector2(-d.y, d.x) * 6.1) * 2.2, -1, 1); _throttle(c, 36.0 if bd > 190 else 17.0, c.speed(), dt)
-	elif _follow(c, c.ways[0], 15.0, dt) or c.y < 1.0: c.ways = []
-
 func _near_spot() -> Dictionary:
+	if City.park_spots.is_empty(): return {}
 	var best: Dictionary = City.park_spots[randi() % City.park_spots.size()]
 	for _q in 12:
 		var s: Dictionary = City.park_spots[randi() % City.park_spots.size()]; if absf(s.x - game.px) < 140 and absf(s.z - game.pz) < 140: return s
 	return best
 
+## 가장 가까운 길의 가는 방향 차로로 들어간다
 func join_lane(c: Car) -> void:
-	var e := City.edge_at(c.x, c.z); var f := c.fwd(); var d := Vector2(e.b - e.a)
-	c.a = e.a; c.b = e.b
-	if f.dot(d) < 0: c.a = e.b; c.b = e.a
-	c.leg = 0; _pick_next(c)
+	var g := World.near(c.x, c.z, c.y, true); c.e = g.e; c.s = g.s; c.dr = 1.0 if c.e.one or c.fwd().dot(c.e.dir(c.s)) >= 0 else -1.0; c.leg = 0; _pick_next(c)
 
-func spawn_road(type: String, mode: String, mn: float, mx: float) -> Car:
-	for _q in 14:
-		var a := Vector2i(World.idx(game.px) + randi_range(-3, 4), World.idx(game.pz) + randi_range(-3, 4)); var d := World.DIRS[randi() % 4]
-		if not World.node_ok(a.x, a.y): continue
-		var b := World.step(a, d)
-		if b == a: continue
-		var ln := _lane(a, b); var p: Vector2 = ln[0].lerp(ln[1], randf())
+## 화면 밖 길 위에 차를 놓는다. kinds는 길의 종류
+func spawn_road(type: String, mode: String, mn: float, mx: float, kinds := ["st", "main", "bridge"]) -> Car:
+	for _q in 10:
+		var g := World.spot(game.px, game.pz, mn, mx, kinds)
+		if g.is_empty(): return null
+		var e: World.Edge = g.e; var dr := 1.0 if e.one or randf() < .5 else -1.0; var lane: float = [2.7, 6.1][randi() % 2]; var s: float = g.s; var l := lane_at(e, dr, s if dr > 0 else e.len - s, lane if e.k == "hw" else e.lane()); var p: Vector2 = l[0]; var d: Vector2 = l[1]
 		var dist := p.distance_to(Vector2(game.px, game.pz))
-		if dist < mn or dist > mx or (dist < 130 and game.on_screen(p.x, p.y)): continue
-		var free := true
+		if dist < mn or (dist < 130 and game.on_screen(p.x, p.y)): continue
+		var y := e.y_at(s); var free := true
 		for o in list:
-			if absf(o.x - p.x) < 9 and absf(o.z - p.y) < 9: free = false; break
+			if absf(o.x - p.x) < 9 and absf(o.z - p.y) < 9 and absf(o.y - y) < 4: free = false; break
 		if not free: continue
-		var c := make(type, p.x, p.y, atan2(d.x, d.y), mode, "", 7.0 if maxi(absi(b.x - a.x), absi(b.y - a.y)) > 1 else .5); c.a = a; c.b = b; _pick_next(c)
-		c.vx = ln[2].x * 8; c.vz = ln[2].y * 8; return c
+		var c := make(type, p.x, p.y, atan2(d.x, d.y), mode, "", y + .3); c.lane = lane; c.cruise = randf_range(.8, 1.0) if type in ["truck", "van"] else randf_range(.88, 1.15); c.e = e; c.s = s; c.dr = dr; _pick_next(c); var v0 := e.pace() * .75; c.vx = d.x * v0; c.vz = d.y * v0; return c
 	return null
 
 func manage(dt: float) -> void:
 	_spawn_t -= dt
 	if _spawn_t > 0: return
 	_spawn_t = .25
-	var tr := 0; var cops := 0; var pk := 0; var hw := 0; var up: bool = game.me.y > 5
+	var tr := 0; var cops := 0; var pk := 0; var hw := 0; var at := World.on_way(game.px, game.pz, game.me.y); var up: bool = not at.is_empty() and at.w.k in ["hw", "ramp"]
 	for c in list:
 		var d := Vector2(c.x - game.px, c.z - game.pz).length()
 		if c == game.car or c.mission or (c.own >= 0 and not c.dead and d < 330): continue
@@ -576,20 +534,21 @@ func manage(dt: float) -> void:
 		if (d > 210 and not seen) or d > 270 or (c.dead and c.burn > 14 and not seen) or (c.mode == "police" and game.stars == 0 and d > 100 and not seen and cops > 1): c.gone = true; continue
 		if c.mode == "park" and not seen and d > 150: c.gone = true; continue
 		match c.mode:
-			"traffic": tr += 1
-			"hw", "on": hw += 1
+			"traffic":
+				if c.e and c.e.k in ["hw", "ramp"]: hw += 1
+				else: tr += 1
 			"police": cops += 0 if c.dead else 1
 			"park": pk += 1
 	list = list.filter(func(c): return not c.gone)
-	if hw < (11 if up else 5) * game.traffic_max / 15 and randf() < .7: spawn_hw(TRAFFIC[randi() % TRAFFIC.size()], "hw", 70, 220)
+	if hw < (12 if up else 4) * game.traffic_max / 15 and randf() < .7: spawn_road(TRAFFIC[randi() % TRAFFIC.size()], "traffic", 70, 230, ["hw"])
 	if tr < (game.traffic_max if not up else 5):
 		var r := randf(); spawn_road("sedan" if r < .24 else "hatch" if r < .36 else "suv" if r < .54 else "taxi" if r < .8 else "van" if r < .88 else "truck" if r < .96 else "sport", "traffic", 60, 200)
 	if cops < [1, 1, 2, 3, 4, 6][game.stars] and game.unseen < 3:
-		var nc := spawn_road("police", "police", 70, 170) if not up else spawn_hw("police", "police", 70, 170)
+		var nc := spawn_road("police", "police", 70, 170) if not up else spawn_road("police", "police", 60, 200, ["hw"])
 		if nc: _roles += 1; nc.role = _roles
 	_block_t -= .25
 	if game.stars >= 3 and _block_t <= 0 and game.car and game.seen: _roadblock()
-	if pk < 9:
+	if pk < 9 and City.park_spots.size():
 		var s: Dictionary = _near_spot(); var d := Vector2(s.x - game.px, s.z - game.pz).length()
 		if d > 30 and d < 140 and not game.on_screen(s.x, s.z) and not game.near_marker(s.x, s.z):
 			for o in list:
@@ -601,16 +560,20 @@ var _roles := 0; var _block_t := 8.0
 func _roadblock() -> void:
 	var pv := Vector2(game.car.vx, game.car.vz)
 	if pv.length() < 11: return
-	var d := Vector2i(signi(int(pv.x)), 0) if absf(pv.x) > absf(pv.y) else Vector2i(0, signi(int(pv.y))); var e := City.edge_at(game.px, game.pz); var n: Vector2i = e.b if Vector2(e.b - e.a).dot(Vector2(d)) > 0 else e.a
-	if (e.b - e.a).x * d.x + (e.b - e.a).y * d.y == 0: return
-	n = World.step(n, d)
-	if game.car.y > 3 or World.step(n, d) != n + d: return
-	var at := Vector2(City.road(n.x), City.road(n.y)) + Vector2(d) * 24; var r := Vector2(-d.y, d.x); var far := at.distance_to(Vector2(game.px, game.pz))
-	if far < 95 or far > 210: return
+	var g := World.near(game.px, game.pz, game.car.y, true); var e: World.Edge = g.e; var dr := 1.0 if e.dir(g.s).dot(pv) > 0 else -1.0
+	if e.k in ["hw", "ramp"]: return
+	for _q in 4: # 가던 쪽으로 곧게 이어지는 길을 따라 한두 교차로 앞
+		var n := end_node(e, dr); var d0: Vector2 = lane_at(e, dr, e.len, 0)[1]; var best: World.Edge = null; var bk := .6
+		for i: int in World.adj[n]: var o := World.edges[i]; var k := d0.dot(World.out_dir(o, n)); if o != e and o.k in ["st", "main"] and k > bk: bk = k; best = o
+		if not best: return
+		dr = 1.0 if best.a == n else -1.0; e = best
+		if World.nodes[n].distance_to(Vector2(game.px, game.pz)) > 90 and e.len > 50: break
+	var l := lane_at(e, dr, minf(e.len / 2, 26), 0); var at: Vector2 = l[0]; var r := Vector2(-l[1].y, l[1].x); var far := at.distance_to(Vector2(game.px, game.pz))
+	if far < 95 or far > 260: return
 	for o in list: if absf(o.x - at.x) < 9 and absf(o.z - at.y) < 9 and o.mode != "traffic": return
 	for o in list: if absf(o.x - at.x) < 9 and absf(o.z - at.y) < 9: o.gone = true
 	list = list.filter(func(c): return not c.gone)
-	for s in [-1.0, 1.0]: var p: Vector2 = at + r * s * 3.9; var c := make("police", p.x, p.y, atan2(r.x, r.y) + s * .3, "police"); c.hold = 22; c.a = n; c.b = n + d; _pick_next(c); _roles += 1; c.role = _roles
+	for s in [-1.0, 1.0]: var p: Vector2 = at + r * s * minf(3.9, e.w * .5); var c := make("police", p.x, p.y, atan2(r.x, r.y) + s * .3, "police"); c.hold = 22; _roles += 1; c.role = _roles
 	_block_t = 24.0 - game.stars * 3; game.hud.toast("앞에 경찰이 길을 막았어요")
 
 func tick(dt: float) -> void:
@@ -621,8 +584,6 @@ func tick(dt: float) -> void:
 		if not c.dead and c != game.car:
 			match c.mode:
 				"traffic", "flee": drive_lane(c, dt)
-				"hw": drive_hw(c, dt)
-				"on": drive_ramp(c, dt)
 				"race": game.jobs.drive(c, dt)
 				"police": drive_police(c, dt)
 				_: c.thr = 0; c.brake = 0; c.st = 0
@@ -639,18 +600,18 @@ func draw(night: float) -> void:
 	var tm := Time.get_ticks_msec(); var si := 0
 	for c in list:
 		if n[c.type] >= CAP or wi >= CAP * 4: continue
-		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll); var o := Vector3(c.x, c.y, c.z); var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive), o + Vector3(0, c.bob, 0)); var k: int = n[c.type]; n[c.type] += 1
+		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll + c.bank); var o := Vector3(c.x, c.y, c.z); var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive), o + Vector3(0, c.bob, 0)); var k: int = n[c.type]; n[c.type] += 1
 		var mm: Array = _mm[c.type]
 		for m in mm: m.set_instance_transform(k, T); m.set_instance_custom_data(k, c.dmg)
 		mm[0].set_instance_color(k, Color("#1d1b1a") if c.dead else c.color.darkened((1 - c.hp / c.spec.hp) * .2))
-		var L: float = c.spec.L / 2 * .62; var W: float = c.spec.W / 2 - .07; var wr: float = c.spec.get("wr", 1.0); var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch)
+		var L: float = c.spec.L / 2 * .62; var W: float = c.spec.W / 2 - .07; var wr: float = c.spec.get("wr", 1.0); var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.bank)
 		for q in 4:
 			var fr := q < 2; var wb := base
 			if fr: wb = wb * Basis(Vector3.UP, -c.steer * .45)
 			_wheel.set_instance_transform(wi, Transform3D((wb * Basis(Vector3.RIGHT, c.spin)).scaled_local(Vector3.ONE * wr), o + base * Vector3(W if q % 2 else -W, .33 * wr, L if fr else -L))); wi += 1
-		if si < CAP: _blob.set_instance_transform(si, Transform3D(Basis(Vector3.UP, c.yaw) * Basis.from_scale(Vector3(c.spec.W * 1.75, 1, c.spec.L * 1.4)), Vector3(c.x, City.ground(c.x, c.z, c.y) + .04, c.z))); si += 1
+		if si < CAP: _blob.set_instance_transform(si, Transform3D(base * Basis.from_scale(Vector3(c.spec.W * 1.75, 1, c.spec.L * 1.4)), Vector3(c.x, City.ground(c.x, c.z, c.y) + .04, c.z))); si += 1
 		if night > .05 and c.driver and not c.dead and bi < CAP:
-			_beam.set_instance_transform(bi, Transform3D(Basis(Vector3.UP, c.yaw) * Basis.from_scale(Vector3(9, 1, 19)), o + b * Vector3(0, .12, c.spec.L / 2 + 7))); bi += 1
+			_beam.set_instance_transform(bi, Transform3D(base * Basis.from_scale(Vector3(9, 1, 19)), o + base * Vector3(0, .14, c.spec.L / 2 + 7))); bi += 1
 		if c.type == "police" and fi < 23:
 			var on: bool = c.mode == "police" and game.stars > 0 and not c.dead; var ph := (tm / 130) % 2 == 0
 			for sd in 2:

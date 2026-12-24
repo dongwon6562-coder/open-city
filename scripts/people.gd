@@ -6,7 +6,8 @@ class Person:
 	var kind := "ped" # player, ped, cop, npc
 	var x := 0.0; var y := 0.0; var z := 0.0; var yaw := 0.0; var vy := 0.0
 	var speed := 0.0; var phase := 0.0; var hidden := false; var gone := false
-	var tx := 0.0; var tz := 0.0; var lx := 0.0; var lz := 0.0; var flee := 0.0; var fx := 0.0; var fz := 0.0
+	var tx := 0.0; var tz := 0.0; var flee := 0.0; var fx := 0.0; var fz := 0.0
+	var e: World.Edge = null; var en := 0; var q := 1.0; var s := 0.0; var did := ""; var was := 0.0 ## 걷는 길, 지나온 교차로, 그쪽에서 본 옆, 길 위의 거리, 하던 일
 	var down := 0.0; var fall := 0.0; var kx := 0.0; var kz := 0.0; var punch := 0.0; var air := false; var walk := 1.4; var hp := 60.0; var car = null; var wave := false
 	var top := Color.WHITE; var legs := Color.WHITE; var skin := Color.WHITE; var hair := Color.WHITE; var size := 1.0; var cap := false; var jacket := false; var kit := false; var bare := false; var shades := false; var hat := ""; var umb := false; var rainy := 1.0; var umbc := Color.WHITE; var inner := Color.WHITE; var kitc := Color.WHITE; var hatc := Color.WHITE; var shoes := Color("#23211f")
 
@@ -79,8 +80,8 @@ func setup(g) -> void:
 		var mi := MeshInstance3D.new(); mi.visible = false; mi.custom_aabb = AABB(Vector3(-1.2, -.3, -1.2), Vector3(2.4, 2.6, 2.4)); add_child(mi); var sk2 := RenderingServer.skeleton_create(); RenderingServer.skeleton_allocate_data(sk2, 13); mi.mesh = _bm.hood; RenderingServer.instance_attach_skeleton(mi.get_instance(), sk2); _body.append({mi = mi, sk = sk2, k = "hood"})
 	_blob = Geo.multi(self, sh.mesh(Geo.mat({shading_mode = 0, albedo_texture = City.tex("glow"), transparency = 1, render_priority = -1})), CAP, false, false)
 
-func make(kind: String, x: float, z: float) -> Person:
-	var p := Person.new(); p.kind = kind; p.x = x; p.z = z; p.y = City.ground(x, z); p.yaw = randf() * TAU; p.phase = randf() * 6
+func make(kind: String, x: float, z: float, y := -999.0) -> Person:
+	var p := Person.new(); p.kind = kind; p.x = x; p.z = z; p.y = City.ground(x, z, y); p.yaw = randf() * TAU; p.phase = randf() * 6
 	p.top = Color(TOPS[randi() % TOPS.size()]); p.legs = Color(LEGS[randi() % LEGS.size()]); p.skin = Color(SKIN[randi() % SKIN.size()]); p.hair = Color(HAIR[randi() % HAIR.size()])
 	p.long = randf() < .48; p.size = randf_range(.9, .98) if p.long else randf_range(.95, 1.05); p.style = ["hairl", "bob", "bun", "curl", "hairl"].pick_random() if p.long else ["hair", "part", "buzz", "curl", "hair"].pick_random()
 	p.shape = Vector4(randf_range(-1, 1), randf_range(-.8, 1), randf_range(-1, 1), 0); p.beard = 0.0 if p.long else [0.0, .12, .3, .3, .85].pick_random(); p.iris = randf_range(.6, 1) if p.skin.v > .85 and randf() < .45 else randf() * .15; p.cheer = randf_range(-.3, .5)
@@ -92,23 +93,37 @@ func make(kind: String, x: float, z: float) -> Person:
 	list.append(p); return p
 
 # ---------- 보행자 ----------
-func _rect(x: float, z: float) -> Array:
-	var m := City.HR + 2.7; var b := World.block(World.idx(x), World.idx(z)); return [World.road(b[0]) + m, World.road(b[2]) - m, World.road(b[1]) + m, World.road(b[3]) - m]
+## 길모퉁이: 길 e의 n번 교차로 쪽 끝, 교차로에서 나가는 방향의 오른쪽(q 1)이나 왼쪽(q -1) 인도
+static func corner(e: World.Edge, n: int, q: float) -> Vector2:
+	var at := minf((e.sa if n == e.a else e.sb) + 1.6, e.len * .45); var s := at if n == e.a else e.len - at; var f := e.dir(s) * (1.0 if n == e.a else -1.0); return e.at(s)[0] + Vector2(-f.y, f.x) * q * _side(e)
+static func _side(e: World.Edge) -> float: return e.w + (2.5 if e.k != "bridge" else .75)
 
+## 모퉁이 다음에 갈 곳: 길을 따라 걷거나, 옆 길 모퉁이로 돌거나, 차가 빨간불일 때 건넌다
 func _next(p: Person) -> void:
-	var r := _rect(p.tx, p.tz); var o := []
-	for a in 2: for b in 2:
-		var cx: float = r[a]; var cz: float = r[2 + b]
-		var sx := absf(cx - p.tx) < 1.5; var sz := absf(cz - p.tz) < 1.5
-		if (sx != sz) and not (absf(cx - p.lx) < 1.5 and absf(cz - p.lz) < 1.5): o.append([cx, cz])
-	if randf() < .45: # 횡단보도 건너기 (차가 빨간불일 때)
-		for ax in 2:
-			var v := p.tz if ax else p.tx; var rd := World.road(roundi((v + City.HALF) / City.P))
-			if absf(v - rd) > 12 or World.region(World.idx(p.tx if ax else 2 * rd - p.tx), World.idx(2 * rd - p.tz if ax else p.tz)) < 0 or City.green(1 if ax else 0): continue
-			var t := [p.tx, 2 * rd - p.tz] if ax else [2 * rd - p.tx, p.tz]
-			o = [t]
-	if o.is_empty(): o = [[p.lx, p.lz]]
-	var q: Array = o[randi() % o.size()]; p.lx = p.tx; p.lz = p.tz; p.tx = q[0]; p.tz = q[1]
+	if not p.e: _join(p); return
+	var e: World.Edge = p.e; var n: int = p.en; var r := randf(); var came := p.did; p.did = "turn"
+	if r < .5 and came != "walk" or came == "cross" and r < .8: p.did = "walk"; p.s = e.sa + 1.6 if n == e.a else e.len - e.sb - 1.6; return
+	if r > .72 and came != "cross" and (not World.sig[n] or not City.green(e.pa if n == e.a else e.pb)) and e.k == "st" or World.adj[n].size() < 2: p.q = -p.q; p.did = "cross"
+	else:
+		var l: Array = World.adj[n]; var i := l.find(e.i)
+		for _k in l.size():
+			i = posmod(i + (1 if p.q > 0 else -1), l.size())
+			if World.edges[l[i]].k not in ["hw", "ramp"]: break
+		p.e = World.edges[l[i]]; p.q = -p.q
+	var c := corner(p.e, n, p.q)
+	if World.land(c.x, c.y) < .5 and p.e.k != "bridge": p.e = e; p.did = "walk"; c = corner(e, n, p.q)
+	p.tx = c.x; p.tz = c.y
+
+## 가장 가까운 길가로 들어간다
+func _join(p: Person) -> void:
+	var g := World.near(p.x, p.z, p.y); p.e = g.e; p.s = g.s; var f: Vector2 = g.e.dir(g.s); p.en = g.e.a if randf() < .5 else g.e.b; p.q = (1.0 if Vector2(p.x - g.x, p.z - g.z).dot(Vector2(-f.y, f.x)) > 0 else -1.0) * (1.0 if p.en == g.e.a else -1.0); p.did = "walk"
+
+## 길가를 따라 조금 앞의 자리를 목표로 잡는다. 끝에 닿으면 모퉁이에 선다
+func _along(p: Person) -> void:
+	var e: World.Edge = p.e; var d := 1.0 if p.en == e.a else -1.0; var here := e.at(p.s); p.s = clampf(p.s + clampf((Vector2(p.x, p.z) - here[0]).dot(here[1]), -4, 4), 0, e.len)
+	var end := e.len - e.sb - 1.6 if d > 0 else e.sa + 1.6
+	if (end - p.s) * d < .8: p.en = e.other(p.en) if e.a != e.b else p.en; p.q = -p.q; p.did = "end"; _next(p); return
+	var t := p.s + d * minf(4, absf(end - p.s)); var f := e.dir(t) * d; var v: Vector2 = e.at(t)[0] + Vector2(-f.y, f.x) * p.q * _side(e); p.tx = v.x; p.tz = v.y
 
 func knock(p: Person, vx: float, vz: float, f := 1.0) -> void:
 	if p.down > 0 and not p.ko: return
@@ -183,8 +198,11 @@ func _ped(p: Person, dt: float) -> void:
 	var dx: float; var dz: float; var sp := p.walk if wr < .3 or p.umb else 3.4
 	if p.flee > 0: p.flee -= dt; dx = p.x - p.fx; dz = p.z - p.fz; sp = 4.6
 	else:
+		if not p.inside:
+			if not p.e or p.was > 0: _join(p)
+			if p.did == "walk": _along(p)
+			elif Vector2(p.tx - p.x, p.tz - p.z).length() < .9: _next(p)
 		dx = p.tx - p.x; dz = p.tz - p.z
-		if dx * dx + dz * dz < .8: _next(p)
 		for c in game.cars.list: # 달려오는 차 피하기
 			if absf(c.x - p.x) < 14 and absf(c.z - p.z) < 14:
 				var v := Vector2(c.vx, c.vz)
@@ -193,7 +211,7 @@ func _ped(p: Person, dt: float) -> void:
 					if a > 0 and a < 14 and absf(rel.cross(v.normalized())) < 2.2: p.flee = 1.6; p.fx = c.x; p.fz = c.z; break
 	var d := sqrt(dx * dx + dz * dz) + .001; dx /= d; dz /= d
 	p.yaw = lerp_angle(p.yaw, atan2(dx, dz), minf(1, 7 * dt)); p.speed = sp; pace(p, sp, dt)
-	var ox := p.x; var oz := p.z; move(p, dx, dz, sp, dt)
+	p.was = p.flee; var ox := p.x; var oz := p.z; move(p, dx, dz, sp, dt)
 	if p.flee <= 0 and Vector2(p.x - ox, p.z - oz).length() < sp * dt * .3: p.x += -dz * dt * 2; p.z += dx * dt * 2
 
 ## 함께 다니는 사람: 플레이어를 따라오고, 차에 타면 같이 탄다
@@ -233,14 +251,12 @@ func _manage(dt: float) -> void:
 	list = list.filter(func(q): return not q.gone)
 	if n >= game.ped_max: return
 	for _q in 6:
-		var a := randf() * TAU; var r := randf_range(22, 90); var x: float = game.px + cos(a) * r; var z: float = game.pz + sin(a) * r
-		if World.region(World.idx(x), World.idx(z)) < 0: continue
-		var k := _rect(x, z); var e := randi() % 4; var X: float = k[e] if e < 2 else clampf(x, k[0], k[1]); var Z: float = k[e] if e >= 2 else clampf(z, k[2], k[3])
-		if Vector2(X - game.px, Z - game.pz).length() < (48 if game.on_screen(X, Z) else 16): continue
-		var p := make("ped", X, Z); p.lx = X; p.lz = Z
-		if e < 2: p.tx = X; p.tz = k[2 + randi() % 2]
-		else: p.tz = Z; p.tx = k[randi() % 2]
-		return
+		var g := World.spot(game.px, game.pz, 14, 90, ["st", "main", "st", "bridge"])
+		if g.is_empty(): return
+		var q: float = [1.0, -1.0].pick_random(); var v: Vector2 = g.p + g.n * q * _side(g.e); var y: float = g.e.y_at(g.s) if g.e.k == "bridge" else -999.0
+		if v.distance_to(Vector2(game.px, game.pz)) < (48 if game.on_screen(v.x, v.y) else 16) or (y < -900 and (World.land(v.x, v.y) < .6 or City.hits(v.x, v.y, .3, World.land(v.x, v.y) + .5).size())): continue
+		if World.district(v.x, v.y) in ["sub", "fact"] and randf() < .55: return # 주택가와 공장가는 한산하다
+		var p := make("ped", v.x, v.y, y); _join(p); return
 
 # ---------- 그리기 ----------
 var _n := {}

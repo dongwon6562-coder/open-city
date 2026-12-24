@@ -17,6 +17,7 @@ class Edge:
 	func at(q: float) -> Array: ## [위치, a에서 b로 가는 방향]
 		var j := clampi(s.bsearch(q) - 1, 0, p.size() - 2); var t := clampf((q - s[j]) / maxf(s[j + 1] - s[j], .001), 0, 1); return [p[j].lerp(p[j + 1], t), (p[j + 1] - p[j]).normalized()]
 	func dir(q: float) -> Vector2: return (at(minf(q + 3, len))[0] - at(maxf(q - 3, 0))[0]).normalized() ## 꺾인 곳에서도 부드러운 방향
+	func y_at(q: float) -> float: var j := clampi(s.bsearch(q) - 1, 0, p.size() - 2); return lerpf(h[j], h[j + 1], clampf((q - s[j]) / maxf(s[j + 1] - s[j], .001), 0, 1)) + (.0 if up() else .1)
 	func lane() -> float: return {main = 3.6, bridge = 3.6, hw = 6.0, ramp = 0.0}.get(k, w * .43)
 	func up() -> bool: return way != null
 	func pace() -> float: return {hw = 27.0, ramp = 15.0, main = 13.0, bridge = 15.0}.get(k, 9.0) ## 차들의 빠르기 m/s
@@ -65,6 +66,8 @@ static func _cell(t: Dictionary, sz: float, a: Vector2, b: Vector2, m: float, v)
 		if t.has(k): t[k].append(v)
 		else: t[k] = [v]
 
+## 지도 끝에서 막힌 교차로인가
+static func shut(n: int) -> bool: return maxf(absf(nodes[n].x), absf(nodes[n].y)) > LIM - 4
 ## 교차로에서 밖으로 나가는 방향
 static func out_dir(e: Edge, n: int) -> Vector2: return (e.at(minf(14, e.len))[0] - e.p[0]).normalized() if n == e.a else (e.at(maxf(e.len - 14, 0))[0] - e.p[-1]).normalized()
 
@@ -189,7 +192,7 @@ static func path(s: Dictionary, g: Dictionary, fast: bool) -> Array:
 		if n == e1.b and not e1.one and dist[n] + (e1.len - g.s) / e1.pace() < bt: bt = dist[n] + (e1.len - g.s) / e1.pace(); bn = n
 		for q: int in adj[n]:
 			var e := edges[q]
-			if (e.one and n != e.a) or (e.k in ["hw", "ramp"] and not fast): continue
+			if (e.one and n != e.a) or (e.k in ["hw", "ramp"] and not fast) or (shut(n) and e != e1): continue
 			push.call(e.other(n), dist[n] + e.len / e.pace() + 1.0, q)
 	if bn < 0: return []
 	var seq := []; var n := bn
@@ -199,12 +202,31 @@ static func path(s: Dictionary, g: Dictionary, fast: bool) -> Array:
 		n = edges[q].other(n)
 	seq.reverse(); return seq # [[-1, 첫 교차로], [길, 다음 교차로], ...]
 
+## 교차로에서 교차로까지 땅길로 [[길, 다음 교차로], ...]. 방금 온 길(back)로 되돌아가지 않는다
+static func trip(a: int, b: int, back := -1) -> Array:
+	var dist := {[a, back]: 0.0}; var prev := {}; var open := [[a, back]]
+	while open.size():
+		var m := 0; for i in open.size(): if dist[open[i]] < dist[open[m]]: m = i
+		var c: Array = open[m]; open.remove_at(m)
+		if c[0] == b:
+			var o := []
+			while prev.has(c): o.append([c[1], c[0]]); c = prev[c]
+			o.reverse(); return o
+		for q: int in adj[c[0]]:
+			var e := edges[q]
+			if q == c[1] or e.k in ["hw", "ramp"]: continue
+			var k := [e.other(c[0]), q]; var d: float = dist[c] + e.len / e.pace()
+			if d < dist.get(k, 1e18):
+				if not dist.has(k): open.append(k)
+				dist[k] = d; prev[k] = c
+	return []
+
 static func _stretch(o: PackedVector2Array, e: Edge, a: float, b: float) -> void: ## a에서 b까지 길을 따라 점을 낸다
 	var n := maxi(1, int(absf(b - a) / 14)); for i in range(1, n + 1): o.append(e.at(lerpf(a, b, float(i) / n))[0])
 
 ## 도로를 따라가는 길 (Vector2 = x, z). fast면 고속도로도 쓴다
-static func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 := -999.0) -> PackedVector2Array:
-	var s := near(x0, z0, y0, fast and y0 > -900); var g := near(x1, z1); var o := PackedVector2Array([Vector2(s.x, s.z)])
+static func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 := -999.0, y1 := -999.0) -> PackedVector2Array:
+	var s := near(x0, z0, y0, y0 > -900); var g := near(x1, z1, y1, y1 > -900); var o := PackedVector2Array([Vector2(s.x, s.z)])
 	if s.e == g.e and (not s.e.one or g.s > s.s): _stretch(o, s.e, s.s, g.s)
 	else:
 		var q := path(s, g, fast)
@@ -220,7 +242,7 @@ static func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 
 ## 조건에 맞는 길 위의 자리 하나를 뽑는다 {e, s, p, d, n}. n은 길 오른쪽
 static func spot(x: float, z: float, mn: float, mx: float, kinds := ["st", "main"]) -> Dictionary:
 	for _q in 40:
-		var a := randf() * TAU; var r := randf_range(mn, mx); var c := Vector2i(floori((x + cos(a) * r) / 42), floori((z + sin(a) * r) / 42)); var l: Array = ecell.get(c, [])
+		var a := randf() * TAU; var r := sqrt(randf_range(mn * mn, mx * mx)); var c := Vector2i(floori((x + cos(a) * r) / 42), floori((z + sin(a) * r) / 42)); var l: Array = ecell.get(c, [])
 		if l.is_empty(): continue
 		var t: Array = l[randi() % l.size()]; var e: Edge = t[0]
 		if e.k not in kinds or e.len < e.sa + e.sb + 16: continue

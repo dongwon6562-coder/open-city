@@ -31,14 +31,14 @@ var _sky_ring: Node3D; var _sea: Node3D; var _t := 0.0; var _way_col := Col.new(
 
 # ---------- 도로 ----------
 func place_name(x: float, z: float, y := -999.0) -> String: return World.place_name(x, z, y)
-func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 := -999.0) -> PackedVector2Array: return World.route(x0, z0, x1, z1, fast, y0)
+func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 := -999.0, y1 := -999.0) -> PackedVector2Array: return World.route(x0, z0, x1, z1, fast, y0, y1)
 
 ## 지나온 지점을 길에서 지운다. 다음 지점이 건물에 가려 있으면 먼저 도로로 돌아간다
-func trim(path: PackedVector2Array, x: float, z: float) -> PackedVector2Array:
-	var me := Vector2(x, z)
+func trim(path: PackedVector2Array, x: float, z: float, y := -999.0) -> PackedVector2Array:
+	var me := Vector2(x, z); var up := y > World.land(x, z) + 2.5
 	while path.size() > 1:
 		var a := path[0]; var b := path[1]
-		if (a.distance_to(me) < 11 or ((a - me).dot(b - a) < 0 and absf((a - me).cross((b - a).normalized())) < 13)) and (a.distance_to(me) < 3 or not blocked(x, z, b.x, b.y, 1.0)): path.remove_at(0)
+		if (a.distance_to(me) < 11 or ((a - me).dot(b - a) < 0 and absf((a - me).cross((b - a).normalized())) < 13)) and (up or a.distance_to(me) < 3 or not blocked(x, z, b.x, b.y, 1.0)): path.remove_at(0)
 		else: break
 	return path
 

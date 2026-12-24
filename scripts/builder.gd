@@ -190,7 +190,23 @@ func _at(e: World.Edge, s: float, side: float, seed := 0) -> void:
 
 func own(v: Vector2) -> bool: return World.chunk_of(v.x, v.y) == ck
 
+## 지도 끝에서 길을 막는 공사 울타리
+func _closed(e: World.Edge) -> void:
+	var L := World.LIM - 7
+	for i in e.p.size() - 1:
+		var a := e.p[i]; var b := e.p[i + 1]; var oa := maxf(absf(a.x), absf(a.y)) > L; var ob := maxf(absf(b.x), absf(b.y)) > L
+		if oa == ob: continue
+		var t := .5
+		for _q in 8: var m := a.lerp(b, t); var om := maxf(absf(m.x), absf(m.y)) > L; t += (-.5 if om == ob else .5) * pow(.5, _q + 1)
+		var p := a.lerp(b, t); if not own(p): continue
+		var d := (b - a).normalized() * (1.0 if ob else -1.0); var y := lerpf(e.h[i], e.h[i + 1], t) if e.up() else World.land(p.x, p.y); begin(p.x, p.y, atan2(d.x, d.y), y, 7 + e.i); var g := _b("plain", 0, 0); var W := e.w + (2.0 if not e.up() else -.4); var n := maxi(2, roundi(W * 2 / 2.4)); var w := W * 2 / n
+		for q in n:
+			var x := -W + (q + .5) * w; var c := Color("#e8622c") if q % 2 else Color("#ece8de"); g.box(x, .1, 0, w - .06, .32, .62, c); g.box(x, .42, 0, w - .06, .62, .3, c)
+			g.box(x, 1.5, .5, w, .34, .05, Color("#ece8de") if q % 2 else Color("#c9372c")); g.box(x - w / 2 + .05, .1, .55, .07, 1.7, .07, Color("#6a7076"))
+		box_col(0, .2, W * 2, 1.0, 2.2, -1); end()
+
 func _streets() -> void:
+	if not lite: for e: World.Edge in World.echunk.get(ck, []): _closed(e)
 	for e: World.Edge in World.echunk.get(ck, []):
 		if e.k in ["hw", "ramp"]: continue
 		if not lite and e.k != "bridge": _paint(e)

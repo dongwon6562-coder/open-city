@@ -362,8 +362,8 @@ func _minimap() -> void:
 			var za := zc + Vector2.from_angle(TAU * i / 48) * zr; var zb := zc + Vector2.from_angle(TAU * (i + 1) / 48) * zr
 			if za.length() < R and zb.length() < R: draw_line(c + za, c + zb, RED, 3, true)
 	for q in game.rooms.list: put.call(q.at.x, q.at.y, Color("#5ff0b0") if not q.gem else Color("#8fd0ff"), 5.0, false)
-	put.call(Law.FENCE.x, Law.FENCE.y, Color("#ffb03a"), 5.0, false)
-	for q in game.SHOPS: put.call(q.x, q.y, Color("#5aa9ff"), 5.0, false)
+	put.call(Town.fence.x, Town.fence.y, Color("#ffb03a"), 5.0, false)
+	for q in Town.garages: put.call(q.x, q.y, Color("#5aa9ff"), 5.0, false)
 	for q in game.shops.places: put.call(q.at.x, q.at.y, Color(Shops.KIND[q.k][1]), 5.0, false)
 	for p in City.pickups: if not p.got: put.call(p.x, p.z, Color("#ff7a3a"), 3.0, false)
 	for p in game.people.list: if p.kind == "foe" and not p.ko and p.grudge <= 0: put.call(p.x, p.z, RED, 4.5, false)
@@ -433,12 +433,10 @@ func map_tap(p: Vector2) -> void: # 눌러서 목적지를 찍는다. 찍은 곳
 	game.way_pt = at; Sfx.play("coin", .6); if game.target == null: game.gps = City.route(game.px, game.pz, at.x, at.y, true, game.me.y); game.gps_far = true
 
 func _map_areas() -> void: # 동네 이름이 놓일 자리: 같은 동네 블록들의 가운데
-	for k in World.REGIONS.size():
-		var g: Array = World.REGIONS[k].r; var sum := {}
-		for a in range(g[0], g[2]): for b in range(g[1], g[3]):
-			var D := World.district(a, b); if D == "yard": continue
-			var n: String = World.NAMES[k].get(D, ""); var e: Array = sum.get(n, [Vector2.ZERO, 0]); e[0] += Vector2(World.road(a) + 42, World.road(b) + 42); e[1] += 1; sum[n] = e
-		for n in sum: _areas.append([n, sum[n][0] / sum[n][1], sum[n][1]])
+	for p in World.places: _areas.append([p[0], Vector2(p[1], p[2]), 20 if p[0] in ["다운타운", "미드타운", "올드 마켓", "메이플 힐", "이스트 피어", "린던", "웨스트게이트", "오크리지", "아이언 베이", "코랄 비치", "코럴 하이츠"] else 5])
+	for p in World.parks:
+		var c := Vector2.ZERO; var n: int = p[1].size() / 2; for i in n: c += Vector2(p[1][i * 2], p[1][i * 2 + 1]) / n
+		_areas.append([p[0], c, 5])
 
 func _draw_map(r: Rect2) -> void:
 	mr = r; if _areas.is_empty(): _map_areas()
@@ -453,9 +451,9 @@ func _draw_map(r: Rect2) -> void:
 		if not on.call(v): return
 		if small: _blip(at.call(v), c, 3.5)
 		else: _sign(at.call(v), s, c)
-	for q in game.SHOPS: put.call(q, "수", Color("#5aa9ff"))
+	for q in Town.garages: put.call(q, "수", Color("#5aa9ff"))
 	for q in game.rooms.list: put.call(q.at, "보" if q.gem else "편", Color("#8fd0ff") if q.gem else Color("#5ff0b0"))
-	put.call(Law.FENCE, "장", Color("#ffb03a"))
+	put.call(Town.fence, "장", Color("#ffb03a"))
 	for q in game.shops.places: put.call(q.at, Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
 	for i in game.sights.list.size():
 		var e: Array = game.sights.list[i]; if on.call(e[1]): var p: Vector2 = at.call(e[1]); var h := 5.0 if small else 9.0; draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h - 2), p + Vector2(h + 2, 0), p + Vector2(0, h + 2), p + Vector2(-h - 2, 0)]), INK); draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h), p + Vector2(h, 0), p + Vector2(0, h), p + Vector2(-h, 0)]), SUNC if game.sights.seen(i) else Color(PAPER, .75))

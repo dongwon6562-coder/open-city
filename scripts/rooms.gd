@@ -3,19 +3,18 @@ extends Node3D
 ## 걸어 들어가는 가게와 강도. 방은 같은 자리의 땅속(FLOOR)에 있어서 바깥 도시는 그대로 움직인다
 
 const FLOOR := -40.0
-static func r(i: float) -> float: return i * City.P - City.HALF
 static func all() -> Array:
-	return [
-		{id = "mart0", k = "mart", name = "웨이브 마트 다운타운점", at = Vector2(r(3) + 30, r(3) - 10.6)},
-		{id = "mart1", k = "mart", name = "웨이브 마트 올드 마켓점", at = Vector2(r(2) + 30, r(5) - 10.6)},
-		{id = "mart2", k = "mart", name = "웨이브 마트 벨포드점", at = Vector2(r(5) + 10.6, r(6) + 58)},
-		{id = "gem0", k = "gem", name = "펄 주얼리", at = Vector2(r(5) + 52, r(2) + 10.6)},
-		{id = "gem1", k = "gem", name = "라이트하우스 주얼리", at = Vector2(r(1) + 52, r(5) + 10.6)},
-		{id = "mart3", k = "mart", name = "웨이브 마트 린던점", at = Vector2(r(14) + 30, r(-6) + 10.6)},
-		{id = "mart4", k = "mart", name = "웨이브 마트 브릭야드점", at = Vector2(r(-5) + 30, r(2) + 10.6)},
-		{id = "mart5", k = "mart", name = "웨이브 마트 코랄 비치점", at = Vector2(r(2) + 30, r(12) + 10.6)},
-		{id = "gem2", k = "gem", name = "스크린 스퀘어 보석관", at = Vector2(r(17) + 52, r(1) + 10.6)},
-	]
+	return Town.seat([
+		{id = "mart0", k = "mart", name = "웨이브 마트 다운타운점", near = Vector2(120, 250)},
+		{id = "mart1", k = "mart", name = "웨이브 마트 올드 마켓점", near = Vector2(-200, 320)},
+		{id = "mart2", k = "mart", name = "웨이브 마트 벨포드점", near = Vector2(240, -420), kinds = ["row"]},
+		{id = "gem0", k = "gem", name = "펄 주얼리", near = Vector2(70, 360)},
+		{id = "gem1", k = "gem", name = "라이트하우스 주얼리", near = Vector2(-260, 330)},
+		{id = "mart3", k = "mart", name = "웨이브 마트 린던점", near = Vector2(760, -440)},
+		{id = "mart4", k = "mart", name = "웨이브 마트 브릭야드점", near = Vector2(-880, 130), kinds = ["row"]},
+		{id = "mart5", k = "mart", name = "웨이브 마트 코랄 비치점", near = Vector2(100, 1170)},
+		{id = "gem2", k = "gem", name = "스크린 스퀘어 보석관", near = Vector2(30, -160)},
+	])
 
 var game; var list := []; var cur = null; var shut := {}; var cash_p := 0.0; var safe_p := 0.0; var alarm := -1.0; var cam_ok := true; var code := false; var wire := false; var robbing := false; var took := 0; var inside_t := 0.0; var raid := 0.0; var act := ""; var act_p := 0.0; var clerk: People.Person = null; var mood := 0.0; var far := 0.0; var _light: Array[OmniLight3D] = []
 
@@ -24,8 +23,9 @@ func setup(g) -> void:
 	for q in 3: var l := OmniLight3D.new(); l.omni_range = 9; l.light_energy = 1.05; l.light_color = Color("#fff1da"); l.visible = false; add_child(l); _light.append(l)
 	var font: Font = load("res://assets/font/BlackHanSans-Regular.ttf")
 	for p in list:
-		var e := City.edge_at(p.at.x, p.at.y); p.out = (Vector2(e.x, e.z) - p.at).normalized().round(); var o: Vector2 = p.out; p.side = Vector2(-o.y, o.x); p.gem = p.k == "gem"
-		var col := Color("#5ff0b0") if not p.gem else Color("#8fd0ff"); var n: Node3D = game.make_marker(col); n.position = Vector3(p.at.x, .16, p.at.y); n.visible = true; n.get_node("ring").scale = Vector3(.95, .55, .95); n.get_node("gem").visible = false; p.node = n
+		p.street = p.out; var o := Vector2(0, signf(p.out.y)) if absf(p.out.y) > absf(p.out.x) else Vector2(signf(p.out.x), 0); p.out = o; # 방은 가로세로로 반듯하게 짓고, 문밖 방향은 street
+		p.side = Vector2(-o.y, o.x); p.gem = p.k == "gem"
+		var col := Color("#5ff0b0") if not p.gem else Color("#8fd0ff"); var n: Node3D = game.make_marker(col); n.position = Vector3(p.at.x, City.ground(p.at.x, p.at.y) + .05, p.at.y); n.visible = true; n.get_node("ring").scale = Vector3(.95, .55, .95); n.get_node("gem").visible = false; p.node = n
 		var l := Label3D.new(); l.text = p.name; l.font = font; l.font_size = 72; l.pixel_size = .0042; l.outline_size = 18; l.modulate = col.lightened(.4); l.outline_modulate = Color("#10151c"); l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; l.position.y = 2.45; l.visibility_range_end = 45; n.add_child(l)
 		_build(p)
 
@@ -123,8 +123,8 @@ func leave(quick := false) -> void:
 	game.people.list = game.people.list.filter(func(q): return not q.gone); clerk = null; act = ""
 	var me: People.Person = game.me; me.inside = false
 	game.cam.far = far
-	if quick: return
-	me.x = p.at.x + p.out.x * .6; me.z = p.at.y + p.out.y * .6; me.y = .15; me.yaw = atan2(p.out.x, p.out.y); game.cam_yaw = me.yaw; game.px = me.x; game.pz = me.z; game.last_seen = Vector2(me.x, me.z); Sfx.play("door"); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
+	if quick: me.y = City.ground(me.x, me.z); return
+	me.x = p.at.x + p.street.x * .6; me.z = p.at.y + p.street.y * .6; me.y = City.ground(me.x, me.z); me.yaw = atan2(p.street.x, p.street.y); game.cam_yaw = me.yaw; game.px = me.x; game.pz = me.z; game.last_seen = Vector2(me.x, me.z); Sfx.play("door"); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
 	if robbing:
 		shut[p.id] = game.clock + 24.0
 		if cam_ok: game.law.learn(true); game.hud.toast("CCTV에 찍혔어요. 옷을 갈아입으세요")

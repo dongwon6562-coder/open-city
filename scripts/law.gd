@@ -3,7 +3,6 @@ extends Node
 ## 범죄와 추적: 목격자 신고, 경찰이 아는 인상착의, 수색 구역, 평판, 소문
 
 const REP := ["조용한 이웃", "거친 손", "골칫거리", "무법자", "도시의 공포"]
-const FENCE := Vector2(247, 126)
 const PRICE := {hatch = 120, sedan = 180, sport = 600, van = 160, suv = 220, truck = 170, taxi = 150, police = 400}
 const HELLO := ["안녕하세요!", "오늘 바람이 좋네요.", "어, 반가워요.", "로지스 다이너 가 봤어요? 끝내줘요.", "조심히 다녀요.", "그 배낭 멋진데요?", "비 온다던데 우산 챙겼어요?"]
 const RAIN_HELLO := ["비가 많이 오네요.", "우산도 없이 다녀요?", "길 미끄러워요, 조심해요."]
@@ -24,7 +23,7 @@ const POSTS := {
 var game; var rep := 0.0; var known := {}; var sus := 0.0; var feed := []; var pop_t := 0.0; var _t := 0.0; var fence_n := 0.0; var _fence_t := 0.0; var _post_t := 0.0; var node: Node3D
 
 func setup(g) -> void:
-	game = g; node = g.make_marker(Color("#ffb03a")); node.position = Vector3(FENCE.x, .05, FENCE.y); node.visible = true
+	game = g; node = g.make_marker(Color("#ffb03a")); node.position = Vector3(Town.fence.x, City.ground(Town.fence.x, Town.fence.y), Town.fence.y); node.visible = true
 	var l := Label3D.new(); l.text = "장물 창고"; l.font = load("res://assets/font/BlackHanSans-Regular.ttf"); l.font_size = 72; l.pixel_size = .006; l.outline_size = 18; l.modulate = Color("#ffd89a"); l.outline_modulate = Color("#10151c"); l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; l.position.y = 4.2; l.visibility_range_end = 60; node.add_child(l)
 
 func level() -> int: return 4 if rep >= 80 else 3 if rep >= 50 else 2 if rep >= 25 else 1 if rep >= 8 else 0
@@ -49,7 +48,7 @@ func match_car() -> bool: return known.has("car") and game.car != null and known
 # ---------- 범죄와 목격 ----------
 func cop_sees(r := 40.0) -> bool:
 	if game.rooms.cur: return game.people.list.any(func(p): return p.kind == "cop" and p.inside and p.down <= 0)
-	for c in game.cars.list: if c.mode == "police" and not c.dead and c.driver and Vector2(c.x - game.px, c.z - game.pz).length() < r and not City.blocked(c.x, c.z, game.px, game.pz): return true
+	for c in game.cars.list: if c.mode == "police" and not c.dead and c.driver and Vector2(c.x - game.px, c.z - game.pz).length() < r and not City.blocked(c.x, c.z, game.px, game.pz, 1.5, c.y, game.me.y): return true
 	for p in game.people.list: if p.kind == "cop" and p.down <= 0 and not p.inside and Vector2(p.x - game.px, p.z - game.pz).length() < r: return true
 	return false
 
@@ -61,7 +60,7 @@ func crime(k: float, tag := "fight") -> void:
 	for p in game.people.list:
 		if p.kind != "ped" or p.ko or p.down > 0 or p.hidden or p.hands > 0 or p.inside != game.me.inside: continue
 		var d := Vector2(p.x - game.px, p.z - game.pz).length()
-		if d < 30 and not City.blocked(p.x, p.z, game.px, game.pz, p.y + 1.3): w.append([d, p])
+		if d < 30 and not City.blocked(p.x, p.z, game.px, game.pz, 1.3, p.y, game.me.y): w.append([d, p])
 	w.sort_custom(func(a, b): return a[0] < b[0])
 	var n := 0
 	for e in w:
@@ -151,7 +150,7 @@ func _pursuit(dt: float) -> void:
 	for c in game.cars.list:
 		if c.mode != "police" or c.dead or inside: continue
 		var d := Vector2(c.x - game.px, c.z - game.pz).length()
-		if d < 20 or (d < 55 and not City.blocked(c.x, c.z, game.px, game.pz)): game.seen = true
+		if d < 20 or (d < 55 and not City.blocked(c.x, c.z, game.px, game.pz, 1.5, c.y, game.me.y)): game.seen = true
 		var slow: bool = game.car == null or absf(game.car.speed()) < 4
 		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and game.state == "play":
 			var f: Vector2 = c.fwd(); var p: People.Person = game.people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p
@@ -171,7 +170,7 @@ func _pursuit(dt: float) -> void:
 
 func _fence() -> void:
 	var c: Cars.Car = game.car
-	if not c or game.enter_t > 0 or _fence_t > 0 or game.stars > 0 or game.active >= 0 or game.jobs.on() or absf(c.speed()) > 2 or Vector2(c.x, c.z).distance_to(FENCE) > 5: return
+	if not c or game.enter_t > 0 or _fence_t > 0 or game.stars > 0 or game.active >= 0 or game.jobs.on() or absf(c.speed()) > 2 or Vector2(c.x, c.z).distance_to(Town.fence) > 5: return
 	_fence_t = 4
 	if c.own >= 0: game.hud.toast("내 차는 팔 수 없어요"); return
 	if c.mission or c.dead: return

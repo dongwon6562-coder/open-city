@@ -124,7 +124,7 @@ def interchanges(g, hw):
             x = l.intersection(LineString(e["c"]))
             if x.is_empty or x.geom_type != "Point": continue
             s = l.project(x)
-            if s < 150 or s > l.length - 150: continue
+            if s < 180 or s > l.length - 180: continue
             a, b = l.interpolate(s - 3), l.interpolate(s + 3); el = LineString(e["c"]); t = el.project(x); c, d = el.interpolate(max(0, t - 5)), el.interpolate(min(el.length, t + 5)); sn = abs(math.sin(math.atan2(b.y - a.y, b.x - a.x) - math.atan2(d.y - c.y, d.x - c.x)))
             if min(t, el.length - t) < 24: continue
             if sn < .74 or M.at(M.dl, x.x, x.y) < 60: continue
@@ -142,13 +142,15 @@ def interchanges(g, hw):
 def offset(l, s, d, st=1.0):
     p = l.interpolate(s); a, b = l.interpolate(max(0, s - st)), l.interpolate(min(l.length, s + st)); L = math.hypot(b.x - a.x, b.y - a.y); ux, uz = (b.x - a.x) / L, (b.y - a.y) / L; return (p.x - uz * d, p.y + ux * d) # d > 0 오른쪽
 
+RL = 134 # 나들목 길의 길이
+def ramp_side(q): t = min(1, max(0, q / 52)); return 5 + 12.5 * t * t * (3 - 2 * t) # 갈라지는 곳에서 q미터 갔을 때 본선 가운데에서 떨어진 거리
 def add_highway(g, inter):
-    ss = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, (t - a) / (b - a)))); ends = {}; names = []
+    ends = {}; names = []
     # 진출입로와 부딪히는 낮은 길을 치운다
     for l, js in inter:
         for s, i, x in js:
             for sd in (1, -1):
-                z = LineString([offset(l, s + q, sd * (5 + 12.5 * ss(0, .5, 1 - abs(q) / 100))) for q in range(-92, 93, 4)]).buffer(6)
+                z = LineString([offset(l, s + q, sd * ramp_side(RL - abs(q))) for q in range(-RL + 8, RL - 7, 4)]).buffer(6)
                 for k in list(g.e):
                     if k == i or g.e[k]["k"] == "main": continue
                     if LineString(g.e[k]["c"]).intersects(z): drop(g, k)
@@ -161,16 +163,17 @@ def add_highway(g, inter):
             for sd in (1, -1):
                 off = LineString([offset(l, s + q, sd * 17.5) for q in range(-40, 41, 4)]); X = off.intersection(rd)
                 if X.is_empty: ok = False; break
-                ns.append((sd, X.centroid))
+                ns.append((sd, X.centroid)); z = LineString([offset(l, s + q, sd * ramp_side(RL - abs(q))) for q in range(-RL + 6, RL - 5, 4)]).buffer(8)
+                if any(z.intersection(LineString(q["c"])).difference(X.centroid.buffer(34)).length > 1 for q in g.e.values() if q["k"] == "main"): ok = False; break # 진출입로가 다른 큰길 위를 낮게 지나간다
             if not ok or rd.distance(x) > 2: log("나들목 포기", round(x.x), round(x.y)); continue
             for sd, X in ns:
                 near = min(g.p, key=lambda k: dist(g.p[k], (X.x, X.y)))
                 if dist(g.p[near], (X.x, X.y)) < 14: n = near
                 else: i = min((k for k in g.e if g.e[k]["k"] not in ("hw", "ramp")), key=lambda k: LineString(g.e[k]["c"]).distance(X)); n = split(g, i, (X.x, X.y))
                 for e in (-1, 1): # e*sd: 고속도로 진행 방향으로 앞/뒤. 오른쪽(sd=1)은 정방향 차로
-                    c = [offset(l, s + e * (100 - 97 * t / 24), sd * (5 + 12.5 * ss(0, .5, t / 24))) for t in range(25)]
-                    c[-1] = g.p[n]; off_ = (e * sd) < 0; ramps.append((s + e * 100, n, c, off_))
-            cut[s - 100] = None; cut[s + 100] = None; names.append((s, l, (x.x, x.y)))
+                    s1 = l.project(Point(g.p[n])) + e * 4; D = s + e * RL - s1; c = [offset(l, s1 + D * (1 - t / 30), sd * ramp_side(abs(D) * t / 30)) for t in range(31)]
+                    c[-1] = g.p[n]; off_ = (e * sd) < 0; ramps.append((s + e * RL, n, c, off_))
+            cut[s - RL] = None; cut[s + RL] = None; names.append((s, l, (x.x, x.y)))
         ks = sorted(cut)
         for k in ks:
             p = l.interpolate(k).coords[0]; near = [n for n in ends if dist(ends[n], p) < 3]
@@ -239,6 +242,8 @@ def heights(g):
             else: q.append(idx[n])
         e["q"] = q; A += q[:-1]; B += q[1:]
     P = np.array(P); A = np.array(A); B = np.array(B); gd = np.maximum(nd.maximum_filter(H, 7), 0); wet = bil(M.dw, *P.T) > 5; ref = bil(gd, *P.T) + 8.0; ref = np.where(wet, 17.0, ref); h = ref.copy(); deg = np.bincount(np.r_[A, B], minlength=len(P)).clip(1); lo = bil(H, *P.T) + 7.2
+    for e in g.e.values(): # 다리 위를 지날 때는 다리보다 높게
+        if e["k"] == "bridge": D, j = cKDTree(np.array(e["c"])).query(P); u = D < 22; lo[u] = np.maximum(lo[u], np.array(e["h"])[j[u]] + 8); ref[u] = np.maximum(ref[u], lo[u] + .5); wet = wet & ~u
     for _ in range(900): s = np.bincount(A, h[B], len(P)) + np.bincount(B, h[A], len(P)); h += .6 * (s / deg - h) + .004 * (ref - h); h = np.maximum(h, np.where(wet, 9, lo))
     for _ in range(12): s = np.bincount(A, h[B], len(P)) + np.bincount(B, h[A], len(P)); h += .5 * (s / deg - h)
     for e in g.e.values():
@@ -248,9 +253,9 @@ def heights(g):
     hw = [(LineString(e["c"]), e) for e in g.e.values() if e["k"] == "hw"]
     for e in g.e.values():
         if e["k"] != "ramp": continue
-        up = 0 if any(e["a"] in (x["a"], x["b"]) for _, x in hw) else 1; c = e["c"] if up == 0 else e["c"][::-1]; o = []; n = len(c) - 1
+        up = 0 if any(e["a"] in (x["a"], x["b"]) for _, x in hw) else 1; c = e["c"] if up == 0 else e["c"][::-1]; o = []; Q = np.r_[0, np.cumsum([dist(u, v) for u, v in zip(c, c[1:])])]; q0 = next(Q[j] for j, p in enumerate(c) if j > 1 and min(q[0].distance(Point(p)) for q in hw) > 12.2)
         for j, p in enumerate(c):
-            l, x = min(hw, key=lambda q: q[0].distance(Point(p))); s = l.project(Point(p)); L = np.r_[0, np.cumsum([dist(u, v) for u, v in zip(x["c"], x["c"][1:])])]; top = float(np.interp(s, L, x["h"])); gr = float(bil(H, *p)); t = min(1, max(0, (j / n - .1) / .84)); o.append(top * (1 - t) + (gr + .05) * t)
+            l, x = min(hw, key=lambda q: q[0].distance(Point(p))); s = l.project(Point(p)); L = np.r_[0, np.cumsum([dist(u, v) for u, v in zip(x["c"], x["c"][1:])])]; top = float(np.interp(s, L, x["h"])); gr = float(bil(H, *p)); t = min(1, max(0, (Q[j] - q0) / (Q[-1] - 5 - q0))); t = .75 * t + .25 * t * t * (3 - 2 * t); o.append(top * (1 - t) + (gr + .05) * t)
         e["h"] = o if up == 0 else o[::-1]
     pts, hs, wd = [], [], [] # 낮은 다리 끝과 진출입로 밑의 땅은 상판보다 낮게
     for e in g.e.values():
@@ -339,6 +344,7 @@ def setbacks(g):
                 if i2 == i or e["k"] in ("hw", "ramp") or g.e[i2]["k"] in ("hw", "ramp"): continue
                 th = abs(math.remainder(t2 - t, 2 * math.pi)); w2 = hwid(g.e[i2]); s = max(.35, math.sin(th)) if th < 2.7 else 1
                 d = max(d, (w2 + w * math.cos(th)) / s if th < 2.7 else 0)
+            if e["k"] == "ramp": sb[(i, n)] = 12 if any(g.e[q]["k"] == "hw" for q in l) else 8; continue
             sb[(i, n)] = min(30, max(d + 1.5 if d else 0, 0)) if m > 1 else 0
     return sb
 
@@ -364,7 +370,7 @@ if __name__ == "__main__":
     pk[M.raster(M.AIR)] = 20; pk[~M.isl] = 255; w("park.bin", pk[::2, ::2]); dry = (M.H2 > 1.1)[::2, ::2]; iz, ix = nd.distance_transform_edt(~dry, return_distances=False, return_indices=True); w("dry.bin", np.stack([ix, iz], -1).astype("<u2"))
     ni = {k: i for i, k in enumerate(g.p)}; E = []
     for i, e in g.e.items(): E.append(dict(a=ni[e["a"]], b=ni[e["b"]], k=e["k"], w=hwid(e), one=e["one"], sa=round(sb[(i, e["a"])], 1), sb=round(sb[(i, e["b"])], 1), p=[round(v, 2) for c in e["c"] for v in c], h=[round(v, 2) for v in e["h"]]))
-    json.dump(dict(nodes=[[round(v, 2) for v in p] for p in g.p.values()], edges=E, lots=L, blocks=[[k, [round(v, 1) for c in p.simplify(.5).exterior.coords[:-1] for v in c]] for p, k in bl], places=[[d[0], d[1], d[2], d[8]] for d in M.D], parks=[[k, [round(v) for c in p.intersection(M.ALL).exterior.coords[:-1] for v in c]] for k, p in M.PARKS.items()], exits=[[round(x[2][0], 1), round(x[2][1], 1)] for x in names], stad=M.STAD, sites={k: [v[0], v[1], v[2], round(v[4] or 3.2, 2)] for k, v in SITE.items()}), open("assets/world/world.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(dict(nodes=[[round(v, 2) for v in p] for p in g.p.values()], edges=E, lots=L, blocks=[[k, [round(v, 1) for c in p.simplify(.5).exterior.coords[:-1] for v in c]] for p, k in bl], places=[[d[0], d[1], d[2], d[8]] for d in M.D], parks=[[k, [round(v) for c in p.intersection(M.ALL).exterior.coords[:-1] for v in c]] for k, p in M.PARKS.items()], exits=[[round(x[2][0], 1), round(x[2][1], 1)] for x in names], stad=M.STAD, sites=dict({k: [v[0], v[1], v[2], round(v[4] or 3.2, 2)] for k, v in SITE.items()}, plaza=[*[round(q, 2) for q in min(g.p.values(), key=lambda q: math.hypot(q[0] + 20, q[1] + 100))], 0, 9])), open("assets/world/world.json", "w"), ensure_ascii=False, separators=(",", ":"))
     log("저장", {f: os.path.getsize("assets/world/" + f) // 1024 for f in os.listdir("assets/world") if not f.endswith(".import")}); L_ = {}
     for e in E: L_[e["k"]] = L_.get(e["k"], 0) + 1
     log(L_, "종류별 건물", {k: sum(1 for q in L if q[5] == k) for k in LOT})

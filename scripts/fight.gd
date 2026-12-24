@@ -79,7 +79,7 @@ func pick_lock(r: float) -> void:
 		var an := absf(f.angle_to(d))
 		if gun and an > .6 or not gun and an > 1.9: continue
 		var sc := l * (1 + an * (2.5 if gun else 1.0)) + (0.0 if p.kind == "foe" else 14.0 if p.kind == "ped" else 4.0)
-		if sc < best and not City.blocked(me.x, me.z, p.x, p.z, me.y + 1.3): best = sc; lock = p
+		if sc < best and not City.blocked(me.x, me.z, p.x, p.z, 1.3, me.y, p.y): best = sc; lock = p
 
 func _fire() -> void:
 	var w: Dictionary = WEAPONS[weapon]; var me: People.Person = game.me
@@ -192,7 +192,7 @@ func spawn(at: Vector2, n: int, o := {}) -> Array:
 		var x := at.x; var z := at.y
 		for _q in 12:
 			var a := TAU * i / n + randf(); var r := 1.2 + randf() * float(o.get("r", 3.0)); x = at.x + cos(a) * r; z = at.y + sin(a) * r
-			if City.hits(x, z, .5, .6).is_empty() and not City.blocked(at.x, at.y, x, z, 1.0): break
+			if City.hits(x, z, .5, City.ground(x, z) + .6).is_empty() and World.land(x, z) > .5 and not City.blocked(at.x, at.y, x, z, 1.0): break
 		var p: People.Person = game.people.make("foe", x, z); p.top = Color(["#25272d", "#33363e", "#3a2a2c"][i % 3]); p.jacket = true; p.inner = Color("#b02a2e"); p.legs = Color("#1c1e23"); p.long = i % 4 == 3; p.hp = o.get("hp", 48.0); p.maxhp = p.hp
 		var ws: Array = o.get("w", ["fist"]); p.weapon = ws[i % ws.size()]; p.skill = o.get("skill", 1.0); p.wait = o.get("wait", false); p.yaw = atan2(game.px - x, game.pz - z)
 		if o.has("boss") and i == 0: p.boss = true; p.hp = o.boss; p.maxhp = p.hp; p.top = Color("#e6e1d6"); p.legs = Color("#e6e1d6"); p.inner = Color("#7a1c22"); p.size = 1.12; p.hair = Color("#b9b9b9"); p.long = false; p.shades = true; p.skill = 1.5
@@ -208,7 +208,7 @@ func foe(p: People.Person, dt: float) -> void:
 	p.cool -= dt; p.speed = 0; p.stance = 1; p.warn = maxf(0, p.warn - dt)
 	if p.grudge > 0:
 		p.grudge -= dt
-		if p.grudge <= 0 or game.state != "play": p.kind = "ped"; p.tx = p.x; p.tz = p.z; p.lx = p.x; p.lz = p.z; p.stance = 0; p.grudge = 0; return
+		if p.grudge <= 0 or game.state != "play": p.kind = "ped"; p.tx = p.x; p.tz = p.z; p.stance = 0; p.grudge = 0; return
 	var tg: People.Person = game.me
 	for q in game.people.list: if q.ally and q.down <= 0 and Vector2(q.x - p.x, q.z - p.z).length() < Vector2(tg.x - p.x, tg.z - p.z).length() * .5: tg = q
 	var d := Vector2(tg.x - p.x, tg.z - p.z); var l := d.length() + .001; d /= l
@@ -217,7 +217,7 @@ func foe(p: People.Person, dt: float) -> void:
 		if (l < 13 and not p.guardian) or p.hp < p.maxhp: for q in game.people.list: if q.kind == "foe" and Vector2(q.x - p.x, q.z - p.z).length() < 25: q.wait = false; q.cool = randf_range(.4, 1.6)
 		return
 	if game.state != "play" or l > 90: return
-	var gun := is_gun(p.weapon); var clear := not City.blocked(p.x, p.z, tg.x, tg.z, p.y + 1.3)
+	var gun := is_gun(p.weapon); var clear := not City.blocked(p.x, p.z, tg.x, tg.z, 1.3, p.y, tg.y)
 	if p.at <= 0: p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt))
 	else: return
 	var go := Vector2.ZERO; var sp := 4.9
@@ -241,7 +241,7 @@ func foe(p: People.Person, dt: float) -> void:
 		if not clear or l > 14: # 건물을 돌아서 간다
 			p.pt -= dt
 			if p.pt <= 0: p.pt = 1.0; p.path = City.route(p.x, p.z, tg.x, tg.z) if not clear else PackedVector2Array([Vector2(tg.x, tg.z)])
-			p.path = City.trim(p.path, p.x, p.z); go = (p.path[0] - Vector2(p.x, p.z)).normalized() if p.path.size() else d; sp = 5.6; p.yaw = atan2(go.x, go.y)
+			p.path = City.trim(p.path, p.x, p.z, p.y); go = (p.path[0] - Vector2(p.x, p.z)).normalized() if p.path.size() else d; sp = 5.6; p.yaw = atan2(go.x, go.y)
 		elif l > want + .25: go = d; sp = 5.2 if l > 5 else 3.4
 		elif l < want - .5: go = -d; sp = 2.2
 		elif not p.token: go = Vector2(-d.y, d.x) * (1.0 if p.phase0 > 3 else -1.0); sp = 1.4
@@ -256,7 +256,7 @@ func foe(p: People.Person, dt: float) -> void:
 ## 별 3개부터 경찰도 총을 쓴다
 func cop_gun(p: People.Person, l: float, dt: float) -> bool:
 	p.weapon = "pistol" if game.stars >= 3 else "fist"; p.aim = false
-	if game.stars < 3 or game.car or l > 24 or l < 2.5 or game.state != "play" or City.blocked(p.x, p.z, game.px, game.pz, p.y + 1.3): return false
+	if game.stars < 3 or game.car or l > 24 or l < 2.5 or game.state != "play" or City.blocked(p.x, p.z, game.px, game.pz, 1.3, p.y, game.me.y): return false
 	p.aim = true; p.cool -= dt
 	if p.cool <= 0: p.cool = randf_range(1.6, 2.6); p.warn = .5; p.shot_t = .5
 	if p.shot_t > 0:
