@@ -485,7 +485,7 @@ func _draw_map(r: Rect2) -> void:
 	for i in game.sights.list.size():
 		var e: Array = game.sights.list[i]; if on.call(e[1]): var p: Vector2 = at.call(e[1]); var h := 5.0 if small else 9.0; draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h - 2), p + Vector2(h + 2, 0), p + Vector2(0, h + 2), p + Vector2(-h - 2, 0)]), INK); draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h), p + Vector2(h, 0), p + Vector2(0, h), p + Vector2(-h, 0)]), SUNC if game.sights.seen(i) else Color(PAPER, .75))
 	if not small: for p in City.pickups: if not p.got and on.call(Vector2(p.x, p.z)): _blip(at.call(Vector2(p.x, p.z)), Color("#ff7a3a"), 3)
-	for e in _areas: if (e[2] >= 24 if mz < 3.0 else e[2] < 30 and (e[2] >= 14 or mz > 5.0)) and (e[2] != 24 or mz > 1.5) and on.call(e[1]): _t(big, at.call(e[1]), e[0], 15 if mz < 3.0 else 17 if small else 21, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	for e in _areas: if (e[2] >= 24 if mz < 3.0 else e[2] < 30 and (e[2] >= 14 or mz > 5.0)) and (e[2] != 24 or mz > 1.5) and on.call(e[1]): _t(big, at.call(e[1]) - Vector2(0, 30 if e[2] == 25 and mz > 6 else 0), e[0], 15 if mz < 3.0 else 17 if small else 21, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.active < 0 and game.mi < game.missions.size(): _blip(at.call(game.missions[game.mi].at), SUNC, 10)
 	if game.target != null and on.call(game.target): _blip(at.call(game.target), TEAL, 10)
 	if game.way_pt != null and on.call(game.way_pt): var p: Vector2 = at.call(game.way_pt); draw_line(p, p + Vector2(0, -26), INK, 6); draw_line(p, p + Vector2(0, -26), PAPER, 3); _blip(p + Vector2(0, -30), Color("#d86bff"), 9)

@@ -110,7 +110,7 @@ func tick(dt: float) -> void:
 func draw(h: Hud, s: Vector2) -> void:
 	if st == "bite": h._t(h.big, Vector2(s.x / 2, s.y * .4), "입질!", 64, Hud.SUNC, HORIZONTAL_ALIGNMENT_CENTER)
 	if st != "reel": return
-	var w := 320.0; var x := s.x / 2 - w / 2; var y := s.y * .68; h._box(Rect2(x - 18, y - 40, w + 36, 92), Color(Hud.INK, .72), 16)
+	var w := 320.0; var x := s.x / 2 - w / 2; var y := s.y - h.ins.w - 66; h._box(Rect2(x - 18, y - 40, w + 36, 92), Color(Hud.INK, .72), 16)
 	h._t(h.txt, Vector2(x, y - 14), "달아나요! 잠깐 쉬세요" if run > 0 else "지금 감으세요", 20, Hud.RED if run > 0 else Hud.PAPER, 0, -1, false); h._t(h.txt, Vector2(x + w, y - 14), "%.0fm" % maxf(line, 0), 20, Hud.PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 	h._box(Rect2(x, y, w, 12), Color(Hud.PAPER, .2), 6); h._box(Rect2(x, y, maxf(12, w * minf(tight, 1)), 12), Hud.RED if tight > .75 else Hud.SUNC if tight > .45 else Hud.TEAL, 6)
 	h._box(Rect2(x, y + 24, w, 8), Color(Hud.PAPER, .2), 4); h._box(Rect2(x, y + 24, maxf(8, w * clampf(1 - line / 24, 0, 1)), 8), Hud.PAPER, 4)

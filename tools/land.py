@@ -236,6 +236,11 @@ P = np.array(P); A = np.array(A); B = np.array(B); h0 = np.maximum(bil(nd.gaussi
 for m, (i, s, L) in link.items(): e = CITY["edges"][i]; c = np.array(e["p"]).reshape(-1, 2); q = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]; h0[idx[m]] = np.interp(s, q, e["h"]); fixed[idx[m]] = True
 h = h0.copy(); deg = np.bincount(np.r_[A, B], minlength=len(P)).clip(1); ln = np.hypot(*(P[A] - P[B]).T).clip(1)
 for _ in range(900): s = np.bincount(A, h[B], len(P)) + np.bincount(B, h[A], len(P)); h = np.where(fixed, h0, h + .6 * (s / deg - h) + .01 * (h0 - h))
+lim = ln * .2 # 너무 가파른 곳은 양쪽 끝을 조금씩 당겨 비탈을 눅인다
+for _ in range(2500):
+    d_ = h[A] - h[B]; x_ = np.sign(d_) * np.maximum(np.abs(d_) - lim, 0)
+    if not x_.any(): break
+    c_ = (x_ != 0); n_ = (np.bincount(A, c_, len(P)) + np.bincount(B, c_, len(P))).clip(1); h = np.where(fixed, h, h + (np.bincount(B, x_, len(P)) - np.bincount(A, x_, len(P))) * .5 / n_)
 sl = np.abs(h[A] - h[B]) / ln; log("길 비탈 최대 %.2f, 99%% %.2f, 95%% %.2f, 깎는 깊이 최대 %.0f, 쌓는 높이 최대 %.0f" % (sl.max(), np.quantile(sl, .99), np.quantile(sl, .95), (h0 - h).max(), (h - h0).max()))
 for e in g.e.values():
     if "q" in e: e["h"] = [float(h[i]) for i in e.pop("q")]

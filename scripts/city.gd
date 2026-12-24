@@ -162,12 +162,12 @@ func build(parent: Node3D) -> void:
 	var nt := NoiseTexture2D.new(); nt.width = 256; nt.height = 256; nt.seamless = true; nt.as_normal_map = true; nt.bump_strength = 3; nt.generate_mipmaps = true
 	var fn := FastNoiseLite.new(); fn.frequency = .02; nt.noise = fn
 	water_mat.normal_enabled = true; water_mat.normal_texture = nt; water_mat.normal_scale = .5; water_mat.uv1_scale = Vector3(130, 130, 1)
-	_sea = _put(root, null, water_mat); var wp := PlaneMesh.new(); wp.size = Vector2(9000, 9000); _sea.mesh = wp; _sea.position.y = -.4; water_mat.uv1_scale = Vector3(450, 450, 1)
+	_sea = _put(root, null, water_mat); var wp := PlaneMesh.new(); wp.size = Vector2(18000, 18000); _sea.mesh = wp; _sea.position = Vector3(World.MID.x, World.SEA, World.MID.y); water_mat.uv1_scale = Vector3(900, 900, 1)
 	_sky_ring = Node3D.new(); root.add_child(_sky_ring)
 	var g := Geo.new()
 	var fr := RandomNumberGenerator.new(); fr.seed = 5; var lg := Geo.new()
-	for k in 9: # 도시는 섬이라 바깥은 바다뿐이다: 멀리 떠 있는 화물선과 불빛
-		var a := k / 9.0 * TAU + fr.randf_range(-.2, .2); var rr := fr.randf_range(1900, 2500); var c := Vector2(cos(a), sin(a)) * rr; var ax := k % 2 == 0; var bx := func(u: float, y: float, v: float, l: float, h: float, w: float, col: Color): g.box(c.x + (u if ax else v), y, c.y + (v if ax else u), l if ax else w, h, w if ax else l, col)
+	for k in 14: # 도시는 섬이라 바깥은 바다뿐이다: 멀리 떠 있는 화물선과 불빛
+		var a := k / 14.0 * TAU + fr.randf_range(-.12, .12); var rr := fr.randf_range(5900, 6700) / maxf(absf(cos(a)), absf(sin(a))) ** .6; var c := World.MID + Vector2(cos(a), sin(a)) * rr; var ax := k % 2 == 0; var bx := func(u: float, y: float, v: float, l: float, h: float, w: float, col: Color): g.box(c.x + (u if ax else v), y, c.y + (v if ax else u), l if ax else w, h, w if ax else l, col)
 		var hull := Color(["#3a2320", "#1f2c3a", "#2a3a30"][k % 3]); bx.call(0, -2.0, 0, 150, 11.0, 24, hull); bx.call(0, 8.9, 0, 150, .7, 24.2, Color("#c9c4b6")); bx.call(-60, 9.0, 0, 13, 22.0, 20, Color("#d9d6cc")); bx.call(-60, 31.0, 0, 6, 5.0, 8, Color("#b5482f"))
 		for q in 9: for r in 3: bx.call(-44 + q * 12.4, 9.4, -7.6 + r * 7.6, 11.6, fr.randi_range(1, 4) * 2.7, 7.0, Color(["#8f4a34", "#3f6076", "#a8823f", "#5f6a5a", "#9a9a94"][fr.randi() % 5]))
 		for q in 7: for nn: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT]: var tg := nn.cross(Vector3.UP); var half: Vector2 = Vector2(6.7, 10.2) if ax else Vector2(10.2, 6.7); lg.quad(Vector3(c.x + (-60 if ax else 0), 13 + q * 2.6, c.y + (0 if ax else -60)) + Vector3(nn.x * half.x, 0, nn.z * half.y), tg * 5, Vector3.UP * .6, nn, Color("#ffd98f"))
