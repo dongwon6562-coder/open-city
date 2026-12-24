@@ -75,7 +75,9 @@ def build(nodes, edges, H, X, Z, log):
         for k in ks:
             if cut[k] is None: cut[k] = node(l.interpolate(k).coords[0])
         for a, b in zip(ks, ks[1:]):
-            q = even(substring(l, a, b).coords, 12); t = np.linspace(a, b, len(q)); q[0] = nodes[cut[a]]; q[-1] = nodes[cut[b]]; keep.append(edge(cut[a], cut[b], "hw", q, np.interp(t, s, h), nm, sa=18 if a == 0 else 0, sb=18 if b == L else 0))
+            q = even(substring(l, a, b).coords, 12); t = np.linspace(a, b, len(q)); q = np.array(q); u = arc(q)
+            for n_, d_ in ((cut[a], u), (cut[b], u[-1] - u)): f = np.clip(1 - d_ / 170, 0, 1); q = q + (np.array(nodes[n_]) - q[0 if d_ is u else -1]) * (f * f * (3 - 2 * f))[:, None] # 끝점이 옮겨지면 앞쪽 길도 천천히 따라 휜다
+            q = [tuple(v) for v in q]; q[0] = nodes[cut[a]]; q[-1] = nodes[cut[b]]; keep.append(edge(cut[a], cut[b], "hw", q, np.interp(t, s, h), nm, sa=18 if a == 0 else 0, sb=18 if b == L else 0))
         for v, sd, n in ramps:
             for d in (-1, 1):
                 at = l.project(Point(nodes[n])) + d * 4; D = v + d * RL - at; t = np.arange(29) / 28; q = [offset(l, at + D * (1 - u), sd * side(abs(D) * u)) for u in t]; q[0] = nodes[cut[v + d * RL]]; q[-1] = nodes[n]; ht = np.interp([at + D * (1 - u) for u in t], s, h)

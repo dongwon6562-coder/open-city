@@ -43,8 +43,8 @@ static func build(B: Builder) -> void:
 				if not World.joins(w, mid.x, mid.y, hm): ln.call(3.05, .06, wh); ln.call(-3.05, .06, yel)
 			else:
 				ln.call(.16, .065, yel); ln.call(-.16, .065, yel); ln.call(W - 2.2, .06, wh); ln.call(-W + 2.2, .06, wh)
-			# 가운데 분리대
-			if w.k == "hw":
+			# 가운데 분리대. 땅길과 만나는 끝에서는 돌아 나갈 자리를 비운다
+			if w.k == "hw" and not (w.e.sb > 0 and w.s[i + 1] > w.length() - 26):
 				G.face(pt.call(1, .16, 0), pt.call(0, .16, 0), pt.call(0, .1, .8), pt.call(1, .1, .8), conc, uv); G.face(pt.call(1, .1, .8), pt.call(0, .1, .8), pt.call(0, -.1, .8), pt.call(1, -.1, .8), conc.lightened(.12), uv)
 				G.face(pt.call(0, -.16, 0), pt.call(1, -.16, 0), pt.call(1, -.1, .8), pt.call(0, -.1, .8), conc, uv)
 	for w in World.ways: _piers(B, w)

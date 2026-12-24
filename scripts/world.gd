@@ -49,7 +49,9 @@ static func _load() -> bool:
 		var e := Edge.new(); e.i = edges.size(); e.a = int(q.a); e.b = int(q.b); e.k = q.k; e.w = q.w; e.one = q.one > 0; e.dirt = q.get("d", 0) > 0; e.nm = q.get("nm", "루프 고속도로"); e.sa = q.sa; e.sb = q.sb
 		for j in q.h.size(): e.p.append(Vector2(q.p[j * 2], q.p[j * 2 + 1])); e.h.append(q.h[j])
 		for j in e.p.size(): e.s.append(0.0 if j == 0 else e.s[-1] + e.p[j].distance_to(e.p[j - 1]))
-		e.len = e.s[-1]; edges.append(e); adj[e.a].append(e.i); if e.b != e.a: adj[e.b].append(e.i)
+		e.len = e.s[-1]
+		if e.k == "hw" and e.sb > 0 and q.has("nm"): _settle(e)
+		edges.append(e); adj[e.a].append(e.i); if e.b != e.a: adj[e.b].append(e.i)
 		if e.k in ["hw", "ramp", "bridge"]: var w := Way.new(); w.k = e.k if e.k != "bridge" else "span"; w.hw = e.w + (1.6 if e.k == "bridge" else 0.0); w.p = e.p; w.h = e.h; w.s = e.s; w.e = e; e.way = w; ways.append(w)
 		for j in e.p.size() - 1: _cell(ecell, 42.0, e.p[j], e.p[j + 1], 2.0, [e, j]); 
 		var seen := {}
@@ -113,6 +115,16 @@ static func has_land(k: Vector2i) -> bool:
 			for j in range(j0, mini(j0 + 31, HN)): for i in range(i0, mini(i0 + 31, HN)): if hgt[j * HN + i] > -.7: ok = true; break
 		_dryc[k] = ok
 	return _dryc[k]
+
+## 시골 고속도로가 땅길과 만나는 끝: 상판을 실제 땅 높이로 내려 앉힌다
+static func _settle(e: Edge) -> void:
+	var L := e.len; var n := e.p.size() - 1; var off := e.h[n] - land(e.p[n].x, e.p[n].y) - .12
+	for j in range(n, -1, -1):
+		var f := 1.0 - (L - e.s[j]) / 60.0
+		if f <= 0: return
+		var d := (e.p[mini(j + 1, n)] - e.p[maxi(j - 1, 0)]).normalized().orthogonal() * (e.w - 1.5); var y := e.h[j] - off * f * f * (3 - 2 * f)
+		for q: float in [-1.0, 0.0, 1.0]: y = maxf(y, land(e.p[j].x + d.x * q, e.p[j].y + d.y * q) + .1)
+		e.h[j] = y
 
 ## 땅의 높이. 그리는 땅과 똑같은 삼각형으로 잇는다
 static func land(x: float, z: float) -> float:
@@ -409,7 +421,8 @@ static func rails(x: float, z: float, r: float, y: float, out: Array, col) -> vo
 		if al > w.hw + r: continue
 		var h := lerpf(w.h[i], w.h[i + 1], t / len); var sg := 1.0 if lat > 0 else -1.0; var n := Vector2(-d.y, d.x) * sg; var g := land(x, z)
 		if y > h - .9 and y < h + 1.1: # 위에 있음: 난간
-			if al + r <= w.hw - .35 or h < g + .7 or al > w.hw + .3: continue
+			var ga := land(a.x, a.y); var gb := land(w.p[i + 1].x, w.p[i + 1].y) # 눈에 보이는 난간(deck.gd)과 같은 기준
+			if al + r <= w.hw - .35 or (w.h[i] + w.h[i + 1]) / 2 - maxf(minf(ga, gb), -9) < .7 or al > w.hw + .3: continue
 			if not joins(w, x + n.x * 2.2, z + n.y * 2.2, h): out.append([-n.x, -n.y, al + r - w.hw + .35, col])
 		elif y < h - .9 and h < g + 4.6 and h > g + .9: out.append([n.x, n.y, w.hw + r - al, col])
 
