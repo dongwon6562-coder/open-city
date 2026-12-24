@@ -10,7 +10,7 @@ const TEAL := Color("#3fe0c0")
 
 var game
 var big: Font; var txt: Font
-var stick := Vector2.ZERO; var steer := 0.0; var gas := 0.0; var brake := 0.0; var hand := false; var radio := true; var guard := false; var fire := false
+var stick := Vector2.ZERO; var steer := 0.0; var gas := 0.0; var brake := 0.0; var hand := false; var sprint := false; var guard := false; var fire := false
 var objective := ""; var speaker := ""; var line := ""; var name_t := 0.0
 var _toast := ""; var _toast_t := 0.0; var _title := ""; var _sub := ""; var _title_t := 0.0; var _title_c := PAPER
 var touches := {} # index -> {role, start, pos}
@@ -51,7 +51,7 @@ func sz() -> Vector2: return get_viewport_rect().size
 func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 	if game.sights.ride: return {shop = [Vector2(sz().x - ins.z - 90, sz().y - ins.w - 120), 60.0]}
 	var s := sz(); var r := s.x - ins.z; var b := s.y - ins.w
-	if game.car: return {gas = [Vector2(r - 78, b - 92), 74.0], brake = [Vector2(r - 236, b - 66), 58.0], hand = [Vector2(r - 214, b - 206), 50.0], car = [Vector2(r - 70, b - 258), 48.0], horn = [Vector2(r - 330, b - 176), 38.0]}
+	if game.car: return {gas = [Vector2(r - 78, b - 92), 74.0], brake = [Vector2(r - 236, b - 66), 58.0], hand = [Vector2(r - 214, b - 206), 50.0], car = [Vector2(r - 70, b - 258), 48.0], horn = [Vector2(r - 330, b - 176), 38.0], radio = [Vector2(r - 330, b - 268), 34.0]}.merged(_arrows())
 	var d := {punch = [Vector2(r - 86, b - 84), 66.0], jump = [Vector2(r - 226, b - 62), 54.0]}
 	d.guard = [Vector2(r - 74, b - 226), 48.0]
 	if game.fight.owned.size() > 1: d.weapon = [Vector2(r - 336, b - 56), 42.0]
@@ -61,6 +61,9 @@ func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 		d.talk = [Vector2(r - 196, b - 318), 42.0]; d.threat = [Vector2(r - 86, b - 334), 42.0]
 	if game.state == "play" and game.nearest_car(): d.car = [Vector2(r - 196, b - 196), 58.0]
 	return d
+func _arrows() -> Dictionary: ## 운전을 좌우 버튼으로 할 때
+	if not game.opt.arrows: return {}
+	var b := sz().y - ins.w; return {left = [Vector2(ins.x + 82, b - 96), 72.0], right = [Vector2(ins.x + 256, b - 96), 72.0]}
 func _pause_at() -> Vector2: return Vector2(sz().x - ins.z - 28, ins.y + 28)
 func _map_c() -> Vector2: return Vector2(ins.x + 88, ins.y + 88)
 
@@ -71,9 +74,11 @@ func _input(e: InputEvent) -> void:
 		else: _up(e.index)
 	elif e is InputEventScreenDrag and touches.has(e.index):
 		var t: Dictionary = touches[e.index]
-		if t.role == "look": game.look(e.relative)
-		elif t.role == "map": _map_drag(e.index, e.position, e.relative); return
+		if t.role == "map": _map_drag(e.index, e.position, e.relative); return
 		t.pos = e.position
+		if t.role == "look": game.look(e.relative)
+		elif t.role in ["punch", "guard", "jump", "gas", "brake", "hand"]: # 버튼을 누른 채 끌면 시점도 돈다
+			if t.get("far", false) or e.position.distance_to(t.start) > (30.0 if game.car else 14.0): t.far = true; game.look(e.relative * (.7 if game.car else 1.0))
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ENTER: if game.state == "title": game.start()
@@ -98,7 +103,7 @@ func _down(i: int, p: Vector2) -> void:
 	var pads := _pads()
 	for k in pads:
 		if p.distance_to(pads[k][0]) < pads[k][1] + 14:
-			touches[i] = {role = k, start = p, pos = p}
+			touches[i] = {role = k, start = p, pos = p}; Sfx.buzz(8, .35)
 			match k:
 				"car": game.toggle_car()
 				"punch": game.do_punch()
@@ -109,6 +114,7 @@ func _down(i: int, p: Vector2) -> void:
 				"talk": game.law.greet(game.law.near_ped())
 				"threat": game.law.threaten(game.law.near_ped())
 				"horn": Sfx.play("hornlong", .7); game.people.scare(game.px, game.pz, 9)
+				"radio": game.next_fm()
 			return
 	if line != "" and Rect2(sz().x / 2 - 380, sz().y - ins.w - 130, 760, 130).has_point(p): game.skip_line(); return
 	if p.x < sz().x * .42:
@@ -146,15 +152,18 @@ func _notification(w: int) -> void:
 func _process(dt: float) -> void:
 	_toast_t -= dt; _title_t -= dt; name_t -= dt
 	if menu or shop or game.state == "title": queue_redraw(); return
-	var s := Vector2.ZERO; var g := 0.0; var b := 0.0; var h := false; var held := false; var gd := false; var fr := false
+	var s := Vector2.ZERO; var g := 0.0; var b := 0.0; var h := false; var held := false; var gd := false; var fr := false; var run := false; var ax := 0.0
 	for k in touches:
 		var t: Dictionary = touches[k]
 		match t.role:
 			"stick":
 				held = true; var d: Vector2 = t.pos - t.start
-				if d.length() > 74: t.start = t.pos - d.normalized() * 74; d = d.normalized() * 74
-				s = d / 74; _base = t.start; _knob = t.pos
+				var L := 74.0; var far := 74.0 if game.car else 122.0 # 걸을 때 원 밖까지 밀면 전력질주
+				if d.length() > far: t.start = t.pos - d.normalized() * far; d = d.normalized() * far
+				run = not game.car and d.length() > 104; s = d.limit_length(L) / L; _base = t.start; _knob = t.pos
 			"gas": g = 1
+			"left": ax -= 1
+			"right": ax += 1
 			"brake": b = 1
 			"hand": h = true
 			"guard": gd = true
@@ -164,15 +173,17 @@ func _process(dt: float) -> void:
 	var ky := float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
 	if kx or ky: s = Vector2(kx, ky).normalized() * (.5 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)
 	stick = s; guard = gd or Input.is_physical_key_pressed(KEY_K); fire = fr or Input.is_physical_key_pressed(KEY_J)
-	var a := absf(s.x); steer = signf(s.x) * clampf((a - .08) / .8, 0, 1) if kx == 0 else kx
-	gas = maxf(g, float(ky < 0)); brake = maxf(b, float(ky > 0)); hand = h or Input.is_physical_key_pressed(KEY_SPACE)
+	sprint = run or Input.is_physical_key_pressed(KEY_CTRL)
+	var a := clampf((absf(s.x) - .07) / .88, 0, 1); steer = signf(s.x) * pow(a, 1.45) if kx == 0 else kx # 조금 밀면 살살, 끝까지 밀면 확
+	if ax != 0: steer = ax
+	gas = move_toward(gas, maxf(g, float(ky < 0)), dt * (5.0 if g > 0 or ky < 0 else 9.0)); brake = move_toward(brake, maxf(b, float(ky > 0)), dt * 8.0); hand = h or Input.is_physical_key_pressed(KEY_SPACE)
 
 # ---------- 메뉴 ----------
 func open_shop() -> void: shop = true; touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; queue_redraw()
 func close_shop() -> void: shop = false; get_tree().paused = false; game.shops.close(); queue_redraw()
 func open_menu() -> void:
 	if game.state == "title" or shop: return
-	menu = true; confirm = false; folks = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
+	menu = true; confirm = false; folks = false; tune = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
 func close_menu() -> void: menu = false; get_tree().paused = false; queue_redraw()
 
 # ---------- 그리기 도구 ----------
@@ -205,6 +216,11 @@ func _pad(k: String, c: Vector2, r: float) -> void:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-17, -4) * s, c + Vector2(-10, -20) * s, c + Vector2(10, -20) * s, c + Vector2(17, -4) * s]), ic); _box(Rect2(c + Vector2(-26, -5) * s, Vector2(52, 20) * s), ic, 6)
 				for q in [-15, 15]: draw_circle(c + Vector2(q, 16) * s, 7 * s, ic); draw_circle(c + Vector2(q, 16) * s, 3 * s, INK)
 		"horn": draw_colored_polygon(PackedVector2Array([c + Vector2(-20, -7) * s, c + Vector2(-6, -7) * s, c + Vector2(12, -20) * s, c + Vector2(12, 20) * s, c + Vector2(-6, 7) * s, c + Vector2(-20, 7) * s]), ic); draw_arc(c + Vector2(12, 0) * s, 14 * s, -.8, .8, 10, ic, 4 * s, true)
+		"radio": draw_line(c + Vector2(-6, 16) * s, c + Vector2(-6, -18) * s, ic, 5 * s, true); draw_line(c + Vector2(-6, -18) * s, c + Vector2(18, -24) * s, ic, 7 * s, true); draw_line(c + Vector2(18, -24) * s, c + Vector2(18, 10) * s, ic, 5 * s, true); draw_circle(c + Vector2(-14, 16) * s, 9 * s, ic); draw_circle(c + Vector2(10, 11) * s, 9 * s, ic)
+		"left", "right":
+			var q := -1.0 if k == "left" else 1.0; draw_polyline(PackedVector2Array([c + Vector2(-9 * q, -20) * s, c + Vector2(11 * q, 0) * s, c + Vector2(-9 * q, 20) * s]), ic, 9 * s, true)
+		"guard" when game.fight.is_gun(game.fight.weapon): # 조준
+			draw_arc(c, 17 * s, 0, TAU, 32, ic, 4 * s, true); for q in 4: var v := Vector2.from_angle(q * PI / 2); draw_line(c + v * 9 * s, c + v * 26 * s, ic, 4 * s, true)
 		"jump": draw_line(c + Vector2(0, 20) * s, c + Vector2(0, -16) * s, ic, 8 * s, true); draw_polyline(PackedVector2Array([c + Vector2(-16, -4) * s, c + Vector2(0, -20) * s, c + Vector2(16, -4) * s]), ic, 8 * s, true)
 		"shop" when game.shops.near().get("k", "") == "job": draw_colored_polygon(PackedVector2Array([c + Vector2(-13, -20) * s, c + Vector2(20, 0) * s, c + Vector2(-13, 20) * s]), ic)
 		"shop":
@@ -233,6 +249,15 @@ func _gun_icon(w: String, c: Vector2, s: float, ic: Color) -> void:
 		"shotgun": draw_line(c + Vector2(-6, 0) * s, c + Vector2(28, -12) * s, ic, 5 * s, true); draw_line(c + Vector2(-26, 13) * s, c + Vector2(-6, 2) * s, ic, 11 * s, true); draw_line(c + Vector2(6, 2) * s, c + Vector2(17, -2) * s, ic, 8 * s, true)
 		_: _box(Rect2(c + Vector2(-16, -13) * s, Vector2(32, 26) * s), ic, 9)
 
+## 조준점: 쏘면 벌어지고, 맞으면 X가 겹친다
+func _cross(s: Vector2) -> void:
+	var f: Fight = game.fight
+	if game.car or not f.is_gun(f.weapon) or not (f.aiming or game.me.stance > 0): return
+	var c := s / 2; if f.lock: c = game.cam.unproject_position(Vector3(f.lock.x, f.lock.y + 1.25, f.lock.z))
+	var k: float = 9 + f.bloom * 26; var col := RED if f.lock and f.lock.kind == "foe" else PAPER
+	for q in 4: var v := Vector2.from_angle(q * PI / 2); draw_line(c + v * k, c + v * (k + 11), Color(INK, .7), 5, true); draw_line(c + v * k, c + v * (k + 10), col, 2.5, true)
+	if f.mark > 0: for q in 4: var v := Vector2.from_angle(q * PI / 2 + PI / 4); draw_line(c + v * 7, c + v * 17, Color(RED if f.mark_ko else PAPER, clampf(f.mark * 5, 0, 1)), 4, true)
+
 ## 머리 위 표시: 체력, 공격 예고, 조준
 func _fighters() -> void:
 	for p in game.people.list:
@@ -244,7 +269,7 @@ func _fighters() -> void:
 		var v: Vector2 = game.cam.unproject_position(h); var w := clampf(300 / maxf(l, 4), 26, 60)
 		if (p.kind == "foe" and not p.wait and p.grudge <= 0) or p.hurt_t > 0: _box(Rect2(v.x - w / 2 - 2, v.y - 10, w + 4, 9), Color(INK, .7), 4); var k := clampf(p.hp / p.maxhp, 0, 1); if k > .06: _box(Rect2(v.x - w / 2, v.y - 8, w * k, 5), RED if p.kind == "foe" else PAPER, 2)
 		if p.warn > 0: _t(big, v + Vector2(0, -18), "!", 46, RED, HORIZONTAL_ALIGNMENT_CENTER)
-		if p == game.fight.lock:
+		if p == game.fight.lock and not game.fight.is_gun(game.fight.weapon):
 			var m: Vector2 = game.cam.unproject_position(Vector3(p.x, p.y + 1.1, p.z)); var rr := clampf(260 / maxf(l, 3), 16, 60)
 			for q in 4: draw_arc(m, rr, q * PI / 2 + .35, q * PI / 2 + 1.2, 8, RED if p.kind == "foe" else PAPER, 3, true)
 	pass
@@ -321,9 +346,10 @@ func _draw() -> void:
 		var w := txt.get_string_size(objective, 0, -1, 24).x + 44; _box(Rect2(s.x / 2 - w / 2, ins.y + 4, w, 44), Color(INK, .68), 22); _t(txt, Vector2(s.x / 2, ins.y + 34), objective, 24, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 	if game.timer >= 0: _t(big, Vector2(s.x / 2, ins.y + 96), "%d:%02d" % [int(game.timer) / 60, int(game.timer) % 60], 42, RED if game.timer < 10 else SUNC, HORIZONTAL_ALIGNMENT_CENTER)
 	# 조작
-	draw_circle(_base, 84, Color(INK, .3), true, -1, true); draw_arc(_base, 82, 0, TAU, 48, Color(PAPER, .55), 3, true)
-	if game.car: for q in [-1, 1]: draw_polyline(PackedVector2Array([_base + Vector2(q * 52, -12), _base + Vector2(q * 65, 0), _base + Vector2(q * 52, 12)]), Color(PAPER, .8), 5, true)
-	draw_circle(_knob, 36, Color(PAPER, .85), true, -1, true)
+	if not (game.car and game.opt.arrows): draw_circle(_base, 84, Color(INK, .3), true, -1, true); draw_arc(_base, 82, 0, TAU, 48, Color(SUNC, .95) if sprint else Color(PAPER, .55), 5 if sprint else 3, true)
+	if game.car and not game.opt.arrows: for q in [-1, 1]: draw_polyline(PackedVector2Array([_base + Vector2(q * 52, -12), _base + Vector2(q * 65, 0), _base + Vector2(q * 52, 12)]), Color(PAPER, .8), 5, true)
+	if not (game.car and game.opt.arrows): draw_circle(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)
+	_cross(s)
 	var pads := _pads(); for k in pads: _pad(k, pads[k][0], pads[k][1])
 	_ammo(); game.outdoors.draw(self, s)
 	if game.car:
@@ -505,19 +531,33 @@ func _draw_menu() -> void:
 	_t(big, Vector2(x, y + 38), "일시정지", 44, SUNC, 0, -1, false)
 	_t(txt, Vector2(x, y + 76), "부표 %d/20   $%s   평판: %s" % [game.found(), won(game.cash), Law.REP[game.law.level()]], 21, PAPER, 0, -1, false)
 	if folks: _folks(x, y + 100, w, m); return
+	if tune: _tune(x, y + 100, w, m); return
 	_button(Rect2(x, y + 100, w, 62), "계속하기", close_menu, true)
 	_button(Rect2(x, y + 176, h, 54), "소리 켜짐" if Sfx.enabled else "소리 꺼짐", func(): Sfx.enabled = not Sfx.enabled; Sfx.quiet())
-	_button(Rect2(x + h + 14, y + 176, h, 54), "라디오 켜짐" if radio else "라디오 꺼짐", func(): radio = not radio)
+	_button(Rect2(x + h + 14, y + 176, h, 54), "라디오 켜짐" if game.opt.radio else "라디오 꺼짐", func(): game.opt.radio = not game.opt.radio; Sfx.fm = 1 if game.opt.radio else 0)
 	_button(Rect2(x, y + 244, h, 54), "화질 " + ("자동" if game.auto_quality else ["낮음", "보통", "높음"][game.quality]), _cycle_quality)
-	_button(Rect2(x + h + 14, y + 244, h, 54), "시점 속도 " + {.6: "느림", 1.0: "보통", 1.6: "빠름"}.get(game.sens, "보통"), func(): game.sens = {.6: 1.0, 1.0: 1.6, 1.6: .6}.get(game.sens, 1.0))
+	_button(Rect2(x + h + 14, y + 244, h, 54), "조작 설정", func(): tune = true)
 	if game.active >= 0 or game.jobs.on(): _button(Rect2(x, y + 312, w, 54), "그만두기", func(): close_menu(); (game.jobs.stop("그만뒀어요") if game.jobs.on() else game.fail("미션을 그만뒀어요")))
 	else: _button(Rect2(x, y + 312, w, 54), "아는 사람 %d명" % game.folk.known().size(), func(): folks = true)
-	var tips := ["왼쪽 화면을 끌면 이동과 핸들, 오른쪽 빈 곳을 끌면 시점", "방패를 맞기 직전에 누르면 받아칠 수 있어요", "목격자가 신고해야 쫓겨요. 옷과 차를 바꾸면 못 알아봐요", "지도의 M은 지하철역이에요. 글자가 있는 곳은 대부분 걸어 들어갈 수 있어요"]
+	var tips := ["왼쪽을 원 밖까지 밀면 전력질주, 버튼을 누른 채 끌어도 시점이 돌아요", "방패를 맞기 직전에 누르면 받아칠 수 있어요", "목격자가 신고해야 쫓겨요. 옷과 차를 바꾸면 못 알아봐요", "지도의 M은 지하철역이에요. 글자가 있는 곳은 대부분 걸어 들어갈 수 있어요"]
 	for i in 4: _t(txt, Vector2(x, y + 396 + i * 26), tips[i], 17, Color(PAPER, .7), 0, w, false)
 	if game.law.feed.size(): _t(txt, Vector2(x, y + 490), "소문", 19, SUNC, 0, -1, false)
 	for i in mini(3, game.law.feed.size()): _t(txt, Vector2(x, y + 516 + i * 25), game.law.feed[i], 16, Color(PAPER, .85), 0, w, false)
-	_t(txt, Vector2(x, y + m - 74), "녹음: Nicholas A. Judy, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson", 13, Color(PAPER, .5), 0, w, false)
+	_t(txt, Vector2(x, y + m - 74), "소리: Nicholas A. Judy, muted.io, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson  ·  음악: Loyalty Freak Music, HoliznaCC0", 13, Color(PAPER, .5), 0, w, false)
 	_button(Rect2(x, y + m - 60, w, 50), "정말 지울까요? 한 번 더 누르면 처음부터" if confirm else "처음부터 다시 시작", _reset)
+
+var tune := false
+## 조작 설정: 누를 때마다 다음 값으로 바뀐다
+func _tune(x: float, y: float, w: float, _m: float) -> void:
+	var o: Dictionary = game.opt
+	var pct := func(v: float) -> String: return "%d%%" % roundi(v * 100)
+	var up := func(v: float) -> float: return .4 if v >= 1.95 else snappedf(v + .2, .2)
+	var L := [["시점 속도", pct.call(game.sens), func(): game.sens = up.call(game.sens)], ["조준할 때 속도", pct.call(o.aim), func(): o.aim = up.call(o.aim)],
+		["위아래 뒤집기", "켜짐" if o.flip else "꺼짐", func(): o.flip = not o.flip], ["조준 도움", ["꺼짐", "약하게", "세게"][int(o.assist)], func(): o.assist = (int(o.assist) + 1) % 3],
+		["운전 방식", "좌우 버튼" if o.arrows else "스틱", func(): o.arrows = not o.arrows], ["시점이 차를 따라가기", "켜짐" if o.follow else "꺼짐", func(): o.follow = not o.follow],
+		["진동", "켜짐" if Sfx.haptic else "꺼짐", func(): Sfx.haptic = not Sfx.haptic; Sfx.buzz(40, .7)]]
+	for i in L.size(): _button(Rect2(x, y + i * 54, w, 48), L[i][0] + "   " + L[i][1], L[i][2])
+	_button(Rect2(x, y + L.size() * 54 + 6, w, 50), "돌아가기", func(): tune = false; game.save(), true)
 
 var folks := false; var _fp := 0
 func _folks(x: float, y: float, w: float, m: float) -> void: ## 나를 아는 사람들

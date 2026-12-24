@@ -56,7 +56,7 @@ func tick(dt: float) -> void:
 		for i in list.size():
 			var e: Array = list[i]
 			if not seen(i) and me.distance_to(e[1]) < e[2] and game.me.y > e[3] and not game.me.inside:
-				game.jobs.rec["see%d" % i] = 1; game.cash += 150; Sfx.play("star"); game.hud.toast("볼거리 %d/%d: %s  +$150" % [count(), list.size(), e[0]])
+				game.jobs.rec["see%d" % i] = 1; game.cash += 150; Sfx.play("go"); game.hud.toast("볼거리 %d/%d: %s  +$150" % [count(), list.size(), e[0]])
 				if count() == list.size(): game.cash += 8000; game.hud.passed("볼거리 도감 완성", 8000)
 				game.save()
 	if game.car: # 과속 카메라

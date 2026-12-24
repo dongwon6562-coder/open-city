@@ -1,6 +1,6 @@
 게임 소리의 녹음 출처 (모두 저작권이 풀린 녹음. 자르고 다듬어 씀)
 
-자동차, 문, 경적, 사이렌, 충돌, 유리, 발소리, 주먹, 비, 바람, 천둥, 새, 풀벌레
+사람 목소리, 자동차 문과 경적, 사이렌, 충돌, 유리, 발소리, 주먹, 비, 바람, 천둥, 새, 풀벌레, 짐승, 강, 메뉴와 보상 소리
   The Designer's Choice UCS Collection, Nicholas A. Judy, CC0 1.0
   https://archive.org/details/designers-choice-complete
 권총, 산탄총
@@ -13,4 +13,8 @@
   파도: dsithomson, Coney Island  https://archive.org/details/aporee_61116_70262
   먼 사이렌: Piotrek Zyla, Brooklyn  https://archive.org/details/aporee_63719_73383
 
-메뉴와 보상 소리, 라디오 음악은 코드로 만든 것
+엔진 (주행 녹음)
+  Performance Cars, muted.io, CC0 1.0  https://muted.io
+라디오 음악
+  Loyalty Freak Music, CC0 1.0  https://loyaltyfreakmusic.com
+  HoliznaCC0, CC0 1.0  https://freemusicarchive.org/music/holiznacc0

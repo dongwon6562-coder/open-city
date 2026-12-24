@@ -15,7 +15,7 @@ func ride(type: String, e, s: float) -> void:
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); out = a[0]; C = root.get_node("City"); W = load("res://scripts/world.gd"); var S = root.get_node("Sfx"); Engine.max_fps = 60; g.auto_quality = false
 	rec = AudioEffectRecord.new(); AudioServer.add_bus_effect(0, rec); for i in 3: await physics_frame
-	seed(4); g.start(); S.enabled = true; g.hud.radio = false; g.weather.set_kind("clear", true); var road = null
+	seed(4); g.start(); S.enabled = true; S.fm = 0; g.weather.set_kind("clear", true); var road = null
 	for e in W.edges: if e.k == "main" and maxf(absf(e.at(0)[0].x), absf(e.at(0)[0].y)) < 1000 and (road == null or e.len > road.len): road = e
 	for k: String in a[1].split(","):
 		var kind := k.split("_")
@@ -25,6 +25,11 @@ func _run() -> void:
 			"sub": put(-1050, -900); await wait(1.5)
 			"night": put(-1050, -900, 23.0); await wait(1.5)
 			"beach": put(150, 1200); await wait(1.5)
+			"field", "cric": put(-1700, -3200, 14.0 if kind[0] == "field" else 23.0); await wait(3)
+			"panic":
+				put(90, 330); await wait(6.0); var pp = g.people.list.filter(func(p): return p.kind == "ped" and not p.hidden and not p.inside); if pp.size(): g.me.x = pp[0].x + 4; g.me.z = pp[0].z; g.px = g.me.x; g.pz = g.me.z; await wait(.3)
+				g.people.scare(g.px, g.pz, 40); print("지르는 사람 ", g.people._cry.size())
+			"fm", "idle": ride("sedan", road, 20.0); S.fm = 1 if kind[0] == "fm" else 0; await wait(3)
 			"shot", "walk", "rain", "horn": put(90, 330); await wait(1.0)
 			"drive": ride(kind[1] if kind.size() > 1 else "sedan", road, 20.0)
 		if kind[0] == "rain": g.weather.set_kind("storm", true)

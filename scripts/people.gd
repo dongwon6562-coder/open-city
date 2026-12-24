@@ -186,8 +186,11 @@ func knock(p: Person, vx: float, vz: float, f := 1.0) -> void:
 	if p.down > 0 and not p.ko: return
 	p.at = 0; p.stag = 0; p.down = 5 + randf() * 3; p.kx = vx * .55 * f; p.kz = vz * .55 * f; p.vy = 2.5 * f; p.air = true; p.fall = 0
 
+var _cry := [] ## 곧 소리를 지를 사람 [남은 시간, 사람]
 func scare(x: float, z: float, r: float) -> void:
+	var n := 0
 	for p in list:
+		if n < 2 and p.flee <= 0 and p.kind == "ped" and p.inside == game.me.inside and p.down <= 0 and not p.hidden and Vector2(p.x - x, p.z - z).length() < minf(r, 26) and randf() < .7 and _cry.size() < 3: _cry.append([.12 + n * .45 + randf() * .3, p]); n += 1
 		if p.kind == "ped" and p.inside == game.me.inside and p.hands <= 0 and p.stop < 1000 and Vector2(p.x - x, p.z - z).length() < r: p.flee = randf_range(4, 8); p.fx = x; p.fz = z
 
 ## 나아간 거리만큼 걸음을 돌린다 (걷기 한 바퀴 1.4m, 달리기 2.7m)
@@ -204,13 +207,19 @@ func _exit_tree() -> void: for b in _body: RenderingServer.free_rid(b.sk)
 func floor_of(p: Person) -> float: return p.base if p.inside else City.ground(p.x, p.z, p.y)
 
 func tick(dt: float) -> void:
+	for e in _cry:
+		e[0] -= dt
+		if e[0] <= 0 and is_instance_valid(e[1]) and e[1].down <= 0 and not e[1].hidden: Sfx.voice("scream" if randf() < .55 else "yell", e[1].fem, Vector3(e[1].x, e[1].y + 1.6, e[1].z), .85)
+	_cry = _cry.filter(func(e): return e[0] > 0)
 	_manage(dt)
 	for p in list:
 		if p.hidden: continue
 		var g := floor_of(p)
 		if p.air:
 			p.vy -= 14 * dt; p.y += p.vy * dt
-			if p.y <= g: p.y = g; p.air = false; p.vy = 0
+			if p.y <= g:
+				if p == game.me and p.down <= 0: Sfx.play("step" if p.inside or World.paved(p.x, p.z) else "grass", clampf(-p.vy * .13, .3, 1), .85); Sfx.play("cloth", .3); game.mv *= .7; if p.vy < -8: Sfx.buzz(40, .5)
+				p.y = g; p.air = false; p.vy = 0
 		else:
 			if p.y - g > .5: p.air = true; p.vy = 0
 			else: p.y = lerpf(p.y, g, minf(1, 15 * dt))
@@ -247,7 +256,7 @@ func _cars(p: Person) -> void:
 		if absf(a) > L or absf(b) > W: continue
 		var v: float = Vector2(c.vx, c.vz).length()
 		if v > 4.5 and p.down <= 0:
-			knock(p, c.vx, c.vz); Sfx.at("fall", Vector3(p.x, p.y + .5, p.z), 1, randf_range(.9, 1.1)); game.run_over(p, c, v); continue
+			knock(p, c.vx, c.vz); Sfx.voice("yell", p.fem, Vector3(p.x, p.y + 1.5, p.z), .8); Sfx.at("fall", Vector3(p.x, p.y + .5, p.z), 1, randf_range(.9, 1.1)); game.run_over(p, c, v); continue
 		if W - absf(b) < L - absf(a): var s := signf(b) * (W - absf(b)); p.x += -f.y * s; p.z += f.x * s
 		else: var s := signf(a) * (L - absf(a)); p.x += f.x * s; p.z += f.y * s
 

@@ -1,12 +1,15 @@
 extends Node
-## 소리. 대부분은 녹음(assets/snd, 만드는 법은 tools/sounds.py)이고, 메뉴와 보상 소리, 라디오만 코드로 합성한다
+## 소리. 모두 녹음이다(assets/snd, 만드는 법은 tools/sounds.py)
 
-const RATE := 22050
 const DIR := "res://assets/snd/"
 ## 한 소리의 여러 버전: 같은 소리가 되풀이되지 않게 번갈아 쓴다
-const MANY := {shot = 4, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, grass = 4, hit = 4, thunder = 3}
-const ENGINES := ["i4", "v8", "dsl"]
-const AMB := ["city", "street", "beach", "park", "night", "sea"]
+const MANY := {shot = 4, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, grass = 4, hit = 4, thunder = 3, swing = 4, cloth = 3, coin = 3, ugh = 6, yell = 5, scream = 4, yellw = 3, screamw = 3, cough = 4, laugh = 3, dog = 3, crow = 2, gull = 2, cow = 2}
+const ONCE := ["shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky"]
+## 엔진 녹음마다 다섯 구간의 회전수(공회전 = 1), 차 소리마다 [쓸 녹음, 높이, 끝까지 밟았을 때의 회전수]
+const AT := {v6 = [1.0, 1.528, 1.938, 2.3, 3.216], v8 = [1.0, 1.312, 1.601, 2.163, 2.77]}
+const TONE := {i4 = ["v6", 1.16, 4.5], dsl = ["v6", .8, 3.5], v8 = ["v8", 1.0, 4.3]}
+const AMB := ["city", "street", "beach", "park", "night", "sea", "field", "meadow", "cric", "walla", "river"]
+const FM := [["라디오 끔", "", []], ["항구 비트 98.1", "rnb", ["Sunglasses", "Walking Shoes", "Hooptie With The Windows Down"], [169.6, 167.1, 219.0]], ["롤러 디스코 101.7", "disco", ["Roller Fever", "Can't Stop My Feet", "Grab A Partner"], [145.6, 185.6, 191.7]], ["새벽 칠 88.4", "chill", ["Where I'm High", "Happy Sadie", "Soft as a Dry Pillow"], [171.4, 147.0, 182.4]], ["강철 록 106.6", "metal", ["Maxi Metal", "Mega Metal", "Ultra Metal"], [166.8, 188.1, 157.9]]]
 const BED := ["rain", "raincar", "wind"]
 var one := {}
 var loops := {}
@@ -19,13 +22,8 @@ var _last := {}
 var _low: AudioEffectLowPassFilter
 var _verb: AudioEffectReverb
 var _muf := 20000.0
-
-func _wav(sec: float, f: Callable, loop := false) -> AudioStreamWAV:
-	var n := int(sec * RATE); var b := PackedByteArray(); b.resize(n * 2)
-	for i in n: b.encode_s16(i * 2, int(clampf(f.call(float(i) / RATE), -1, 1) * 32000))
-	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = RATE; w.data = b
-	if loop: w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = n
-	return w
+var _throat: AudioEffectLowPassFilter ## 밟으면 트이고 떼면 먹먹해지는 배기음
+var haptic := true; var _buzz := 0.0
 
 func _rec(id: String, looped := false) -> AudioStream:
 	var r: AudioStreamOggVorbis = load(DIR + id + ".ogg"); r.loop = looped; return r
@@ -38,40 +36,37 @@ func _ready() -> void:
 	# 바깥 소리는 건물 사이에서 울리고, 차나 가게 안에서는 먹먹해진다
 	var w := _bus("World"); _verb = AudioEffectReverb.new(); _verb.room_size = .55; _verb.damping = .65; _verb.wet = .08; _verb.dry = 1.0; _verb.hipass = .25; _verb.predelay_msec = 45; AudioServer.add_bus_effect(w, _verb)
 	_low = AudioEffectLowPassFilter.new(); _low.cutoff_hz = 20000; _low.db = AudioEffectFilter.FILTER_12DB; AudioServer.add_bus_effect(w, _low); _bus("Drive")
+	var e := _bus("Engine", "Drive"); _throat = AudioEffectLowPassFilter.new(); _throat.cutoff_hz = 1600; _throat.db = AudioEffectFilter.FILTER_12DB; AudioServer.add_bus_effect(e, _throat)
+	var eq := AudioEffectEQ6.new(); var gain := [-14.0, -5.0, 3.0, 4.5, 2.0, 0.0] # 전화기 스피커는 낮은 소리를 못 낸다: 웅웅거림을 덜고 으르렁거리는 높이를 살린다
+	for i in 6: eq.set_band_gain_db(i, gain[i])
+	AudioServer.add_bus_effect(e, eq); AudioServer.add_bus_effect(_bus("Traffic", "World"), eq)
 	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -.6; AudioServer.add_bus_effect(0, lim)
 	for k in MANY: one[k] = range(MANY[k]).map(func(i): return _rec(k + str(i)))
-	for k in ["shotfar", "reload", "crunch", "glass", "door_in", "door_out", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor"]: one[k] = [_rec(k)]
-	var lp := [0.0]
-	var noise := func(k: float) -> float: lp[0] += (randf() * 2 - 1 - lp[0]) * k; return lp[0]
-	one.coin = [_wav(.5, func(t): return (sin(TAU * 988 * t) * (1.0 if t < .08 else 0.0) + sin(TAU * 1319 * t) * (exp(-(t - .08) * 9) if t >= .08 else 0.0)) * .4)]
-	one.win = [_wav(1.4, func(t): return _chord(t, [523.0, 659.0, 784.0, 1047.0], .13) * .3)]
-	one.fail = [_wav(1.2, func(t): return _chord(t, [392.0, 330.0, 262.0, 196.0], .16) * .35)]
-	one.star = [_wav(.35, func(t): return sin(TAU * (700 + 500 * t) * t) * exp(-t * 7) * .4)]
-	one.tap = [_wav(.06, func(t): return sin(TAU * 620 * t) * exp(-t * 60) * .5)]
-	one.swing = [_wav(.16, func(t): return noise.call(.6) * sin(t / .16 * PI) * .35)]
-	for e in ENGINES: for i in 3: for o in ["on", "off"]: loops[e + str(i) + o] = _loop(_rec(e + str(i) + o, true), "Drive")
+	for k in ONCE: one[k] = [_rec(k)]
+	for e2 in AT: for i in 5: loops[e2 + str(i)] = _loop(_rec(e2 + str(i), true), "Engine")
 	loops.skid = _loop(_rec("skid", true), "Drive"); loops.tyre = _loop(_rec("tyre", true), "Drive")
 	for k in AMB + BED: loops[k] = _loop(_rec(k, true), "World")
-	one.sirenfar = [_rec("sirenfar")]; loops.radio = _loop(_music(), "Master")
+	_fm = AudioStreamPlayer.new(); add_child(_fm)
 	for i in 12: var p := AudioStreamPlayer.new(); add_child(p); players.append(p)
 	for i in 14: var p := AudioStreamPlayer3D.new(); p.bus = "World"; p.attenuation_filter_cutoff_hz = 5000; p.attenuation_filter_db = -18; p.panning_strength = .8; add_child(p); spots.append(p)
-	for i in 4: loops["car%d" % i] = _loop3(8.0, 90.0)
+	for i in 4: loops["car%d" % i] = _loop3(8.0, 90.0); loops["car%d" % i].bus = "Traffic"
 	for i in 2: loops["cop%d" % i] = _loop3(26.0, 320.0); loops["cop%d" % i].stream = _rec("siren", true)
-	for e in ENGINES: _traffic[e] = _rec(e + "1on", true)
+	for k in TONE: _traffic[k] = _rec(TONE[k][0] + "0", true)
 	_traffic.pass = _rec("pass", true)
 
 var _traffic := {}
 func _loop3(unit: float, far: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.bus = "World"; p.unit_size = unit; p.max_distance = far; p.attenuation_filter_cutoff_hz = 4500; p.attenuation_filter_db = -20; p.panning_strength = .9; add_child(p); return p
 
-## 엔진: 낮은, 중간, 높은 회전수 녹음을 겹쳐 넘긴다. r = 0(공회전)..1(끝까지), load = 밟은 정도
-const STEP := [1.0, 2.2, 4.6]
+## 엔진: 회전수가 다른 다섯 녹음 가운데 이웃한 둘을 겹친다. r = 0(공회전)..1(끝까지), load = 밟은 정도
 func engine(kind: String, r: float, load_: float, vol := 1.0) -> void:
-	for e in ENGINES:
-		var top := 5.6 if e == "i4" else (6.4 if e == "v8" else 4.2); var f := lerpf(1.0, top, clampf(r, 0, 1)); var x := clampf(log(f / STEP[0]) / log(STEP[1]), 0, 1) + clampf(log(f / STEP[1]) / log(STEP[2] / STEP[1]), 0, 1)
-		for i in 3:
-			var g := clampf(1 - absf(x - i), 0, 1) if e == kind else 0.0; g = sqrt(g) * vol; var p := f / float(STEP[i])
-			loop(e + str(i) + "on", g * (.1 + load_ * .62), p); loop(e + str(i) + "off", g * (.5 - load_ * .36), p)
+	var T: Array = TONE.get(kind, ["", 1.0, 1.0]); var t := Time.get_ticks_msec() * .001; var f: float = pow(T[2], clampf(r, 0, 1.05)) * (1 + .007 * sin(t * 5.3) * (1 - r) + .004 * sin(t * 13.7))
+	_throat.cutoff_hz = lerpf(_throat.cutoff_hz, 700 + 1500 * r + 8500 * load_ * (.35 + .65 * r), .25)
+	for e in AT:
+		var A: Array = AT[e]; var i := 0
+		while i < 3 and f > A[i + 1]: i += 1
+		var x := clampf(log(f / A[i]) / log(A[i + 1] / A[i]), 0, 1); var g := vol * (.42 + .58 * load_) * (.8 + .3 * r)
+		for q in 5: loop(e + str(q), (0.0 if e != T[0] else cos(x * PI / 2) if q == i else sin(x * PI / 2) if q == i + 1 else 0.0) * g, f / A[q] * T[1])
 
 ## 지나가는 차 i번
 func passing(i: int, kind: String, at: Vector3, speed: float, dop: float, vol := 1.0) -> void:
@@ -81,7 +76,7 @@ func passing(i: int, kind: String, at: Vector3, speed: float, dop: float, vol :=
 		return
 	var st: AudioStream = _traffic[kind if speed < 11 else "pass"]
 	if p.stream != st: p.stream = st
-	p.position = at; p.volume_db = linear_to_db(vol); p.pitch_scale = clampf(((.5 + speed * .045) if speed < 11 else (.72 + speed * .018)) * dop, .3, 2.2)
+	p.position = at; p.volume_db = linear_to_db(vol * (.6 if speed < 1 else .8 if speed < 11 else 1.0)); p.pitch_scale = clampf(((.95 + speed * .07) if speed < 11 else (.72 + speed * .018)) * dop, .3, 2.2)
 	if not p.playing: p.play(randf() * 1.5)
 
 func siren(i: int, at: Vector3, dop: float, on: bool) -> void:
@@ -97,35 +92,45 @@ func space(tight: float, cover: int, dt: float) -> void:
 	_verb.wet = lerpf(_verb.wet, .05 + tight * .17, minf(1, dt * 2)); _muf = lerpf(_muf, [16000.0, 2600.0, 900.0][cover], minf(1, dt * 6)); _low.cutoff_hz = _muf
 
 func quiet_drive() -> void:
-	for k in loops: if k != "radio": _off(k)
+	for k in loops: _off(k)
 
 func _off(k: String) -> void: if loops[k].playing: loops[k].stop()
 
-func _chord(t: float, f: Array, step: float) -> float:
-	var s := 0.0
-	for i in f.size():
-		var u: float = t - i * step
-		if u > 0: s += sin(TAU * f[i] * u) * exp(-u * 4)
-	return s
+## 라디오: 방송국마다 곡이 실제 시간에 맞춰 흘러가고, 듣지 않는 동안에도 나아간다
+var fm := 0; var _fm: AudioStreamPlayer; var _fm_id := ""; var _songs := {}; var _fm_v := 0.0
+var fm_t := randf() * 500
+func song(st: int) -> Array: ## 지금 나오는 [곡 번호, 지난 시간]
+	var L: Array = FM[st][3]; var t := fmod(Time.get_ticks_msec() * .001 + fm_t + st * 77.0, L[0] + L[1] + L[2] + 4.5); var i := 0
+	while i < 2 and t > L[i] + 1.5: t -= L[i] + 1.5; i += 1
+	return [i, t]
+func radio(st: int, vol: float, dt: float) -> void:
+	var id := ""; var s := []
+	if st > 0 and vol > 0 and enabled: s = song(st); id = "fm_%s%d" % [FM[st][1], s[0]]
+	if id != _fm_id:
+		_fm_v = move_toward(_fm_v, 0, dt * 2.5)
+		if _fm_v <= .01: _fm.stop(); _fm_id = id
+	elif id != "":
+		var path := DIR + id + ".ogg"
+		if not _songs.has(id): # 큰 파일이라 뒤에서 읽는다
+			if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path)
+			elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED: _songs = {id: ResourceLoader.load_threaded_get(path)}
+			return
+		if not _fm.playing and s[1] < _songs[id].get_length() - 1: _fm.stream = _songs[id]; _fm.play(s[1])
+		_fm_v = move_toward(_fm_v, vol, dt * .5)
+	_fm.volume_db = linear_to_db(maxf(_fm_v, .0001))
 
-## 라디오: 8마디 신스 루프
-func _music() -> AudioStreamWAV:
-	var beat := 60.0 / 96; var n := int(beat * 32 * RATE); var b := PackedByteArray(); b.resize(n * 2)
-	var roots := [55.0, 43.65, 65.41, 49.0]; var ch := [[220.0, 261.6, 329.6], [174.6, 220.0, 261.6], [196.0, 261.6, 329.6], [196.0, 246.9, 293.7]]
-	var arp := [0, 1, 2, 1, 2, 0, 1, 2]; var lp := 0.0; var hp := 0.0
-	for i in n:
-		var t := float(i) / RATE; var bt := t / beat; var bar := int(bt / 8) % 4; var e := fmod(bt * 2, 1.0) * beat / 2; var st := int(bt * 2)
-		var bf: float = roots[bar]; var s := (fposmod(bf * t, 1.0) * 2 - 1) * exp(-e * 5)
-		lp += (s - lp) * .12; var o := lp * .5
-		var k := fmod(bt, 1.0) * beat; o += sin(TAU * (45 * k + 6 * (1 - exp(-k * 30)))) * exp(-k * 9) * .5
-		var nz := randf() * 2 - 1
-		if int(bt) % 2 == 1: o += nz * exp(-k * 16) * .16
-		hp = nz - hp * .5; o += hp * exp(-e * 45) * .05
-		for f in ch[bar]: o += sin(TAU * f * t + .6 * sin(TAU * 5 * t)) * .035
-		var af: float = ch[bar][arp[st % 8]] * 2; o += (absf(fposmod(af * t, 1.0) * 4 - 2) - 1) * exp(-e * 7) * .11
-		b.encode_s16(i * 2, int(clampf(o, -1, 1) * 30000))
-	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = RATE; w.data = b; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = n
-	return w
+## 진동. 세기 0..1
+func buzz(ms: int, amp := .5) -> void:
+	if not haptic or not OS.has_feature("mobile"): return
+	var t := Time.get_ticks_msec() * .001; if t < _buzz: return
+	_buzz = t + .06; Input.vibrate_handheld(ms, clampf(amp, .05, 1))
+
+## 사람 목소리. k = ugh(맞음), yell(놀람), scream(비명), cough, laugh
+var _vt := {}
+func voice(k: String, fem: bool, pos: Vector3, vol := 1.0) -> void:
+	var t := Time.get_ticks_msec() * .001; if t < _vt.get(k, 0.0): return
+	_vt[k] = t + (.12 if k == "ugh" else .35); if fem and k == "ugh": k = "yell"
+	at(k + "w" if fem and k in ["yell", "scream"] else k, pos, vol, randf_range(.93, 1.07) * (1.22 if fem and k in ["cough", "laugh"] else 1.0), 7.0)
 
 func _loop(s: AudioStream, bus := "World") -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -80; p.bus = bus; add_child(p); return p
@@ -164,3 +169,4 @@ func ambient(want: Dictionary, dt: float) -> void:
 
 func quiet() -> void:
 	for k in loops: _off(k)
+	_fm.stop(); _fm_id = ""; _fm_v = 0

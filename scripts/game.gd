@@ -32,6 +32,9 @@ var _lamps: Array[OmniLight3D] = []; var _head: SpotLight3D; var _lamp_t := 0.0;
 var traffic_max := 15; var ped_max := 24
 var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
 var sens := 1.0
+var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true} ## 조작 설정
+var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
+var mv := Vector2.ZERO; var jump_t := 0.0; var board: Cars.Car = null; var board_t := 0.0 ## 걷는 속도, 미리 누른 점프, 타러 가는 차
 var night := 0.0; var _env_t := 0.0
 
 var missions: Array = []; var mi := 0; var active := -1; var si := 0; var timer := -1.0; var mcar: Cars.Car = null; var target = null; var say_t := 0.0; var say_i := 0; var npc: People.Person = null; var job := {}
@@ -64,13 +67,15 @@ func _ready() -> void:
 # ---------- 저장 ----------
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({v = 2, cash = cash, mission = mi, hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
+	if f: f.store_string(JSON.stringify({v = 2, cash = cash, mission = mi, hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
 
 func load_save() -> void:
 	if not FileAccess.file_exists(SAVE): return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if not d is Dictionary: return
-	cash = int(d.get("cash", 0)); mi = clampi(int(d.get("mission", 0)), 0, missions.size()); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
+	cash = int(d.get("cash", 0)); mi = clampi(int(d.get("mission", 0)), 0, missions.size()); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); var od: Dictionary = d.get("opt", {}); Sfx.haptic = bool(d.get("haptic", true)); Sfx.fm = 1 if od.get("radio", true) else 0
+	for k in opt: if od.has(k): opt[k] = od[k]
+	quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
 	health = shops.max_hp
 	if Weather.KINDS.has(d.get("weather", "")): weather.set_kind(d.weather, true)
 	for i in d.get("found", []): if int(i) < City.pickups.size(): City.pickups[int(i)].got = true
@@ -253,28 +258,40 @@ func _camera(dt: float) -> void:
 		fly_t += dt; var a := 2.32 + sin(fly_t * .035) * .3; var c := Vector3(20, 0, 60) # 바다 건너에서 본 도심
 		cam_pos = c + Vector3(cos(a) * 760, 46 + sin(fly_t * .13) * 9, sin(a) * 760); cam.position = cam_pos; cam.look_at(c + Vector3(0, 58, 0)); cam.fov = 48; return
 	if sights.view(cam, dt): return
-	var v := 0.0; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 4.3 if not me.inside else 3.3; var f := Vector2(sin(cam_yaw), cos(cam_yaw))
+	var tn := _turn * (1 - exp(-32 * dt)); _turn -= tn; cam_yaw = wrapf(cam_yaw - tn.x, -PI, PI); cam_pitch = clampf(cam_pitch + tn.y, -.45, 1.1)
+	var v := 0.0; var aim := fight.aiming and not car; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 2.5 if aim else 4.3 if not me.inside else 3.3
 	cam_free -= dt
 	if car:
 		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + .35, pz); want = 6.3 + car.spec.L * .22 + absf(v) * .035
-		if cam_free <= 0 and absf(v) > 2:
-			var mv := atan2(car.vx, car.vz) if v > 0 else car.yaw + PI
-			cam_yaw = lerp_angle(cam_yaw, mv, minf(1, (1.6 + absf(v) * .09) * dt)); cam_pitch = lerpf(cam_pitch, .17, 1.8 * dt)
-	elif cam_free <= -1 and me.speed > 2.5 and absf(hud.stick.x) > .25: cam_yaw -= hud.stick.x * .9 * dt
-	var cp := cos(cam_pitch); var back := Vector3(-f.x * cp, sin(cam_pitch), -f.y * cp); var side := Vector3(-f.y, 0, f.x) * (0.0 if car else .42); var d := want
+		_back_t = _back_t + dt if v < -2 else 0.0
+		if opt.follow and cam_free <= 0 and absf(v) > 2 and (v > 0 or _back_t > .9): # 잠깐 후진할 때는 돌지 않는다
+			var to := atan2(car.vx, car.vz) + clampf(car.w * .16, -.22, .22) if v > 0 else car.yaw + PI
+			cam_yaw = lerp_angle(cam_yaw, to, minf(1, (1.5 + absf(v) * .09) * dt * clampf(-cam_free * 2.5, .15, 1))); cam_pitch = lerpf(cam_pitch, .17, 1.8 * dt)
+	elif cam_free <= -1 and me.speed > 2.5 and absf(hud.stick.x) > .25 and not aim: cam_yaw -= hud.stick.x * .9 * dt
+	if _was_car != (car != null): _off = _was_tgt - tgt; _was_car = car != null; _cy = tgt.y # 타고 내릴 때 화면이 튀지 않게
+	if _off.length() > 14: _off = Vector3.ZERO
+	_off *= exp(-7 * dt); _cy = lerpf(_cy, tgt.y, 1 - exp(-(14 if car else 18) * dt)) if absf(_cy - tgt.y) < 2.5 else tgt.y; tgt.y = _cy; _was_tgt = tgt; tgt += _off
+	var f := Vector2(sin(cam_yaw), cos(cam_yaw))
+	var cp := cos(cam_pitch); var back := Vector3(-f.x * cp, sin(cam_pitch), -f.y * cp); var side := Vector3(-f.y, 0, f.x) * (0.0 if car else .62 if aim else .42); var d := want
 	var n := 10 if not me.inside else 26 # 실내 벽은 얇아서 촘촘히 본다
 	for i in range(1, n + 1): # 벽 뒤로 넘어가지 않게
 		var q := tgt + side + back * (want * i / n)
 		if City.solid_at(q.x, q.z, q.y): d = maxf(.9 if not me.inside else .45, want * (i - 1) / n - .25); break
-	cam_dist = d if d < cam_dist else lerpf(cam_dist, d, 4 * dt)
+	cam_dist = (d if d < want - .05 else lerpf(cam_dist, d, minf(1, 12 * dt))) if d < cam_dist else lerpf(cam_dist, d, 4 * dt)
 	cam_pos = tgt + side + back * cam_dist; cam_pos = rooms.fit(cam_pos) if rooms.cur else Vector3(cam_pos.x, maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z, tgt.y) + .35), cam_pos.z)
 	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
-	cam.position = cam_pos + j; cam.look_at(tgt + side + Vector3(f.x, 0, f.y) * 3)
+	cam.position = cam_pos + j; cam.look_at(tgt + side + (Vector3(f.x * cp, -sin(cam_pitch), f.y * cp) * 20 if aim else Vector3(f.x, 0, f.y) * 3))
 	if tipsy > .5: var tk := clampf((tipsy - .5) / 4, 0, 1); var tt := Time.get_ticks_msec() * .001; cam.rotate_object_local(Vector3.BACK, sin(tt * 1.1) * .09 * tk); cam.rotate_object_local(Vector3.UP, sin(tt * .7) * .05 * tk) # 취하면 흔들린다
-	cam.fov = lerpf(cam.fov, 62 + clampf(absf(v) - 14, 0, 30) * .55, 3 * dt)
+	cam.fov = lerpf(cam.fov, 47.0 if aim else 62 + clampf(absf(v) - 14, 0, 30) * .55 + (5.0 if not car and me.speed > 6.6 else 0.0), (11 if aim else 3) * dt)
 
+## 손가락이 d만큼 움직였다. 천천히 끌면 곱게, 빨리 휙 끌면 크게 돈다
 func look(d: Vector2) -> void:
-	cam_yaw = wrapf(cam_yaw - d.x * .0055 * sens, -PI, PI); cam_pitch = clampf(cam_pitch + d.y * .004 * sens, -.25, 1.1); cam_free = 1.6
+	var k: float = sens * clampf(.62 + d.length() * .035, .62, 1.35) * (opt.aim if fight.aiming else 1.0)
+	if fight.aiming and fight.lock and opt.assist > 0: k *= [1.0, .8, .6][int(opt.assist)] # 겨눈 사람 위에서는 느려진다
+	_turn += Vector2(d.x * .0052, d.y * .0040 * (-1 if opt.flip else 1)) * k; cam_free = 1.1 if car else 1.6
+
+func next_fm() -> void:
+	Sfx.fm = (Sfx.fm + 1) % Sfx.FM.size(); opt.radio = Sfx.fm > 0; Sfx.play("tap", .7); hud.toast(Sfx.FM[Sfx.fm][0] + ("" if Sfx.fm == 0 else "  ·  " + Sfx.FM[Sfx.fm][2][Sfx.song(Sfx.fm)[0]]))
 
 # ---------- 플레이어 ----------
 func start() -> void: state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요")
@@ -288,6 +305,7 @@ func nearest_car() -> Cars.Car:
 
 func toggle_car() -> void:
 	if state != "play" or enter_t > 0: return
+	if board: board = null; return
 	if car:
 		var f := car.fwd(); var ok := false
 		for s in [1.0, -1.0]:
@@ -298,6 +316,15 @@ func toggle_car() -> void:
 		me.y = car.y; me.hidden = false; me.yaw = car.yaw; car.mode = "park"; car.driver = false; car.thr = 0; car.brake = 0; car.st = 0; car.hand = false; car = null; Sfx.play("door_out", .9); return
 	var c := nearest_car()
 	if not c or me.down > 0: return
+	var dr := _door(c)
+	if dr.distance_to(Vector2(px, pz)) > 1.35 and not c.lock and Vector2(c.vx, c.vz).length() < 3: board = c; board_t = 1.1; return # 문까지 걸어가서 탄다
+	_enter(c)
+
+func _door(c: Cars.Car) -> Vector2: ## 가까운 쪽 문 앞
+	var f := c.fwd(); var w: float = c.spec.W / 2 + .45; var a := Vector2(c.x + f.y * w, c.z - f.x * w); var b := Vector2(c.x - f.y * w, c.z + f.x * w); var o := Vector2(px, pz); return a if a.distance_to(o) < b.distance_to(o) else b
+
+func _enter(c: Cars.Car) -> void:
+	board = null; mv = Vector2.ZERO
 	if c.driver and c.mode in ["traffic", "police"]: # 운전자를 내리게 함
 		var f := c.fwd(); var p := people.make("cop" if c.mode == "police" and stars > 0 else "ped", c.x + f.y * 1.9, c.z - f.x * 1.9)
 		if p.kind == "cop": p.car = c; c.officer = p
@@ -308,7 +335,7 @@ func toggle_car() -> void:
 		if not brk: brk = c; brk_t = 1.9 if pick else .8; me.yaw = atan2(c.x - me.x, c.z - me.z); if not pick: fight.start_move(me, "cross")
 		return
 	if c.officer: c.officer.car = c
-	c.mode = "player"; c.driver = true; c.rev = 0; car = c; me.hidden = true; enter_t = .35; cam_free = 0; Sfx.play("door_in", .9); Sfx.play("start", .5); hud.name_t = 3.0
+	c.mode = "player"; c.driver = true; c.rev = 0; car = c; me.hidden = true; enter_t = .35; cam_free = .3; Sfx.play("door_in", .9); Sfx.play("belt", .5) if c.type != "taxi" else null; Sfx.play("start", .5); Sfx.buzz(25, .4); hud.name_t = 3.0
 
 func _breaking(dt: float) -> void:
 	if not brk: return
@@ -322,34 +349,56 @@ func _breaking(dt: float) -> void:
 
 func do_punch() -> void: fight.attack()
 
-func do_jump() -> void:
-	if not car and not me.air and me.down <= 0 and state == "play": me.vy = 5.2; me.air = true
+func do_jump() -> void: jump_t = .18
+func _jump() -> void:
+	if car or me.air or me.down > 0 or state != "play": return
+	jump_t = 0; me.vy = 5.5; me.air = true; Sfx.play("cloth", .5); board = null
+	# 낮은 담이나 난간 앞이면 훌쩍 넘는다
+	var d := mv.normalized() if mv.length() > .5 else Vector2(sin(me.yaw), cos(me.yaw))
+	for q in [.5, .9, 1.3]:
+		for h in City.hits(px + d.x * q, pz + d.y * q, .2, me.y + .5):
+			var top: float = h[3].h - me.y
+			if top > .4 and top < 1.75 and City.hits(px + d.x * (q + 1.0), pz + d.y * (q + 1.0), .3, me.y + top + .2).is_empty(): me.vy = sqrt(2 * 14 * (top + .35)); mv = d * maxf(mv.length(), 4.2); return
 
 func _walk(dt: float) -> void:
-	if me.down > 0 or me.stag > 0: return
-	var s: Vector2 = hud.stick; var l := minf(s.length(), 1)
-	if l < .12: me.speed = move_toward(me.speed, 0, 20 * dt); return
-	var f := Vector2(sin(cam_yaw), cos(cam_yaw)); var d := (f * -s.y + Vector2(-f.y, f.x) * s.x).normalized()
-	var top := 1.8 if l < .55 else 6.2
-	if fight.guard: top = 1.6
-	elif me.at > 0: top = 2.2
-	elif me.aim: top = 3.6
-	me.speed = move_toward(me.speed, top, 16 * dt)
-	if not fight.guard and not me.aim and me.at <= 0: me.yaw = lerp_angle(me.yaw, atan2(d.x, d.y), minf(1, 12 * dt))
+	jump_t -= dt
+	if jump_t > 0: _jump()
+	if me.down > 0 or me.stag > 0: mv = Vector2.ZERO; board = null; return
+	var s: Vector2 = hud.stick; var l := minf(s.length(), 1); var f := Vector2(sin(cam_yaw), cos(cam_yaw)); var d := (f * -s.y + Vector2(-f.y, f.x) * s.x).normalized(); var top := 0.0
+	if l > .12: top = lerpf(1.1, 2.0, (l - .12) / .4) if l < .52 else lerpf(3.4, 6.2, clampf((l - .52) / .36, 0, 1)); if hud.sprint: top = 7.3
+	if fight.guard: top = minf(top, 1.6)
+	elif me.at > 0: top = minf(top, 2.2)
+	elif me.aim: top = minf(top, 3.6)
+	if top > 0 and board: board = null
+	if board: # 문 쪽으로 알아서 걸어간다
+		board_t -= dt; var to := _door(board) - Vector2(px, pz)
+		if to.length() < .45 or board_t <= 0: var c := board; board = null; if not c.dead and Vector2(c.x - px, c.z - pz).length() < 3.4: _enter(c)
+		else: d = to.normalized(); top = 5.2
+		if car: return
+	if me.at > 0 and fight.lock and not fight.is_gun(fight.weapon): # 주먹이 닿게 한 발 파고든다
+		var to := Vector2(fight.lock.x - px, fight.lock.z - pz)
+		if to.length() > 1.25 and to.length() < 3.6 and not me.struck: d = to.normalized(); top = 6.0
+	# 몸에는 무게가 있다: 돌거나 멈출 때 속도가 이어진다
+	var go := d * top; var rate := (30.0 if top > 0 and mv.dot(go) < 0 else 24.0 if top > 0 else 26.0) * (.35 if me.air else 1.0); mv = mv.move_toward(go, rate * dt)
+	me.speed = mv.length()
+	if me.speed < .05: return
+	var w := mv / me.speed; if not fight.guard and not me.aim and me.at <= 0: me.yaw = lerp_angle(me.yaw, atan2(w.x, w.y), minf(1, 15 * dt))
+	var x0 := me.x; var z0 := me.z; people.move(me, w.x, w.y, me.speed, dt)
+	var real := Vector2(me.x - x0, me.z - z0) / maxf(dt, .001); if real.length() < me.speed * .8: mv = real; me.speed = minf(me.speed, real.length() + .3) # 벽에 막히면 제자리 뛰기를 하지 않는다
 	var pv := me.phase; people.pace(me, me.speed, dt)
-	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step" if me.inside or me.y > World.land(me.x, me.z) + .4 or World.paved(me.x, me.z) else "grass", .85 if me.speed > 3 else .5, randf_range(.92, 1.08))
-	people.move(me, d.x, d.y, me.speed, dt)
+	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step" if me.inside or me.y > World.land(me.x, me.z) + .4 or World.paved(me.x, me.z) else "grass", clampf(.08 + me.speed * .035, .1, .34), randf_range(.92, 1.08))
 
 func _drive(_dt: float) -> void:
 	car.st = clampf(hud.steer, -1, 1); car.thr = hud.gas; car.brake = hud.brake; car.hand = hud.hand
 
 func harm(d: float) -> void:
-	health -= d; hurt_t = 4
+	health -= d; hurt_t = 4; Sfx.buzz(60, clampf(d * .03, .3, 1))
+	if not car and d > 4: Sfx.voice("ugh", me.fem, Vector3(px, me.y + 1.6, pz), .7)
 	if health <= 0 and state == "play": go_down("쓰러졌다")
 
 func bump(v: float) -> void:
 	jobs.bump(v)
-	shake = minf(1.2, shake + v * .04)
+	shake = minf(1.2, shake + v * .04); Sfx.buzz(int(clampf(v * 5, 20, 120)), clampf(v / 16, .2, 1))
 	if v > 14: harm((v - 14) * .8)
 
 func landed(air: float, v: float) -> void:
@@ -369,7 +418,7 @@ func respawn(at: Vector2) -> void:
 	sights.leave()
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car = null
-	me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
+	mv = Vector2.ZERO; board = null; _off = Vector3.ZERO; me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
 
 # ---------- 수배 ----------
 func crime(k: float, tag := "fight") -> void: law.crime(k, tag)
@@ -411,7 +460,7 @@ func _spawn_npc() -> void:
 func step_data() -> Dictionary: return missions[active].steps[si] if active >= 0 else {}
 
 func begin_mission() -> void:
-	active = mi; si = -1; timer = -1; mcar = null; hud.title(missions[active].name); Sfx.play("star"); _next_step()
+	active = mi; si = -1; timer = -1; mcar = null; hud.title(missions[active].name); Sfx.play("go"); _next_step()
 
 func _next_step() -> void:
 	si += 1; target = null; gps = PackedVector2Array(); gps_t = 0
@@ -502,7 +551,7 @@ func _physics_process(dt: float) -> void:
 	City.stream(px, pz); City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.update_lawn(cam_pos); City.update_props(dt)
 	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
 	if _env_t <= 0: _env_t = .5; _set_env()
-	enter_t -= dt
+	enter_t -= dt; Engine.time_scale = .3 if fight.slow > 0 and state == "play" else 1.0
 	if state == "play":
 		if car: _drive(dt)
 		elif not sights.ride: _walk(dt)
@@ -563,15 +612,16 @@ func _marker_anim() -> void:
 
 var _load := 0.0
 var _far_t := 40.0
+var _call_t := 12.0; var _cough_t := 20.0; var _wet_t := 0.0; var _open := 1.0 ## 짐승 소리와 기침까지 남은 시간, 물가 살피기, 둘레가 트인 정도(바다 1, 강 0)
 var _city := {}
 func _audio() -> void:
-	var title: bool = state == "title"; var paused := get_tree().paused; Sfx.loop("radio", .3 if title else (.28 if car and hud.radio and not paused else 0.0))
+	var title: bool = state == "title"; var paused := get_tree().paused; Sfx.radio(3 if title else Sfx.fm if car else 0, .3 if title else .0 if paused else .2, get_process_delta_time())
 	if title or paused:
 		Sfx.quiet_drive()
 		if title: Sfx.loop("sea", .35)
 		return
 	var dt := get_process_delta_time(); var v := absf(car.speed()) if car else 0.0; _load = lerpf(_load, car.thr if car else 0.0, .2)
-	Sfx.engine(car.spec.snd if car and not car.dead else "", car.rpm if car else 0.0, _load, .5 * (.55 if car and car.shift > 0 else 1.0))
+	Sfx.engine(car.spec.snd if car and not car.dead else "", clampf((car.rpm - .2) / .8, 0, 1) if car else 0.0, _load, .5 * (.55 if car and car.shift > 0 else 1.0))
 	var hard: float = clampf((absf(car.vx * -car.fwd().y + car.vz * car.fwd().x) - 2) / 9, .25, 1) if car else 0.0
 	Sfx.loop("skid", .5 * hard * (1.0 - weather.wet * .6) if car and car.skid else 0.0, .86 + hard * .2)
 	Sfx.loop("tyre", clampf(v / 34, 0, 1) * .45 if car and car.grounded else 0.0, .7 + v * .014); if sights.ride.is_empty(): Sfx.loop("wind", clampf((v - 18) / 40, 0, 1) * .5, .85 + v * .01)
@@ -593,8 +643,26 @@ func _audio() -> void:
 	_far_t -= dt; var kind := World.district(px, pz); var night: float = 1.0 if hour > 21 or hour < 5.5 else 0.0; var shore := World.shore(px, pz); var tall: float = {tower = 1.0, mid = .75, old = .5, row = .4}.get(kind, .1); var up := clampf((me.y - World.land(px, pz)) / 60, 0, .7)
 	var busy: float = {tower = 1.0, mid = .85, old = .45, fact = .25, beach = .15, row = .2}.get(kind, .0) * (1 - night * .45); var calm: float = {row = .8, old = .5, sub = .45, fact = .7, mid = .25, beach = .3}.get(kind, 0.0) * (1 - night * .4); var green := (1.0 if kind == "sub" else .35 if kind in ["row", "beach"] else 0.0); var g := (1.0 - up) * (.32 if me.inside else .75 if car else 1.0); var dry: float = 1.0 - weather.rain * .7
 	if shore < 0: busy *= .3; calm = 0.0; green = 0.0
-	Sfx.ambient({city = busy * .26 * g, street = calm * .24 * g, park = green * .26 * (1 - night) * g * dry, night = maxf(green, .12) * night * .2 * g * dry, sea = clampf((130 - shore) / 140, 0, 1) * .34 * g, beach = (.24 if kind == "beach" and shore < 120 and not night else 0.0) * g * dry}, dt)
+	_wet_t -= dt
+	if _wet_t <= 0 and shore < 140: # 둘레에 물이 넓으면 바다, 좁으면 강
+		_wet_t = 1.5; var n := 0
+		for q in 8: var o := Vector2.from_angle(q * PI / 4) * 260; n += int(World.land(px + o.x, pz + o.y) < 0)
+		_open = clampf((n - 1) / 2.0, 0, 1)
+	var rural := kind in ["wild", "town"] and shore > 0; var wood := rural and World.soil(px, pz, 3) > 90; var out_g := g * dry * (1.0 if rural else 0.0); var folks := 0
+	for p in people.list: if p != me and not p.hidden and p.inside == me.inside and p.down <= 0 and p.flee <= 0 and absf(p.x - px) < 16 and absf(p.z - pz) < 16: folks += 1
+	Sfx.ambient({field = (0.0 if wood else .3) * (1 - night) * out_g, meadow = (.32 if wood else .1) * (1 - night) * out_g, cric = night * .24 * out_g, river = clampf((70 - shore) / 70, 0, 1) * (1 - _open) * .3 * g, walla = clampf((folks - 3) / 9.0, 0, 1) * (.3 if not car else .1) * (1.0 if not me.inside else 1.3),
+		city = busy * .26 * g, street = calm * .24 * g, park = green * .26 * (1 - night) * g * dry, night = maxf(green, .12) * night * .2 * g * dry, sea = clampf((130 - shore) / 140, 0, 1) * _open * .34 * g, beach = (.24 if kind == "beach" and shore < 120 and not night else 0.0) * g * dry}, dt)
 	Sfx.space(tall if not me.inside else .1, 2 if me.inside else (1 if car else 0), dt)
+	_call_t -= dt; _cough_t -= dt
+	if _call_t <= 0 and not me.inside: # 멀리서 한 번씩 들리는 짐승
+		_call_t = randf_range(14, 38); var a := randf() * TAU; var r := randf_range(35, 80); var c := Vector3(px + cos(a) * r, me.y + 4, pz + sin(a) * r)
+		if shore < 90 and night == 0: Sfx.at("gull", c + Vector3.UP * 10, .55, randf_range(.92, 1.08), 16)
+		elif rural and hour > 5 and hour < 8 and not wood: Sfx.at("rooster", c, .5, randf_range(.95, 1.05), 16)
+		elif rural and night == 0: Sfx.at("crow" if wood or randf() < .4 else "cow" if World.wild(c.x, c.z, 1) > 60 or randf() < .3 else "dog", c, .5, randf_range(.92, 1.06), 15)
+		elif kind in ["sub", "row", "town"]: Sfx.at("dog", c, .4, randf_range(.9, 1.1), 14)
+	if _cough_t <= 0 and not car: # 지나가는 사람의 기침이나 웃음
+		_cough_t = randf_range(15, 40)
+		for p in people.list: if p.kind == "ped" and p != me and not p.hidden and p.inside == me.inside and p.down <= 0 and p.flee <= 0 and Vector2(p.x - px, p.z - pz).length() < 12: Sfx.voice("cough" if randf() < .6 else "laugh", p.fem, Vector3(p.x, p.y + 1.6, p.z), .5); break
 	if _far_t <= 0: _far_t = randf_range(70, 200); if busy > .3 and stars == 0: Sfx.play("sirenfar", .16)
 
 func _process(dt: float) -> void:

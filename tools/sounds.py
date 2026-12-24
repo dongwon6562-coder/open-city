@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """녹음에서 게임 소리를 만든다: python3 tools/sounds.py 녹음폴더  → assets/snd/*.ogg
-녹음폴더에는 tdc/(The Designer's Choice, CC0), gun/(Still North Media, CC0), ny/(radio aporee, 공용)가 있다. 출처는 assets/snd/CREDITS.txt"""
+녹음폴더에는 tdc/와 tdc2/(The Designer's Choice, CC0), car/(muted.io, CC0), mus/(Loyalty Freak Music과 HoliznaCC0, CC0), gun/(Still North Media, CC0), ny/(radio aporee, 공용)가 있다. 출처는 assets/snd/CREDITS.txt"""
 import subprocess, sys, os, glob
 import numpy as np
 from scipy import signal
@@ -73,32 +73,91 @@ def cars():
     # 구급차 같은 먼 사이렌
     x = load(f'{SRC}/ny/aporee_63719_73383.wav', a=20, n=26); save('sirenfar', fade(lp(x, 2600), 2, 4), level=.12)
 
-## 엔진: 녹음한 공회전의 음색으로 폭발 하나하나를 울린다. 폭발 간격과 세기는 조금씩 흔들린다
+## 엔진: 진짜 차의 회전수가 오르내리는 녹음에서, 회전수가 다른 다섯 구간을 골라 고르게 펴고 이어 붙인다
+def new(k, **q): return load(f'{SRC}/tdc2/{k}.mp3', **q)
+def track(x, hop=.02, nw=8192): # 이웃한 순간의 스펙트럼을 로그 축에서 맞대어 회전수의 상대 변화를 잰다
+    H = int(hop * S); w = np.hanning(nw); g = np.exp(np.arange(np.log(30), np.log(1500), .002)); X = np.pad(x, nw // 2); L = []
+    for i in range(0, len(x), H):
+        v = np.log(np.interp(g, np.fft.rfftfreq(nw * 4, 1 / S), np.abs(np.fft.rfft(X[i:i + nw] * w, nw * 4))) + 1e-6); v -= signal.fftconvolve(v, np.hanning(121) / 60, 'same'); L.append(np.maximum(v, 0))
+    L = np.array(L); d = [0.]; M = 30
+    for i in range(1, len(L)): a = L[max(0, i - 5)]; d.append((np.argmax([(a[M:-M] * L[i][M + k:len(g) - M + k]).sum() for k in range(-M, M + 1)]) - M) * .002 / min(i, 5))
+    return np.cumsum(signal.medfilt(d, 9))
+def flat(x, r): # 회전수가 변하는 구간을 가운데 회전수로 편다
+    n = len(x); R = np.interp(np.arange(n), np.linspace(0, n - 1, len(r)), signal.savgol_filter(r, min(len(r) // 2 * 2 - 1, 15), 2)); R -= R[n // 2]; u = np.cumsum(np.exp(R)); t = np.interp(np.arange(int(u[-1])), u, np.arange(n))
+    up = signal.resample_poly(x, 4, 1); y = np.interp(t * 4, np.arange(len(up)), up); return y / np.sqrt(signal.fftconvolve(y ** 2, np.hanning(int(.25 * S)) / (.125 * S), 'same') + 1e-9)
+def weave(y, sec, grain, xf): # 조각의 위상을 맞춰 이어 붙인다. 되풀이가 들리지 않게 조각 자리를 섞는다
+    G = min(int(grain * S), int(len(y) * .72)); X = min(int(xf * S), G // 3); w = np.sin(np.linspace(0, np.pi / 2, X)); seek = int(S / 24); lo = lp(y, 500); out = y[:G].copy(); lout = lo[:G].copy(); last = -1
+    while len(out) < int((sec + .6) * S):
+        for _ in range(9):
+            p = int(rng.integers(0, max(1, len(y) - G - seek)))
+            if abs(p - last) > S * .05: break
+        last = p; p += 3 * int(np.argmax([(lout[-X:] * lo[p + k:p + k + X]).sum() / (rms(lo[p + k:p + k + X]) + 1e-9) for k in range(0, seek, 3)])); g = y[p:p + G]; gl = lo[p:p + G]
+        out[-X:] = out[-X:] * w[::-1] + g[:X] * w; lout[-X:] = lout[-X:] * w[::-1] + gl[:X] * w; out = np.concatenate([out, g[X:]]); lout = np.concatenate([lout, gl[X:]])
+    N = int(sec * S); N += 2 * int(np.argmax([(lout[:X] * lout[N + k:N + k + X]).sum() for k in range(0, seek, 2)])); z = out[:N].copy(); z[:X] = out[:X] * w + out[N:N + X] * w[::-1]; return z
+ENG = {'v8': [(10.45, 12.45, 40, 52, .74), (44.45, 45.3, 50, 60, 1), (45.9, 46.7, 60, 70, 1), (47.0, 47.7, 84, 96, 1), (47.9, 48.6, 108, 124, 1)],
+       'v6': [(6.6, 9.0, 24, 34, 1), (10.2, 12.4, 36, 46, 1), (13.0, 15.4, 47, 57, 1), (17.6, 18.9, 57, 67, 1), (19.2, 19.62, 78, 98, 1)]}
 def engine():
-    idle = tdc('Vehicles_4', a=6, n=14); f, P = signal.welch(idle, S, nperseg=8192); rough = tdc('Vehicles_6', a=1, n=8); f2, P2 = signal.welch(rough, S, nperseg=8192)
-    P = signal.medfilt(P / P.max(), 31) + .4 * signal.medfilt(P2 / P2.max(), 31)
-    for name, cyl, uneven, body, base, tone in [('i4', 4, .05, [(95, 1.6), (210, 2.2), (430, 2), (900, 1.2)], 8.5, 1.0), ('v8', 8, .34, [(62, 2.6), (120, 2.8), (260, 2), (620, 1.6)], 8.5, .8), ('dsl', 4, .1, [(70, 2.2), (150, 2), (700, 1.8), (1900, 1.6)], 6.5, .7)]:
-        # 배기 울림: 녹음의 스펙트럼 + 몸통 공명
-        n = 8192; fr = np.fft.rfftfreq(n, 1 / S); A = np.sqrt(np.interp(fr, f, P)); A /= A.max(); A = A ** .55
-        for c, g in body: A *= 1 + g * np.exp(-(np.log((fr + 1) / c) / .16) ** 2)
-        A[fr < 28] = 0; ir = np.fft.irfft(A * np.exp(1j * rng.uniform(-.9, .9, len(fr)).cumsum() * .12), n); ir = np.roll(ir, 200) * np.exp(-np.arange(n) / (S * .018)); ir /= np.abs(ir).sum() ** .5
-        for step, rev in enumerate([1.0, 2.2, 4.6]): # 낮은, 중간, 높은 회전수
-            for on in (1, 0):
-                hz = base * rev; per = S / hz; cyc = max(8, round(2.4 * S / per / 2) * 2); N = int(round(cyc * per)); x = np.zeros(N); amp = 1 + rng.normal(0, .05, cyl) + np.where(np.arange(cyl) % 2, uneven, -uneven)
-                offs = (np.arange(cyl) + (uneven * .55 * np.array([0, 1, -1, 0, 1, 0, -1, 1])[:cyl] if uneven > .2 else 0)) / cyl
-                for c in range(cyc):
-                    for k in range(cyl):
-                        p = (c + offs[k]) * per + rng.normal(0, per * .006 * (2.2 if rev == 1 else 1)); w = max(6, int(min(per / cyl * .4, .0045 * S) * (1 if on else .7))); a = amp[k] * (1 + rng.normal(0, .07 if on else .16)) * (1 if on else .45)
-                        pulse = np.sin(np.linspace(0, np.pi, w)) ** 2 * np.linspace(1.2, .3, w) + rng.normal(0, .5 if name == 'dsl' else .28, w) * np.linspace(1, 0, w)
-                        np.add.at(x, (int(p) + np.arange(w)) % N, pulse * a)
-                X = np.fft.fft(x - x.mean()) * np.fft.fft(ir, N); y = np.real(np.fft.ifft(X)); y /= rms(y)
-                # 흡기와 기계 소리: 폭발에 맞춰 떨리는 잡음
-                nz = np.fft.irfft(np.fft.rfft(rng.normal(0, 1, N)) * np.interp(np.fft.rfftfreq(N, 1 / S), [0, 250, 900, 2600, 6000, 14000], [0, .5, 1, .55, .16, .02]), N); nz /= rms(nz)
-                env = np.abs(y); env = np.real(np.fft.ifft(np.fft.fft(env) * np.fft.fft(np.exp(-np.arange(N) / (S * .003))))); env /= env.mean()
-                y = y + nz * env * (.2 if on else .13) * (1 + .25 * step) * (1.6 if name == 'dsl' else 1)
-                if step == 0 and name != 'v8': # 공회전은 녹음을 섞는다
-                    g = loop(calm(idle, N / S + .6), .6)[:N]; g = np.pad(g, (0, N - len(g)), 'wrap'); y = y + g / rms(g) * (.55 if name == 'i4' else .4)
-                y = np.tanh(y * (.75 if on else .5)) ; save(f'{name}{step}{"on" if on else "off"}', y, level=.22, q=4)
+    for k, L in ENG.items():
+        src = load(f'{SRC}/car/pack.mp3') if k == 'v8' else new('rev'); at = []
+        for i, (a, b, lo, hi, sh) in enumerate(L):
+            x = src[int(a * S):int(b * S)]; y = hp(flat(x, track(x)), 26); short = b - a < .6; z = weave(y, 2.6, .2 if short else .42, .05 if short else .09)
+            if sh != 1: z = np.interp(np.arange(0, len(z) - 1, sh), np.arange(len(z)), z)
+            F = np.abs(np.fft.rfft(z * np.hanning(len(z)), 1 << 19)); f = np.fft.rfftfreq(1 << 19, 1 / S); m = (f > lo) & (f < hi); at.append(f[m][np.argmax(F[m])]); save(f'{k}{i}', z, level=.2, q=5)
+        print(k, '회전수 비율', [round(q / at[0], 3) for q in at]) # sfx.gd의 AT에 적는다
+
+## 사람 목소리
+def pit(x, k): return signal.resample_poly(x, 100, int(100 * k))
+def voice():
+    x = new('grunts'); h = hits(x, .7, .35)
+    for i in range(6): save(f'ugh{i}', cut(x, h[(i * 3 + 1) % len(h)], .55, .2), .8)
+    for i, (k, p) in enumerate([('man1', 1), ('man3', 1), ('yelp', 1), ('ouch', 1), ('manangry', 1)]): save(f'yell{i}', fade(pit(new(k), p), .005, .2), .85)
+    for i, k in enumerate(['man2', 'manno', 'scrmed', 'help']): save(f'scream{i}', fade(new(k)[:int(2.2 * S)], .005, .35), .85)
+    x = new('woman')
+    for i, (a, n) in enumerate([(.1, 2.1), (3.2, 1.6), (6.65, 1.9)]): save(f'screamw{i}', fade(x[int(a * S):int((a + n) * S)], .01, .4), .85)
+    g = new('gasps'); h = hits(g, .9, .3)
+    save('yellw0', fade(pit(new('scrshort'), 1.3), .005, .2), .8); save('yellw1', fade(pit(new('gasp')[:int(.9 * S)], 1.16), .005, .3), .8); save('yellw2', cut(pit(g, 1.15), int(h[0] / 1.15), .7, .3), .8)
+    c = new('cough'); h = hits(c, .35, .4)
+    for i in range(3): save(f'cough{i}', cut(c, h[i * 2 % len(h)], .42, .15), .6)
+    save('cough3', fade(new('throat')), .5)
+    l = new('laugh'); h = hits(l, 1.5, .4)
+    for i in range(3): save(f'laugh{i}', cut(l, h[(i * 3) % len(h)], 1.5, .5), .6)
+
+## 메뉴, 보상, 몸 움직임: 진짜 물건과 악기
+def ui():
+    save('tap', fade(hp(new('chess'), 200)[:int(.16 * S)], .001, .08), .45)
+    for i in range(3): save(f'coin{i}', fade(hp(new(f'q{i + 1}'), 900)[:int(.7 * S)], .001, .3), .4)
+    d = new('drum'); h = hits(d, 1.0, .4); n = cut(d, h[0], 2.2, 1.4); n2 = cut(d, h[1], 2.2, 1.4)
+    def tune(notes, step, sec):
+        o = np.zeros(int(sec * S))
+        for i, k in enumerate(notes): y = pit(n if i % 2 == 0 else n, 2 ** (k / 12)); a = int(i * step * S); m = min(len(y), len(o) - a); o[a:a + m] += y[:m] * (.8 + .08 * i)
+        return fade(lp(o, 6500), .002, .8)
+    save('win', tune([0, 4, 7, 12], .11, 2.4), .55); save('go', tune([0, 7], .13, 1.5), .5); save('fail', tune([-5, -9, -12], .22, 2.4), .55)
+    save('star', fade(hp(new('psiren'), 300)[int(2.55 * S):int(3.5 * S)], .02, .4), .5)
+    x = new('swish'); h = hits(x, .8, .4)
+    for i in range(4): save(f'swing{i}', cut(hp(x, 150), h[i * 2], .38, .2), .6)
+    x = new('cloth'); h = hits(x, .5, .3)
+    for i in range(3): save(f'cloth{i}', cut(hp(x, 120), h[i * 2 % len(h)], .4, .25), .5)
+    b = new('belt'); a = hits(b, .5, .5); save('belt', cut(hp(b, 300), a[0], .35, .15), .4)
+    o = fade(new('cdopen')); c = fade(new('cdclose')); save('door_in', np.concatenate([o / np.abs(o).max() * .6, np.zeros(int(.22 * S)), c / np.abs(c).max()]), .8); save('door_out', np.concatenate([o / np.abs(o).max() * .6, np.zeros(int(.3 * S)), c / np.abs(c).max()]), .8)
+    x = new('conc'); h = hits(hp(x, 80), .25, .12); y = tdc('Footsteps_14'); g = hits(y, .3, .22)
+    for i in range(6): save(f'step{i}', lp(cut(hp(y, 60), g[(i * 2 + 1) % len(g)], .26, .16), 5200), .7)
+
+## 시골: 새와 바람, 풀벌레, 멀리서 우는 짐승들
+def country():
+    def amb(name, x, sec, lv, f=90): save(name, loop(calm(hp(x, f), sec + 2), 2), level=lv, q=3)
+    amb('field', new('rural2', ch=2), 26, .11, 160); amb('meadow', new('rural', ch=2), 24, .12, 160); amb('cric', new('cricket', ch=2), 20, .1, 250); amb('river', new('river', ch=2), 14, .13); amb('walla', new('walla', ch=2), 30, .12, 130)
+    x = new('dog'); h = hits(x, .6, .5); save('dog0', cut(x, h[0], .5, .25), .8); save('dog1', cut(x, h[1], .5, .25), .8); save('dog2', cut(new('dog3'), int(1.0 * S), 1.6, .4), .8)
+    x = hp(new('crow'), 400); save('crow0', fade(x[int(9.6 * S):int(12.6 * S)], .02, .8), .7); save('crow1', fade(x[int(33 * S):int(36.2 * S)], .02, .8), .7)
+    x = hp(new('gull'), 500); save('gull0', fade(x[int(3 * S):int(6 * S)], .1, 1), .7); save('gull1', fade(x[int(12 * S):int(15 * S)], .1, 1), .7)
+    save('rooster', fade(new('rooster'), .005, .3), .8); x = new('bull'); save('cow0', fade(x[int(5.6 * S):int(9 * S)], .1, .8), .8); save('cow1', fade(x[int(11.6 * S):int(14.8 * S)], .1, .8), .8)
+    x = new('trby'); save('trucky', fade(x, .3, 1), .8)
+
+## 라디오: 음악가가 스스로 저작권을 푼 곡들
+RADIO = {'rnb': ['INSTRUMEN_01_-_Sunglasses', 'INSTRUMEN_15_-_Walking_Shoes', 'cc_Hooptie'], 'disco': ['ROLLERDIS_01_Roller', 'ROLLERDIS_04_Can', 'ROLLERDIS_05_Grab'],
+         'chill': ['freak_01_Where', 'freak_02_Happy', 'freak_05_Soft'], 'metal': ['HYPERMETA_02Maxi', 'HYPERMETA_03Mega', 'HYPERMETA_04Ultra']}
+def radio():
+    for k, L in RADIO.items():
+        for i, f in enumerate(L): x = load(f'{SRC}/mus/{f}.mp3', 2); x = fade(x, .05, 2.5); save(f'fm_{k}{i}', x, level=.15, q=1.5)
 
 def body():
     x = tdc('Footsteps_14'); h = hits(x, .3, .22)
@@ -110,7 +169,6 @@ def body():
     save('fall', cut(tdc('Fight_0'), int(.18 * S), .9, .4), .85)
     x = tdc('Metal_16'); save('parry', cut(hp(x, 500), hits(x, 1, .4)[0], .9, .7), .7)
     save('splash', tdc('Water_66'), .9)
-    x = tdc('Objects_40'); h = hits(x, .1, .4); save('coin', cut(hp(x, 1200), h[0] if h else 0, .55, .3), .6)
     x = tdc('Doors_59'); save('shopdoor', cut(x, 0, 2.4, .8), .7)
 
 def world():
@@ -124,5 +182,5 @@ def world():
     amb('beach', load(f'{SRC}/ny/aporee_62758_72199.mp3', 2), 28, .15)
     amb('park', hp(tdc('Ambiences_3', ch=2), 180), 28, .13); amb('night', hp(tdc('Ambiences_13', ch=2), 200), 20, .12)
 
-what = sys.argv[2:] or ['guns', 'cars', 'engine', 'body', 'world']
+what = sys.argv[2:] or ['guns', 'cars', 'engine', 'body', 'world', 'voice', 'ui', 'country', 'radio']
 for w in what: globals()[w]()

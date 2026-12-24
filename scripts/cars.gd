@@ -24,7 +24,7 @@ class Car:
 	var hp := 100.0; var air := 0.0; var grounded := true; var dead := false; var burn := 0.0; var skid := false
 	var mode := "park" # park, traffic, police, flee, player
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
-	var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0
+	var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var rw := 0.0 ## 멈춘 뒤 후진으로 넘어가기까지
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
 	func fix() -> void: hp = spec.hp; dmg = Color(0, 0, 0, 0)
 	func speed() -> float: return vx * sin(yaw) + vz * cos(yaw)
@@ -146,7 +146,8 @@ func step(c: Car, dt: float) -> void:
 		var wet: float = game.weather.grip() if c == game.car or c.mode in ["race", "police"] else 1.0
 		if c.thr > 0: vf += (s.acc * c.thr * maxf(0, 1 - vf / top) * (.3 if c.shift > 0 else 1.08) if vf >= -.5 else 22.0) * dt
 		if c.brake > 0:
-			if vf > .5: vf = maxf(0, vf - (17 + s.gp * .22) * lerpf(.75, 1.0, wet) * c.brake * dt)
+			if vf > .5: c.rw = .28 if c == game.car else 0.0; vf = maxf(0, vf - (17 + s.gp * .22) * lerpf(.75, 1.0, wet) * c.brake * dt)
+			elif c.rw > 0: c.rw -= dt; vf = 0
 			else: vf = maxf(-9, vf - s.acc * .6 * c.brake * dt)
 		elif c.thr <= 0: vf -= vf * (1.6 if c.dead or not c.driver else .45) * dt
 		if c.hand: vf -= signf(vf) * minf(absf(vf), 9 * dt)
@@ -159,8 +160,9 @@ func step(c: Car, dt: float) -> void:
 		if absf(vr) > 6: hold *= .82
 		vr -= signf(vr) * minf(minf(absf(vr) * (7.5 if not c.hand else 2.2), hold) * dt, absf(vr))
 		c.skid = (absf(vr) > 3.8 or (c.brake > .5 and vf > 9) or (c.thr > .9 and vf > .5 and vf < 5 and s.acc > 14)) and not off
-		c.steer = move_toward(c.steer, c.st, (5.5 if absf(c.st) > .05 else 8.0) * dt)
+		c.steer = move_toward(c.steer, c.st, ((5.5 if absf(c.st) > .05 else 8.0) if c != game.car else (lerpf(5.2, 2.6, clampf(absf(vf) / 34, 0, 1)) if absf(c.st) > .05 and c.st * c.steer >= 0 else 8.5)) * dt) # 빠를수록 핸들이 무겁다
 		var tw: float = -c.steer * clampf(vf / 6.0, -1, 1) * 2.5 * s.turn / (1 + absf(vf) * .038) * (1.45 if c.hand else 1.0)
+		if c == game.car and not c.hand and vf > 8: var lim: float = hold * lerpf(1.02, .8, clampf((vf - 12) / 22, 0, 1)) / vf; tw = clampf(tw, -lim, lim) # 빠를 때는 타이어가 버틸 만큼만 돈다
 		if absf(vr) > 1.5 and vf > 6: tw -= clampf(vr * (.03 if c.hand else .075), -.9, .9) # 미끄러지는 쪽으로 차가 스스로 자세를 잡는다
 		c.w += (tw - c.w) * minf(1, 8 / sqrt(s.m / 1.5) * dt)
 	else: c.w *= 1 - .6 * dt
@@ -226,7 +228,7 @@ func _near(c: Car) -> float: return clampf(1 - Vector2(c.x - game.px, c.z - game
 
 func _impulse(c: Car, nx: float, nz: float, j: float, ox: float, oz: float) -> void:
 	c.vx += nx * j; c.vz += nz * j
-	c.w = clampf(c.w + (oz * nx - ox * nz) * j * .12, -4, 4)
+	c.w = clampf(c.w + (oz * nx - ox * nz) * j * (.12 if c != game.car else .07), -4, 4)
 
 ## nx, nz: 부딪힌 것에서 차 쪽으로 밀어내는 방향
 func _dent(c: Car, v: float, by, nx := 0.0, nz := 0.0) -> void:

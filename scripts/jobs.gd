@@ -47,7 +47,7 @@ func say(s: String) -> void: game.hud.toast(s)
 func start(p: Dictionary) -> void:
 	if on(): return
 	if game.active >= 0: say("미션을 하는 중에는 부업을 할 수 없어요"); return
-	id = p.id; game.job = {ext = true}; game.target = null; game.timer = -1; t = 0; step = 0; house = null; earned = 0; wave = 0; foes = []; racers = []; mine = null; game.hud.title(p.name); game.hud._sub = p.d; Sfx.play("star")
+	id = p.id; game.job = {ext = true}; game.target = null; game.timer = -1; t = 0; step = 0; house = null; earned = 0; wave = 0; foes = []; racers = []; mine = null; game.hud.title(p.name); game.hud._sub = p.d; Sfx.play("go")
 	match id:
 		"deliver": food = 100; mine = _loan(p, "hatch", "#1f6f63"); _next_house()
 		"haul", "haul2": food = 100; mine = _loan(p, "truck", "#c96a2c"); _next_haul()
@@ -180,7 +180,7 @@ func _race(dt: float) -> void:
 	target_y = mine.y
 	if count > 0:
 		var was := ceili(count - .6); count -= dt; var now := ceili(count - .6)
-		if now != was and now >= 0: game.hud._title = str(now) if now > 0 else "출발!"; game.hud._sub = ""; game.hud._title_t = 1.0; game.hud._title_c = Hud.SUNC; Sfx.play("coin" if now > 0 else "star")
+		if now != was and now >= 0: game.hud._title = str(now) if now > 0 else "출발!"; game.hud._sub = ""; game.hud._title_t = 1.0; game.hud._title_c = Hud.SUNC; Sfx.play("coin" if now > 0 else "go")
 		for c in racers + [mine]: c.vx = 0; c.vz = 0; c.thr = 0
 		if count > .6: return
 		count = 0

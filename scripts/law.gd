@@ -100,6 +100,7 @@ func greet(p: People.Person) -> void:
 	game.me.yaw = atan2(p.x - game.px, p.z - game.pz); game.me.hello = 1.2; p.stop = 2.6; p.yaw = atan2(game.px - p.x, game.pz - p.z)
 	if p.kind == "ped" and (level() >= 3 and game.folk.like(p) < 1 or game.folk.like(p) <= -3): say(p, "히익…!"); p.flee = 5; p.fx = game.px; p.fz = game.pz; return
 	if p.id >= 0:
+		if game.folk.like(p) >= 3: Sfx.voice("laugh", p.fem, Vector3(p.x, p.y + 1.6, p.z), .45)
 		p.hello = 1.4; say(p, game.folk.line(p)); p.say_t = 4.2; p.stop = 4.2; game.folk.meet(p); if not p.met: p.met = true; rep = maxf(0, rep - .8)
 		return
 	p.hello = 1.4; var a := RAIN_HELLO if game.weather.rain > .3 and randf() < .6 else HELLO; say(p, "어서 오세요!" if p.kind == "clerk" else a[randi() % a.size()])

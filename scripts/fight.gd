@@ -26,7 +26,7 @@ var game
 var weapon := "fist"; var owned := {fist = true}; var ammo := {pistol = 0, shotgun = 0}; var mag := {pistol = 0, shotgun = 0}
 var armor := 0.0
 var guard := false; var guard_t := 0.0; var combo := 0; var combo_t := 0.0; var cool := 0.0; var reload := 0.0; var lock: People.Person = null; var kos := 0
-var hits_row := 0; var hits_t := 0.0; var slow := 0.0
+var hits_row := 0; var hits_t := 0.0; var slow := 0.0; var aiming := false; var bloom := 0.0; var mark := 0.0; var mark_ko := false; var queued := 0.0 ## 조준 중, 벌어진 조준점, 맞은 표시, 미리 누른 공격
 var _tr := []; var _trm: MultiMesh; var _flash: OmniLight3D
 
 func setup(g) -> void:
@@ -52,7 +52,7 @@ func cycle() -> void:
 	for _q in ORDER.size():
 		i = (i + 1) % ORDER.size()
 		if owned.has(ORDER[i]): break
-	weapon = ORDER[i]; reload = 0; combo = 0; Sfx.play("tap"); game.hud.toast(WEAPONS[weapon].name)
+	weapon = ORDER[i]; reload = 0; combo = 0; Sfx.play("cloth", .7); game.hud.toast(WEAPONS[weapon].name)
 
 func _refill(w: String) -> void:
 	var n := mini(WEAPONS[w].mag - mag[w], ammo[w]); mag[w] += n; ammo[w] -= n
@@ -61,7 +61,8 @@ func attack() -> void: # 버튼을 누른 순간
 	var me: People.Person = game.me
 	if game.car or game.state != "play" or me.down > 0 or me.stag > 0 or guard: return
 	if is_gun(weapon): _fire(); return
-	if me.at > .1: return
+	if me.at > .1: queued = .3; return
+	queued = 0
 	for p in game.people.list: if p.kind == "thief" and p.down <= 0 and me.speed > 3 and Vector2(p.x - me.x, p.z - me.z).length() < 2.6: # 달리던 힘으로 덮쳐 넘어뜨린다
 		var d := Vector2(p.x - me.x, p.z - me.z).normalized(); me.yaw = atan2(d.x, d.y); game.people.knock(p, d.x * 5, d.y * 5, .8); start_move(me, "cross"); me.struck = true; Sfx.play("hit"); game.shake = .4; return
 	pick_lock(3.4)
@@ -79,7 +80,7 @@ func pick_lock(r: float) -> void:
 		var d := Vector2(p.x - me.x, p.z - me.z); var l := d.length()
 		if l > r or absf(p.y - me.y) > 2: continue
 		var an := absf(f.angle_to(d))
-		if gun and an > .6 or not gun and an > 1.9: continue
+		if gun and an > (([.03, .1, .2][int(game.opt.assist)] + .5 / maxf(l, 2)) if aiming else [.12, .35, .6][int(game.opt.assist)]) or not gun and an > 1.9: continue
 		var sc := l * (1 + an * (2.5 if gun else 1.0)) + (0.0 if p.kind == "foe" else 14.0 if p.kind == "ped" else 4.0)
 		if sc < best and not City.blocked(me.x, me.z, p.x, p.z, 1.3, me.y, p.y): best = sc; lock = p
 
@@ -93,7 +94,7 @@ func _fire() -> void:
 	mag[weapon] -= 1; cool = w.cd; me.stance = 3; me.kick = 1
 	pick_lock(w.r)
 	me.yaw = atan2(lock.x - me.x, lock.z - me.z) if lock else game.cam_yaw
-	shoot(me, me.yaw + randf_range(-1, 1) * w.spread, w.r, w.dmg, lock)
+	shoot(me, me.yaw + randf_range(-1, 1) * w.spread * (.35 if aiming else 1.0 + bloom), w.r, w.dmg, lock); bloom = minf(1, bloom + (.35 if weapon == "pistol" else .9)); game._turn += Vector2(randf_range(-.004, .004), -(.012 if weapon == "pistol" else .035)); Sfx.buzz(30 if weapon == "pistol" else 70, .6 if weapon == "pistol" else 1.0)
 	if weapon == "shotgun": for q in 4: _tracer(_muzzle(me), me.yaw + randf_range(-.13, .13), randf_range(8, 14))
 	Sfx.play("shot" if weapon == "pistol" else "boom"); game.shake = minf(.5, game.shake + (.1 if weapon == "pistol" else .35)); game.people.scare(me.x, me.z, 32)
 	if me.inside: game.rooms.start_rob()
@@ -163,7 +164,8 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 		elif not gun: v.stag = .28; v.kx = d.x * 2.5; v.kz = d.y * 2.5
 		return
 	var ped := v.kind == "ped"; v.hp -= dmg; v.stag = .42 if not v.boss else .18; v.at = 0; v.kx = d.x * 3; v.kz = d.y * 3; v.hurt_t = 4; v.cool = maxf(v.cool, .35)
-	if src == game.me: hits_row += 1; hits_t = 2.5
+	if src == game.me: hits_row += 1; hits_t = 2.5; mark = .25; mark_ko = v.hp <= 0; if not gun: slow = maxf(slow, .045 if dmg < 20 else .08); Sfx.buzz(25, .6 if dmg < 20 else 1.0)
+	Sfx.voice("ugh" if v.hp > 0 else "scream" if gun else "yell", v.fem, Vector3(v.x, v.y + 1.6, v.z), .8)
 	bleed(at, d, 9 if gun or dmg > 30 else 4)
 	Sfx.at("hit", Vector3(v.x, v.y + 1, v.z), 1, randf_range(.88, 1.1), 7)
 	if src == game.me and not _lawful():
@@ -269,10 +271,16 @@ func cop_gun(p: People.Person, l: float, dt: float) -> bool:
 	return l < 14
 
 func tick(dt: float) -> void:
-	combo_t -= dt; cool -= dt; hits_t -= dt; slow = maxf(0, slow - dt)
+	combo_t -= dt; cool -= dt; hits_t -= dt; slow = maxf(0, slow - dt / maxf(Engine.time_scale, .1)); mark -= dt; bloom = maxf(0, bloom - dt * 2.2); queued -= dt
 	if hits_t <= 0: hits_row = 0
 	var me: People.Person = game.me; me.weapon = weapon
-	var g: bool = game.hud.guard and not game.car and me.down <= 0 and me.stag <= 0 and game.state == "play"
+	if queued > 0 and me.at <= .1 and me.stag <= 0 and me.down <= 0: attack()
+	aiming = game.hud.guard and is_gun(weapon) and not game.car and me.down <= 0 and game.state == "play"
+	if aiming: # 버튼을 누르고 있으면 겨눈다. 가까운 표적 쪽으로 시점이 살짝 끌린다
+		me.stance = 1.0; pick_lock(WEAPONS[weapon].r)
+		if lock and game.opt.assist > 0: game.cam_yaw = lerp_angle(game.cam_yaw, atan2(lock.x - me.x, lock.z - me.z), (1.6 if game.opt.assist == 1 else 3.6) * dt)
+		me.yaw = lerp_angle(me.yaw, atan2(lock.x - me.x, lock.z - me.z) if lock else game.cam_yaw, minf(1, 20 * dt))
+	var g: bool = game.hud.guard and not is_gun(weapon) and not game.car and me.down <= 0 and me.stag <= 0 and game.state == "play"
 	guard_t = guard_t + dt if g and guard else 0.0; guard = g; me.guard = g
 	if g:
 		me.stance = 2; pick_lock(6.0)
