@@ -9,7 +9,7 @@ concurrency: testflight
 permissions:
   contents: read
 env:
-  GODOT: 4.7.2
+  GODOT: "4.8"
 jobs:
   export:
     runs-on: ubuntu-latest
