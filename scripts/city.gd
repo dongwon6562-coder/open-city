@@ -109,7 +109,7 @@ func ground(x: float, z: float, y := -999.0) -> float:
 
 ## 이 자리에 서 있어도 되나. 물 위라면 가까운 땅을 돌려준다
 func keep(x: float, z: float, y: float) -> Vector2:
-	var L := World.LIM; var v := Vector2(clampf(x, -L, L), clampf(z, -L, L)); var l := World.land(v.x, v.y)
+	var v := Vector2(clampf(x, World.X0 + 22, World.X0 + World.SPAN - 22), clampf(z, World.Z0 + 22, World.Z0 + World.SPAN - 22)); var l := World.land(v.x, v.y)
 	if l > .35 or y > maxf(l, World.SEA) + 1.3 or not World.on_way(v.x, v.y, y).is_empty(): return v
 	return World.keep(v.x, v.y)
 
@@ -173,7 +173,7 @@ func build(parent: Node3D) -> void:
 	_far_mat = Geo.mat({shading_mode = 0, blend_mode = 1, transparency = 1, disable_fog = true, albedo_color = Color.BLACK}); _put(_sky_ring, lg.mesh(), _far_mat)
 	_put(_sky_ring, g.mesh(), Geo.mat({roughness = .8, metallic_specular = .3}))
 	shared = Builder.make_shared()
-	var low := _put(root, Builder.terrain(-World.OUT, -World.OUT, 130, 6, 3.0, true), _mats.ground); low.name = "low" # 아주 먼 땅: 늘 보인다
+	var low := _put(root, Builder.terrain(World.HX, World.HZ, 218, 10, 4.0, true), _mats.ground); low.name = "low" # 아주 먼 땅: 늘 보인다
 	var D := Builder.new(); D.core = true; Deck.build(D); D.commit(); root.add_child(D.root); _deck = D; _join(D); _far_signs(D)
 	var pr := RandomNumberGenerator.new(); pr.seed = 77 # 숨은 물건: 동네마다 길에서 조금 벗어난 자리
 	for k in 20: var pl: Array = World.places[k % World.places.size()]; var a := pr.randf() * TAU; var e := World.near(pl[1] + cos(a) * 130, pl[2] + sin(a) * 130); var f: Vector2 = e.e.dir(e.s); var v: Vector2 = Vector2(e.x, e.z) + Vector2(-f.y, f.x) * (e.e.w + 2.2) * (1 if pr.randf() < .5 else -1); pickups.append({x = v.x, z = v.y, i = k, got = false})
@@ -341,5 +341,5 @@ func update_props(dt: float) -> void:
 		if p.tilt >= 1.53 and Vector2(p.vx, p.vz).length() < .3: falling.remove_at(q)
 
 ## 지도 그림은 tools/bake.py가 미리 그린다. 한 변이 MAP_OFF * 2 미터
-const MAP_OFF := World.EDGE + 60
+const MAP_OFF := World.SPAN / 2
 func draw_map() -> Texture2D: return load("res://assets/map.png")

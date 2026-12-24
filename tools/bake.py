@@ -388,14 +388,14 @@ if __name__ == "__main__":
     for i in [i for i, e in g.e.items() if e["a"] not in g.p]: del g.e[i]
     # 바깥은 바다: 지도 끝 너머로 450m 이어진다
     m = 90; H = np.pad(M.H2, m, mode="edge"); assert H[0].max() < 0 and H[-1].max() < 0 and H[:, 0].max() < 0 and H[:, -1].max() < 0
-    os.makedirs("assets/world", exist_ok=True); w = lambda f, a: open("assets/world/" + f, "wb").write(zlib.compress(a.tobytes(), 9))
+    os.makedirs("tools/city", exist_ok=True); w = lambda f, a: open("tools/city/" + f, "wb").write(zlib.compress(a.tobytes(), 9))
     w("height.bin", H.astype("<f4")); w("sdf.bin", sdf.astype("<f2")); w("ground.bin", W); w("place.bin", M.dist.astype("u1")[::2, ::2]); pk = np.zeros((N, N), "u1")
     for j, p in enumerate(M.PARKS.values()): pk[M.raster(p)] = j + 1
     pk[M.raster(M.AIR)] = 20; pk[~M.isl] = 255; w("park.bin", pk[::2, ::2]); dry = (M.H2 > 1.1)[::2, ::2]; iz, ix = nd.distance_transform_edt(~dry, return_distances=False, return_indices=True); w("dry.bin", np.stack([ix, iz], -1).astype("<u2"))
     ni = {k: i for i, k in enumerate(g.p)}; E = []
     for i, e in g.e.items(): E.append(dict(a=ni[e["a"]], b=ni[e["b"]], k=e["k"], w=hwid(e), one=e["one"], sa=round(sb[(i, e["a"])], 1), sb=round(sb[(i, e["b"])], 1), p=[round(v, 2) for c in e["c"] for v in c], h=[round(v, 2) for v in e["h"]]))
-    json.dump(dict(nodes=[[round(v, 2) for v in p] for p in g.p.values()], edges=E, lots=L, blocks=[[k, [round(v, 1) for c in p.simplify(.5).exterior.coords[:-1] for v in c]] for p, k in bl], places=[[d[0], d[1], d[2], d[8]] for d in M.D], parks=[[k, [round(v) for c in p.intersection(M.ALL).exterior.coords[:-1] for v in c]] for k, p in M.PARKS.items()], exits=[[round(x[2][0], 1), round(x[2][1], 1)] for x in names], stad=M.STAD, sites=dict({k: [v[0], v[1], v[2], round(v[4] or 3.2, 2)] for k, v in SITE.items()}, plaza=[*[round(q, 2) for q in min(g.p.values(), key=lambda q: math.hypot(q[0] + 20, q[1] + 100))], 0, 9])), open("assets/world/world.json", "w"), ensure_ascii=False, separators=(",", ":"))
-    log("저장", {f: os.path.getsize("assets/world/" + f) // 1024 for f in os.listdir("assets/world") if not f.endswith(".import")}); L_ = {}
+    json.dump(dict(nodes=[[round(v, 2) for v in p] for p in g.p.values()], edges=E, lots=L, blocks=[[k, [round(v, 1) for c in p.simplify(.5).exterior.coords[:-1] for v in c]] for p, k in bl], places=[[d[0], d[1], d[2], d[8]] for d in M.D], parks=[[k, [round(v) for c in p.intersection(M.ALL).exterior.coords[:-1] for v in c]] for k, p in M.PARKS.items()], exits=[[round(x[2][0], 1), round(x[2][1], 1)] for x in names], stad=M.STAD, sites=dict({k: [v[0], v[1], v[2], round(v[4] or 3.2, 2)] for k, v in SITE.items()}, plaza=[*[round(q, 2) for q in min(g.p.values(), key=lambda q: math.hypot(q[0] + 20, q[1] + 100))], 0, 9])), open("tools/city/world.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    log("저장", {f: os.path.getsize("tools/city/" + f) // 1024 for f in os.listdir("tools/city") if not f.endswith(".import")}); L_ = {}
     for e in E: L_[e["k"]] = L_.get(e["k"], 0) + 1
     log(L_, "종류별 건물", {k: sum(1 for q in L if q[5] == k) for k in LOT})
     if len(sys.argv) > 1: # 그림으로 확인

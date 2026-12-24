@@ -7,7 +7,7 @@ const HR := 8.0; const CH := World.CH
 
 static var stop := false
 var root := Node3D.new(); var core := false; var lite := false; var ck := Vector2i.ZERO
-var bounds := Rect2(); var box := AABB(Vector3(-1950, -20, -1950), Vector3(3900, 260, 3900))
+var bounds := Rect2(); var box := AABB(Vector3(World.HX, -20, World.HZ), Vector3(World.SPAN + 900, 560, World.SPAN + 900))
 var cols: Array = []; var grid := {}; var ramps := []; var park_spots := []; var vents: Array[Vector3] = []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var lamp_props := []; var spins := []; var signs := []
 var _rng := RandomNumberGenerator.new(); var _dr := RandomNumberGenerator.new() ## 소품만 따로 뽑아서 간단한 모양과 자세한 모양의 배치가 같게
 var _batches := {}; var _lamps := []; var _trees := []; var _sigs := []; var _bins := []; var _hyd := []; var _trash := Geo.new(); var sites: Sites
@@ -98,7 +98,7 @@ func commit() -> void:
 
 static func make_chunk(cx: int, cz: int, lt: bool) -> Builder:
 	var B := Builder.new(); B.lite = lt; B.ck = Vector2i(cx, cz); B._rng.seed = cx * 7919 + cz * 104729 + 3; B._dr.seed = cx * 31 + cz * 977 + 9; B.sites = Sites.new(B)
-	var x0 := cx * CH - World.R; var z0 := cz * CH - World.R; B.bounds = Rect2(x0, z0, CH, CH); B.box = AABB(Vector3(x0 - 12, -12, z0 - 12), Vector3(CH + 24, 220, CH + 24))
+	var x0 := cx * CH - World.R; var z0 := cz * CH - World.R; B.bounds = Rect2(x0, z0, CH, CH); B.box = AABB(Vector3(x0 - 12, -12, z0 - 12), Vector3(CH + 24, 560, CH + 24))
 	B._ground(x0, z0)
 	if not stop: B._lots()
 	if not stop: B._streets()
@@ -108,7 +108,7 @@ static func make_chunk(cx: int, cz: int, lt: bool) -> Builder:
 # ---------- 땅 ----------
 ## World.land()와 똑같은 삼각형으로 땅을 그린다. lite는 15m 칸에 가장자리 치마를 단다
 static func terrain(x0: float, z0: float, n: int, st: int, drop := 0.0, low := false) -> ArrayMesh:
-	var p := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array(); var i0 := roundi((x0 + World.OUT) / 5); var j0 := roundi((z0 + World.OUT) / 5); var N := World.HN; var H := World.hgt; var m := n + 1; var s := st * 5.0
+	var p := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array(); var i0 := roundi((x0 - World.HX) / 5); var j0 := roundi((z0 - World.HZ) / 5); var N := World.HN; var H := World.hgt; var m := n + 1; var s := st * 5.0
 	for j in m: for i in m:
 		var a := mini(i0 + i * st, N - 1); var b := mini(j0 + j * st, N - 1); var h := H[b * N + a]
 		if low: for u in range(maxi(0, b - st), mini(N, b + st + 1), 2): for v in range(maxi(0, a - st), mini(N, a + st + 1), 2): h = minf(h, H[u * N + v])
@@ -333,9 +333,10 @@ func _wild(x0: float, z0: float) -> void:
 	for a in n: for b in n:
 		var x := x0 + (a + rg.randf()) * c; var z := z0 + (b + rg.randf()) * c; var k := rg.randf(); var kind := 0 if rg.randf() < .5 else 1; var h := World.land(x, z)
 		if h < 1.9 or World.sdf(x, z) < 4: continue
-		var far_ := absf(x) > World.R or absf(z) > World.R; var pk := World.prk[World._p(x, z)] if not far_ else 0
+		var far_ := World.out(x, z); var pk := World.prk[World._p(x, z)]
 		if pk == 20 or World.soil(x, z, 0) > 60 or World.soil(x, z, 1) > 80 or World.soil(x, z, 2) > 60: continue
-		var p := .78 if World.soil(x, z, 3) > 120 or far_ else (.34 if pk else (.3 if World.district(x, z) == "sub" else .16)); if h > 45 and not pk: p = .8
+		var p := .78 if World.soil(x, z, 3) > 120 else .02 + .05 * float(h > 40) if far_ else (.34 if pk else (.3 if World.district(x, z) == "sub" else .16)); if h > 45 and not pk and not far_: p = .8
+		if far_ and (h > 330 or World.wild(x, z, 1) > 20 or World.wild(x, z, 0) > 90): p = 0
 		if k > p or World.normal(x, z).y < .72: continue
 		var ok := true
 		for l in foot:

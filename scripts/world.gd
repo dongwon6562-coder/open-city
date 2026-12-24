@@ -3,16 +3,17 @@ class_name World
 ## 모양을 만들지 않고 어디에 무엇이 있는지만 안다. 땅을 넓히려면 tools/plan.py에 더하고 다시 굽는다.
 
 const R := 1500.0          ## 도시의 반폭
-const EDGE := 1500.0       ## 지도에 그리는 반폭
-const LIM := 1478.0        ## 걸어서 갈 수 있는 끝
-const OUT := 1950.0        ## 땅 모양이 있는 끝
-const HN := 781; const HS := 5.0
-const SN := 1501; const GN := 1201; const PN := 301
+const X0 := -5000.0; const Z0 := -7800.0; const SPAN := 10000.0 ## 큰 섬 전체의 왼쪽 위와 한 변. 도시(반폭 R)는 그 남쪽에 있다
+const MID := Vector2(X0 + SPAN / 2, Z0 + SPAN / 2)
+const HX := X0 - 450; const HZ := Z0 - 450 ## 땅 높이가 있는 왼쪽 위 (바다 450m 더)
+const HN := 2181; const HS := 5.0
+const SN := 1501; const GN := 1201; const PN := 1001 ## 도시: 길 거리 2m, 바닥 2.5m. 동네 칸은 섬 전체 10m
+const SN2 := 2501; const GN2 := 2001        ## 바깥: 길 거리 4m, 바닥 5m
 const CH := 150.0          ## 조각 크기
 const SEA := -.4
 
 class Edge:
-	var i := 0; var a := 0; var b := 0; var k := "st"; var w := 7.0; var one := false; var sa := 0.0; var sb := 0.0; var p := PackedVector2Array(); var h := PackedFloat32Array(); var s := PackedFloat32Array(); var len := 0.0; var way: Way = null; var pa := 0; var pb := 0 ## pa, pb: 양 끝에서 어느 신호 차례인가
+	var dirt := false; var i := 0; var a := 0; var b := 0; var k := "st"; var w := 7.0; var one := false; var sa := 0.0; var sb := 0.0; var p := PackedVector2Array(); var h := PackedFloat32Array(); var s := PackedFloat32Array(); var len := 0.0; var way: Way = null; var pa := 0; var pb := 0 ## pa, pb: 양 끝에서 어느 신호 차례인가
 	func other(n: int) -> int: return b if n == a else a
 	func at(q: float) -> Array: ## [위치, a에서 b로 가는 방향]
 		var j := clampi(s.bsearch(q) - 1, 0, p.size() - 2); var t := clampf((q - s[j]) / maxf(s[j + 1] - s[j], .001), 0, 1); return [p[j].lerp(p[j + 1], t), (p[j + 1] - p[j]).normalized()]
@@ -28,7 +29,7 @@ class Way:
 	func at(q: float) -> Array:
 		var i := clampi(s.bsearch(q) - 1, 0, p.size() - 2); var t := clampf((q - s[i]) / maxf(s[i + 1] - s[i], .001), 0, 1); return [p[i].lerp(p[i + 1], t), (p[i + 1] - p[i]).normalized(), lerpf(h[i], h[i + 1], t)]
 
-static var hgt := PackedFloat32Array(); static var sdfd := PackedByteArray(); static var gnd := PackedByteArray(); static var plc := PackedByteArray(); static var prk := PackedByteArray(); static var drys := PackedByteArray()
+static var hgt := PackedFloat32Array(); static var sdf2 := PackedByteArray(); static var gnd2 := PackedByteArray(); static var gnd3 := PackedByteArray(); static var fields := []; static var lakes := []; static var spots := []; static var nlots := 0; static var sdfd := PackedByteArray(); static var gnd := PackedByteArray(); static var plc := PackedByteArray(); static var prk := PackedByteArray(); static var drys := PackedByteArray()
 static var nodes := PackedVector2Array(); static var adj := []; static var sig := PackedByteArray(); static var edges: Array[Edge] = []; static var ways: Array[Way] = []; static var cells := {}; static var ecell := {}; static var echunk := {}
 static var lots := []; static var lchunk := {}; static var places := []; static var parks := []; static var exits := []; static var stad := []; static var sites := {}; static var blocks := []
 static var open := PackedByteArray() ## 갈 수 있는 교차로
@@ -37,12 +38,20 @@ static var ready := _load()
 static var shade_tex: ImageTexture # 자리마다 하늘이 보이는 정도 (tools/shade.py)
 static func _bin(f: String, n: int) -> PackedByteArray: return FileAccess.get_file_as_bytes("res://assets/world/" + f).decompress(n, FileAccess.COMPRESSION_DEFLATE)
 
+## 높이는 옆 칸과의 차이(1cm)로 담겨 있다
+static func _heights() -> PackedFloat32Array:
+	var b := _bin("height.bin", HN * HN * 2); var o := PackedFloat32Array(); o.resize(HN * HN); var k := 0
+	for j in HN:
+		var v := 0
+		for i in HN: v = (v + b.decode_u16(k * 2)) & 65535; o[k] = v * .01 - 20.0; k += 1
+	return o
+
 static func _load() -> bool:
-	hgt = _bin("height.bin", HN * HN * 4).to_float32_array(); sdfd = _bin("sdf.bin", SN * SN * 2); gnd = _bin("ground.bin", GN * GN * 4); shade_tex = ImageTexture.create_from_image(Image.create_from_data(GN, GN, false, Image.FORMAT_RGBA8, _bin("shade.bin", GN * GN * 4))); plc = _bin("place.bin", PN * PN); prk = _bin("park.bin", PN * PN); drys = _bin("dry.bin", PN * PN * 4)
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/world.json")); lots = d.lots; places = d.places; parks = d.parks; exits = d.exits; stad = d.stad; sites = d.sites; blocks = d.blocks
+	hgt = _heights(); sdf2 = _bin("sdf2.bin", SN2 * SN2 * 2); gnd2 = _bin("ground2.bin", GN2 * GN2 * 4); gnd3 = _bin("ground3.bin", GN2 * GN2 * 4); sdfd = _bin("sdf.bin", SN * SN * 2); gnd = _bin("ground.bin", GN * GN * 4); shade_tex = ImageTexture.create_from_image(Image.create_from_data(GN, GN, false, Image.FORMAT_RGBA8, _bin("shade.bin", GN * GN * 4))); plc = _bin("place.bin", PN * PN); prk = _bin("park.bin", PN * PN); drys = _bin("dry.bin", PN * PN * 4)
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/world.json")); lots = d.lots; places = d.places; parks = d.parks; exits = d.exits; stad = d.stad; sites = d.sites; blocks = d.blocks; fields = d.fields; lakes = d.lakes; spots = d.spots; nlots = d.nlots
 	for v in d.nodes: nodes.append(Vector2(v[0], v[1])); adj.append([])
 	for q in d.edges:
-		var e := Edge.new(); e.i = edges.size(); e.a = int(q.a); e.b = int(q.b); e.k = q.k; e.w = q.w; e.one = q.one > 0; e.sa = q.sa; e.sb = q.sb
+		var e := Edge.new(); e.i = edges.size(); e.a = int(q.a); e.b = int(q.b); e.k = q.k; e.w = q.w; e.one = q.one > 0; e.dirt = q.get("d", 0) > 0; e.sa = q.sa; e.sb = q.sb
 		for j in q.h.size(): e.p.append(Vector2(q.p[j * 2], q.p[j * 2 + 1])); e.h.append(q.h[j])
 		for j in e.p.size(): e.s.append(0.0 if j == 0 else e.s[-1] + e.p[j].distance_to(e.p[j - 1]))
 		e.len = e.s[-1]; edges.append(e); adj[e.a].append(e.i); if e.b != e.a: adj[e.b].append(e.i)
@@ -100,7 +109,7 @@ static var _dryc := {}
 ## 이 조각에 물 위로 나온 땅이 있나
 static func has_land(k: Vector2i) -> bool:
 	if not _dryc.has(k):
-		var i0 := roundi((k.x * CH - R + OUT) / HS); var j0 := roundi((k.y * CH - R + OUT) / HS); var ok := false
+		var i0 := roundi((k.x * CH - R - HX) / HS); var j0 := roundi((k.y * CH - R - HZ) / HS); var ok := false
 		if i0 >= 0 and j0 >= 0 and i0 < HN - 1 and j0 < HN - 1:
 			for j in range(j0, mini(j0 + 31, HN)): for i in range(i0, mini(i0 + 31, HN)): if hgt[j * HN + i] > -.7: ok = true; break
 		_dryc[k] = ok
@@ -108,7 +117,7 @@ static func has_land(k: Vector2i) -> bool:
 
 ## 땅의 높이. 그리는 땅과 똑같은 삼각형으로 잇는다
 static func land(x: float, z: float) -> float:
-	var fx := clampf((x + OUT) / HS, 0, HN - 1.001); var fz := clampf((z + OUT) / HS, 0, HN - 1.001); var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := j * HN + i
+	var fx := clampf((x - HX) / HS, 0, HN - 1.001); var fz := clampf((z - HZ) / HS, 0, HN - 1.001); var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := j * HN + i
 	var b := hgt[k + 1]; var c := hgt[k + HN]
 	if fx + fz <= 1: var a := hgt[k]; return a + (b - a) * fx + (c - a) * fz
 	var d := hgt[k + HN + 1]; return d + (c - d) * (1 - fx) + (b - d) * (1 - fz)
@@ -117,22 +126,31 @@ static func normal(x: float, z: float) -> Vector3: return Vector3(land(x - 2.5, 
 
 ## 차도 가장자리까지의 거리. 차도 위면 음수
 static func sdf(x: float, z: float) -> float:
+	if absf(x) > 1498 or absf(z) > 1498:
+		var gx := clampf((x - X0) / 4, 0, SN2 - 1.001); var gz := clampf((z - Z0) / 4, 0, SN2 - 1.001); var a := int(gx); var b := int(gz); gx -= a; gz -= b; var q := (b * SN2 + a) * 2
+		return lerpf(lerpf(sdf2.decode_half(q), sdf2.decode_half(q + 2), gx), lerpf(sdf2.decode_half(q + SN2 * 2), sdf2.decode_half(q + SN2 * 2 + 2), gx), gz)
 	var fx := clampf((x + R) / 2, 0, SN - 1.001); var fz := clampf((z + R) / 2, 0, SN - 1.001); var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := (j * SN + i) * 2
 	return lerpf(lerpf(sdfd.decode_half(k), sdfd.decode_half(k + 2), fx), lerpf(sdfd.decode_half(k + SN * 2), sdfd.decode_half(k + SN * 2 + 2), fx), fz)
 
 ## 바닥 종류 [인도, 모래, 콘크리트, 숲] 0~255
-static func soil(x: float, z: float, c: int) -> int: return gnd[(clampi(roundi((z + R) / 2.5), 0, GN - 1) * GN + clampi(roundi((x + R) / 2.5), 0, GN - 1)) * 4 + c]
+static func soil(x: float, z: float, c: int) -> int:
+	if out(x, z): return gnd2[_g2(x, z) + c]
+	return gnd[(clampi(roundi((z + R) / 2.5), 0, GN - 1) * GN + clampi(roundi((x + R) / 2.5), 0, GN - 1)) * 4 + c]
+static func out(x: float, z: float) -> bool: return absf(x) > R or absf(z) > R
+static func _g2(x: float, z: float) -> int: return (clampi(roundi((z - Z0) / 5), 0, GN2 - 1) * GN2 + clampi(roundi((x - X0) / 5), 0, GN2 - 1)) * 4
+## 시골 바닥 [붉은 땅, 밭, 흙길, 밭 방향] 0~255
+static func wild(x: float, z: float, c: int) -> int: return gnd3[_g2(x, z) + c]
 ## 차가 제 힘으로 달릴 수 있는 바닥인가: 차도 둘레, 광장과 콘크리트, 활주로
 static func paved(x: float, z: float) -> bool: return sdf(x, z) < 4.8 or maxi(soil(x, z, 0), soil(x, z, 2)) > 110 or (absf(x - sites.runway[0]) < 24 and absf(z - sites.runway[1]) < 300)
-static func _p(x: float, z: float) -> int: return clampi(roundi((z + R) / 10), 0, PN - 1) * PN + clampi(roundi((x + R) / 10), 0, PN - 1)
+static func _p(x: float, z: float) -> int: return clampi(roundi((z - Z0) / 10), 0, PN - 1) * PN + clampi(roundi((x - X0) / 10), 0, PN - 1)
 static func dry(x: float, z: float, _m := 0.0) -> bool: return land(x, z) > .35
 static func on_grid(x: float, z: float) -> bool: return sdf(x, z) < 6
 
 ## 걸어 다닐 수 있는 땅 안으로 되돌린다
 static func keep(x: float, z: float) -> Vector2:
-	var q := Vector2(clampf(x, -LIM, LIM), clampf(z, -LIM, LIM))
+	var q := Vector2(clampf(x, X0 + 22, X0 + SPAN - 22), clampf(z, Z0 + 22, Z0 + SPAN - 22))
 	if land(q.x, q.y) > .35: return q if q != Vector2(x, z) else Vector2(x, z)
-	var k := _p(q.x, q.y) * 4; var t := Vector2(drys.decode_u16(k) * 10 - R, drys.decode_u16(k + 2) * 10 - R); var L := q.distance_to(t); var o := q
+	var k := _p(q.x, q.y) * 4; var t := Vector2(drys.decode_u16(k) * 10 + X0, drys.decode_u16(k + 2) * 10 + Z0); var L := q.distance_to(t); var o := q
 	for i in range(1, int(L * 2) + 2): o = q.move_toward(t, i * .5); if land(o.x, o.y) > .4: return o
 	return t
 
@@ -144,7 +162,7 @@ static func shore(x: float, z: float) -> float:
 
 static func district(x: float, z: float) -> String: return places[plc[_p(x, z)]][3]
 static func district_name(x: float, z: float) -> String: return places[plc[_p(x, z)]][0]
-static func region(x: float, z: float) -> int: return 0 if absf(x + 50) < 480 and z < 800 and z > -1340 else (1 if x < -480 else 2) if z < 1000 or absf(x - 150) > 600 else 3
+static func region(x: float, z: float) -> int: return 4 if absf(x) > R or absf(z) > R else 0 if absf(x + 50) < 480 and z < 800 and z > -1340 else (1 if x < -480 else 2) if z < 1000 or absf(x - 150) > 600 else 3
 static func place_name(x: float, z: float, y := -999.0) -> String:
 	if y > -900: var w := on_way(x, z, y); if not w.is_empty() and w.y > land(x, z) + 2.5: return "루프 고속도로" if w.w.k in ["hw", "ramp"] else "다리"
 	var k := prk[_p(x, z)]
@@ -259,7 +277,7 @@ static func spot(x: float, z: float, mn: float, mx: float, kinds := ["st", "main
 		var t: Array = l[randi() % l.size()]; var e: Edge = t[0]
 		if e.k not in kinds or e.len < e.sa + e.sb + 16 or not (open[e.a] or open[e.b]): continue
 		var s := clampf(e.s[t[1]] + randf() * 6, e.sa + 4, e.len - e.sb - 4); var p: Vector2 = e.at(s)[0]; var d := p.distance_to(Vector2(x, z))
-		if d < mn or d > mx or maxf(absf(p.x), absf(p.y)) > LIM - 20: continue
+		if d < mn or d > mx: continue
 		var f := e.dir(s); return {e = e, s = s, p = p, d = f, n = Vector2(-f.y, f.x)}
 	return {}
 

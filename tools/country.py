@@ -35,10 +35,13 @@ def raster(poly):
     return np.array(im, bool)
 def samp(A, x, z): return nd.map_coordinates(A, [(np.atleast_1d(z) - Z0) / S, (np.atleast_1d(x) - X0) / S], order=1, mode="nearest")
 
-import plan as C # 도시
-CITY = C.build(); f = S // C.S
-def embed(A, fill): o = np.full((N, N), fill, A.dtype); j, i = int((-C.R - Z0) / S), int((-C.R - X0) / S); a = A[::f, ::f]; o[j:j + a.shape[0], i:i + a.shape[1]] = a; return o
-cis, cH = embed(C.isl, False), embed(C.H, 0.0)
+import json, zlib
+CDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "city") # bake.py가 구운 도시
+def cbin(n, t): return np.frombuffer(zlib.decompress(open(f"{CDIR}/{n}.bin", "rb").read()), t)
+CJ = json.load(open(f"{CDIR}/world.json")); CH5 = cbin("height", "<f4").reshape(781, 781)[90:691, 90:691] # 도시의 땅 높이: 5m 칸, -1500~1500
+CITY = [(e["k"], LineString(np.array(e["p"]).reshape(-1, 2))) for e in CJ["edges"]]
+def embed(A, fill): o = np.full((N, N), fill, A.dtype); j, i = int((-1500 - Z0) / S), int((-1500 - X0) / S); a = A[::S // 5, ::S // 5]; o[j:j + a.shape[0], i:i + a.shape[1]] = a; return o
+cH = embed(CH5, np.float32(-14)).astype(float); cis = cH > 0
 
 # ---- 해안선. 도시의 서쪽 섬과 동쪽 섬 바깥이 육지로 이어지고, 두 강은 북쪽 만에서 만난다
 COAST = [(-1300,300),(-1480,420),(-1640,560),(-1880,500),(-2080,640),(-2260,860),(-2560,900),(-2820,760),(-3020,560),(-3280,620),(-3560,520),(-3700,250),(-3640,-60),(-3820,-330),(-4080,-480),(-4160,-800),(-4020,-1120),(-4180,-1420),(-4420,-1650),(-4480,-1980),(-4300,-2300),(-4360,-2650),
@@ -88,6 +91,7 @@ for a, b in STEP:
     GI.append(A.ravel()); GJ.append(B.ravel()); GC.append(c.ravel())
 GI, GJ, GC = map(np.concatenate, (GI, GJ, GC))
 def cell(p): return int(np.clip(round((p[1] - Z0) / S / Q), 0, n_ - 1)) * n_ + int(np.clip(round((p[0] - X0) / S / Q), 0, n_ - 1))
+RAW = []
 def route(pts, hw=False):
     u = nd.binary_dilation(used, iterations=1).ravel(); near = nd.binary_dilation(used, iterations=6).ravel() & ~u; w = GC * np.where(u[GI] & u[GJ], .35, np.where(near[GJ], 1.5, 1)) if not hw else GC * np.where(near[GJ] | u[GJ], 1.6, 1)
     g = coo_matrix((w, (GI, GJ)), (n_ * n_, n_ * n_)).tocsr(); out = []
@@ -95,7 +99,7 @@ def route(pts, hw=False):
         _, pr = dijkstra(g, indices=cell(a), return_predecessors=True); c = cell(b); r = [c]
         while c != cell(a) and pr[c] >= 0: c = pr[c]; r.append(c)
         out += r[::-1][1 if out else 0:]
-    used.flat[out] = True; p = np.array([(X0 + (c % n_) * S * Q, Z0 + (c // n_) * S * Q) for c in out], float); p[0] = pts[0]; p[-1] = pts[-1]
+    used.flat[out] = True; RAW.append(out); p = np.array([(X0 + (c % n_) * S * Q, Z0 + (c // n_) * S * Q) for c in out], float); p[0] = pts[0]; p[-1] = pts[-1]
     q = LineString(p); q = np.array([q.interpolate(t, True).coords[0] for t in np.linspace(0, 1, max(3, int(q.length / 20)))])
     for _ in range(10 if hw else 4): q[1:-1] = q[1:-1] * .5 + (q[:-2] + q[2:]) * .25
     return LineString(q)
@@ -151,7 +155,7 @@ def draw(path):
         d.polygon(pt(b.exterior.coords), fill=r.choice([(208, 192, 118), (152, 172, 92), (190, 164, 108), (132, 156, 86), (178, 184, 110)]))
     fz, fx = np.nonzero(FOR)
     for k in np.random.default_rng(1).permutation(len(fz))[:26000]: v = r.randint(-12, 10); u, w = pt([(ax[fx[k]] + r.uniform(-5, 5), az[fz[k]] + r.uniform(-5, 5))])[0]; d.ellipse([u - 2, w - 2, u + 2, w + 2], fill=(74 + v, 108 + v, 60 + v))
-    for s, k in zip(CITY[0], CITY[1]): d.line(pt(s.coords), fill=(255, 158, 58) if k == "hw" else (255, 232, 160) if k in ("main", "bridge") else (250, 250, 246), width=5 if k == "hw" else 3 if k in ("main", "bridge") else 1)
+    for k, s in CITY: d.line(pt(s.coords), fill=(255, 158, 58) if k == "hw" else (255, 232, 160) if k in ("main", "bridge") else (250, 250, 246), width=5 if k == "hw" else 3 if k in ("main", "bridge") else 1)
     def road(l, w, col): d.line(pt(l.coords), fill=(110, 104, 92), width=w + 2, joint="curve"); d.line(pt(l.coords), fill=col, width=w, joint="curve")
     for l, k in MINOR: road(l, 2, (196, 156, 106) if k == "dirt" else (246, 244, 234))
     for nm in TOWN:
