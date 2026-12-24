@@ -5,6 +5,7 @@ extends RefCounted
 
 const N := 8; const P := 84.0; const HR := 8.0; const HALF := 336.0; const LIMIT := 396.0
 
+static var stop := false
 var root := Node3D.new(); var core := false; var lite := false
 var cells: Array[Vector2i] = []; var edges: Array[Vector3i] = []; var nodes: Array[Vector2i] = []; var reg := [0, 0, 8, 8]; var bounds := Rect2(); var box := AABB(Vector3(-600, -20, -600), Vector3(1200, 200, 1200))
 var cols: Array = []; var grid := {}; var ramps := []; var park_spots := []; var vents: Array[Vector3] = []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var lamp_props := []; var tufts := []; var spins := []; var signs := []
@@ -89,7 +90,7 @@ static func make_chunk(cx: int, cz: int, lt: bool) -> Builder:
 	B.sites.ground()
 	if not lt: B._roads()
 	B._blocks()
-	if not lt: B._furniture(); B._instances()
+	if not lt and not stop: B._furniture(); B._instances()
 	B.commit(); return B
 
 const ROOFS := ["#8a8c8c", "#6a6b6b", "#a9aaa6", "#7d7368", "#777c80"]
@@ -324,6 +325,7 @@ func _tier(x: float, z: float, w: float, y0: float, y1: float, style: String, ti
 
 func _blocks() -> void:
 	for V: Vector2i in cells:
+		if stop: return
 		var bx := V.x; var bz := V.y; var x := road(bx) + P / 2; var z := road(bz) + P / 2; var D := World.district(bx, bz)
 		if not core: _rng.seed = hash(V) * 31 + 7; _dr.seed = hash(V) + 5
 		if D == "park": continue

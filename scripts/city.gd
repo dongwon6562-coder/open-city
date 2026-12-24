@@ -115,9 +115,10 @@ func ground(x: float, z: float, y := .5) -> float:
 
 ## 이 자리에 서 있어도 되나. 물 위라면 가까운 땅을 돌려준다
 func keep(x: float, z: float, y: float) -> Vector2:
-	if y > .9: return Vector2(x, z)
+	var v := Vector2(x, z)
+	if y > .9: return v
 	var q := World.keep(x, z)
-	return q if q.x == x and q.y == z or World.on_way(x, z, y).is_empty() else Vector2(x, z)
+	return v if q == v or not World.on_way(x, z, y).is_empty() else q
 
 # ---------- 만들기 ----------
 func tex(s: String) -> Texture2D: return load("res://assets/tex/%s.png" % s)
@@ -192,6 +193,12 @@ func _join(b: Builder) -> void:
 	for v in b.grid:
 		if grid.has(v): grid[v].append_array(b.grid[v])
 		else: grid[v] = b.grid[v].duplicate()
+
+func _exit_tree() -> void: # 만들던 조각이 끝나기를 잠깐 기다린다
+	Builder.stop = true
+	for _q in 300:
+		if live.values().all(func(e): return e.job < 0 or WorkerThreadPool.is_task_completed(e.job)): break
+		RenderingServer.force_sync(); OS.delay_msec(5)
 
 func _part(b: Builder) -> void:
 	for v in b.grid:

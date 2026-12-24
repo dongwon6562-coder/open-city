@@ -290,10 +290,11 @@ func step(c: Car, dt: float) -> void:
 			c.x += h[0] * h[2]; c.z += h[1] * h[2]
 			if vn < 0: _impulse(c, h[0], h[1], -vn * 1.25, ox, oz); _dent(c, -vn, null, h[0], h[1])
 	var q := City.keep(c.x, c.z, c.y)
-	if q.x != c.x or q.y != c.z: # 물가. 다리에서 떨어졌으면 물이 튀고 가까운 땅으로 올라온다
-		if q.distance_to(Vector2(c.x, c.z)) > 4: game.splash(c.x, c.z); hurt(c, 25); c.y = .2; c.vy = 0; c.grounded = true; c.vx = 0; c.vz = 0
-		if q.x != c.x: c.vx *= -.2
-		if q.y != c.z: c.vz *= -.2
+	var here := Vector2(c.x, c.z)
+	if q != here: # 물가. 다리에서 떨어졌으면 물이 튀고 가까운 땅으로 올라온다
+		if q.distance_to(here) > 4: game.splash(c.x, c.z); hurt(c, 25); c.y = .2; c.vy = 0; c.grounded = true; c.vx = 0; c.vz = 0
+		if q.x != here.x: c.vx *= -.2
+		if q.y != here.y: c.vz *= -.2
 		c.x = q.x; c.z = q.y
 	c.hit_t -= dt
 	if c.dead: c.burn += dt
