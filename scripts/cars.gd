@@ -42,121 +42,27 @@ var _spawn_t := 0.0
 const CAP := 48
 
 # ---------- 모양 ----------
-func _section(z: float, hw: float, y0: float, y1: float, pw := 5.0, seg := 28) -> PackedVector3Array:
-	var o := PackedVector3Array(); var cy := (y0 + y1) / 2; var hh := (y1 - y0) / 2
-	for q in seg:
-		var a := TAU * q / seg; var c := cos(a); var s := sin(a)
-		var x := signf(c) * pow(absf(c), 2 / pw) * hw; var y := signf(s) * pow(absf(s), 2 / pw) * hh
-		x *= 1.0 - .07 * clampf(y / hh, 0, 1) - .05 * clampf(-y / hh, 0, 1) # 옆면이 살짝 배부르게
-		o.append(Vector3(x, cy + y, z))
-	return o
-
-## 제어점 [z, 반폭, 아래, 위]를 매끈하게 이은 차체
-func _hull(g: Geo, pts: Array, col: Color, pw := 5.0, k := 4) -> void:
-	var rings := []
-	for q in pts.size() - 1:
-		var a: Array = pts[maxi(q - 1, 0)]; var b: Array = pts[q]; var d: Array = pts[q + 1]; var e: Array = pts[mini(q + 2, pts.size() - 1)]
-		for j in k:
-			var f := float(j) / k; var v := [lerpf(b[0], d[0], f)]
-			for m in [1, 2, 3]: v.append(clampf(cubic_interpolate(b[m], d[m], a[m], e[m], f), minf(b[m], d[m]) - .015, maxf(b[m], d[m]) + .015))
-			rings.append(_section(v[0], v[1], v[2], v[3], pw))
-	var l: Array = pts[-1]; rings.append(_section(l[0], l[1], l[2], l[3], pw)); g.loft(rings, col)
-
-## 네 귀퉁이가 a, b, c, d인 유리. 바깥으로 살짝 띄운다
-func _glass(g: Geo, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, off := .012, inset := .0) -> void:
-	var m := (a + b + c + d) / 4; var nn := (b - a).cross(d - a).normalized() * off; var v := []
-	for q in [a, b, c, d]: v.append(q.lerp(m, inset) + nn)
-	g.patch(v[0], v[1], v[2], v[3], col)
-
 func _build(t: String) -> Array:
 	var s: Dictionary = TYPES[t]; var L: float = s.L / 2; var W: float = s.W / 2; var H: float = s.h
-	var pa := Geo.new(); var de := Geo.new(); var li := Geo.new(); var gl := Geo.new(); var dec := Geo.new()
+	var pa: Geo; var mi := Geo.new(); var de := Geo.new(); var li := Geo.new(); var gl := Geo.new(); var dec := Geo.new()
 	var w := Color.WHITE; var dark := Color("#141619"); var trim := Color("#2a2e32"); var chrome := Color("#b9bec2"); var gc := Color("#10181f")
-	# 유리 아래 선, 보닛, 트렁크 높이와 뒤유리 아래/위, 앞유리 위/아래의 z
-	var belt := .9; var hood := .84; var trunk := .92; var c0 := -L * .7; var c1 := -L * .36; var c2 := L * .1; var c3 := L * .48; var low := .2
-	match t:
-		"sport": belt = .76; hood = .66; trunk = .8; c0 = -L * .74; c1 = -L * .2; c2 = L * .06; c3 = L * .5; low = .15
-		"hatch": belt = .94; hood = .88; trunk = .95; c0 = -L * .95; c1 = -L * .74; c2 = L * .16; c3 = L * .54
-		"van": belt = 1.14; hood = 1.0; trunk = 1.14; c0 = -L * .975; c1 = -L * .93; c2 = L * .5; c3 = L * .86
-		"suv": belt = 1.14; hood = 1.06; trunk = 1.14; c0 = -L * .96; c1 = -L * .84; c2 = L * .2; c3 = L * .5; low = .3
-		"truck": belt = 1.2; hood = 1.16; trunk = 1.08; c0 = -L * .02; c1 = L * .02; c2 = L * .3; c3 = L * .52; low = .36
-	var wr: float = s.get("wr", 1.0)
-	var pts := [[-L, W * .8, .4, trunk - .16], [-L + .07, W * .92, .28, trunk - .05], [-L + .25, W * .97, low + .06, trunk], [-L * .62, W, low, trunk + .02]]
-	if t == "truck": pts += [[-L * .1, W, low, trunk], [-L * .06, W, low, trunk + .04], [-L * .02, W, low, belt], [L * .3, W, low, belt]]
-	else: pts += [[c1, W * .99, low, belt], [0.0, W * .985, low, belt], [c2 + .1, W * .99, low, belt]]
-	var big := t in ["truck", "suv"]
-	if big: pts += [[c3 - .05, W, low, belt - .01], [lerpf(c3, L, .3), W, low, hood + .03], [L * .84, W * .99, low, hood], [L - .1, W * .975, low + .02, hood - .03], [L - .03, W * .955, low + .06, hood - .08], [L, W * .93, low + .1, hood - .14]]
-	else: pts += [[c3 - .05, W, low, belt - .01], [lerpf(c3, L, .3), W, low, hood + .03 if t != "truck" else hood + .02], [L * .84, W * .975, low + .03, hood - .02], [L - .16, W * .95, .23, hood - .06], [L - .05, W * .91, .26, hood - .11], [L, W * .85, .31, hood - .17]]
-	_hull(pa, pts, w, 7.5 if big else 4.6)
-	# 캐빈: 지붕까지 도색하고 유리는 따로 붙인다
-	var wt := W * (.74 if t != "van" else .86); var wb := W * .92; var top := H - .02
-	var P := func(z: float, y: float, sd: float) -> Vector3: return Vector3(sd * lerpf(wb, wt, clampf((y - belt) / (H - belt), 0, 1)), y, z)
-	var shell := []
-	for e in [[c0, belt], [lerpf(c0, c1, .5), lerpf(belt, top, .5)], [c1, top - .015], [lerpf(c1, c2, .33), H + .015], [lerpf(c1, c2, .7), H + .015], [c2, top - .01], [lerpf(c2, c3, .5), lerpf(belt, top, .5)], [c3, belt]]:
-		var y: float = e[1]; var r := minf(.09, maxf((y - belt) * .5, .004)); var a: Vector3 = P.call(e[0], y - r, 1.0); var b: Vector3 = P.call(e[0], y, 1.0); var z: float = e[0]
-		shell.append(PackedVector3Array([Vector3(wb, belt - .05, z), Vector3(lerpf(wb, a.x, .5), lerpf(belt - .05, a.y, .5), z), a, Vector3(b.x - r * .3, y - r * .28, z), Vector3(b.x - r * 1.1, y, z), Vector3(b.x * .45, y + .008, z), Vector3(-b.x * .45, y + .008, z), Vector3(-b.x + r * 1.1, y, z), Vector3(-b.x + r * .3, y - r * .28, z), Vector3(-a.x, a.y, z), Vector3(-lerpf(wb, a.x, .5), lerpf(belt - .05, a.y, .5), z), Vector3(-wb, belt - .05, z)]))
-	pa.loft(shell, w)
-	var ft := .93; var fb := .06 # 앞뒤 유리
-	var fa: Vector3 = P.call(lerpf(c3, c2, fb), lerpf(belt, top, fb), .9); var fc: Vector3 = P.call(lerpf(c3, c2, ft), lerpf(belt, top, ft), .88)
-	_glass(gl, Vector3(-fa.x, fa.y, fa.z), fa, fc, Vector3(-fc.x, fc.y, fc.z), gc, .034)
-	if t != "truck":
-		fa = P.call(lerpf(c0, c1, .1), lerpf(belt, top, .1), .87); fc = P.call(lerpf(c0, c1, .9), lerpf(belt, top, .9), .85); _glass(gl, fa, Vector3(-fa.x, fa.y, fa.z), Vector3(-fc.x, fc.y, fc.z), fc, gc, .034)
-	else: _glass(gl, Vector3(wt * .8, belt + .1, c0 - .0), Vector3(-wt * .8, belt + .1, c0), Vector3(-wt * .74, H - .16, c1), Vector3(wt * .74, H - .16, c1), gc, .03)
-	var y0 := belt + .035; var y1 := H - .115; var mid := lerpf(c1, c2, .46); var zf := func(y: float, z0: float, z1: float) -> float: return lerpf(z0, z1, (y - belt) / (top - belt))
+	var o := CarBody.shape(t, L); var belt: float = o.belt; var hood: float = o.hood; var trunk: float = o.trunk; var low: float = o.low; var c1: float = o.c1; var c2: float = o.c2; var c3: float = o.c3; var wr: float = s.get("wr", 1.0); var big: bool = o.box > .4
+	var wt := W * lerpf(.70, .80, o.box); pa = CarBody.mesh(t, W, L, H, wr)
 	for sd in [-1.0, 1.0]:
-		var win := [[mid + .04, mid + .04, zf.call(y0, c3, c2) - .1, zf.call(y1, c3, c2) - .06]]
-		if t not in ["truck", "van", "sport"]: win.append([zf.call(y0, c0, c1) + .12, zf.call(y1, c0, c1) + .08, mid - .04, mid - .04])
-		if t == "sport": win = [[mid - .1, mid - .02, zf.call(y0, c3, c2) - .12, zf.call(y1, c3, c2) - .06], [zf.call(y0, c0, c1) + .42, zf.call(y1, c0, c1) + .12, mid - .18, mid - .1]]
-		if t == "truck": win = [[c1 + .1, c1 + .1, zf.call(y0, c3, c2) - .1, zf.call(y1, c3, c2) - .05]]
-		for v in win: # 뒤아래, 뒤위, 앞아래, 앞위
-			var a: Vector3 = P.call(v[0], y0, sd); var b: Vector3 = P.call(v[2], y0, sd); var c: Vector3 = P.call(v[3], y1, sd); var d: Vector3 = P.call(v[1], y1, sd)
-			if sd < 0: _glass(gl, a, b, c, d, gc, .014)
-			else: _glass(gl, b, a, d, c, gc, .014)
-		# 문 선, 손잡이, 거울, 옆 몰딩
-		for zz in ([mid, zf.call(belt, c3, c2) - .06, lerpf(c0, c1, .8)] if t not in ["truck", "van", "sport"] else [mid - .1 if t != "truck" else c1 + .06, c3 - .22]):
-			de.quad(Vector3(sd * W * .993, .58, zz), Vector3(0, 0, -sd * .009), Vector3(-sd * .012, .27, 0), Vector3(sd, 0, 0), Color("#24282c"))
-		for zz in [mid + .2] if t in ["truck", "van", "sport"] else [mid + .16, lerpf(c0, c1, .8) + .28]: pa.box(sd * W * .985, belt - .16, zz, .05, .035, .17, w.darkened(.12))
-		pa.ball(Vector3(sd * (W + .06), belt + .06, c3 - .3), Vector3(.12, .085, .075), w, 10); de.box(sd * (W - .03), belt + .01, c3 - .28, .14, .035, .05, dark)
-		de.box(sd * W * .955, low - .01, 0, .09, .1, L * 1.05, trim)
-		for zz in [-1, 1]: # 바퀴집과 펜더
-			var o := Vector3(sd * (W + .004), .345 * wr, zz * L * .62); de.disc(o, .405 * wr, sd, Color("#08090a"), 20)
-			var arc := []
-			for q in 13:
-				var an := PI * (-.06 + 1.12 * q / 12); var rr := []; var dir := Vector3(0, sin(an), cos(an))
-				for m in 6: var am := TAU * m / 6; rr.append(o + dir * (.425 * wr + cos(am) * .032) + Vector3(cos(0) * sin(am) * .03 - sd * .006, 0, 0))
-				arc.append(PackedVector3Array(rr))
-			pa.loft(arc, w)
-	# 앞: 그릴, 범퍼, 전조등 / 뒤: 후미등
-	if big: # 넓고 곧게 선 그릴
-		var gy := hood - .34; de.box(0, gy - .2, L - .03, W * 1.18, .4, .06, chrome); de.box(0, gy - .165, L - .0, W * 1.1, .33, .045, dark)
-		for q in 3: de.box(0, gy - .1 + q * .1, L + .012, W * 1.1, .035, .04, chrome if t == "truck" else trim)
-		de.box(0, low + .02, L - .02, W * 1.9, .2, .14, chrome if t == "truck" else trim); de.box(0, low + .02, -L + .02, W * 1.86, .2, .12, chrome if t == "truck" else trim)
-	var gy := hood - .36; if not big: de.body([[gy - .1, W * .5, .06, 0, L - .055], [gy + .1, W * .56, .06, 0, L - .075]], dark, 5, 16)
-	for q in (0 if big else 4): de.box(0, gy - .08 + q * .05, L - .0, W * .98, .012, .02, chrome if t != "sport" else trim)
-	if not big: de.body([[.2, W * .84, .1, 0, L - .13], [.33, W * .87, .11, 0, L - .1]], trim, 6, 16); de.body([[.2, W * .84, .1, 0, -L + .13], [.36, W * .87, .1, 0, -L + .1]], trim, 6, 16)
-	var ny := low + .07 if big else .4; de.box(0, ny, L + (.05 if big else .0), .46, .1, .025, Color("#ecebe4")); de.box(0, ny, -L - (.05 if big else .0), .46, .1, .025, Color("#ecebe4"))
-	for q in 5: for e in [-1, 1]: de.box(-.15 + q * .075, ny + .025, e * (L + (.064 if big else .014)), .04, .05, .006, Color("#33383c"))
-	for sd in [-1.0, 1.0]:
-		var hx: float = sd * W * .665; var hy: float = hood - .27
-		if big: # 네모난 전조등
-			hx = sd * W * .76; hy = hood - .32; de.box(hx, hy - .13, L - .03, W * .32, .27, .07, Color("#1b2024")); li.box(hx, hy - .0, L - .0, W * .26, .1, .03, Color(1, .96, .86)); li.box(hx, hy - .1, L - .0, W * .26, .035, .03, Color(1, .55, .12)); li.box(hx, hy - .055, L - .0, W * .26, .015, .035, Color(.95, .97, 1))
-		elif t == "hatch":
-			de.body([[hy - .075, W * .17, .06, hx, L - .04], [hy + .06, W * .2, .07, hx, L - .055]], Color("#20262b"), 3.2, 14)
-			li.ball(Vector3(hx + sd * .075, hy, L + .012), Vector3(.075, .055, .035), Color(1, .96, .84), 10); li.ball(Vector3(hx - sd * .075, hy - .005, L + .018), Vector3(.062, .048, .03), Color(1, .96, .84), 10); li.box(sd * W * .8, hy - .105, L - .035, .12, .025, .08, Color(1, .55, .12))
-		else: # 옆으로 길게 찢어진 전조등
-			var hs: float = .6 if t == "sport" else 1.0
-			de.body([[hy - .055 * hs, W * .22, .06, hx, L - .035], [hy + .05 * hs, W * .25, .07, hx, L - .05]], Color("#171b1f"), 3.6, 16)
-			li.body([[hy - .032 * hs, W * .17, .06, hx + sd * W * .02, L - .022], [hy + .03 * hs, W * .19, .066, hx + sd * W * .02, L - .034]], Color(1, .97, .9), 3.6, 16); de.box(hx - sd * W * .02, hy, L + .035, .022, .07 * hs, .02, Color("#171b1f"))
-			li.box(sd * W * .84, hy - .07, L - .1, .1, .022, .09, Color(1, .55, .12))
-		li.body([[trunk - .3, W * .19, .035, sd * W * .62, -L + .015], [trunk - .19, W * .2, .04, sd * W * .62, -L + .03]], Color(.86, .05, .04), 4, 14)
-	if t in ["sport", "sedan"]: li.box(0, trunk - .245, -L + .015, W * 1.0, .035, .07, Color(.75, .04, .03))
-	for sd in [-1, 1]: de.body([[.2, .001, .001, sd * W * .55, -L + .02], [.24, .04, .06, sd * W * .55, -L + .02], [.28, .001, .001, sd * W * .55, -L + .02]], chrome, 2, 8)
+		mi.ball(Vector3(sd * (W + .075), belt + .07, c3 - .22), Vector3(.10, .07, .055), w, 12); de.quad(Vector3(sd * (W + .075), belt + .07, c3 - .279), Vector3(-.075, 0, 0), Vector3(0, .05, 0), Vector3(0, 0, -1), Color("#6f7d86")); de.box(sd * (W - .02), belt + .015, c3 - .22, .16, .03, .05, dark)
+		for zz in [-1, 1]: de.disc(Vector3(sd * W * .60, .33 * wr + .09, zz * L * .62), .345 * wr, sd, Color("#050506"), 20) # 바퀴집 안
+	de.box(0, low - .02, 0, W * 1.62, .07, L * 1.86, Color("#08090a"))
+	for zz in [-1, 1]: de.box(0, low + .0, zz * L * .62, W * 1.2, .5, .86 * wr, Color("#050506"))
+	var ny := low + .15 if big else .42; var nz := .055; de.box(0, ny, L + nz - .02, .46, .11, .025, Color("#ecebe4")); de.box(0, ny + (.12 if not big else .02), -L - nz + .02, .46, .11, .025, Color("#ecebe4"))
+	for q in 5: for e in [-1, 1]: de.box(-.15 + q * .075, ny + .027 + (0.0 if e > 0 else .12 if not big else .02), e * (L + nz - .006), .04, .055, .006, Color("#33383c"))
+	if t == "sport": for sd in [-1, 1]: _rod(de, Vector3(sd * W * .5, .27, -L + .1), Vector3(sd * W * .5, .27, -L - .05), .05, chrome)
+	else: _rod(de, Vector3(W * .55, low + .03, -L + .2), Vector3(W * .55, low + .03, -L - .02), .032, chrome)
 	if t == "truck": # 짐칸: 검은 바닥판, 난간, 짐
 		var bz := -L * .53; var bl := L * .43
 		de.quad(Vector3(0, trunk + .032, bz), Vector3(W * .82, 0, 0), Vector3(0, 0, -bl), Vector3.UP, Color("#1d2022"))
 		for q in 9: de.box(-W * .72 + q * W * .18, trunk + .03, bz, .035, .02, bl * 1.96, Color("#2c3033"))
-		for sd in [-1, 1]: pa.box(sd * W * .89, trunk + .0, bz, .15, .16, bl * 2.06, w); de.box(sd * W * .89, trunk + .155, bz, .11, .02, bl * 2.0, trim)
-		pa.box(0, trunk + .0, bz - bl, W * 1.8, .16, .08, w); de.box(0, trunk - .12, -L - .005, .3, .05, .03, dark)
+		for sd in [-1, 1]: mi.box(sd * W * .89, trunk + .0, bz, .15, .16, bl * 2.06, w); de.box(sd * W * .89, trunk + .155, bz, .11, .02, bl * 2.0, trim)
+		mi.box(0, trunk + .0, bz - bl, W * 1.8, .16, .08, w); de.box(0, trunk - .12, -L - .005, .3, .05, .03, dark)
 		de.box(-W * .35, trunk + .04, bz + bl * .7, .7, .3, .42, Color("#33383c")); de.box(W * .3, trunk + .04, bz + bl * .2, .55, .24, .8, Color("#a8804f"))
 	if t == "taxi": li.body([[H + .02, .32, .12], [H + .17, .27, .08]], Color(1, .86, .42), 4, 14); 
 	if t == "taxi":
@@ -165,25 +71,30 @@ func _build(t: String) -> Array:
 	if t == "suv":
 		for sd in [-1, 1]: de.box(sd * wt * .84, H + .05, (c1 + c2) / 2, .05, .04, (c2 - c1) * .9, chrome); de.box(sd * (W + .02), .42, 0, .1, .06, L * .8, trim)
 	if t == "sport":
-		pa.body([[trunk + .15, W * .84, .14, 0, -L + .2], [trunk + .185, W * .86, .15, 0, -L + .2]], w, 5, 16)
+		mi.body([[trunk + .15, W * .84, .14, 0, -L + .2], [trunk + .185, W * .86, .15, 0, -L + .2]], w, 5, 16)
 		for sd in [-1, 1]: de.box(sd * W * .6, trunk - .04, -L + .22, .04, .22, .12, trim)
 		for sd in [-.22, .22]: de.quad(Vector3(sd, hood + .015, L * .62), Vector3(.09, 0, 0), Vector3(0, .012, -L * .1), Vector3.UP, trim)
 	if t == "police":
-		for q in pa.p.size(): # 앞뒤는 검정, 지붕은 흰색
-			if pa.p[q].y < belt + .03: pa.c[q] = Color("#15171b")
-		for sd in [-1.0, 1.0]: de.quad(Vector3(sd * (W + .006), .575, -.05), Vector3(0, 0, -sd * L * .4), Vector3(-sd * .012, .285, 0), Vector3(sd, .04, 0).normalized(), Color("#eef0f0")); dec.quad(Vector3(sd * (W + .012), .62, .1), Vector3(0, 0, -sd * .62), Vector3(-sd * .008, .2, 0), Vector3(sd, 0, 0), w, Vector4(.5, 1 - 966.0 / 1024, .75, 1 - 926.0 / 1024))
-		de.box(0, H + .02, 0, 1.15, .06, .26, dark); de.box(0, .42, L + .05, W * .9, .3, .05, trim)
+		for sd in [-1.0, 1.0]: dec.quad(Vector3(sd * (W + .012), .62, .1), Vector3(0, 0, -sd * .62), Vector3(-sd * .008, .2, 0), Vector3(sd, 0, 0), w, Vector4(.5, 1 - 966.0 / 1024, .75, 1 - 926.0 / 1024))
+		de.box(0, H + .02, 0, 1.15, .06, .26, dark); for q in [-1, 1]: de.box(q * .26, .3, L + .07, .05, .36, .07, dark)
+		for q in 2: de.box(0, .36 + q * .2, L + .085, .78, .045, .05, dark)
 	if t in ["van", "hatch"]: for sd in [-1, 1]: de.box(sd * wt * .8, H + .03, (c1 + c2) / 2, .05, .05, (c2 - c1) * .86, trim)
-	var pm := _shine(.07, .2, .0)
-	var dm := _shine(.04, .42, 0.0); var gm := _shine(.2, .06, .0)
-	var dmesh := de.mesh(dm); var ga := gl.mesh(gm); dmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ga.surface_get_arrays(0)); dmesh.surface_set_material(1, gm)
-	if dec.p.size(): dmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dec.mesh().surface_get_arrays(0)); dmesh.surface_set_material(2, City._mats.road)
-	return [pa.mesh(pm), dmesh, li.mesh(_light_mat)]
+	var pm := _shine(.05, .2); pm = pm.duplicate(); _shines.append(pm)
+	for e in [["body", 1.0], ["cz", Vector4(o.c0, o.c1, o.c2, o.c3)], ["dim", Vector4(W, L, H, belt)], ["frm", Vector4(hood, trunk, low, o.mid)], ["box", o.box], ["kind", float(["sedan", "sport", "hatch", "van", "suv", "truck", "taxi", "police"].find(t))]]: pm.set_shader_parameter(e[0], e[1])
+	var pmesh := pa.mesh(pm); pmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh().surface_get_arrays(0)); pmesh.surface_set_material(1, _shine(.05, .2))
+	var dmesh := de.mesh(_shine(.03, .45))
+	if dec.p.size(): dmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dec.mesh().surface_get_arrays(0)); dmesh.surface_set_material(1, City._mats.road)
+	if li.p.is_empty(): li.box(0, low, 0, .02, .02, .02, dark)
+	return [pmesh, dmesh, li.mesh(_light_mat)]
+
+func _rod(g: Geo, a: Vector3, b: Vector3, r: float, c: Color) -> void: # 배기관
+	var rs := []; for v in [a, b]: var k := PackedVector3Array(); for q in 10: k.append(v + Vector3(cos(TAU * q / 10), sin(TAU * q / 10), 0) * r); rs.append(k)
+	g.loft(rs, c)
 
 var _shines: Array[ShaderMaterial] = []
-func _shine(base: float, rough: float, metal: float) -> ShaderMaterial:
-	for m in _shines: if m.get_shader_parameter("base") == base: return m
-	var m := ShaderMaterial.new(); m.shader = load("res://scripts/car.gdshader"); m.set_shader_parameter("base", base); m.set_shader_parameter("rough", rough); m.set_shader_parameter("metal", metal); m.set_shader_parameter("glass", 1.0 if base > .15 else 0.0); _shines.append(m); return m
+func _shine(base: float, rough: float) -> ShaderMaterial:
+	for m in _shines: if m.get_shader_parameter("base") == base and not m.get_shader_parameter("body"): return m
+	var m := ShaderMaterial.new(); m.shader = load("res://scripts/car.gdshader"); m.set_shader_parameter("base", base); m.set_shader_parameter("rough", rough); _shines.append(m); return m
 
 func setup(g) -> void:
 	game = g
@@ -606,8 +517,8 @@ func draw(night: float) -> void:
 		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll + c.bank); var o := Vector3(c.x, c.y, c.z); var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive), o + Vector3(0, c.bob, 0)); var k: int = n[c.type]; n[c.type] += 1
 		var mm: Array = _mm[c.type]
 		for m in mm: m.set_instance_transform(k, T); m.set_instance_custom_data(k, c.dmg)
-		mm[0].set_instance_color(k, Color("#1d1b1a") if c.dead else c.color.darkened((1 - c.hp / c.spec.hp) * .2))
-		var L: float = c.spec.L / 2 * .62; var W: float = c.spec.W / 2 - .07; var wr: float = c.spec.get("wr", 1.0); var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.bank)
+		mm[0].set_instance_color(k, Color("#1d1b1a") if c.dead else Color(c.color.darkened((1 - c.hp / c.spec.hp) * .2), .3 + (c.get_instance_id() % 60) / 100.0 if c.driver or c == game.car else 1.0))
+		var L: float = c.spec.L / 2 * .62; var W: float = c.spec.W / 2 - .14; var wr: float = c.spec.get("wr", 1.0); var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.bank)
 		for q in 4:
 			var fr := q < 2; var wb := base
 			if fr: wb = wb * Basis(Vector3.UP, -c.steer * .45)
