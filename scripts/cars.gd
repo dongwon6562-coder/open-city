@@ -279,23 +279,20 @@ func _off(c: Car, e: World.Edge) -> float: return c.lane if e.k == "hw" else e.l
 static func end_node(e: World.Edge, dr: float) -> int: return e.b if dr > 0 else e.a
 
 ## 다음 길 고르기. 고속도로와 진출입로에서는 앞으로 이어지는 길만
-## 달리는 방향으로 지도 끝 울타리까지 남은 거리. 이미 지나온 울타리는 세지 않는다
-func _wall_left(c: Car) -> float:
-	var l := c.e.wall(c.dr > 0) - (c.s if c.dr > 0 else c.e.len - c.s); return l if l > -8 else INF
 func _pick_next(c: Car) -> void:
 	var n := end_node(c.e, c.dr); var o := []; var d0: Vector2 = lane_at(c.e, c.dr, c.e.len, 0)[1]; c.ne = null
-	if World.shut(n) or _wall_left(c) < INF: return
+	var land: bool = c.e.k == "hw" and World.ends(n)
 	for i: int in World.adj[n]:
 		var e := World.edges[i]
-		if e == c.e or (e.one and e.a != n) or (e.wall(e.a == n) < 45 and e.k != "hw"): continue
+		if e == c.e or (e.one and e.a != n): continue
 		var d := World.out_dir(e, n); var k := d0.dot(d)
-		if (c.e.k in ["hw", "ramp"] and (e.k == "hw" or c.e.k == "hw") and k < (.2 if e.k == c.e.k else .5)) or k < -.88: continue
+		if (c.e.k in ["hw", "ramp"] and (e.k == "hw" or c.e.k == "hw") and k < (.2 if e.k == c.e.k else .5) and not land) or k < -.88: continue
 		var w := 1.0
 		if e.k == "ramp": w = .4 if c.e.k != "hw" else (.5 if c.lane > 4 else .08)
 		elif e.k in ["main", "bridge"]: w = 1.8
 		elif e.k == "hw": w = 1.5 * k
 		if c.mode == "flee": # 플레이어에게서 멀어지는 쪽
-			var far := World.nodes[e.other(n)]; w = Vector2(far.x - game.px, far.y - game.pz).length() * (1.0 if e.k != "ramp" else .1) * (.02 if e.walled() else 1.0) / 60.0
+			var far := World.nodes[e.other(n)]; w = Vector2(far.x - game.px, far.y - game.pz).length() * (1.0 if e.k != "ramp" else .1) / 60.0
 		o.append([w, e])
 	var sum := 0.0; for q in o: sum += q[0]
 	var r := randf() * sum
@@ -316,7 +313,7 @@ func drive_lane(c: Car, dt: float) -> void:
 	var q := c.s if c.dr > 0 else e.len - c.s; var stop_at := e.len - cut_of(e, 1 if c.dr > 0 else 0); var cruise := e.pace() * c.cruise * (1.65 if flee and e.k != "hw" else 1.0); var t: Vector2; var left := stop_at - q; var off := _off(c, e); var n := end_node(e, c.dr)
 	var turn := 0.0
 	if not c.ne: # 지도 끝이나 막다른 곳
-		var edge := 12.0; left = minf(left, _wall_left(c))
+		var edge := 12.0
 		if left < 45 + edge and Vector2(c.x - game.px, c.z - game.pz).length() > 40 and not game.on_screen(c.x, c.z): c.gone = true; return
 		if e.one and left < 25 + edge and Vector2(c.x - game.px, c.z - game.pz).length() > 25: c.gone = true; return # 고속도로에서는 거꾸로 돌지 않는다
 		if left < 12 + edge: c.dr = -c.dr; _pick_next(c); return

@@ -21,4 +21,4 @@ static var start: Vector2 = walk(Vector2(20, 40)) ## 처음 시작하는 곳
 static var garages: Array = [Vector2(-90, 120), Vector2(300, -250), Vector2(-820, 150), Vector2(800, -330), Vector2(700, 400), Vector2(150, 1130), Vector2(-980, -860)].map(func(v): return curb(v)[0]) ## 수리점
 static var fence: Vector2 = curb(Vector2(600, 480))[0] ## 장물 창고
 static var hospital: Vector2 = walk(Vector2(230, 60))
-static var police: Vector2 = walk(Vector2(-40, 420))
+static var police: Vector2 = walk(Vector2(-70, 395))

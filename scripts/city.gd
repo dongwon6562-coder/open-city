@@ -25,8 +25,8 @@ var root: Node3D; var shared := {}
 var live := {} ## 조각 번호 -> {full, lite, job, want}
 var _mats := {}; var _night := []
 var _pool_mat: StandardMaterial3D; var _bulb_mat: StandardMaterial3D; var _bulb_mat2: StandardMaterial3D; var _sig_mats: Array[StandardMaterial3D] = []
-var water_mat: StandardMaterial3D; var hill_mat: StandardMaterial3D ## 강 건너 도시
-var _far_mat: StandardMaterial3D ## 그 도시의 밤 불빛
+var water_mat: StandardMaterial3D
+var _far_mat: StandardMaterial3D ## 먼 배의 밤 불빛
 var _sky_ring: Node3D; var _sea: Node3D; var _t := 0.0; var _way_col := Col.new(); var _far_sh: ShaderMaterial; var _screen: ShaderMaterial; var ver := 0 ## 조각이 바뀔 때마다 1씩 는다
 
 # ---------- 도로 ----------
@@ -165,14 +165,13 @@ func build(parent: Node3D) -> void:
 	_sky_ring = Node3D.new(); root.add_child(_sky_ring)
 	var g := Geo.new()
 	var fr := RandomNumberGenerator.new(); fr.seed = 5; var lg := Geo.new()
-	for k in 210: # 지도 너머로 보이는 도시의 윤곽
-		var a := k / 210.0 * TAU + fr.randf() * .02; var rr := 2450 + fr.randf() * 260; var tall := pow(maxf(0, sin(a * 2.5 + 1.0)), 3) + .5 * pow(maxf(0, sin(a * 4.0 + 4.0)), 4); var h := 26 + fr.randf() * 50 + tall * (70 + fr.randf() * 260); var w := 20 + fr.randf() * 34
-		var o := Vector3(cos(a) * rr, -5, sin(a) * rr); var tg := Vector3(-sin(a), 0, cos(a)); var nn := -Vector3(cos(a), 0, sin(a)); var sh := Color.WHITE.darkened(fr.randf() * .12)
-		g.quad(o + Vector3.UP * h / 2, tg * w, Vector3.UP * h / 2, nn, sh); if h > 170: g.quad(o + Vector3.UP * (h + 7), tg * w * .55, Vector3.UP * 7, nn, sh); g.quad(o + Vector3.UP * (h + 24), tg * .7, Vector3.UP * 10, nn, sh)
-		for q in int(h / 7): var s := fr.randf_range(-.85, .85) * w; lg.quad(o + tg * s + nn * 3 + Vector3.UP * (9 + fr.randf() * (h - 9)), tg * 2.2, Vector3.UP * 1.9, nn, Color(["#ffd98f", "#ffe7bb", "#cfe6ff"][fr.randi() % 3]))
+	for k in 9: # 도시는 섬이라 바깥은 바다뿐이다: 멀리 떠 있는 화물선과 불빛
+		var a := k / 9.0 * TAU + fr.randf_range(-.2, .2); var rr := fr.randf_range(1900, 2500); var c := Vector2(cos(a), sin(a)) * rr; var ax := k % 2 == 0; var bx := func(u: float, y: float, v: float, l: float, h: float, w: float, col: Color): g.box(c.x + (u if ax else v), y, c.y + (v if ax else u), l if ax else w, h, w if ax else l, col)
+		var hull := Color(["#3a2320", "#1f2c3a", "#2a3a30"][k % 3]); bx.call(0, -2.0, 0, 150, 11.0, 24, hull); bx.call(0, 8.9, 0, 150, .7, 24.2, Color("#c9c4b6")); bx.call(-60, 9.0, 0, 13, 22.0, 20, Color("#d9d6cc")); bx.call(-60, 31.0, 0, 6, 5.0, 8, Color("#b5482f"))
+		for q in 9: for r in 3: bx.call(-44 + q * 12.4, 9.4, -7.6 + r * 7.6, 11.6, fr.randi_range(1, 4) * 2.7, 7.0, Color(["#8f4a34", "#3f6076", "#a8823f", "#5f6a5a", "#9a9a94"][fr.randi() % 5]))
+		for q in 7: for nn: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT]: var tg := nn.cross(Vector3.UP); var half: Vector2 = Vector2(6.7, 10.2) if ax else Vector2(10.2, 6.7); lg.quad(Vector3(c.x + (-60 if ax else 0), 13 + q * 2.6, c.y + (0 if ax else -60)) + Vector3(nn.x * half.x, 0, nn.z * half.y), tg * 5, Vector3.UP * .6, nn, Color("#ffd98f"))
 	_far_mat = Geo.mat({shading_mode = 0, blend_mode = 1, transparency = 1, disable_fog = true, albedo_color = Color.BLACK}); _put(_sky_ring, lg.mesh(), _far_mat)
-	hill_mat = StandardMaterial3D.new(); hill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hill_mat.disable_fog = true
-	_put(_sky_ring, g.mesh(), hill_mat)
+	_put(_sky_ring, g.mesh(), Geo.mat({roughness = .8, metallic_specular = .3}))
 	shared = Builder.make_shared()
 	var low := _put(root, Builder.terrain(-World.OUT, -World.OUT, 130, 6, 3.0, true), _mats.ground); low.name = "low" # 아주 먼 땅: 늘 보인다
 	var D := Builder.new(); D.core = true; Deck.build(D); D.commit(); root.add_child(D.root); _deck = D; _join(D); _far_signs(D)

@@ -36,7 +36,7 @@ def draw(path, segs, kind, city):
     for g in M.land.values(): d.line(pt(g.exterior.coords), fill=(126, 128, 116), width=int(3 * q), joint="curve")
     for x, z, a, n in [(455, 560, 2.75, 6), (-690, 905, .3, 5)]: # 부두
         for e in range(n): px, pz = x + e * (6 if x > 0 else 8), z + e * 34 - 70; d.line(pt([(px + 40 * (1 if x > 0 else -1), pz), (px + 85 * math.cos(a), pz + 85 * math.sin(a))]), fill=(156, 150, 138), width=int(13 * q))
-    A = M.AIR.intersection(M.ALL.buffer(-10)); d.polygon(pt(A.exterior.coords), fill=(168, 186, 128)); d.line(pt([(1030, 980), (1480, 640)]), fill=(92, 94, 98), width=int(38 * q)); d.line(pt([(1030, 980), (1480, 640)]), fill=(230, 230, 224), width=int(2 * q)); d.polygon(pt([(1020, 640), (1180, 590), (1200, 640), (1040, 690)]), fill=(224, 222, 214))
+    A = M.AIR.intersection(M.ALL.buffer(-10)); d.polygon(pt(A.exterior.coords), fill=(168, 186, 128)); d.line(pt([(1400, 510), (1400, 1030)]), fill=(92, 94, 98), width=int(38 * q)); d.line(pt([(1400, 510), (1400, 1030)]), fill=(230, 230, 224), width=int(2 * q)); d.polygon(pt([(1020, 640), (1180, 590), (1200, 640), (1040, 690)]), fill=(224, 222, 214))
     from shapely import STRtree
     roads = [s.buffer({"hw": 13, "main": 9, "bridge": 9, "st": 6.5}[k] + 3) for s, k in zip(segs, kind)]; tree = STRtree(roads); edge = M.ALL.buffer(-8); blocks = [b for b in polygonize(segs) if b.area < 90000]
     nb = 0

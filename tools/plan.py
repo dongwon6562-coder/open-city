@@ -45,6 +45,11 @@ def rough(p, amp=26):
 BOX = Polygon([(-R, -R), (R, -R), (R, R), (-R, R)])
 land = {k: Polygon(rough(curve(v, True), 26 if k not in ("spit", "isle") else 12)).buffer(0).intersection(BOX) for k, v in LAND.items()}
 ALL = unary_union(list(land.values()))
+# 도시 전체가 섬: 길을 다 그린 뒤 바깥 해안을 이 모양으로 바꾸고, 잘린 길은 해안도로로 잇는다 (to_island)
+SHORE = {
+ "west": LAND["west"][3:-5] + [(-845,1160),(-885,1310),(-1010,1405),(-1130,1430),(-1230,1400),(-1330,1300),(-1410,1160),(-1452,1000),(-1430,870),(-1320,790),(-1235,690),(-1250,570),(-1350,470),(-1448,390),(-1462,250),(-1405,130),(-1375,-10),(-1430,-150),(-1464,-320),(-1440,-480),(-1350,-600),(-1365,-730),(-1455,-850),(-1450,-1000),(-1370,-1150),(-1270,-1290),(-1110,-1370),(-930,-1455),(-760,-1440),(-590,-1450),(-480,-1385)],
+ "east": LAND["east"][2:-3] + [(1420,1060),(1457,960),(1462,800),(1464,600),(1460,420),(1425,280),(1455,150),(1440,20),(1340,-90),(1275,-220),(1330,-350),(1450,-440),(1464,-600),(1410,-740),(1445,-890),(1410,-1060),(1445,-1190),(1370,-1320),(1240,-1420),(1090,-1462),(930,-1420),(760,-1462),(580,-1435),(440,-1448),(375,-1380)],
+}
 
 def raster(poly):
     from PIL import Image, ImageDraw
@@ -61,15 +66,18 @@ who = {k: raster(p) for k, p in land.items()}
 def bump(x, z, r, h, sx=1.0, ang=0.0):
     c, s = math.cos(ang), math.sin(ang); u = (X - x) * c + (Z - z) * s; v = -(X - x) * s + (Z - z) * c
     return h * np.exp(-((u / (r * sx)) ** 2 + (v / r) ** 2))
-H = 3 + 5 * np.clip(noise(420, 11, 3) + .5, 0, 2)
-H += bump(-1330, -900, 330, 72, 1.7, 1.35) + bump(-1180, -250, 210, 34, 1.3, .9) + bump(-1420, 250, 260, 46, 1.4, 1.5)
-H += bump(1180, -1130, 330, 88, 1.6, .5) + bump(1380, -560, 260, 60, 1.4, 1.2) + bump(860, -820, 170, 26) + bump(1330, 340, 230, 30, 1.5, .3)
-H += bump(-40, -900, 150, 24, 1.7, 1.4) + bump(-1300, 1150, 300, 22)
-H += np.clip(H - 22, 0, None) / 60 * 12 * noise(150, 12, 4)
-shore = np.clip(dl / 130, 0, 1); shore = shore * shore * (3 - 2 * shore); cliff = np.clip(H / 40, 0, 1) # 높은 땅은 물가까지 절벽
-H = np.where(isl, 1.6 + (H - 1.6) * np.maximum(shore, cliff * np.clip(dl / 30, 0, 1)), -np.clip(dw * .12, 0, 14)); H = np.where(isl, nd.gaussian_filter(H, 3), H)
 AIR = Polygon([(1010, 560), (1500, 480), (1500, 960), (1330, 1060), (1100, 1080), (960, 900)])
-air = nd.gaussian_filter(raster(AIR).astype(float), 8); H = np.where(isl, H * (1 - air) + 3.2 * air, H)
+def relief(isl, dl, dw):
+    H = 3 + 5 * np.clip(noise(420, 11, 3) + .5, 0, 2)
+    H += bump(-1330, -900, 330, 72, 1.7, 1.35) + bump(-1180, -250, 210, 34, 1.3, .9) + bump(-1420, 250, 260, 46, 1.4, 1.5)
+    H += bump(1180, -1130, 330, 88, 1.6, .5) + bump(1380, -560, 260, 60, 1.4, 1.2) + bump(860, -820, 170, 26) + bump(1330, 340, 230, 30, 1.5, .3)
+    H += bump(-40, -900, 150, 24, 1.7, 1.4) + bump(-1300, 1150, 300, 22)
+    H += np.clip(H - 22, 0, None) / 60 * 12 * noise(150, 12, 4)
+    shore = np.clip(dl / 130, 0, 1); shore = shore * shore * (3 - 2 * shore); cliff = np.clip(H / 40, 0, 1) # 높은 땅은 물가까지 절벽
+    H = np.where(isl, 1.6 + (H - 1.6) * np.maximum(shore, cliff * np.clip(dl / 30, 0, 1)), -np.clip(dw * .12, 0, 14)); H = np.where(isl, nd.gaussian_filter(H, 3), H)
+    air = nd.gaussian_filter(raster(AIR).astype(float), 8); H = np.where(isl, H * (1 - air) + 3.2 * air, H)
+    return H
+H = relief(isl, dl, dw)
 Hs = nd.gaussian_filter(H, 7); gz, gx = np.gradient(Hs, S); slope = np.hypot(gx, gz)
 
 # ---- 동네: (이름, 중심, 반지름, 길 방향(도), 작은 블록 간격 a/b, 휘는 정도, 종류)
@@ -131,6 +139,8 @@ MAIN = {
  "비치 불러바드": [(-370,1180),(-150,1150),(70,1140),(250,1140),(350,1140),(460,1170),(560,1212),(620,1248)], "랜즈 엔드": [(620,1248),(700,1298),(748,1352),(700,1374),(630,1338),(610,1290),(620,1248)],
  "공항로": [(1290,470),(1190,540),(1080,572),(952,596),(860,540)],
 }
+# 고속도로도 바깥으로 나가지 않는다: 북쪽 바다를 건너 하나로 잇고, 두 끝은 해안도로로 내려온다
+LOOP = [(-1312,1420),(-1240,1270),(-1130,1060),(-1060,830),(-1130,620),(-1090,400),(-990,190),(-1050,-60),(-1010,-300),(-870,-500),(-800,-740),(-850,-980),(-820,-1160),(-740,-1320),(-600,-1420),(-400,-1446),(-100,-1450),(200,-1446),(420,-1400),(560,-1290),(650,-1150),(690,-1010),(800,-790),(930,-600),(1010,-380),(1140,-200),(1150,20),(1080,190),(1010,310),(1030,420),(1160,464),(1330,441),(1480,431)]
 P = lambda pts, st=8: LineString(curve(pts, False, st))
 fixed = []; bridge = []; high = []
 for n, p in HW.items(): high.append((n, P(p)))
@@ -222,6 +232,30 @@ def clean(segs, keep, stub):
         segs = n
     return segs
 
+def to_island(hand, big, small):
+    """바깥 해안을 SHORE로 바꾸고 길을 그 안에서 자른다. 해안 46m 안쪽으로 해안도로를 놓는다"""
+    global ALL, isl, dl, dw, who, H, land, high, RING
+    core = Polygon([(-900,-1310),(-1200,-1080),(-1280,-900),(-1280,400),(-1130,480),(-1130,860),(-1290,930),(-1230,1060),(-830,1060),(-700,1330),(1310,1330),(1310,30),(1160,0),(1160,-420),(1310,-500),(1310,-1100),(1180,-1260),(1060,-1310)]).union(Polygon([(0, 478), (R, 478), (R, R), (0, R)]))
+    limit = Polygon([(-1468, -1468), (1468, -1468), (1468, 1468), (-1468, 1468)])
+    for k in ("west", "east"): land[k] = Polygon(rough(curve(SHORE[k], True), 24)).buffer(0).intersection(limit)
+    land["east"] = land["east"].union(Polygon([(1300, 490), (1450, 490), (1450, 1050), (1300, 1050)]).buffer(8))
+    land = {k: max(getattr(v, "geoms", [v]), key=lambda q: q.area) for k, v in land.items()}
+    ring = []; keep = core
+    for k in ("west", "east"):
+        inner = land[k].buffer(-46).buffer(-40).buffer(40); keep = keep.union(inner.buffer(2))
+        for g in getattr(inner, "geoms", [inner]):
+            q = LineString(g.exterior.coords).difference(core); from shapely.ops import linemerge
+            q = linemerge(q) if q.geom_type != "LineString" else q; ring += [l.simplify(.6) for l in getattr(q, "geoms", [q]) if l.length > 200]
+    keep = keep.intersection(limit); rb = unary_union(ring)
+    cut = lambda L, near: [g for l in L for h in [l.intersection(keep)] for g in getattr(h, "geoms", [h]) if g.geom_type == "LineString" and g.length > 4 and not (g.intersection(rb.buffer(near)).length > g.length * .6)]
+    small = cut(small, 34); big = cut(big, 24); hand = cut(hand, 14) + [P([(1445, 462), (1412, 474), (1384, 489), (1330, 488), (1290, 470)])]
+    thin = lambda L, d: [g for l in L for h in [l.difference(rb.buffer(d)) if l.intersection(rb.buffer(d)).length > d * 2.6 else l] for g in getattr(h, "geoms", [h]) if g.length > 4]
+    small = thin(small, 32); big = thin(big, 48)
+    l = P(LOOP); x = [l.project(Point(p)) for p in (g.centroid.coords[0] for g in getattr(l.intersection(rb), "geoms", [l.intersection(rb)]))]; hw = [substring(l, min(x), max(x))]
+    hw.append(P(HW["횡단 고속도로"])); high = [("루프 고속도로", hw[0]), ("횡단 고속도로", hw[1])]
+    ALL = unary_union(list(land.values())); isl = raster(ALL); dl = nd.distance_transform_edt(isl) * S; dw = nd.distance_transform_edt(~isl) * S; who = {k: raster(p) for k, p in land.items()}; H = relief(isl, dl, dw)
+    ring = join(ring, big + small + hand, 160); RING = unary_union(ring).buffer(18); return hand + ring, big, small, hw
+
 def build():
     city = np.zeros((N, N), bool)
     for i, d in enumerate(D): city |= (dist == i) & (w[i] > .16)
@@ -230,8 +264,9 @@ def build():
     big = grow(onl, np.full((N, N), 250.0), np.full((N, N), 330.0), 22, 260, city, 500); big = join(big, hand + hwl, 260)
     small = grow(onl + big, sa, sb, 20, 70, city, 6000); small = join(small, big + hand + hwl, 95)
     hand = join(hand, big + small, 130); big = join(big, hand + small, 90) # 다리와 큰길 끝도 가까운 길에 잇는다
+    hand, big, small, hwl = to_island(hand, big, small)
     segs = graph(hand + big + small + hwl); mainu = unary_union(hand + big).buffer(1.2); hu = unary_union(hwl).buffer(1.0); bu = unary_union([l for _, l in bridge]).buffer(1.0)
-    keep = lambda s: hu.contains(s) or max(abs(v) for v in s.bounds) > R - 12
+    keep = lambda s: hu.contains(s)
     segs = clean(segs, keep, 130)
     kind = ["hw" if hu.contains(s) else "bridge" if bu.contains(s) and not ALL.buffer(-3).contains(s) else "main" if mainu.contains(s) else "st" for s in segs]
     return segs, kind, city

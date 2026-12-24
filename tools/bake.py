@@ -20,6 +20,10 @@ SITE = {"stad": (-1025, 1180, .35, 82, 5), "pond": (-60, -440, 0, 30, 0), "wheel
 M.NOGO |= (np.hypot(M.X - M.STAD[0], M.Z - M.STAD[1]) < M.STAD[2])
 
 # ---------- 도로망 ----------
+M.LOW = [] # 고속도로가 땅으로 내려오는 교차로
+def ends(l):
+    c = l.coords; return [p for p in (c[0], c[-1]) if min(LineString(M.LOOP).interpolate(q, True).distance(Point(p)) for q in (0, 1)) < 260]
+M.ends = ends
 def resample(c, st=6.0):
     l = LineString(c); n = max(1, round(l.length / st)); return [l.interpolate(i / n, True).coords[0] for i in range(n + 1)]
 
@@ -56,6 +60,7 @@ def build():
 
 def drop(g, i): g.e.pop(i, None)
 def tidy(g):
+    on = lambda e: (lambda l: l.intersection(M.RING).length > l.length * .7)(LineString(e["c"])) # 해안도로는 먼저 살린다
     # 가까운 교차로 합치기
     ks = list(g.p); t = cKDTree([g.p[k] for k in ks]); par = {k: k for k in ks}
     def f(a):
@@ -85,7 +90,7 @@ def tidy(g):
                 if i not in g.e or j not in g.e or i == j: continue
                 d = abs(math.remainder(g.dirn(i, n, 30) - g.dirn(j, n, 30), 2 * math.pi))
                 if d < .62:
-                    li, lj = LineString(g.e[i]["c"]).length, LineString(g.e[j]["c"]).length; v = (g.e[i]["k"] == "main", li) < (g.e[j]["k"] == "main", lj); drop(g, i if v else j)
+                    li, lj = LineString(g.e[i]["c"]).length, LineString(g.e[j]["c"]).length; v = (on(g.e[i]), g.e[i]["k"] == "main", li) < (on(g.e[j]), g.e[j]["k"] == "main", lj); drop(g, i if v else j)
     for _ in range(6): # 막다른 길
         ad = g.at(); k = 0
         for n, l in ad.items():
@@ -154,6 +159,12 @@ def add_highway(g, inter):
                 for k in list(g.e):
                     if k == i or g.e[k]["k"] == "main": continue
                     if LineString(g.e[k]["c"]).intersects(z): drop(g, k)
+    for l, js in inter: # 해안도로로 내려오는 끝: 낮은 구간과 부딪히는 길을 치운다
+        for p in M.ends(l):
+            z = l.intersection(Point(p).buffer(170)).difference(Point(p).buffer(26)).buffer(13)
+            for k in list(g.e):
+                r = LineString(g.e[k]["c"])
+                if r.intersects(z) and r.distance(Point(p)) > 6: log("고속도로 끝에서 치움", g.e[k]["k"], round(r.length)); drop(g, k)
     for _ in range(4): tidy(g)
     for l, js in inter:
         cut = {0.0: None, l.length: None}; ramps = []
@@ -187,6 +198,12 @@ def add_highway(g, inter):
         if n not in g.p: continue
         l = [i for i in g.at()[n]]
         if len(l) == 1 and max(map(abs, g.p[n])) < R - 5:
+            if any(dist(g.p[n], q) < 8 for q, _ in ((e, 0) for h, _j in inter for e in M.ends(h))): # 해안도로에 붙인다
+                i = min((k for k in g.e if g.e[k]["k"] not in ("hw", "ramp")), key=lambda k: LineString(g.e[k]["c"]).distance(Point(g.p[n]))); near = min((k for k in g.p if k != n and any(g.e[q]["k"] not in ("hw", "ramp") for q in g.at()[k])), key=lambda k: dist(g.p[k], g.p[n])); log("고속도로 끝", [round(v) for v in g.p[n]], "가장 가까운 길 %.0f 교차로 %.0f" % (LineString(g.e[i]["c"]).distance(Point(g.p[n])), dist(g.p[near], g.p[n])))
+                m = near if dist(g.p[near], g.p[n]) < 24 else split(g, i, g.p[n]); M.LOW.append(m)
+                for w in "ab":
+                    if g.e[l[0]][w] == n: g.e[l[0]][w] = m; g.e[l[0]]["c"] = bend(g.e[l[0]]["c"], 0 if w == "a" else 1, g.p[m])
+                del g.p[n]; continue
             i = min((k for k in g.e if g.e[k]["k"] == "hw" and k != l[0] and n not in (g.e[k]["a"], g.e[k]["b"])), key=lambda k: LineString(g.e[k]["c"]).distance(Point(g.p[n]))); d = LineString(g.e[i]["c"]).distance(Point(g.p[n]))
             if d > 6: log("끊긴 고속도로 끝", g.p[n], d); continue
             m = split(g, i, g.p[n])
@@ -244,8 +261,11 @@ def heights(g):
     P = np.array(P); A = np.array(A); B = np.array(B); gd = np.maximum(nd.maximum_filter(H, 7), 0); wet = bil(M.dw, *P.T) > 5; ref = bil(gd, *P.T) + 8.0; ref = np.where(wet, 17.0, ref); h = ref.copy(); deg = np.bincount(np.r_[A, B], minlength=len(P)).clip(1); lo = bil(H, *P.T) + 7.2
     for e in g.e.values(): # 다리 위를 지날 때는 다리보다 높게
         if e["k"] == "bridge": D, j = cKDTree(np.array(e["c"])).query(P); u = D < 22; lo[u] = np.maximum(lo[u], np.array(e["h"])[j[u]] + 8); ref[u] = np.maximum(ref[u], lo[u] + .5); wet = wet & ~u
-    for _ in range(900): s = np.bincount(A, h[B], len(P)) + np.bincount(B, h[A], len(P)); h += .6 * (s / deg - h) + .004 * (ref - h); h = np.maximum(h, np.where(wet, 9, lo))
-    for _ in range(12): s = np.bincount(A, h[B], len(P)) + np.bincount(B, h[A], len(P)); h += .5 * (s / deg - h)
+    cap = np.full(len(P), 1e9)
+    for n in M.LOW: d = np.hypot(*(P - np.array(g.p[n])).T); cap = np.minimum(cap, float(bil(H, *g.p[n])) + .05 + np.clip(d - 12, 0, None) ** 1.0 * .062 * np.clip((d - 12) / 40, 0, 1)) # 끝은 비탈로 내려온다
+    lo = np.minimum(lo, cap); ref = np.minimum(ref, cap); h = np.minimum(h, cap)
+    for _ in range(900): s = np.bincount(A, h[B], len(P)) + np.bincount(B, h[A], len(P)); h += .6 * (s / deg - h) + .004 * (ref - h); h = np.minimum(np.maximum(h, np.where(wet, 9, lo)), cap)
+    for _ in range(12): s = np.bincount(A, h[B], len(P)) + np.bincount(B, h[A], len(P)); h += .5 * (s / deg - h); h = np.where(cap < 1, cap, np.minimum(h, cap + .3))
     for e in g.e.values():
         if e["k"] == "hw": e["h"] = [float(h[i]) for i in e.pop("q")]
         if e["k"] == "ramp": e["ra"] = 1
@@ -262,6 +282,8 @@ def heights(g):
         if e["k"] not in ("ramp", "bridge", "hw"): continue
         c = np.array(e["c"]); t = np.linspace(0, len(c) - 1, (len(c) - 1) * 4 + 1); i = np.minimum(t.astype(int), len(c) - 2); f = t - i; pts.append(c[i] * (1 - f)[:, None] + c[i + 1] * f[:, None]); q = np.array(e["h"]); hs.append(q[i] * (1 - f) + q[i + 1] * f); wd.append(np.full(len(t), hwid(e)))
     pts = np.concatenate(pts); hs = np.concatenate(hs); wd = np.concatenate(wd); d, i = cKDTree(pts).query(np.c_[M.X.ravel(), M.Z.ravel()], distance_upper_bound=16); i = np.where(np.isfinite(d), i, 0); m = (d < wd[i] + 4).reshape(N, N); H = np.where(m & M.isl, np.minimum(H, hs[i].reshape(N, N) - .12), H); M.H2 = H
+    for n in M.LOW: # 고속도로가 내려온 끝: 땅이 상판에 닿아 있어서 옆으로 빠질 수 있다
+        r = np.hypot(M.X - g.p[n][0], M.Z - g.p[n][1]); u = np.clip((d.reshape(N, N) - 11) / 12, 0, 1); u = np.where(np.isfinite(d.reshape(N, N)), u, 1); k = (1 - u) * np.clip((75 - r) / 25, 0, 1); H = H * (1 - k) + (hs[i].reshape(N, N) - .1) * k; M.H2 = H
     return H
 
 def flatten(g):
@@ -326,24 +348,26 @@ def surfaces(g, bl):
         for p in ps:
             for q in getattr(p, "geoms", [p]):
                 if q.geom_type == "Polygon" and not q.is_empty: dr.polygon([((u + R) / 2.5, (v + R) / 2.5) for u, v in q.exterior.coords], fill=1)
+                if q.geom_type == "Polygon": [dr.polygon([((u + R) / 2.5, (v + R) / 2.5) for u, v in h.coords], fill=0) for h in q.interiors]
         return np.array(im, float)
     urb = ("tower", "old", "mid", "beach"); sd2 = bil(sdf.astype(float), x.ravel(), z.ravel(), R, 2).reshape(n2, n2); kd = np.array([{"tower": 0, "old": 0, "mid": 0, "beach": 0, "row": 1, "fact": 2, "sub": 3}[d[8]] for d in M.D])[M.dist]; kd = kd[np.clip(np.rint((z + R) / S).astype(int), 0, N - 1), np.clip(np.rint((x + R) / S).astype(int), 0, N - 1)]
     walk = np.clip(np.where(kd == 3, 2.6, 4.4) - sd2 + .5, 0, 1); core = ras([p for p, k in bl if k in urb]); W[..., 0] = np.maximum(walk, core)
     sand = bil((M.who["spit"] | (M.who["west"] & (M.Z > 400) & (M.Z < 760)) | (M.who["mid"] & (M.X < -330) & (M.Z > -260) & (M.Z < 120))).astype(float), x.ravel(), z.ravel()).reshape(n2, n2); dl2 = bil(M.dl, x.ravel(), z.ravel()).reshape(n2, n2)
-    W[..., 1] = np.clip(sand * 1.0 * np.clip((52 - dl2) / 14, 0, 1), 0, 1) * (1 - W[..., 0]); W[..., 2] = np.maximum(ras([p for p, k in bl if k == "fact"]) * (sd2 > 4), ras([M.AIR.intersection(M.ALL.buffer(-14)).intersection(Polygon([(960, 610), (1290, 500), (1290, 760), (1010, 940)]))])) * (1 - W[..., 0])
+    W[..., 1] = np.clip(sand * 1.0 * np.clip((52 - dl2) / 14, 0, 1), 0, 1) * (1 - W[..., 0]); W[..., 2] = np.maximum(ras([p.difference(p.buffer(-50)) if p.area > 14000 else p for p, k in bl if k == "fact"]) * (sd2 > 4), ras([M.AIR.intersection(M.ALL.buffer(-14)).intersection(Polygon([(960, 610), (1290, 500), (1290, 760), (1010, 940)]))])) * (1 - W[..., 0])
     W[..., 3] = ras([p for k, p in M.PARKS.items() if k not in ("놀이공원", "하버 파크", "시티 칼리지")]); fun = ras([M.PARKS["놀이공원"]]); W[..., 0] = np.maximum(W[..., 0], fun); W = nd.gaussian_filter(W, (.6, .6, 0)); log("바닥 종류")
     return sdf, (W * 255).clip(0, 255).astype("u1")
 
 def setbacks(g):
     ad = g.at(); sb = {}
     for n, l in ad.items():
-        a = sorted((g.dirn(i, n, 16), i) for i in l); m = len(a)
+        a = sorted((g.dirn(i, n, 16), i) for i in l); m = len(a); low = n in M.LOW; fork = sum(g.e[i]["k"] == "hw" for i in l) > 2
         for j, (t, i) in enumerate(a):
             e = g.e[i]; w = hwid(e); d = 0
             for t2, i2 in ((a[(j + 1) % m]), (a[j - 1])):
-                if i2 == i or e["k"] in ("hw", "ramp") or g.e[i2]["k"] in ("hw", "ramp"): continue
+                if i2 == i or not low and (e["k"] in ("hw", "ramp") or g.e[i2]["k"] in ("hw", "ramp")): continue
                 th = abs(math.remainder(t2 - t, 2 * math.pi)); w2 = hwid(g.e[i2]); s = max(.35, math.sin(th)) if th < 2.7 else 1
                 d = max(d, (w2 + w * math.cos(th)) / s if th < 2.7 else 0)
+            if fork: sb[(i, n)] = 16; continue # 고속도로끼리 갈라지는 곳은 크게 돈다
             if e["k"] == "ramp": sb[(i, n)] = 12 if any(g.e[q]["k"] == "hw" for q in l) else 8; continue
             sb[(i, n)] = min(30, max(d + 1.5 if d else 0, 0)) if m > 1 else 0
     return sb
@@ -362,8 +386,8 @@ if __name__ == "__main__":
     log("이어진 덩어리", sorted(cnt.values(), reverse=True)[:8]); big = max(cnt, key=cnt.get)
     for n in [n for n in g.p if f(n) != big]: del g.p[n]
     for i in [i for i, e in g.e.items() if e["a"] not in g.p]: del g.e[i]
-    # 바깥 땅: 지도 끝 너머로 450m 이어진 언덕
-    m = 90; H = np.pad(M.H2, m, mode="edge"); isl = np.pad(M.isl, m, mode="edge"); n = N + 2 * m; o = np.maximum(np.abs(np.arange(n) - n // 2)[:, None], np.abs(np.arange(n) - n // 2)[None]) * S - R; r = np.random.default_rng(3).standard_normal((24, 24)); u = np.linspace(1, 21, n); hill = nd.map_coordinates(r, np.meshgrid(u, u, indexing="ij"), order=3); H = np.where(isl & (o > 0), H + np.clip(o / 330, 0, 1) ** 1.3 * (46 + 34 * hill) * np.clip(np.pad(M.dl, m, mode="edge") / 120, 0, 1), H)
+    # 바깥은 바다: 지도 끝 너머로 450m 이어진다
+    m = 90; H = np.pad(M.H2, m, mode="edge"); assert H[0].max() < 0 and H[-1].max() < 0 and H[:, 0].max() < 0 and H[:, -1].max() < 0
     os.makedirs("assets/world", exist_ok=True); w = lambda f, a: open("assets/world/" + f, "wb").write(zlib.compress(a.tobytes(), 9))
     w("height.bin", H.astype("<f4")); w("sdf.bin", sdf.astype("<f2")); w("ground.bin", W); w("place.bin", M.dist.astype("u1")[::2, ::2]); pk = np.zeros((N, N), "u1")
     for j, p in enumerate(M.PARKS.values()): pk[M.raster(p)] = j + 1
