@@ -33,7 +33,7 @@ func _go() -> void:
 	# 목격자
 	g.respawn(o); calm()
 	g.crime(1.0); await f(500); ok(g.stars == 0, "아무도 못 보면 수배되지 않음")
-	w = g.people.make("ped", g.px + 6, g.pz); w.tx = w.x; w.tz = w.z; g.crime(.6); ok(g.stars == 0 and w.call > 0, "본 사람이 신고 전화를 검"); await f(700); ok(g.stars == 1 and L.known.has("wear"), "막지 않으면 별이 오르고 옷이 알려짐")
+	calm(); w = g.people.make("ped", g.px + 6, g.pz); w.tx = w.x; w.tz = w.z; g.crime(.6); ok(g.stars == 0 and w.call > 0, "본 사람이 신고 전화를 검"); await f(700); ok(g.stars == 1 and L.known.has("wear"), "막지 않으면 별이 오르고 옷이 알려짐")
 	calm(); g.respawn(o); calm(); w = g.people.make("ped", g.px + 2, g.pz); w.tx = w.x; w.tz = w.z; g.crime(.6); w.flee = 0; g.fight.give("pistol", 24); g.fight.weapon = "pistol"
 	for i in 8: if w.call > 0: L.threaten(w)
 	await f(600); ok(g.stars == 0 and w.call <= 0, "위협하면 신고를 멈춤")
