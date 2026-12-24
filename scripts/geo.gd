@@ -139,6 +139,7 @@ static func mat(o := {}) -> StandardMaterial3D:
 	for k in o: m.set(k, o[k])
 	return m
 
+static var made = [] ## 첫 화면에서 미리 한 번 그려 둘 것들 [모양, 색 사용, 그림자]. 준비가 끝나면 null
 static func multi(parent: Node, me: Mesh, count: int, colors := false, shadow := true) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -150,4 +151,5 @@ static func multi(parent: Node, me: Mesh, count: int, colors := false, shadow :=
 	ins.multimesh = mm
 	ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ins)
+	if made != null and OS.get_thread_caller_id() == OS.get_main_thread_id(): made.append([me, colors, shadow])
 	return mm

@@ -9,6 +9,7 @@
 - 도시는 섬 남쪽에 있고, 북쪽과 양옆으로 산, 숲, 들판, 황무지, 마을 열 곳이 이어진다(가로세로 10km, 땅 약 58km²). `rural.gd` 시골의 건물과 길가 풍경 / `outdoors.gd` 낚시, 모닥불, 온천
 - 지도 바꾸기: 도시는 `tools/plan.py`와 `tools/bake.py`(결과 `tools/city`), 시골은 `tools/country.py`(해안선, 산, 마을, 큰길). 고친 뒤 `python3 tools/land.py`(약 3분, `--net`이면 길만 7초)와 `python3 tools/mappic.py`를 차례로 돌리면 `assets/world`와 지도 그림이 바뀐다
 - 시골 검사: `godot --headless --path . --fixed-fps 60 -s tests/outdoors.gd` / 화면: `godot --path . -s tests/country.gd -- farm [출력폴더]`
+- 놀다가 새로 준비하는 셰이더 세기(멈칫의 원인): `godot --path . --rendering-method mobile -s tests/pipes.gd -- fx` (place, town). 새 효과를 `Geo.multi`로 만들면 첫 화면에서 저절로 미리 준비된다
 - 길가 가게와 사건 검사: `godot --headless --path . --fixed-fps 60 -s tests/wayside.gd` (뒤에 `-- events`면 길에서 만나는 사건). 코드는 `scripts/wayside.gd`
 - 시골 고속도로: `tools/freeway.py`의 `WAYS`에 지나갈 점을 적으면 다리, 나들목, 둑을 놓는다. `python3 tools/land.py --way`로 길만 먼저 본다
 - 실행: Godot 4.8로 폴더를 연다. 키보드: WASD, E 차 타기, Space 점프/드리프트, J 공격, K 막기, Q 무기 바꾸기, B 가게 들어가기

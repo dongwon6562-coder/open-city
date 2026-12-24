@@ -44,6 +44,7 @@ var gps := PackedVector2Array(); var gps_t := 0.0
 var _mk := {}; var _pick: MultiMesh
 var _fx := []; var _fxm: MultiMesh; var _skid: MultiMesh; var _skid_i := 0; var _skid_last := {}
 
+var _warm: Node3D; var _warm_n := 0; var lit := 0 ## 미리 준비하는 중인 불빛 1 전조등, 2 총구, 3 둘 다
 func _ready() -> void:
 	randomize()
 	City.build(self)
@@ -146,7 +147,8 @@ func _lights(dt: float) -> void:
 	_hid.clear()
 	for p in City.lamp_props: # 카메라 바로 앞을 가리는 가로등은 잠깐 숨긴다
 		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt: p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
-	var warm := state == "title" # 첫 화면에서 아주 약하게 켜서 밤이 될 때 끊기지 않게 미리 준비한다
+	var warm := lit & 1 > 0 # 첫 화면에서 아주 약하게 켜서 밤이 될 때 끊기지 않게 미리 준비한다
+	if Geo.made != null: _warm_up()
 	var on := night > .2 or warm
 	_head.visible = warm or (on and car != null and not car.dead)
 	if warm: _head.light_energy = .001; _head.position = Vector3(px, 1, pz)
@@ -294,6 +296,21 @@ func next_fm() -> void:
 	Sfx.fm = (Sfx.fm + 1) % Sfx.FM.size(); opt.radio = Sfx.fm > 0; Sfx.play("tap", .7); hud.toast(Sfx.FM[Sfx.fm][0] + ("" if Sfx.fm == 0 else "  ·  " + Sfx.FM[Sfx.fm][2][Sfx.song(Sfx.fm)[0]]))
 
 # ---------- 플레이어 ----------
+## 연기, 총알 자국, 빗방울처럼 나중에야 나오는 것을 첫 화면에서 보이지 않을 만큼 작게 그려 둔다. 처음 나오는 순간에 준비하면 화면이 멈칫한다
+func _warm_up() -> void:
+	if _warm == null:
+		_warm = Node3D.new(); cam.add_child(_warm); _warm.position = Vector3(0, 0, -2); _warm.scale = Vector3.ONE * .001
+		var seen := {}
+		for e in Geo.made:
+			var k := [e[0].get_rid(), e[1]]; if e[0].get_surface_count() == 0 or seen.has(k): continue
+			seen[k] = true; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = e[1]; mm.mesh = e[0]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D())
+			if e[1]: mm.set_instance_color(0, Color.WHITE)
+			var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.cast_shadow = 1 if e[2] else 0; _warm.add_child(i)
+		_warm_n = 48
+	_warm_n -= 1; lit = [3, 2, 1, 0][_warm_n / 12]; if _warm_n % 12 == 11: _lamp_t = 0.0
+	# 불빛 없음 → 전조등과 가로등 → 총구 불빛 → 둘 다. 불빛 수마다 셰이더가 따로다
+	if _warm_n <= 0: _warm.queue_free(); _warm = null; Geo.made = null; lit = 0
+
 func start() -> void: state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요")
 
 func nearest_car() -> Cars.Car:

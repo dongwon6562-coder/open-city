@@ -292,7 +292,9 @@ func tick(dt: float) -> void:
 	elif is_gun(weapon) and not game.car and Engine.get_physics_frames() % 6 == 0: pick_lock(WEAPONS[weapon].r)
 	me.aim = is_gun(weapon) and me.stance > 0 and not g
 	if lock and (lock.ko or lock.hidden or lock.gone or Vector2(lock.x - me.x, lock.z - me.z).length() > 45): lock = null
-	_flash.light_energy = maxf(0, _flash.light_energy - dt * 45); _flash.visible = _flash.light_energy > 0 or game.state == "title"
+	_flash.light_energy = maxf(0, _flash.light_energy - dt * 45); _flash.visible = _flash.light_energy > 0 or game.lit & 2 > 0
+	_flash.omni_range = 7.0
+	if game.lit & 2: _flash.position = game.cam.global_position; _flash.light_energy = .001; _flash.omni_range = 300 # 첫 화면에서 미리 준비
 	for i in range(_tr.size() - 1, -1, -1):
 		_tr[i][3] -= dt
 		if _tr[i][3] <= 0: _tr.remove_at(i)
