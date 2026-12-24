@@ -44,7 +44,7 @@ void fragment() {
 	// 차도와 연석
 	float aa = clamp(dist * .004, .02, 1.5); float road = smoothstep(aa, -aa, d);
 	if (d < 1.6 + aa) {
-		vec3 a = texture(asph, p / 8.0).rgb; float la = dot(a, vec3(.33)); a = mix(vec3(la), a, .35) * vec3(1.0, 1.01, 1.03); a = mix(a, vec3(.085), .30); // 회색 아스팔트
+		vec3 a = texture(asph, p / 8.0).rgb; float la = dot(a, vec3(.33)); a = mix(vec3(la), a, .35) * vec3(1.0, 1.01, 1.03); a = mix(a, vec3(.085), .30) * 1.5 + .012; // 회색 아스팔트
 		float seam = texture(asph, p / 1.7).g; a *= .82 + .55 * seam; // 자갈 알갱이
 		float patch_ = smoothstep(.60, .64, big + mid * .25); a *= mix(1.0, .86, patch_) * (.93 + .12 * v);
 		float lane = abs(fract((-d - .2) / 3.4) - .5) * 3.4; float wear = smoothstep(.42, .12, abs(lane - .82)); a *= 1.0 - .13 * wear * step(d, -.6); a *= 1.0 - .20 * smoothstep(.45, .0, lane) * step(d, -1.2) * (.4 + .6 * mid); // 바퀴가 지나 매끈해진 자국과 가운데 기름때
@@ -55,7 +55,7 @@ void fragment() {
 	}
 	float w = wet_k * max(road, walk * .8); ROUGHNESS = mix(rough, .16, w * (.7 + .3 * (1.0 - v * .5))); SPECULAR = mix(spec, .12, w); c *= mix(1.0, .6, wet_k * mix(.5, 1.0, max(road, walk)));
 	vec2 b = (nm.rg * 2.0 - 1.0) * bump * clamp(1.4 - dist / 60.0, 0.0, 1.0); n = normalize(n + vec3(b.x, 0.0, -b.y) * .8);
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); float open = sky_vis(wp, vec3(0.0)); AO = mix(.25, 1.0, open); AO_LIGHT_AFFECT = .1;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); float open = sky_vis(wp, vec3(0.0)); AO = mix(.48, 1.0, open); AO_LIGHT_AFFECT = .1;
 	if (w > .01 && dist < 220.0 * detail_k) { // 젖은 길에 하늘, 건물, 켜진 창이 비친다. 웅덩이는 거울에 가깝다
 		vec3 vd = normalize(CAMERA_POSITION_WORLD - wp); float pud = smoothstep(.52, .66, mid * .6 + big * .55) * road; vec3 fine = texture(asph_n, p / 2.6).rgb * 2.0 - 1.0; vec3 rn = normalize(mix(n + vec3(fine.x, 0.0, fine.y) * .35, vec3(0.0, 1.0, 0.0), .62 + .34 * pud)); vec3 r = reflect(-vd, rn); r.y = abs(r.y);
 		float f = mix(.04, .62, pow(1.0 - clamp(dot(rn, vd), 0.0, 1.0), 4.0)) * mix(.42, 1.0, pud) * mix(1.0, .75, texture(asph, p / 5.0).r) * w * smoothstep(220.0, 120.0, dist / max(detail_k, .01)); EMISSION = street_at(wp, r) * f; c *= 1.0 - f * .7; ROUGHNESS = mix(ROUGHNESS, .06, pud * w);
