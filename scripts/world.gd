@@ -20,6 +20,18 @@ class Edge:
 	func y_at(q: float) -> float: var j := clampi(s.bsearch(q) - 1, 0, p.size() - 2); return lerpf(h[j], h[j + 1], clampf((q - s[j]) / maxf(s[j + 1] - s[j], .001), 0, 1)) + (.0 if up() else .1)
 	func lane() -> float: return {main = 3.6, bridge = 3.6, hw = 6.0, ramp = 0.0}.get(k, w * .43)
 	func up() -> bool: return way != null
+	var _wall := [-1.0, -1.0]; var edgy := false # 지도 끝에 닿는 길
+	func wall(fwd: bool) -> float: ## 그 방향으로 달릴 때 지도 끝 울타리까지 거리. 없으면 INF
+		if not edgy: return INF
+		var n := 0 if fwd else 1
+		if _wall[n] < 0:
+			_wall[n] = INF; var q := 0.0; var was := false
+			while q <= len:
+				var v: Vector2 = at(q if fwd else len - q)[0]; var out := maxf(absf(v.x), absf(v.y)) > LIM - 7
+				if out and was: _wall[n] = q; break
+				was = was or not out; q += 1.0
+		return _wall[n]
+	func walled() -> bool: return minf(wall(true), wall(false)) < INF
 	func pace() -> float: return {hw = 27.0, ramp = 15.0, main = 13.0, bridge = 15.0}.get(k, 9.0) ## 차들의 빠르기 m/s
 
 class Way:
@@ -31,6 +43,7 @@ class Way:
 static var hgt := PackedFloat32Array(); static var sdfd := PackedByteArray(); static var gnd := PackedByteArray(); static var plc := PackedByteArray(); static var prk := PackedByteArray(); static var drys := PackedByteArray()
 static var nodes := PackedVector2Array(); static var adj := []; static var sig := PackedByteArray(); static var edges: Array[Edge] = []; static var ways: Array[Way] = []; static var cells := {}; static var ecell := {}; static var echunk := {}
 static var lots := []; static var lchunk := {}; static var places := []; static var parks := []; static var exits := []; static var stad := []; static var sites := {}; static var blocks := []
+static var open := PackedByteArray() ## 갈 수 있는 교차로
 static var ready := _load()
 
 static func _bin(f: String, n: int) -> PackedByteArray: return FileAccess.get_file_as_bytes("res://assets/world/" + f).decompress(n, FileAccess.COMPRESSION_DEFLATE)
@@ -43,6 +56,7 @@ static func _load() -> bool:
 		var e := Edge.new(); e.i = edges.size(); e.a = int(q.a); e.b = int(q.b); e.k = q.k; e.w = q.w; e.one = q.one > 0; e.sa = q.sa; e.sb = q.sb
 		for j in q.h.size(): e.p.append(Vector2(q.p[j * 2], q.p[j * 2 + 1])); e.h.append(q.h[j])
 		for j in e.p.size(): e.s.append(0.0 if j == 0 else e.s[-1] + e.p[j].distance_to(e.p[j - 1]))
+		for v in e.p: if maxf(absf(v.x), absf(v.y)) > LIM - 7: e.edgy = true
 		e.len = e.s[-1]; edges.append(e); adj[e.a].append(e.i); if e.b != e.a: adj[e.b].append(e.i)
 		if e.k in ["hw", "ramp", "bridge"]: var w := Way.new(); w.k = e.k if e.k != "bridge" else "span"; w.hw = e.w + (1.6 if e.k == "bridge" else 0.0); w.p = e.p; w.h = e.h; w.s = e.s; w.e = e; e.way = w; ways.append(w)
 		for j in e.p.size() - 1: _cell(ecell, 42.0, e.p[j], e.p[j + 1], 2.0, [e, j]); 
@@ -52,6 +66,13 @@ static func _load() -> bool:
 			if echunk.has(k): echunk[k].append(e)
 			else: echunk[k] = [e]
 	for w in ways: for j in w.p.size() - 1: _cell(cells, 21.0, w.p[j], w.p[j + 1], w.hw + 2.5, [w, j])
+	open.resize(nodes.size()); var q := [0]; for n in nodes.size(): if nodes[n].length() < nodes[q[0]].length(): q = [n]
+	open[q[0]] = 1
+	while q.size(): # 가운데에서 울타리를 넘지 않고 갈 수 있는 교차로
+		var n: int = q.pop_back()
+		for i: int in adj[n]:
+			var m := edges[i].other(n)
+			if not open[m] and not shut(m) and not edges[i].walled(): open[m] = 1; q.append(m)
 	sig.resize(nodes.size())
 	for n in nodes.size(): _phase(n)
 	for j in lots.size():
@@ -67,7 +88,7 @@ static func _cell(t: Dictionary, sz: float, a: Vector2, b: Vector2, m: float, v)
 		else: t[k] = [v]
 
 ## 지도 끝에서 막힌 교차로인가
-static func shut(n: int) -> bool: return maxf(absf(nodes[n].x), absf(nodes[n].y)) > LIM - 4
+static func shut(n: int) -> bool: return maxf(absf(nodes[n].x), absf(nodes[n].y)) > LIM - 7
 ## 교차로에서 밖으로 나가는 방향
 static func out_dir(e: Edge, n: int) -> Vector2: return (e.at(minf(14, e.len))[0] - e.p[0]).normalized() if n == e.a else (e.at(maxf(e.len - 14, 0))[0] - e.p[-1]).normalized()
 
@@ -194,7 +215,7 @@ static func path(s: Dictionary, g: Dictionary, fast: bool) -> Array:
 		if n == e1.b and not e1.one and dist[n] + (e1.len - g.s) / e1.pace() < bt: bt = dist[n] + (e1.len - g.s) / e1.pace(); bn = n
 		for q: int in adj[n]:
 			var e := edges[q]
-			if (e.one and n != e.a) or (e.k in ["hw", "ramp"] and not fast) or (shut(n) and e != e1): continue
+			if (e.one and n != e.a) or (e.k in ["hw", "ramp"] and not fast) or ((shut(n) or e.walled()) and e != e1): continue
 			push.call(e.other(n), dist[n] + e.len / e.pace() + 1.0, q)
 	if bn < 0: return []
 	var seq := []; var n := bn
@@ -247,7 +268,7 @@ static func spot(x: float, z: float, mn: float, mx: float, kinds := ["st", "main
 		var a := randf() * TAU; var r := sqrt(randf_range(mn * mn, mx * mx)); var c := Vector2i(floori((x + cos(a) * r) / 42), floori((z + sin(a) * r) / 42)); var l: Array = ecell.get(c, [])
 		if l.is_empty(): continue
 		var t: Array = l[randi() % l.size()]; var e: Edge = t[0]
-		if e.k not in kinds or e.len < e.sa + e.sb + 16: continue
+		if e.k not in kinds or e.len < e.sa + e.sb + 16 or not (open[e.a] or open[e.b]): continue
 		var s := clampf(e.s[t[1]] + randf() * 6, e.sa + 4, e.len - e.sb - 4); var p: Vector2 = e.at(s)[0]; var d := p.distance_to(Vector2(x, z))
 		if d < mn or d > mx or maxf(absf(p.x), absf(p.y)) > LIM - 20: continue
 		var f := e.dir(s); return {e = e, s = s, p = p, d = f, n = Vector2(-f.y, f.x)}

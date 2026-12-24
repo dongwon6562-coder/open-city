@@ -33,7 +33,7 @@ func _run() -> void:
 			g.set_physics_process(false)
 			for q in 8:
 				var e = W.edges.pick_random()
-				while e.k in ["ramp", "hw"] or e.len < 60: e = W.edges.pick_random()
+				while e.k in ["ramp", "hw"] or e.len < 60 or maxf(absf(e.at(e.len / 2)[0].x), absf(e.at(e.len / 2)[0].y)) > 1440: e = W.edges.pick_random()
 				put(["sedan", "truck", "sport", "van"][q % 4], e, e.len / 2, 1.0 if q % 2 else -1.0); var from := where(); var r: Array = await cruise(70, m == "flee")
 				ok(r[0] > 200 and r[1] < 1.5 and r[2] < 30 and r[3] < 8, "%s → %s: %.0fm, 길 밖 %.1f초(가장 멀리 %.1fm %s), 멈춤 %.0f초, 부서짐 %.0f%%, %s" % [from, where(), r[0], r[1], r[5], r[6], r[2], r[3], r[4]])
 		"hw": # 고속도로와 나들목 모두

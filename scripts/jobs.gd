@@ -95,7 +95,8 @@ func _next_haul() -> void:
 	for _q in 60:
 		var g := World.spot(mine.x, mine.z, 450, 2200)
 		if g.is_empty() or World.region(g.p.x, g.p.y) == here: continue
-		var v: Vector2 = g.p + g.n * (g.e.w - 1.8); var L := _len(World.route(mine.x, mine.z, v.x, v.y, true, mine.y))
+		var v: Vector2 = g.p + g.n * (g.e.w - 1.8); var way := World.route(mine.x, mine.z, v.x, v.y, true, mine.y); var L := _len(way)
+		if way.size() < 3: continue # 길을 못 찾은 곳
 		if L < 800 or L > 3000: continue
 		game.target = v; full = 35 + L / 11.5; game.timer = full; far = L; game.gps_t = 0; return
 	stop("지금은 맡길 짐이 없어요")
