@@ -9,6 +9,7 @@ global uniform float detail_k; // 화질: 낮으면 먼 창문의 방과 젖은 
 
 // 이 자리에서 하늘이 얼마나 보이나. 높이 올라갈수록 트인다
 float sky_vis(vec3 wp, vec3 wn) {
+	if (max(abs(wp.x), abs(wp.z)) > 1499.0) return 1.0; // 도시 바깥은 트여 있다
 	vec4 s = texture(shade_map, ((wp.xz + wn.xz * 2.2) / 2.5 + 600.5) / 1201.0); float g = s.g * 127.5, up = wp.y - g;
 	float v = mix(s.r, 1.0, smoothstep(.0, 1.0, up / max(s.b * 255.0 - g, 5.0)));
 	v *= mix(1.0, mix(.62, 1.0, smoothstep(-.2, 3.2, up)), clamp(1.0 - abs(wn.y), 0.0, 1.0)); // 벽 아래쪽
