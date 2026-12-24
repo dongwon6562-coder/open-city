@@ -501,8 +501,8 @@ func _draw_menu() -> void:
 	_button(Rect2(x + h + 14, y + 244, h, 54), "시점 속도 " + {.6: "느림", 1.0: "보통", 1.6: "빠름"}.get(game.sens, "보통"), func(): game.sens = {.6: 1.0, 1.0: 1.6, 1.6: .6}.get(game.sens, 1.0))
 	if game.active >= 0 or game.jobs.on(): _button(Rect2(x, y + 312, w, 54), "그만두기", func(): close_menu(); (game.jobs.stop("그만뒀어요") if game.jobs.on() else game.fail("미션을 그만뒀어요")))
 	else: _button(Rect2(x, y + 312, w, 54), "아는 사람 %d명" % game.folk.known().size(), func(): folks = true)
-	var tips := ["왼쪽 화면을 끌면 이동과 핸들, 오른쪽 빈 곳을 끌면 시점", "방패를 맞기 직전에 누르면 받아칠 수 있어요", "목격자가 신고해야 쫓겨요. 옷과 차를 바꾸면 못 알아봐요"]
-	for i in 3: _t(txt, Vector2(x, y + 396 + i * 26), tips[i], 17, Color(PAPER, .7), 0, w, false)
+	var tips := ["왼쪽 화면을 끌면 이동과 핸들, 오른쪽 빈 곳을 끌면 시점", "방패를 맞기 직전에 누르면 받아칠 수 있어요", "목격자가 신고해야 쫓겨요. 옷과 차를 바꾸면 못 알아봐요", "지도의 M은 지하철역이에요. 글자가 있는 곳은 대부분 걸어 들어갈 수 있어요"]
+	for i in 4: _t(txt, Vector2(x, y + 396 + i * 26), tips[i], 17, Color(PAPER, .7), 0, w, false)
 	if game.law.feed.size(): _t(txt, Vector2(x, y + 490), "소문", 19, SUNC, 0, -1, false)
 	for i in mini(3, game.law.feed.size()): _t(txt, Vector2(x, y + 516 + i * 25), game.law.feed[i], 16, Color(PAPER, .85), 0, w, false)
 	_t(txt, Vector2(x, y + m - 74), "녹음: Nicholas A. Judy, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson", 13, Color(PAPER, .5), 0, w, false)

@@ -4,12 +4,15 @@
 
 - `scripts/city.gd` 도시와 충돌, 길 찾기 / `cars.gd` 자동차, 교통, 경찰 / `people.gd` 사람 / `missions.gd` 미션 자리(지금은 비어 있음) / `game.gd` 진행, 카메라, 수배 / `hud.gd` 화면과 터치 / `sfx.gd` 소리 / `fight.gd` 싸움과 무기 / `shops.gd` 가게, 집, 차고 / `jobs.gd` 부업 / `weather.gd` 날씨 / `law.gd` 신고, 인상착의, 추적, 평판, 소문, 장물 / `rooms.gd` 걸어 들어가는 가게와 강도
 - 넓은 도시: `world.gd` 구운 지도(땅 높이, 도로망, 건물 자리)를 읽고 길을 찾는다 / `town.gd` 가게와 수리점 자리 / `builder.gd` 조각 하나를 만드는 일(다른 스레드) / `sites.gd` 새 동네 건물 / `deck.gd` 고속도로와 다리 / `sights.gd` 볼거리, 과속 카메라, 놀이기구
+- 살아 있는 도시: `folk.gd` 주민 명부(집, 일터, 단골집, 하루 일정, 나에 대한 기억, 날치기) / `rooms.gd` 걸어 들어가는 방과 강도, `furnish.gd` 방 종류별 가구 / `metro.gd` 지하철 노선과 역, 승강장, 열차. 방은 땅속 -40m, 지하철은 -70m에 있고 바깥 도시는 그대로 움직인다
+- 도시는 섬이다: 바깥은 모두 바다이고 울타리가 없다. 고속도로 끝은 해안도로로 내려온다(`bake.py`의 LOW)
 - 지도 바꾸기: 해안선, 동네, 큰길은 `tools/plan.py`, 시설 자리는 `tools/bake.py`의 SITE. 고친 뒤 `python3 tools/bake.py`와 `python3 tools/mappic.py`를 차례로 돌리면 `assets/world`와 `assets/map.png`가 새로 나온다
 - 실행: Godot 4.8로 폴더를 연다. 키보드: WASD, E 차 타기, Space 점프/드리프트, J 공격, K 막기, Q 무기 바꾸기, B 가게 들어가기
 - 터치 조작 검사: `godot --headless --path . --fixed-fps 60 -s tests/touch.gd`
 - 부업과 가게 검사: `godot --headless --path . --fixed-fps 60 -s tests/play.gd -- shops` (deliver, race0~5, haul, haul2, arena, bounty도 가능, 뒤에 씨앗)
 - 신고와 강도 검사: `godot --headless --path . --fixed-fps 60 -s tests/crime.gd -- law` (rob0~4, loud, car도 가능, 뒤에 씨앗)
-- 운전 검사: `godot --headless --path . --fixed-fps 60 -s tests/drive.gd` / 사람만 빨리 찍기: `godot --path . -s tests/people.gd -- 출력폴더 heads` (close, walk, run, fight, idle)
+- 주민, 기억, 방, 지하철 검사: `godot --headless --path . --fixed-fps 60 -s tests/folk.gd -- day` (arrive, mem, snatch, rooms, metro도 가능, 뒤에 씨앗) / 안쪽 화면: `godot --path . -s tests/inside.gd -- 출력폴더 sub` (bar0, home0 같은 자리 이름)
+- 운전 검사: `godot --headless --path . --fixed-fps 60 -s tests/drive.gd` / 사람만 빨리 찍기: `godot --path . -s tests/people.gd -- 출력폴더 heads` (close, walk, run, fight, idle, wear)
 - 고속도로와 다리 검사: `godot --headless --path . --fixed-fps 60 -s tests/roads.gd -- hw` (drive, flee, race, traffic, doors, chase, sights도 가능, 뒤에 씨앗)
 - 넓은 도시 화면: `godot --path . -s tests/world.gd -- 출력폴더 plaza,span 21.5`(장면 이름은 파일 앞부분) / 달리면서 프레임 시간: 장면 자리에 `loop` 또는 `town` / 조각 만드는 시간: `-- -`
 - 화면 찍기: `godot --path . -s tests/shots.gd -- 출력폴더`
