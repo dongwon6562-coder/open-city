@@ -7,7 +7,7 @@ const SHOP_COST := 100
 var cars: Cars
 var people: People
 var fight: Fight
-var sights: Sights; var outdoors: Outdoors; var shops: Shops
+var sights: Sights; var outdoors: Outdoors; var wayside: Wayside; var shops: Shops
 var weather: Weather
 var jobs: Jobs
 var law: Law
@@ -61,7 +61,7 @@ func _ready() -> void:
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
-	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self)
+	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc()
 
 # ---------- 저장 ----------
@@ -282,7 +282,7 @@ func _camera(dt: float) -> void:
 	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
 	cam.position = cam_pos + j; cam.look_at(tgt + side + (Vector3(f.x * cp, -sin(cam_pitch), f.y * cp) * 20 if aim else Vector3(f.x, 0, f.y) * 3))
 	if tipsy > .5: var tk := clampf((tipsy - .5) / 4, 0, 1); var tt := Time.get_ticks_msec() * .001; cam.rotate_object_local(Vector3.BACK, sin(tt * 1.1) * .09 * tk); cam.rotate_object_local(Vector3.UP, sin(tt * .7) * .05 * tk) # 취하면 흔들린다
-	cam.fov = lerpf(cam.fov, 47.0 if aim else 62 + clampf(absf(v) - 14, 0, 30) * .55 + (5.0 if not car and me.speed > 6.6 else 0.0), (11 if aim else 3) * dt)
+	cam.fov = lerpf(cam.fov, 18.0 if wayside.scope > 0 else 47.0 if aim else 62 + clampf(absf(v) - 14, 0, 30) * .55 + (5.0 if not car and me.speed > 6.6 else 0.0), (11 if aim else 3) * dt)
 
 ## 손가락이 d만큼 움직였다. 천천히 끌면 곱게, 빨리 휙 끌면 크게 돈다
 func look(d: Vector2) -> void:
@@ -509,8 +509,12 @@ func _mission(dt: float) -> void:
 		if timer < 0: _job_end("시간 초과") if active < 0 else fail("시간 초과"); return
 	if jobs.on(): jobs.tick(dt); return
 	if active < 0:
-		if not car or car.type != "taxi": _job_end("택시에서 내렸어요"); return
-		if Vector2(px, pz).distance_to(target) < 7 and absf(car.speed()) < 5: cash += job.pay; hud.toast("손님을 모셔다드렸어요  +$%s" % hud.won(job.pay)); Sfx.play("coin"); job = {}; target = null; timer = -1; hud.objective = ""; save()
+		if job.has("car"): # 길에서 받은 일: 그 차로 가야 한다
+			if not car or car != job.car or car.dead or stars > 0: _job_end("일을 그만뒀어요"); return
+			if job.has("hp"):
+				if car.hp < job.hp - 2: job.pay = maxi(20, int(job.pay * (1 - (job.hp - car.hp) / 120))); hud.toast("짐이 상했어요. 이제 $%s" % hud.won(job.pay)); job.hp = car.hp
+		elif not car or car.type != "taxi": _job_end("택시에서 내렸어요"); return
+		if Vector2(px, pz).distance_to(target) < 7 and absf(car.speed()) < 5: cash += job.pay; hud.toast("%s  +$%s" % [job.get("done", "손님을 모셔다드렸어요"), hud.won(job.pay)]); Sfx.play("coin"); job = {}; target = null; timer = -1; hud.objective = ""; save()
 		return
 	var s := step_data()
 	if mcar and mcar.dead and s.t != "wreck" and s.t != "say": fail("차가 부서졌어요"); return
@@ -560,7 +564,7 @@ func _physics_process(dt: float) -> void:
 	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); City.at = 8; people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); wayside.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:

@@ -329,6 +329,11 @@ for m in link: x, z = g.p[m]; d_.ellipse([(x - X0) / 5 - 6, (z - Z0) / 5 - 6, (x
 im.save("/tmp/land.png");
 if "--net" in sys.argv: sys.exit()
 
+# ---------- 시골 고속도로
+import freeway; H, FW, FX = freeway.build(nodes, edges, H, X, Z, log); CITY["exits"] += [[round(q[0], 1), round(q[1], 1)] for _, q in FX]; FWL = unary_union(FW); fwd = np.full((N, N), 1e3, "f4"); _t = cKDTree(np.concatenate([np.array(l.segmentize(6).coords) for l in FW])); fwd = np.minimum(_t.query(np.c_[X.ravel(), Z.ravel()], distance_upper_bound=60, workers=-1)[0], 60).reshape(N, N).astype("f4")
+im = ImageDraw.Draw(im_ := Image.open("/tmp/land.png")); [im.line([((x - X0) / 5, (z - Z0) / 5) for x, z in l.coords], fill=(255, 130, 30), width=5) for l in FW]; [im.ellipse([(q[0] - X0) / 5 - 9, (q[1] - Z0) / 5 - 9, (q[0] - X0) / 5 + 9, (q[1] - Z0) / 5 + 9], outline=(255, 0, 90), width=4) for _, q in FX]; im_.save("/tmp/land.png")
+if "--way" in sys.argv: sys.exit()
+
 # ---------- 마을 건물
 LOT = {"old": (9, 14, 12.5, .2, 0), "row": (7.5, 7.5, 12, 2.6, 0), "mid": (15, 20, 19, .3, 0), "fact": (22, 38, 28, 5, 7), "sub": (16.4, 16.4, 11, 7, .6)}
 lots = CITY["lots"]; nl = len(lots); blocks = CITY["blocks"]
@@ -370,7 +375,7 @@ for e in list(g.e.values()):
             if max(abs(cx), abs(cz)) < 1500: # 도시 창 안에서는 도시의 길과도 떨어져야 한다
                 if CR.distance(R) < 13: continue
             hf = float(bil(H, p_.x + nx * (o - 5.5), p_.y + nz * (o - 5.5))); blocks.append(["sub", [round(v, 1) for c in R.exterior.coords[:-1] for v in c]]); lots.append([round(cx, 2), round(cz, 2), round(math.atan2(-nx, -nz), 4), 15.4, 11, "sub", round(max(hf, float(hh.min())), 2), round(float(hf - hh.min()), 2), len(blocks) - 1]); new.append((cx, cz))
-log("흩어진 집", len(new)); log("마을 건물", len(lots) - nl)
+n0_ = len(lots); lots[nl:] = [q for q in lots[nl:] if FWL.distance(Point(q[0], q[1])) > 26]; log("고속도로 자리의 집 뺌", n0_ - len(lots)); log("흩어진 집", len(new)); log("마을 건물", len(lots) - nl)
 
 # ---------- 바깥의 길 거리(4m)와 바닥(5m)
 def ras(ps, n, s):
@@ -387,9 +392,9 @@ def dist(tree, pl, x0, z0, n, s, lim=40):
     for l, e in zip(ls, ground): q = [((u - x0) / s, (v - z0) / s) for u, v in l.coords]; dr.line(q, fill=1, width=int((lim + 14) * 2 / s), joint="curve"); dh.line(q, fill=1, width=max(1, int((e["w"] - s * 1.5) * 2 / s)))
     m = np.array(im, bool); d = np.full((n, n), float(lim)); d[m] = np.minimum(tree.query(np.c_[x[m], z[m]], workers=-1, distance_upper_bound=lim)[0], lim); ins = np.array(hard, bool) & m; near = m & (d < s * 2.2) | m & (d < 9) & ~ins; ins[near] = shapely.contains_xy(pl, x[near], z[near]); return np.where(ins, -d, d).astype("<f2")
 shapely.prepare(polys); tree = cKDTree(bound(polys)); sdf = dist(tree, polys, X0, Z0, 2501, 4); cs_ = cb("sdf", "<f2").reshape(1501, 1501); cn = dist(tree, polys, -1500, -1500, 1501, 2); far_ = np.zeros((1501, 1501), bool); cx_, cz_ = np.meshgrid(np.arange(1501) * 2 - 1500, np.arange(1501) * 2 - 1500)
-np_ = np.array([g.p[m] for m in link]); near = cKDTree(np.concatenate([np.array(e["c"]) for e in g.e.values()])).query(np.c_[cx_.ravel(), cz_.ravel()], distance_upper_bound=45, workers=-1)[0].reshape(1501, 1501) < 45; csdf = np.where(near, np.minimum(cs_, cn), cs_).astype("<f2"); log("길 거리")
+np_ = np.array([g.p[m] for m in link]); near = cKDTree(np.concatenate([np.array(e["c"]) for e in g.e.values()])).query(np.c_[cx_.ravel(), cz_.ravel()], distance_upper_bound=45, workers=-1)[0].reshape(1501, 1501) < 45; csdf = np.where(near, np.minimum(cs_, cn), cs_).astype("<f2"); sdf = np.minimum(sdf, np.maximum(bil(fwd, np.arange(2501 * 2501) % 2501 * 4 + X0, np.arange(2501 * 2501) // 2501 * 4 + Z0).reshape(2501, 2501) - 11, 3)).astype("<f2"); log("길 거리")
 n5 = N; sd5 = bil(np.asarray(sdf, "f4"), X, Z, 4); town = ras([hull[t] for t in hull], N, S); urb = ras([Polygon(np.array(b[1]).reshape(-1, 2)) for b in blocks if b[0] in ("old", "mid")], N, S); gr = np.zeros((N, N, 4), "f4")
-gr[..., 0] = np.maximum(np.clip(3.6 - sd5 + .5, 0, 1) * town, urb); beach = (noise(700, 91, 2) > -.1); slope5 = np.hypot(*np.gradient(nd.gaussian_filter(H, 1), S)); gr[..., 1] = np.clip((46 - dl) / 14, 0, 1) * beach * (slope5 < .25) * (H > 0) * (1 - gr[..., 0]); FOR = grow(K["FOR"]) > .5; gr[..., 3] = FOR
+gr[..., 0] = np.maximum(np.clip(3.6 - sd5 + .5, 0, 1) * town, urb); beach = (noise(700, 91, 2) > -.1); slope5 = np.hypot(*np.gradient(nd.gaussian_filter(H, 1), S)); gr[..., 1] = np.clip((46 - dl) / 14, 0, 1) * beach * (slope5 < .25) * (H > 0) * (1 - gr[..., 0]); FOR = (grow(K["FOR"]) > .5) & (fwd > 24); gr[..., 3] = FOR
 RED = grow(K["RED"]); gr2 = np.zeros((N, N, 4), "f4"); gr2[..., 0] = np.clip(RED * 1.6 - .3, 0, 1)
 dl_ = [LineString(e["c"]).buffer(9) for e in g.e.values() if (e.get("was") or e["k"]) == "dirt" and e["k"] != "bridge"]; gr2[..., 2] = ras(dl_, N, S)
 # 밭: 길에 나란한 네모들
@@ -398,7 +403,7 @@ for _ in range(9000):
     x, z = r.uniform(1500, 4500), r.uniform(-3500, 1100); u, v = r.uniform(110, 230), r.uniform(90, 170)
     if -1700 < x < 1700 and z > -1600: continue
     dd, i = mains.query((x, z)); t = dirs[i] + (0 if r.random() < .5 else math.pi / 2); c, s = math.cos(t), math.sin(t); q = Polygon([(x + a * c - b * s, z + a * s + b * c) for a, b in ((-u / 2, -v / 2), (u / 2, -v / 2), (u / 2, v / 2), (-u / 2, v / 2))]); xs = np.array([x + a * u * c - b * v * s for a in (-.5, -.25, 0, .25, .5) for b in (-.5, 0, .5)]); zs = np.array([z + a * u * s + b * v * c for a in (-.5, -.25, 0, .25, .5) for b in (-.5, 0, .5)])
-    if bil(FOR.astype("f4"), xs, zs).max() > .2 or bil(slope5, xs, zs).max() > .16 or bil(H, xs, zs).min() < 4 or bil(sd5, xs, zs).min() < 9 or any(q.distance(hull[t_]) < 30 for t_ in hull) or any(math.hypot(x - b[0], z - b[1]) < (max(u, v) + b[2]) * .5 + 6 and q.distance(b[3]) < 6 for b in box): continue
+    if bil(FOR.astype("f4"), xs, zs).max() > .2 or bil(slope5, xs, zs).max() > .16 or bil(H, xs, zs).min() < 4 or bil(sd5, xs, zs).min() < 9 or bil(fwd, xs, zs).min() < 30 or any(q.distance(hull[t_]) < 30 for t_ in hull) or any(math.hypot(x - b[0], z - b[1]) < (max(u, v) + b[2]) * .5 + 6 and q.distance(b[3]) < 6 for b in box): continue
     box.append((x, z, max(u, v), q)); F.append([round(x, 1), round(z, 1), round(-t, 4), round(u, 1), round(v, 1), r.randrange(5)])
 for i, b in enumerate(box): gr2[..., 1] = np.maximum(gr2[..., 1], 0) # 밭 종류는 아래에서 한 번에 칠한다
 im = Image.new("L", (N, N)); dr = ImageDraw.Draw(im); im2 = Image.new("L", (N, N)); d2 = ImageDraw.Draw(im2)

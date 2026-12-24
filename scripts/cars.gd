@@ -457,7 +457,7 @@ func manage(dt: float) -> void:
 			"police": cops += 0 if c.dead else 1; by = by or (not c.dead and d < 110)
 			"park": pk += 1
 	list = list.filter(func(c): return not c.gone)
-	if hw < (12 if up else 4) * game.traffic_max / 15 and randf() < .7: spawn_road(TRAFFIC[randi() % TRAFFIC.size()], "traffic", 70, 230, ["hw"])
+	if hw < (12 if up else 4) * game.traffic_max / 15 and randf() < .7: spawn_road(TRAFFIC[randi() % TRAFFIC.size()], "traffic", 130 if wild else 70, 420 if wild else 230, ["hw"])
 	if tr < (5 if up else game.traffic_max * .4 if wild else game.traffic_max):
 		var r := randf(); spawn_road("sedan" if r < .24 else "hatch" if r < .36 else "suv" if r < .54 else "taxi" if r < .8 else "van" if r < .88 else "truck" if r < .96 else "sport", "traffic", r0, r0 * 2 + 80)
 	if cops < [1, 1, 2, 3, 4, 6][game.stars] + (1 if game.stars > 1 and not by else 0) and game.unseen < 3: # 가까이에 한 대도 없으면 한 대 더, 더 가까운 골목에서

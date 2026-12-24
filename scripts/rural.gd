@@ -188,6 +188,9 @@ static func side(S: Sites, k: String) -> void:
 		"farm": _farm(S, r)
 		"barn": _barn(S, 0, 0, Color(["#9c3b30", "#8a4a36", "#7d7468"][r.randi() % 3])); for q in 5: _bale(S, -11.0 + q * 1.9, 6.0 + q % 2 * 1.4)
 		"stop": _stop(S)
+		"gas": _gas(S, r.randi() % 3)
+		"diner": _diner(S, r.randi() % 3)
+		"view": _lookout(S)
 		"board": _board(S, r.randi() % 6)
 		"tank": _tank(S, Color(["#8fa3ad", "#b0584a", "#c9c2ae"][r.randi() % 3]))
 		"wreck": _wreck(S, Color(["#8a5a3f", "#5f7480", "#7d7a52"][r.randi() % 3]))
@@ -254,3 +257,43 @@ static func _ruin(S: Sites, r: RandomNumberGenerator) -> void: # 지붕 없는 �
 		if q < 7: put(S, -4, -1, -3 + q, .5, 1 + .6 + r.randf() * 2.2, 1.02, c.darkened(.05 * (q % 2)), true, true)
 		if q < 4: put(S, 4, -1, -3 + q, .5, 1 + .4 + r.randf() * 1.6, 1.02, c, true, true)
 	put(S, 1.5, -1, -2.4, 1.6, 6.2, 1.0, c.darkened(.12), true, true)
+
+# ---------- 주유소, 식당, 전망 쉼터 ----------
+static func _text(S: Sites, s: String, n: int, c: Color, o: Vector3, yaw := 0.0) -> void:
+	var t := Label3D.new(); t.text = s; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = n; t.pixel_size = .009; t.outline_size = 0; t.modulate = c; t.transform = S.b.F * Transform3D(Basis(Vector3.UP, yaw), o); t.visibility_range_end = 240; S.b.root.add_child(t)
+static func _glow(S: Sites, o: Vector3, w: float, h: float, n: Vector3) -> void: # 밤에 켜지는 면
+	var r := Vector3.UP.cross(n) if absf(n.y) < .5 else Vector3.RIGHT; S.b._b("win", o.x, o.z).quad(o, r * w / 2, n.cross(r) * h / 2, n, Color.WHITE, Vector4(.75, .5, .75, .5))
+static func _parking(S: Sites, z: float, n: int, x0: float) -> void: for q in n: S.b.park_spots.append({x = x0 + q * 3.4, z = z, yaw = 0.0})
+
+static func _gas(S: Sites, i: int) -> void:
+	var c := Color(["#c9372c", "#1f6f8f", "#d98a2b"][i]); var nm: String = ["PORTER", "NORTH STAR", "SUNNY'S"][i]; var g := S.b.gy(0, 0); var G := S.big(0, 0); var wh := Color("#ece8dc")
+	# 가게
+	var gs := S.b.gy(0, -9.5); G.box(0, gs - 2, -10, 15, 6, 6.6, wh); G.box(0, gs + 4, -10, 15.5, .7, 7.1, c); S.b.box_col(0, -10, 15, 6.6, gs + 5)
+	# 지붕과 기둥
+	G.box(0, g + 5.0, 2, 15, .9, 8.4, wh); G.box(0, g + 5.2, 2, 15.12, .45, 8.52, c); for x: float in [-5.2, 5.2]: G.box(x, g - 1, 2, .45, 6.1, .45, Color("#c9c6bc")); S.b.box_col(x, 2, .5, .5, g + 5)
+	# 높은 간판
+	G.box(13.2, g - 1.5, 10.5, .4, 11.5, .4, DARK); G.box(13.2, g + 7.6, 10.5, 5.4, 2.6, .5, c); G.box(13.2, g + 5.2, 10.5, 4.2, 2.1, .5, wh); S.b.box_col(13.2, 10.5, .5, .5, g + 10)
+	if S.b.lite: return
+	for x: float in [-5.2, 5.2]:
+		put(S, x, .0, 2, 1.5, .22, 6.0, Color("#b9b6ac"))
+		for z: float in [.2, 3.8]: put(S, x, .2, z, .7, 1.75, .95, wh, true); put(S, x, 1.95, z, .8, .3, 1.05, c); for s: float in [-1, 1]: put(S, x + s * .36, 1.25, z, .03, .45, .6, Color("#20262a")); put(S, x + s * .42, .7, z + .3, .1, .4, .12, DARK)
+	for x: float in [-4.6, 0, 4.6]: _glow(S, Vector3(x, g + 4.97, 2), 1.4, 1.4, Vector3.DOWN)
+	for x: float in [-5.2, -2.2, 3.0, 5.6]: _glow(S, Vector3(x, gs + 1.9, -6.66), 2.5, 2.2, Vector3.BACK)
+	S.b._b("plain", 0, -7).box(.4, gs + .1, -6.66, 1.5, 2.5, .08, Color("#2b3438")); put(S, -6.6, 0, -5.9, 1.0, 1.7, .8, Color("#2f6f8f"), true); put(S, 6.8, 0, -5.8, 1.1, 1.0, .8, Color("#e6e2d6"), true)
+	for z: float in [10.79, 10.21]: var y := 0.0 if z > 10.5 else PI; _text(S, nm, 88, wh, Vector3(13.2, g + 8.9, z), y); _text(S, "GAS  3.%d9" % (2 + i * 3), 72, Color("#25282a"), Vector3(13.2, g + 6.25, z), y)
+	_text(S, nm + " MART", 80, wh, Vector3(0, gs + 4.36, -6.42)); _text(S, nm, 70, wh, Vector3(0, g + 5.44, 6.3)); _parking(S, -3.6, 2, -3.0)
+
+static func _diner(S: Sites, i: int) -> void: # 은빛 기차 칸처럼 생긴 길가 식당
+	var c := Color(["#c9372c", "#2f8f86", "#d8662b"][i]); var g := S.b.gy(0, -5); var G := S.big(0, -5); var al := Color("#c3c8ca")
+	G.box(0, g - 2, -6, 19, 3.1, 6.4, al); G.box(0, g + 1.1, -6, 19, 1.7, 6.4, Color("#8fa0a6")); G.box(0, g + 2.8, -6, 19.4, .5, 6.8, c); G.box(0, g + 3.3, -6, 18.6, .5, 5.8, al); G.box(0, g + 3.8, -6, 17.2, .3, 4.2, al.darkened(.1)); S.b.box_col(0, -6, 19, 6.4, g + 4)
+	G.box(-4, g - 2, -10.6, 9, 5.4, 3.4, Color("#a9a294")); S.b.box_col(-4, -10.6, 9, 3.4, g + 3.4); G.box(-8.2, g + 3.8, -4.6, .3, 5.6, .3, DARK); G.box(8.2, g + 3.8, -4.6, .3, 5.6, .3, DARK); G.box(0, g + 6.4, -4.6, 17.5, 2.6, .35, c)
+	if S.b.lite: return
+	for q in 8: var x := -8.1 + q * 2.3; if q != 4: _glow(S, Vector3(x, g + 1.95, -2.77), 1.95, 1.35, Vector3.BACK)
+	for y: float in [.35, .62]: G.box(0, g + y, -2.78, 19, .1, .06, c)
+	S.b._b("plain", 1, -2).box(1.1, g + .1, -2.76, 1.4, 2.4, .1, Color("#2b3438")); put(S, 1.1, -.4, -1.9, 2.4, .5, 1.6, Color("#b9b6ac")); for z: float in [-4.41, -4.79]: _text(S, ["ROSIE'S DINER", "BLUE PLATE DINER", "HIGHWAY DINER"][i], 170, Color("#fff3d6"), Vector3(0, g + 7.7, z), 0.0 if z > -4.6 else PI)
+	_parking(S, 6.5, 5, -7.0); for x: float in [-8.5, 8.5]: _table(S, x, 1.6)
+
+static func _lookout(S: Sites) -> void: # 낮은 돌담과 망원경. 길 반대쪽이 트여 있다
+	var c := Color("#9a9384"); for q in 9: put(S, -8.0 + q * 2.0, -1.5, -8.6 - absf(q - 4) * -.18, 2.05, 2.35, .55, c.darkened(.05 * (q % 3)), true)
+	if S.b.lite: return
+	put(S, 0, 0, -7.9, .16, 1.15, .16, STEEL); put(S, 0, 1.15, -7.9, .34, .34, .8, Color("#3f7f86")); put(S, 0, 1.22, -8.4, .22, .22, .3, DARK); put(S, 4.6, 0, -7.4, .1, 1.0, .1, DARK); put(S, 4.6, .95, -7.4, 1.5, .1, .9, Color("#e6dfc4")); _table(S, -5, -5); _parking(S, 3.0, 4, -5.2)

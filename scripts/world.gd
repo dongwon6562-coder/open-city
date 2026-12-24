@@ -13,7 +13,7 @@ const CH := 150.0          ## 조각 크기
 const SEA := -.4
 
 class Edge:
-	var dirt := false; var i := 0; var a := 0; var b := 0; var k := "st"; var w := 7.0; var one := false; var sa := 0.0; var sb := 0.0; var p := PackedVector2Array(); var h := PackedFloat32Array(); var s := PackedFloat32Array(); var len := 0.0; var way: Way = null; var pa := 0; var pb := 0 ## pa, pb: 양 끝에서 어느 신호 차례인가
+	var dirt := false; var i := 0; var a := 0; var b := 0; var k := "st"; var w := 7.0; var one := false; var sa := 0.0; var sb := 0.0; var p := PackedVector2Array(); var h := PackedFloat32Array(); var s := PackedFloat32Array(); var len := 0.0; var way: Way = null; var nm := ""; var pa := 0; var pb := 0 ## pa, pb: 양 끝에서 어느 신호 차례인가
 	func other(n: int) -> int: return b if n == a else a
 	func at(q: float) -> Array: ## [위치, a에서 b로 가는 방향]
 		var j := clampi(s.bsearch(q) - 1, 0, p.size() - 2); var t := clampf((q - s[j]) / maxf(s[j + 1] - s[j], .001), 0, 1); return [p[j].lerp(p[j + 1], t), (p[j + 1] - p[j]).normalized()]
@@ -29,6 +29,7 @@ class Way:
 	func at(q: float) -> Array:
 		var i := clampi(s.bsearch(q) - 1, 0, p.size() - 2); var t := clampf((q - s[i]) / maxf(s[i + 1] - s[i], .001), 0, 1); return [p[i].lerp(p[i + 1], t), (p[i + 1] - p[i]).normalized(), lerpf(h[i], h[i + 1], t)]
 
+static var stops := [] ## 할 일이 있는 길가 자리 {k, at, c, a}: 서는 자리, 가운데, 길을 보는 방향
 static var hgt := PackedFloat32Array(); static var sdf2 := PackedByteArray(); static var gnd2 := PackedByteArray(); static var gnd3 := PackedByteArray(); static var fields := []; static var lakes := []; static var spots := []; static var nlots := 0; static var sdfd := PackedByteArray(); static var gnd := PackedByteArray(); static var plc := PackedByteArray(); static var prk := PackedByteArray(); static var drys := PackedByteArray()
 static var nodes := PackedVector2Array(); static var adj := []; static var sig := PackedByteArray(); static var edges: Array[Edge] = []; static var ways: Array[Way] = []; static var cells := {}; static var ecell := {}; static var echunk := {}
 static var lots := []; static var lchunk := {}; static var places := []; static var parks := []; static var exits := []; static var stad := []; static var sites := {}; static var blocks := []
@@ -45,7 +46,7 @@ static func _load() -> bool:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/world.json")); lots = d.lots; places = d.places; parks = d.parks; exits = d.exits; stad = d.stad; sites = d.sites; blocks = d.blocks; fields = d.fields; lakes = d.lakes; spots = d.spots; nlots = d.nlots
 	for v in d.nodes: nodes.append(Vector2(v[0], v[1])); adj.append([])
 	for q in d.edges:
-		var e := Edge.new(); e.i = edges.size(); e.a = int(q.a); e.b = int(q.b); e.k = q.k; e.w = q.w; e.one = q.one > 0; e.dirt = q.get("d", 0) > 0; e.sa = q.sa; e.sb = q.sb
+		var e := Edge.new(); e.i = edges.size(); e.a = int(q.a); e.b = int(q.b); e.k = q.k; e.w = q.w; e.one = q.one > 0; e.dirt = q.get("d", 0) > 0; e.nm = q.get("nm", "루프 고속도로"); e.sa = q.sa; e.sb = q.sb
 		for j in q.h.size(): e.p.append(Vector2(q.p[j * 2], q.p[j * 2 + 1])); e.h.append(q.h[j])
 		for j in e.p.size(): e.s.append(0.0 if j == 0 else e.s[-1] + e.p[j].distance_to(e.p[j - 1]))
 		e.len = e.s[-1]; edges.append(e); adj[e.a].append(e.i); if e.b != e.a: adj[e.b].append(e.i)
@@ -175,9 +176,41 @@ static func lay(i: int) -> Array:
 	return _lay[i]
 
 ## 시골길을 따라 200미터쯤마다 하나씩: 농가, 헛간, 쉼터, 광고판, 급수탑, 폐차, 과일 가판대
-const SIDE := {farm = 19.0, barn = 15.0, stop = 9.0, board = 7.0, tank = 8.0, wreck = 6.0, stall = 7.0, cabin = 10.0, ruin = 9.0}
+const SIDE := {farm = 19.0, barn = 15.0, gas = 17.0, diner = 15.0, view = 11.0, stop = 9.0, board = 7.0, tank = 8.0, wreck = 6.0, stall = 7.0, cabin = 10.0, ruin = 9.0}
+static func _fits(v: Vector2, r: float) -> bool: # 이만한 것이 놓일 평평한 빈 땅인가
+	var h := land(v.x, v.y); if h < 2.4 or h > 300 or sdf(v.x, v.y) < r or soil(v.x, v.y, 0) > 60 or wild(v.x, v.y, 1) > 20 or not on_way(v.x, v.y, h + 30, 0).is_empty(): return false
+	for a in 6: var u := v + Vector2.from_angle(a * TAU / 6) * r; if absf(land(u.x, u.y) - h) > (.22 if r > 12 else .3) * r or sdf(u.x, u.y) < 2: return false
+	for i in spots.size(): if lay(i)[0].distance_to(v) < ROOM[spots[i][0]] + r + 12: return false
+	return true
+static func _stand(k: String, v: Vector2, c: Vector2, all: Array[Vector2]) -> void:
+	all.append(v); var ck := chunk_of(v.x, v.y); var f := (c - v).normalized(); if not side.has(ck): side[ck] = []
+	side[ck].append([v, atan2(f.x, f.y), k]); if k not in ["gas", "diner", "stall", "view", "farm"]: return
+	stops.append({k = k, at = v + f * {gas = 2.0, diner = 5.0, stall = 3.4, view = -7.0, farm = 14.0}[k], c = v, a = atan2(f.x, f.y)})
+	if k in ["gas", "diner", "view"]: _pave(v, c, SIDE[k] * .86, 1 if k != "view" else 2)
+## 주유소와 식당은 나들목 곁과 큰길에 드문드문, 전망 쉼터는 높은 길가에
+static func _stations(all: Array[Vector2]) -> void:
+	var c0 := []; for i in range(9, exits.size()): c0.append(Vector2(exits[i][0], exits[i][1]))
+	var got := [[], []]; var turn := 0
+	for near_exit in [true, false]:
+		for e in edges:
+			if e.k not in ["main", "st"] or not out(e.p[0].x, e.p[0].y): continue
+			var s := 40.0
+			while s < e.len - 40:
+				var c: Vector2 = e.at(s)[0]; var d := e.dir(s); s += 22.0; if district(c.x, c.y) != "wild": continue
+				var hi := land(c.x, c.y) > 62; if not hi and e.k != "main": continue
+				var by: bool = c0.any(func(x): return x.distance_to(c) > 70 and x.distance_to(c) < 420)
+				if near_exit and not by or hi and near_exit: continue
+				var k: String = "view" if hi else ["gas", "diner"][turn % 2]; var r: float = SIDE[k]
+				if got[int(hi)].any(func(x): return x.distance_to(c) < (650.0 if hi else 900.0 if near_exit else 1500.0)): continue
+				for sg: float in [1.0, -1.0]:
+					var v := c + Vector2(-d.y, d.x) * sg * (e.w + r + 3)
+					if hi: # 바깥이 트인 쪽에만
+						var u := v + Vector2(-d.y, d.x) * sg * 80; if land(u.x, u.y) > land(c.x, c.y) - 11: continue
+					if not _fits(v, r): continue
+					got[int(hi)].append(c); _stand(k, v, c, all); if not hi: turn += 1
+					break
 static func _roadside() -> void:
-	var rg := RandomNumberGenerator.new(); rg.seed = 1010; var all: Array[Vector2] = []
+	var rg := RandomNumberGenerator.new(); rg.seed = 1010; var all: Array[Vector2] = []; _stations(all)
 	for e in edges:
 		if e.k not in ["st", "main"] or not out(e.p[0].x, e.p[0].y): continue
 		var s := rg.randf_range(30, 160)
@@ -188,20 +221,20 @@ static func _roadside() -> void:
 			var k: String = l[rg.randi() % l.size()]; if k in ["board", "stall"] and e.k != "main": k = "ruin" if red else "barn"
 			var r: float = SIDE[k]
 			for sg: float in ([1.0, -1.0] if rg.randf() < .5 else [-1.0, 1.0]):
-				var v := c + Vector2(-d.y, d.x) * sg * (e.w + r + 3); var h := land(v.x, v.y); if h < 2.4 or h > 280 or sdf(v.x, v.y) < r or soil(v.x, v.y, 0) > 60 or wild(v.x, v.y, 1) > 20: continue
+				var v := c + Vector2(-d.y, d.x) * sg * (e.w + r + 3); var h := land(v.x, v.y); if h < 2.4 or h > 280 or not _fits(v, r): continue
 				var ok := true
 				for a in 6: var u := v + Vector2.from_angle(a * TAU / 6) * r; if absf(land(u.x, u.y) - h) > (.22 if r > 12 else .3) * r: ok = false
 				if ok: for o in all: if o.distance_squared_to(v) < 8100: ok = false; break
 				if ok: for i in spots.size(): if lay(i)[0].distance_to(v) < ROOM[spots[i][0]] + r + 12: ok = false
 				if not ok: continue
-				all.append(v); var ck := chunk_of(v.x, v.y); var f := (c - v).normalized()
-				if not side.has(ck): side[ck] = []
-				side[ck].append([v, atan2(f.x, f.y), k]); break
+				_stand(k, v, c, all); break
 const PAVE := {"휴게소": 1, "캠핑장": 2, "제재소": 2, "채석장": 2, "경비행장": 2, "온천": 2, "스키장": 2, "낚시터": 2, "블랙손 전망대": 2, "이글 등대": 2, "남쪽 등대": 2} ## 1 아스팔트, 2 흙마당
 ## 이름난 곳의 마당과, 길에서 거기까지 들어가는 진입로를 바닥에 칠한다
 static func _pad(i: int) -> void:
 	var L := lay(i); var kind: int = PAVE.get(spots[i][0], 0); if kind == 0: return
-	var o: Vector2 = L[0]; var e := near(o.x, o.y); var r := Vector2(e.x, e.z); var R0: float = ROOM[spots[i][0]] * .82; var B := o.min(r) - Vector2.ONE * (R0 + 10); var E := o.max(r) + Vector2.ONE * (R0 + 10)
+	var o: Vector2 = L[0]; var e := near(o.x, o.y); _pave(o, Vector2(e.x, e.z), ROOM[spots[i][0]] * .82, kind)
+static func _pave(o: Vector2, r: Vector2, R0: float, kind: int) -> void:
+	var B := o.min(r) - Vector2.ONE * (R0 + 10); var E := o.max(r) + Vector2.ONE * (R0 + 10)
 	for gz in range(floori((B.y - Z0) / 5), ceili((E.y - Z0) / 5)): for gx in range(floori((B.x - X0) / 5), ceili((E.x - X0) / 5)):
 		var v := Vector2(X0 + gx * 5, Z0 + gz * 5); var k := clampf((R0 - v.distance_to(o)) / 7 + .5, 0, 1); k = maxf(k, clampf((5.5 - v.distance_to(Geometry2D.get_closest_point_to_segment(v, o, r))) / 5, 0, 1)); if k <= 0: continue
 		var c := (gz * GN2 + gx) * 4 + 2; gnd2[c] = maxi(gnd2[c], int(k * 255))
@@ -230,7 +263,8 @@ static func _lake(l: Array) -> PackedVector2Array:
 static func place_name(x: float, z: float, y := -999.0) -> String:
 	var w := on_way(x, z, y) if y > -900 else {}
 	if w and w.w.k == "pier": return "낚시 부두"
-	if w and w.y > land(x, z) + 2.5: return "루프 고속도로" if w.w.k in ["hw", "ramp"] else "다리"
+	if w and w.w.k == "hw" and out(x, z): return w.w.e.nm
+	if w and w.y > land(x, z) + 2.5: return w.w.e.nm if w.w.k in ["hw", "ramp"] else "다리"
 	var k := prk[_p(x, z)]
 	if k == 255:
 		for l in lakes: if Geometry2D.is_point_in_polygon(Vector2(x, z), _lake(l)): return l[0]

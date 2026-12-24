@@ -77,7 +77,7 @@ static func _towers(B: Builder) -> void:
 			var v: Vector2 = w.at(s)[0]; var wet := World.land(v.x, v.y) < .3
 			if wet and a < 0: a = s
 			if a >= 0 and (not wet or s + 4 >= w.length()):
-				if s - a > 60: sp.append([w, maxf(a - 30, 0), minf(s + 30, w.length()), 44.0, Color("#5c6f86")])
+				if s - a > 60 and (s - a < 420 or not World.out(v.x, v.y)): sp.append([w, maxf(a - 30, 0), minf(s + 30, w.length()), 44.0, Color("#5c6f86")])
 				a = -1.0
 			s += 4
 	for e in sp:

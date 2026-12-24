@@ -42,7 +42,6 @@ func _run() -> void:
 				if e.k not in ["ramp", "hw"]: continue
 				c += 1; if c % 4 != (int(a[1]) if a.size() > 1 else 0): continue
 				if W.adj[e.b].size() < 2 or e.len < 30: continue
-				if e.k == "hw": var st: Vector2 = e.at(maxf(5, e.len - 90))[0]; if maxf(absf(st.x), absf(st.y)) > 1460: continue
 				n += 1; put("sedan", e, minf(8, e.len * .3) if e.k == "ramp" else maxf(5, e.len - 90), 1.0); var y0: float = g.car.y; var first = e; var sec := 0.0; var bad0 := 0.0; var hp := 0.0
 				while sec < 45 and g.car.e == first and not g.car.gone: var r: Array = await cruise(1); sec += 1; bad0 += r[1]; hp += r[3]
 				var r2: Array = await cruise(5); ok(sec < 45 and bad0 + r2[1] < .8 and hp + r2[3] < 4, "%s %d %s: %d초, 높이 %.1f → %.1f, 길 밖 %.1f, 부서짐 %.0f%%, 다음 %s" % [e.k, e.i, where(), sec, y0, g.car.y, bad0 + r2[1], hp + r2[3], g.car.e.k])

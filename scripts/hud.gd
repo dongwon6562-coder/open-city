@@ -125,6 +125,7 @@ func _down(i: int, p: Vector2) -> void:
 func _use() -> void:
 	if game.sights.ride or game.sights.near() != "": game.sights.use(); return
 	if game.outdoors.label() != "": game.outdoors.use(); return
+	if game.wayside.label() != "": game.wayside.use(); return
 	if game.rooms.cur: game.rooms.use()
 	elif not game.rooms.near_door().is_empty(): game.rooms.enter(game.rooms.near_door())
 	elif not game.shops.near().is_empty(): game.shops.open(game.shops.near())
@@ -132,6 +133,7 @@ func _use_name() -> String:
 	if game.sights.ride: return "내리기"
 	if game.sights.near() != "": return "타기 $%d" % Sights.RIDES[game.sights.near()][1]
 	if game.outdoors.label() != "": return game.outdoors.label()
+	if game.wayside.label() != "": return game.wayside.label()
 	if game.rooms.cur: return Rooms.LABEL.get(game.rooms.can(), "")
 	if not game.rooms.near_door().is_empty(): return "들어가기"
 	var np: Dictionary = game.shops.near(); return "" if np.is_empty() else "시작" if np.k == "job" else "들어가기"
@@ -351,7 +353,7 @@ func _draw() -> void:
 	if not (game.car and game.opt.arrows): draw_circle(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)
 	_cross(s)
 	var pads := _pads(); for k in pads: _pad(k, pads[k][0], pads[k][1])
-	_ammo(); game.outdoors.draw(self, s)
+	_ammo(); game.outdoors.draw(self, s); game.wayside.draw(self, s)
 	if game.car:
 		var c = game.car; var x := s.x / 2; var y := s.y - ins.w - 22
 		if line == "":
@@ -507,6 +509,9 @@ func _draw_map(r: Rect2) -> void:
 	for q in Metro.stations: put.call(q.at, "M", Color(Metro.LINES[q.lines[0]].col).lightened(.25))
 	put.call(Town.fence, "장", Color("#ffb03a")); for q in World.piers: put.call(q.a, "낚", Color("#6fd3e8"))
 	for q in game.outdoors.fires: put.call(q[0], "불" if q[3] else "온", Color("#ff9a55"))
+	for q in World.stops:
+		if q.k in ["gas", "diner"]: put.call(q.c, "주" if q.k == "gas" else "식", Color("#ffd15a") if q.k == "gas" else Color("#ff8f7a"))
+		elif q.k == "view": put.call(q.c, "망", Color("#b9e07a") if game.jobs.rec.has(game.wayside._id(q)) else Color("#f2efe6"))
 	for q in game.shops.places: put.call(q.at, Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
 	for i in game.sights.list.size():
 		var e: Array = game.sights.list[i]; if on.call(e[1]): var p: Vector2 = at.call(e[1]); var h := 5.0 if small else 9.0; draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h - 2), p + Vector2(h + 2, 0), p + Vector2(0, h + 2), p + Vector2(-h - 2, 0)]), INK); draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h), p + Vector2(h, 0), p + Vector2(0, h), p + Vector2(-h, 0)]), SUNC if game.sights.seen(i) else Color(PAPER, .75))
@@ -523,7 +528,7 @@ func _draw_map(r: Rect2) -> void:
 		else:
 			draw_line(c - Vector2(11, 0), c + Vector2(11, 0), PAPER, 4)
 			if e[0] == "+": draw_line(c - Vector2(0, 11), c + Vector2(0, 11), PAPER, 4)
-	_t(txt, r.position + Vector2(14, 28), "누르면 목적지  ·  볼거리 %d/%d" % [game.sights.count(), game.sights.list.size()], 17, PAPER, 0, -1, true)
+	_t(txt, r.position + Vector2(14, 28), "누르면 목적지  ·  볼거리 %d/%d  ·  전망 쉼터 %d" % [game.sights.count(), game.sights.list.size(), game.wayside.views()], 17, PAPER, 0, -1, true)
 
 func _draw_menu() -> void:
 	var s := sz(); draw_rect(Rect2(Vector2.ZERO, s), Color(INK, .88)); var m := minf(s.y - ins.y - ins.w - 20, 660.0); var o := Vector2(ins.x + 10, (s.y - m) / 2); _draw_map(Rect2(o, Vector2(m, m)))

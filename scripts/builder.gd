@@ -93,6 +93,9 @@ func commit() -> void:
 		if lite or nm in ["mark", "sign", "ao", "litter", "road", "deck", "win", "board"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm in ["prop", "board", "litter"]: mi.visibility_range_end = 75; mi.visibility_range_end_margin = 6
 		if nm == "rail": mi.visibility_range_end = 150; mi.visibility_range_end_margin = 10
+		if core and nm != "far": # 시골 고속도로: 멀리서는 상판만, 아주 멀면 그리지 않는다
+			var q: PackedStringArray = k.split("|"); var cx := (int(q[1]) + .5) * 168; var cz := (int(q[2]) + .5) * 168
+			if World.out(cx, cz): mi.visibility_range_end = 320.0 if nm in ["mark", "win", "prop"] else 1900.0; mi.visibility_range_end_margin = 20
 		root.add_child(mi)
 	_batches.clear()
 
