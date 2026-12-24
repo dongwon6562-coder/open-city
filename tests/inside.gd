@@ -15,7 +15,7 @@ func _run() -> void:
 	if k.begins_with("sub"):
 		var S = load("res://scripts/metro.gd").stations; var s = S[0]; for q in S: if q.stop == "스크린 스퀘어": s = q
 		g.respawn(s.at + s.street * 9); g.me.yaw = atan2(-s.street.x, -s.street.y); g.cam_yaw = g.me.yaw + .35; g.cam_free = 99; await fr(60); await shot("sub_out"); g.metro.enter(s); g.metro.t = 6.0; await fr(12); await shot("sub_in"); g.me.x = s.at.x - 4; g.me.z = s.at.y + 5; g.cam_yaw = PI * .22; g.cam_free = 99
-		for i in 400: await fr(1); if g.metro.state == "open" and g.metro.open > .95: break
+		for i in 1500: await fr(1); if g.metro.state == "open" and g.metro.open > .95: break
 		await shot("sub_train"); g.me.x = s.at.x + 1; g.me.z = s.at.y + 9.5; g.cam_yaw = PI / 2 - .12; await fr(20); await shot("sub_car"); 
 		for i in 6000: await fr(1); if g.metro.state == "ride" and g.metro._go > 8: break
 		g.cam_yaw = .5; await fr(5); await shot("sub_ride"); quit(); return
