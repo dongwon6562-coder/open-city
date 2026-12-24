@@ -12,8 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.universal.zip
-          unzip -q g.zip; G=Godot.app/Contents/MacOS/Godot
+          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip
+          unzip -q g.zip; ls -d *.app; G=Godot.app/Contents/MacOS/Godot
           $G --headless --import 2>&1 | grep -i error || true
           perl -e 'alarm 240; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" 2>&1 | tail -40 || true
           perl -e 'alarm 90; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" rain 2>&1 | tail -40 || true
