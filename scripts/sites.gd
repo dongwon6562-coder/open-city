@@ -353,6 +353,15 @@ func _fun() -> void:
 			if Vector2(px - fx, pz - fz).length() < 26 or Vector2((px - r5.x) / 104, (pz - r5.y) / 70).length() < 1 or px < World.road(1) + 16 or px > World.road(7) - 16 or pz > World.road(19) - 16: continue
 			var c: Color = cols[(q + bx) % 5]; bigbox(px, .15, pz, 8, 3.0, 5.5, Color("#efe6d0")); big(px, pz).body([[3.1, 4.8, 3.6, px, pz], [5.6, .3, .3, px, pz], [6.4, .05, .05, px, pz]], c, 6, 12); b.box_col(px, pz, 8, 5.5, 3.6)
 			if not b.lite: b._b("board", px, pz).quad(Vector3(px, 2.0, pz + 2.8), Vector3(3.4, 0, 0), Vector3(0, .8, 0), Vector3.BACK, Color.WHITE); b._b("win", px, pz).quad(Vector3(px, 3.02, pz + 2.9), Vector3(3.9, 0, 0), Vector3(0, .1, 0), Vector3.BACK, Color.WHITE, Vector4(.75, .5, .75, .5))
+			if not b.lite: # 옆과 뒤: 색 줄무늬 벽과 밤에 켜지는 띠, 앞에 선반
+				var g := b._b("plain", px, pz); var w := b._b("win", px, pz)
+				for e in 5: g.quad(Vector3(px - 3.2 + e * 1.6, 1.5, pz - 2.77), Vector3(-.4, 0, 0), Vector3(0, 1.35, 0), Vector3.FORWARD, c)
+				for f: float in [-1, 1]:
+					for e in 3: g.quad(Vector3(px + f * 4.02, 1.5, pz - 1.8 + e * 1.8), Vector3(0, 0, -f * .45), Vector3(0, 1.35, 0), Vector3(f, 0, 0), c)
+					w.quad(Vector3(px + f * 4.1, 3.02, pz), Vector3(0, 0, -f * 2.7), Vector3(0, .1, 0), Vector3(f, 0, 0), Color.WHITE, Vector4(.75, .5, .75, .5))
+				w.quad(Vector3(px, 3.02, pz - 2.85), Vector3(-3.9, 0, 0), Vector3(0, .1, 0), Vector3.FORWARD, Color.WHITE, Vector4(.75, .5, .75, .5))
+				g.box(px, .95, pz + 3.1, 7.4, .12, .8, Color("#8a5f3e"))
+				for e in 3: bench(px - 2.6 + e * 2.6, pz + 6.2, Vector2(0, -1))
 	if b.lite: return
 	for q in 3: b._trees.append([x - 30 + q * 28, z - 32, 1]); bench(x - 26 + q * 24, z + 30, Vector2(0, -1))
 	for q in 3: # 알전구가 걸린 기둥

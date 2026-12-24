@@ -32,6 +32,19 @@ func _run() -> void:
 	if a[1].begins_with("menu"): # 큰 지도 화면
 		g.respawn(Vector2(11, -170)); g.way_pt = Vector2(700, 300); g.gps_t = 0; await frames(8); g.hud.visible = true; g.hud.open_menu(); if a[1] == "menu1": g.hud.mz = 1.0; g.hud.mc = Vector2.ZERO
 		await frames(6); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, a[1]]); quit(); return
+	if a[1] in ["loop", "town"]: # 실제로 달리면서 프레임 시간을 잰다 (Mac에서 속도 확인)
+		var L = load("res://scripts/world.gd").ways.loop; g.hud.visible = true; g.shops.max_hp = 1e9; g.health = 1e9; var ts: Array[float] = []; var s := 900.0; var t0 := Time.get_ticks_msec(); var tl := Time.get_ticks_usec(); var tri := 0; var dc := 0
+		while Time.get_ticks_msec() - t0 < 34000:
+			await process_frame
+			var now := Time.get_ticks_usec(); var dt := (now - tl) / 1e6; tl = now; s += 34.0 * minf(dt, .1)
+			var p: Vector2; var d: Vector2; var y := 20.0
+			if a[1] == "loop": var q = L.at(s); d = q[1]; p = q[0] + Vector2(-d.y, d.x) * 4.4
+			else: d = Vector2(0, 1); p = Vector2(rd(14) - 4, rd(-11) + fmod(s - 900.0, 1500.0)); y = .5
+			g.me.x = p.x; g.me.z = p.y; g.me.y = y; g.cam_yaw = atan2(d.x, d.y)
+			if Time.get_ticks_msec() - t0 > 4000: ts.append(dt * 1000); tri = maxi(tri, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); dc = maxi(dc, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		var sum := 0.0; for t in ts: sum += t
+		ts.sort(); print("달리기 %s 평균 %.0ffps, 느린 1%% %.1fms, 가장 느림 %.1fms, 33ms 넘은 프레임 %d/%d, 삼각형 최대 %d, 드로콜 최대 %d" % [a[1], 1000.0 * ts.size() / sum, ts[int(ts.size() * .99)], ts[-1], ts.filter(func(t): return t > 33.4).size(), ts.size(), tri, dc])
+		await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, a[1]]); quit(); return
 	g.set_physics_process(false); g.set_process(false); g.me.hidden = true; g.people.draw(); g.cam.fov = 62
 	for k: String in a[1].split(","):
 		var p: Vector3 = V[k][0]; root.disable_3d = true; C.stream(p.x, p.z, true)
