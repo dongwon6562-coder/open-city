@@ -5,6 +5,7 @@ global uniform vec3 sky_top;
 global uniform vec3 sky_hor;
 global uniform float night_k;
 global uniform float wet_k;
+global uniform float detail_k; // 화질: 낮으면 먼 창문의 방과 젖은 길 반사를 줄인다
 
 // 이 자리에서 하늘이 얼마나 보이나. 높이 올라갈수록 트인다
 float sky_vis(vec3 wp, vec3 wn) {

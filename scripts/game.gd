@@ -159,6 +159,7 @@ func _lights(dt: float) -> void:
 
 func set_quality(q: int) -> void:
 	quality = q; var v := get_viewport()
+	RenderingServer.global_shader_parameter_set("detail_k", [.25, .6, 1.0][q])
 	v.scaling_3d_scale = [.55, .7, .85][q]; sun.shadow_enabled = q > 0; env.glow_enabled = q > 0
 	v.msaa_3d = Viewport.MSAA_2X if q > 0 else Viewport.MSAA_DISABLED
 	traffic_max = [9, 12, 15][q]; ped_max = [14, 18, 24][q]

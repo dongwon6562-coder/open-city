@@ -36,6 +36,7 @@ vec3 cabin(vec3 o, vec3 d, float open, float who, vec3 world_dir) {
 }
 void fragment() {
 	vec3 paint = pow(COLOR.rgb, vec3(2.2)), c = paint, glow = vec3(0.0); vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), v = normalize(CAMERA_POSITION_WORLD - wp);
+	float on_ = COLOR.a < .99 ? 1.0 : 0.0; // 사람이 탄 차만 불을 켠다
 	float gl = 0.0, tr = 0.0, rg = rough, bs = base, met = 0.0; float ax = abs(op.x), y = op.y, z = op.z, px = max(fwidth(op.x) + fwidth(op.y) + fwidth(op.z), .0008) * .6; vec3 no = normalize(on); float open = sky_vis(wp, vec3(0.0));
 	if (!FRONT_FACING) { c = vec3(.012); bs = 0.0; }
 	else if (body > .5) {
@@ -74,13 +75,13 @@ void fragment() {
 			c = mix(c, vec3(.006) + vec3(.05) * (grill < 0.0 ? slat : mesh_) * smoothstep(.02, .006, px), hole); tr = max(tr, hole); float chrome = cov(abs(grill) - .011, px) * fz * step(.5, box + step(kind, .5) + step(5.5, kind) * step(kind, 6.5)); c = mix(c, vec3(.55), chrome); met = max(met, chrome);
 			float hc = cov(lamp, px); vec2 b1 = hq - vec2(-W * hw * .42, 0.0), b2 = hq - vec2(W * hw * .30, 0.0); float r1 = length(b1), r2 = length(b2), R = min(hh * .74, .05); float bulb = max(smoothstep(R, R * .55, r1), smoothstep(R, R * .55, r2)); float ring = max(smoothstep(.01, .0, abs(r1 - R)), smoothstep(.01, .0, abs(r2 - R)));
 			float drl = cov(abs(lamp + .010) - .004, max(px, .002)) * step(hq.y, .0); vec3 lc = mix(vec3(.02, .022, .025), vec3(.35), ring) + vec3(.10) * bulb; c = mix(c, lc, hc); tr *= 1.0 - hc; gl *= 1.0 - hc; bs = mix(bs, .10, hc);
-			glow += hc * (dm > .45 ? .03 : 1.0) * (vec3(1.0, .95, .84) * bulb * (.35 + 3.2 * night_k) + vec3(.95, .97, 1.0) * drl * (.9 + 1.2 * night_k)); glow += (1.0 - hc) * cov(rbox(vec2(ax - W * .80, y - frm.z - .20), vec2(.045, .012), .01), px) * vec3(.9, .35, .04) * .5;
+			glow += hc * (dm > .45 ? .03 : 1.0) * (vec3(1.0, .95, .84) * bulb * (.06 + on_ * (.3 + 3.2 * night_k)) + vec3(.95, .97, 1.0) * drl * on_ * (.9 + 1.2 * night_k)); glow += (1.0 - hc) * cov(rbox(vec2(ax - W * .80, y - frm.z - .20), vec2(.045, .012), .01), px) * vec3(.9, .35, .04) * mix(.12, .5, on_);
 		}
 		// 뒤 얼굴
 		if (z < -L + .6 && gl < .5) {
 			float ty = frm.y - (box > .4 || kind == 2.0 ? .16 : .19); vec2 q = vec2(ax - W * (kind == 1.0 ? .60 : .72), y - ty); vec2 hb = box > .4 || kind == 2.0 ? vec2(.10, .17) : vec2(W * .24, kind == 1.0 ? .030 : .052); if (box > .4 || kind == 2.0) q.x = ax - W * .86;
 			float lamp = rbox(q, hb, .028); if (kind < 2.0 || kind == 6.0) lamp = min(lamp, max(abs(y - ty) - .012, ax - W * .5)); float hc = cov(lamp, px); float cell = smoothstep(.015, .0, abs(lamp + .016)); c = mix(c, vec3(.10, .004, .004), hc); bs = mix(bs, .09, hc); tr *= 1.0 - hc; gap = 0.0;
-			glow += hc * (dm > .45 ? .05 : 1.0) * vec3(1.0, .03, .015) * (.16 + .55 * cell + night_k * (.35 + 1.3 * cell)); float w2 = cov(rbox(q + vec2(hb.x * .55, 0.0), hb * vec2(.22, .5), .01), px); c = mix(c, vec3(.4), w2 * hc);
+			glow += hc * (dm > .45 ? .05 : 1.0) * vec3(1.0, .03, .015) * mix(.03, 1.0 - .75 * night_k, open) * (.16 + .55 * cell * (.3 + .7 * on_)) + hc * vec3(1.0, .03, .015) * on_ * night_k * (.35 + 1.5 * cell); float w2 = cov(rbox(q + vec2(hb.x * .55, 0.0), hb * vec2(.22, .5), .01), px); c = mix(c, vec3(.4), w2 * hc);
 			float low = cov(y - frm.z - .17, px) * step(.3, -no.z); c = mix(c, vec3(.02), low); tr = max(tr, low);
 		}
 	}
@@ -91,7 +92,7 @@ void fragment() {
 		if (gl > .5) { float k = min(abs(vn(op * 5.0) - .5), abs(vn(op * 9.0 + 40.0) - .5)); br = smoothstep(.3, .5, dm) * max(smoothstep(.05, .0, k), .25 * dm); } // 거미줄처럼 금이 간 유리
 		else { float st = vn(vec3(op.x * 9.0, y * 60.0, z * 5.0)); br = smoothstep(.7, .8, a * .35 + b * .25 + st * .28 + dm * .22) * smoothstep(.05, .4, dm); c = mix(c * (1.0 - .25 * dm), vec3(.16, .155, .15), br * .8); bs *= 1.0 - .7 * smoothstep(.05, .7, dm); } // 긁히고 벗겨진 도장
 	}
-	float f = bs + (1.0 - bs) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0) * .85 * step(.001, bs) * (1.0 - tr * .7); vec3 env = env_at(reflect(-v, n), wp, open, mix(1.2, 3.5, tr)); env = mix(env, vec3(dot(env, vec3(.3, .6, .1))), .25 * (1.0 - gl));
+	float f = bs + (1.0 - bs) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0) * .85 * step(.001, bs) * (1.0 - tr * .7); vec3 env = env_at(reflect(-v, n), wp, open, mix(gl > .5 ? 1.6 : 2.3, 3.5, tr)); env = mix(env, vec3(dot(env, vec3(.3, .6, .1))), .25 * (1.0 - gl));
 	if (gl > .01) { float who = COLOR.a < .99 ? COLOR.a + .5 : 0.0; vec3 in_ = cabin(op, normalize(od), open, who, -v) * vec3(.80, .92, .90); in_ = mix(in_, vec3(.6, .65, .67) * (.3 + .7 * open) * (1.0 - night_k * .8), br); float fg = min(.05 + pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0) * .9, .85) * (1.0 - br * .7); glow = mix(glow, in_ * (1.0 - fg) + env * fg, gl); c *= 1.0 - gl; f *= 1.0 - gl; rg = mix(rg, .05, gl); }
 	ALBEDO = c * (1.0 - f); EMISSION = glow + env * mix(vec3(1.0), vec3(.8), met) * mix(f, .75, met);
 	ROUGHNESS = mix(rg, .7, br * (1.0 - gl)); SPECULAR = .5; AO = mix(.25, 1.0, open) * mix(.55, 1.0, smoothstep(.1, .75, y)); AO_LIGHT_AFFECT = .1;

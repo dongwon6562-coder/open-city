@@ -70,3 +70,7 @@ wet_k={
 "type": "float",
 "value": 0.0
 }
+detail_k={
+"type": "float",
+"value": 1.0
+}

@@ -13,12 +13,13 @@ void fragment() {
 	float open = sky_vis(wp, wn);
 	float pane = smoothstep(.5, .32, rg); float glass = pane * smoothstep(.004, .03, base.b - base.r) * smoothstep(.17, .10, base.r); // pane 유리(커튼 포함), glass 안이 들여다보이는 곳
 	if (store > .5) { vec2 q = fract(UV * cells); float b5 = step(.5, abs(floor(mod(UV.x * cells.x, 8.0)) - 5.0)); glass = step(.032, q.x) * step(q.x, .64) * step(.26, q.y) * step(q.y, .82) * step(.008, abs(q.x - .345)) * b5; pane = max(pane * b5, glass); }
+	if (store < .5) { vec3 soft = textureLod(tex, UV, 5.0).rgb; vec3 flat_ = mix(base, base * dot(soft, vec3(.33)) / max(dot(textureLod(tex, UV, 3.0).rgb, vec3(.33)), .02), .55); base = mix(flat_, base, pane); base = mix(base, vec3(dot(base, vec3(.3, .55, .15))), .16 * (1.0 - pane)); } // 벽의 얼룩을 누른다
 	vec3 em = texture(tex_em, UV).rgb * (em_min + night_k * lit);
 	vec3 c = base * mix(tint, vec3(1.0), pane * .7); vec3 v = normalize(CAMERA_POSITION_WORLD - wp); vec3 gl = vec3(0.0);
 	if (pane > .02) {
 		vec2 g = UV * cells; vec2 id = floor(g); vec2 f = g - id; float rnd = h21(id + floor(wp.xz / 40.0));
 		vec3 inner = base * .6 * (1.0 - night_k * .9); float on = step(.0005, dot(em, vec3(1.0)));
-		if (dist < 130.0) { // 방: 벽 다섯 면을 광선으로 찾는다
+		if (dist < 130.0 * detail_k) { // 방: 벽 다섯 면을 광선으로 찾는다
 			vec3 right = normalize((INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz); float dn = max(dot(v, wn), .05);
 			vec3 d = vec3(-dot(v, right), -v.y, dn); vec3 o = vec3(f.x * room.x, (1.0 - f.y) * room.y, 0.0);
 			vec3 q3 = vec3(abs(d.x) < .001 ? .001 : d.x, abs(d.y) < .001 ? .001 : d.y, d.z); vec3 t3 = vec3(((q3.x > 0.0 ? room.x : 0.0) - o.x) / q3.x, ((q3.y > 0.0 ? room.y : 0.0) - o.y) / q3.y, room.z / q3.z);
@@ -41,7 +42,7 @@ void fragment() {
 			float day = (1.0 - night_k) * exp(-h.z * .45) * open * .3; inner = k * fall * (sky_hor * .75 + .12) * (day + .02);
 			vec3 lamp = mix(vec3(1.0, .74, .44), vec3(.82, .92, 1.0), step(.72, h21(id + 11.0))); gl = k * fall * lamp * on * lit * night_k * (.95 + .5 * h21(id + 6.0)) * mix(1.0, .55, h.z / room.z);
 			if (store > .5) gl += k * fall * vec3(1.0, .88, .68) * (.10 * (1.0 - night_k) + .55 * night_k) * mix(1.15, .55, h.z / room.z);
-			float far = smoothstep(80.0, 130.0, dist); gl = mix(gl, em, far); inner = mix(inner, base * .6 * (1.0 - night_k * .9), far);
+			float far = smoothstep(80.0, 130.0, dist / max(detail_k, .01)); gl = mix(gl, em, far); inner = mix(inner, base * .6 * (1.0 - night_k * .9), far);
 		} else gl = em;
 		vec3 n = normalize(wn + (h21(id * 1.7) - .5) * .05 * vec3(1.0, .6, 1.0) + (h21(id * 2.3 + 4.0) - .5) * .05 * vec3(-1.0, .3, 1.0)); // 유리마다 살짝 다른 기울기
 		float fr = mix(.07, 1.0, pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0)) * shine * 1.5; fr = min(fr, .92);
