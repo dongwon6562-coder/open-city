@@ -5,7 +5,7 @@ import json, sys, zlib, os
 import numpy as np
 from scipy import ndimage as nd
 N = 1201; C = 2.5; R = 1500; D = json.load(open(sys.argv[1])); W = os.path.join(os.path.dirname(__file__), '..', 'assets', 'world')
-raw = np.frombuffer(zlib.decompress(open(f'{W}/height.bin', 'rb').read()), '<f4').reshape(781, 781); q = (np.arange(N) * C - R + 1950) / 5
+raw = np.frombuffer(zlib.decompress(open(f'{W}/../../tools/city/height.bin', 'rb').read()), '<f4').reshape(781, 781); q = (np.arange(N) * C - R + 1950) / 5
 G = nd.map_coordinates(raw, np.meshgrid(q, q, indexing='ij'), order=1).astype(np.float32); G = np.maximum(G, 0); H = G.copy(); S = np.zeros((N, N), bool)
 def span(c, r): a = max(0, int((c - r + R) / C)); return a, min(N, int((c + r + R) / C) + 2)
 for cx, cz, hx, hz, co, si, h, y0 in D['cols']:

@@ -6,10 +6,12 @@
 - 넓은 도시: `world.gd` 구운 지도(땅 높이, 도로망, 건물 자리)를 읽고 길을 찾는다 / `town.gd` 가게와 수리점 자리 / `builder.gd` 조각 하나를 만드는 일(다른 스레드) / `sites.gd` 새 동네 건물 / `deck.gd` 고속도로와 다리 / `sights.gd` 볼거리, 과속 카메라, 놀이기구
 - 살아 있는 도시: `folk.gd` 주민 명부(집, 일터, 단골집, 하루 일정, 나에 대한 기억, 날치기) / `rooms.gd` 걸어 들어가는 방과 강도, `furnish.gd` 방 종류별 가구 / `metro.gd` 지하철 노선과 역, 승강장, 열차. 방은 땅속 -40m, 지하철은 -70m에 있고 바깥 도시는 그대로 움직인다
 - 도시는 섬이다: 바깥은 모두 바다이고 울타리가 없다. 고속도로 끝은 해안도로로 내려온다(`bake.py`의 LOW)
-- 지도 바꾸기: 해안선, 동네, 큰길은 `tools/plan.py`, 시설 자리는 `tools/bake.py`의 SITE. 고친 뒤 `python3 tools/bake.py`와 `python3 tools/mappic.py`를 차례로 돌리면 `assets/world`와 `assets/map.png`가 새로 나온다
+- 도시는 섬 남쪽에 있고, 북쪽과 양옆으로 산, 숲, 들판, 황무지, 마을 열 곳이 이어진다(가로세로 10km, 땅 약 58km²). `rural.gd` 시골의 건물과 길가 풍경 / `outdoors.gd` 낚시, 모닥불, 온천
+- 지도 바꾸기: 도시는 `tools/plan.py`와 `tools/bake.py`(결과 `tools/city`), 시골은 `tools/country.py`(해안선, 산, 마을, 큰길). 고친 뒤 `python3 tools/land.py`(약 3분, `--net`이면 길만 7초)와 `python3 tools/mappic.py`를 차례로 돌리면 `assets/world`와 지도 그림이 바뀐다
+- 시골 검사: `godot --headless --path . --fixed-fps 60 -s tests/outdoors.gd` / 화면: `godot --path . -s tests/country.gd -- farm [출력폴더]`
 - 실행: Godot 4.8로 폴더를 연다. 키보드: WASD, E 차 타기, Space 점프/드리프트, J 공격, K 막기, Q 무기 바꾸기, B 가게 들어가기
 - 터치 조작 검사: `godot --headless --path . --fixed-fps 60 -s tests/touch.gd`
-- 부업과 가게 검사: `godot --headless --path . --fixed-fps 60 -s tests/play.gd -- shops` (deliver, race0~5, haul, haul2, arena, bounty도 가능, 뒤에 씨앗)
+- 부업과 가게 검사: `godot --headless --path . --fixed-fps 60 -s tests/play.gd -- shops` (deliver, race0~9, haul, haul2, arena, bounty도 가능, 뒤에 씨앗)
 - 신고와 강도 검사: `godot --headless --path . --fixed-fps 60 -s tests/crime.gd -- law` (rob0~4, loud, car도 가능, 뒤에 씨앗)
 - 주민, 기억, 방, 지하철 검사: `godot --headless --path . --fixed-fps 60 -s tests/folk.gd -- day` (arrive, mem, snatch, rooms, metro도 가능, 뒤에 씨앗) / 안쪽 화면: `godot --path . -s tests/inside.gd -- 출력폴더 sub` (bar0, home0 같은 자리 이름)
 - 운전 검사: `godot --headless --path . --fixed-fps 60 -s tests/drive.gd` / 사람만 빨리 찍기: `godot --path . -s tests/people.gd -- 출력폴더 heads` (close, walk, run, fight, idle, wear)

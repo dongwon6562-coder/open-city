@@ -438,7 +438,7 @@ func manage(dt: float) -> void:
 	if _spawn_t > 0: return
 	_spawn_t = .25
 	var wild := World.out(game.px, game.pz) and World.district(game.px, game.pz) == "wild"; var r0 := 130.0 if wild else 60.0 # 시골길은 한산하고 멀리까지 보인다
-	var tr := 0; var cops := 0; var pk := 0; var hw := 0; var at := World.on_way(game.px, game.pz, game.me.y); var up: bool = not at.is_empty() and at.w.k in ["hw", "ramp"]
+	var tr := 0; var cops := 0; var by := false; var pk := 0; var hw := 0; var at := World.on_way(game.px, game.pz, game.me.y); var up: bool = not at.is_empty() and at.w.k in ["hw", "ramp"]
 	for c in list:
 		var d := Vector2(c.x - game.px, c.z - game.pz).length()
 		if c == game.car or c.mission or (c.own >= 0 and not c.dead and d < 330): continue
@@ -449,14 +449,14 @@ func manage(dt: float) -> void:
 			"traffic":
 				if c.e and c.e.k in ["hw", "ramp"]: hw += 1
 				else: tr += 1
-			"police": cops += 0 if c.dead else 1
+			"police": cops += 0 if c.dead else 1; by = by or (not c.dead and d < 110)
 			"park": pk += 1
 	list = list.filter(func(c): return not c.gone)
 	if hw < (12 if up else 4) * game.traffic_max / 15 and randf() < .7: spawn_road(TRAFFIC[randi() % TRAFFIC.size()], "traffic", 70, 230, ["hw"])
 	if tr < (5 if up else game.traffic_max * .4 if wild else game.traffic_max):
 		var r := randf(); spawn_road("sedan" if r < .24 else "hatch" if r < .36 else "suv" if r < .54 else "taxi" if r < .8 else "van" if r < .88 else "truck" if r < .96 else "sport", "traffic", r0, r0 * 2 + 80)
-	if cops < [1, 1, 2, 3, 4, 6][game.stars] and game.unseen < 3:
-		var nc := spawn_road("police", "police", 70, 170) if not up else spawn_road("police", "police", 60, 200, ["hw"])
+	if cops < [1, 1, 2, 3, 4, 6][game.stars] + (1 if game.stars > 1 and not by else 0) and game.unseen < 3: # 가까이에 한 대도 없으면 한 대 더, 더 가까운 골목에서
+		var nc := spawn_road("police", "police", 60, 170 if by else 115) if not up else spawn_road("police", "police", 60, 200, ["hw"])
 		if nc: _roles += 1; nc.role = _roles
 	_block_t -= .25
 	if game.stars >= 3 and _block_t <= 0 and game.car and game.seen: _roadblock()

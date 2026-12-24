@@ -79,7 +79,7 @@ func snatch() -> void:
 	g.me.x = v.x + 1; g.me.z = v.z; g.px = g.me.x; g.pz = g.me.z; await f(5); var c0: int = g.cash; ok(F.helpable() == v, "주인에게 돌려줄 수 있음"); if F.helpable(): F.help(v); ok(g.cash > c0 and F.like(v) >= 5, "사례금을 받고 친해짐")
 
 func rooms() -> void:
-	var R = g.rooms; g.cash = 100000; g.hour = 13.0; for i in 6: g.shops.homes["home%d" % i] = true
+	var R = g.rooms; g.cash = 100000; g.hour = 13.0; for i in 9: g.shops.homes["home%d" % i] = true
 	var part := OS.get_cmdline_user_args(); var i0 := int(part[2]) if part.size() > 2 else 0
 	for p in R.doors.slice(i0, i0 + (16 if part.size() > 2 else 99)):
 		calm(); g.hour = 13.0; g.respawn(p.at); await f(2); var nd: Dictionary = R.near_door(); if nd.get("id", "") != p.id: ok(false, "%s 문 앞에서 들어갈 수 없음 (%s)" % [p.name, nd.get("name", "없음")]); continue

@@ -55,13 +55,15 @@ func _run() -> void:
 		var K = g.cars; g.hud.visible = true; g.shops.max_hp = 1e9; g.health = 1e9; var ts: Array[float] = []; var e = null
 		var o0: Vector2 = {wood = Vector2(-2300, -6000), burb = Vector2(-1650, -700), port = Vector2(620, -6720), farm = Vector2(2900, -1750)}.get(a[1], Vector2.ZERO)
 		for q in W.edges: if q.k == ("hw" if a[1] == "loop" else "main") and q.len > (200 if a[1] in ["loop", "town"] else 90) and (e == null or q.at(q.len / 2)[0].distance_to(o0) < e.at(e.len / 2)[0].distance_to(o0)): e = q
-		var c = K.make("sport", 0, 0, 0, "flee"); var l = K.lane_at(e, 1.0, 40, 3.0); c.x = l[0].x; c.z = l[0].y; c.y = e.y_at(40); c.yaw = atan2(l[1].x, l[1].y); g.me.x = c.x; g.me.z = c.z; g.me.y = c.y; g.px = c.x; g.pz = c.z; K.join_lane(c); g.car = c; g.me.hidden = true; c.driver = true; c.mission = true; var t0 := Time.get_ticks_msec(); var tl := Time.get_ticks_usec(); var tri := 0; var dc := 0
+		var l = K.lane_at(e, 1.0, 40, 3.0); g.respawn(l[0]); await frames(30); var c = K.make("sport", l[0].x, l[0].y, 0, "flee"); var gone := 0.0; var idle := 0.0; c.x = l[0].x; c.z = l[0].y; c.y = e.y_at(40); c.yaw = atan2(l[1].x, l[1].y); g.me.x = c.x; g.me.z = c.z; g.me.y = c.y; g.px = c.x; g.pz = c.z; K.join_lane(c); g.car = c; g.me.hidden = true; c.driver = true; c.mission = true; var t0 := Time.get_ticks_msec(); var tl := Time.get_ticks_usec(); var tri := 0; var dc := 0
+		physics_frame.connect(func(): c.mode = "flee"; K.drive_lane(c, 1 / 60.0); c.mode = "player"; g.hud.steer = c.st; g.hud.gas = c.thr; g.hud.brake = c.brake) # 화면이 조작값을 지우므로 물리 계산 바로 앞에서 넣는다
 		while Time.get_ticks_msec() - t0 < 34000:
 			await process_frame
-			var now := Time.get_ticks_usec(); var dt := (now - tl) / 1e6; tl = now; c.mode = "flee"; K.drive_lane(c, 1 / 60.0); c.mode = "player"; c.hp = 100; g.hud.steer = c.st; g.hud.gas = c.thr; g.hud.brake = c.brake
+			var now := Time.get_ticks_usec(); var dt := (now - tl) / 1e6; tl = now; c.hp = 100; gone += absf(c.speed()) * dt; idle = idle + dt if absf(c.speed()) < 1 else 0.0;
+			if idle > 2: idle = 0.0; var j = K.lane_at(c.e, c.dr, minf(c.s + 40, c.e.len - 5), 3.0); c.x = j[0].x; c.z = j[0].y; c.yaw = atan2(j[1].x, j[1].y); c.y = C.ground(c.x, c.z, c.y) # 막히면 앞으로 옮긴다
 			if Time.get_ticks_msec() - t0 > 4000: ts.append(dt * 1000); tri = maxi(tri, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); dc = maxi(dc, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		var sum := 0.0; for t in ts: sum += t
-		ts.sort(); print("달리기 %s 평균 %.0ffps, 느린 1%% %.1fms, 가장 느림 %.1fms, 33ms 넘은 프레임 %d/%d, 삼각형 최대 %d, 드로콜 최대 %d" % [a[1], 1000.0 * ts.size() / sum, ts[int(ts.size() * .99)], ts[-1], ts.filter(func(t): return t > 33.4).size(), ts.size(), tri, dc])
+		ts.sort(); print("달리기 %s %.0fm 평균 %.0ffps, 느린 1%% %.1fms, 가장 느림 %.1fms, 33ms 넘은 프레임 %d/%d, 삼각형 최대 %d, 드로콜 최대 %d" % [a[1], gone, 1000.0 * ts.size() / sum, ts[int(ts.size() * .99)], ts[-1], ts.filter(func(t): return t > 33.4).size(), ts.size(), tri, dc])
 		await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, a[1]]); quit(); return
 	g.set_physics_process(false); g.set_process(false); g.cars.set_process(false); g.me.hidden = true; g.shops.max_hp = 1e9; g.health = 1e9; g.people.draw(); g.cam.fov = 62
 	for k: String in a[1].split(","):
