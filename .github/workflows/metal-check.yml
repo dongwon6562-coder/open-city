@@ -18,10 +18,10 @@ jobs:
           perl -e 'alarm 240; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" 2>&1 | tail -40 || true
           perl -e 'alarm 90; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" rain 2>&1 | tail -40 || true
           perl -e 'alarm 90; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" fight 2>&1 | tail -40 || true
-          for s in ny props wreck heads poses; do perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots/$s" $s 2>&1 | tail -12 || true; done
+          for s in fleet shop jobs; do perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots/$s" $s 2>&1 | tail -12 || true; done
           for s in loop town; do perl -e 'alarm 70; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
-          for s in plaza,span,sub2 hw,fun,air stad,sky,corner; do perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
-          perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/night" plaza,span,sky 21.5 2>&1 | grep -v at: | tail -8 || true
+          for s in start,plaza,span,row hw,fun,air,sub sky3,old,hill,pond; do perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
+          perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/night" plaza,onspan,sky,hw 21.5 2>&1 | grep -v at: | tail -8 || true
           ls -la shots
       - uses: actions/upload-artifact@v4
         with: { name: shots, path: shots, retention-days: 3 }

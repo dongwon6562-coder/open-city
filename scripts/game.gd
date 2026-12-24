@@ -248,8 +248,8 @@ func on_screen(x: float, z: float) -> bool: return cam.is_position_in_frustum(Ve
 
 func _camera(dt: float) -> void:
 	if state == "title":
-		fly_t += dt; var a := fly_t * .05 + 2.3
-		var c := Vector3(20, World.land(20, 130), 130); cam_pos = c + Vector3(cos(a) * 210, 74 + sin(fly_t * .13) * 9, sin(a) * 210); cam.position = cam_pos; cam.look_at(c + Vector3(0, 34, 0)); cam.fov = 58; return
+		fly_t += dt; var a := 2.32 + sin(fly_t * .035) * .3; var c := Vector3(20, 0, 60) # 바다 건너에서 본 도심
+		cam_pos = c + Vector3(cos(a) * 760, 46 + sin(fly_t * .13) * 9, sin(a) * 760); cam.position = cam_pos; cam.look_at(c + Vector3(0, 58, 0)); cam.fov = 48; return
 	if sights.view(cam, dt): return
 	var v := 0.0; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 4.3 if not me.inside else 3.3; var f := Vector2(sin(cam_yaw), cos(cam_yaw))
 	cam_free -= dt

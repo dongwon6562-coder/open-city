@@ -7,7 +7,10 @@ const P := 84.0
 var b: Builder; var x := 0.0; var z := 0.0 ## 지역 좌표의 가운데라 늘 0
 func _init(o: Builder) -> void: b = o
 
+## 점프대 [x, z, 방향]: 앞이 트인 평지
+const JUMPS := [[-86, 654, 4.28], [1388, 686, 1.2], [1179, 780, 5.48], [389, 1257, 4.53], [546, 1311, 1.65], [-753, 915, 2.83], [-248, -362, .29], [-46, 1220, 1.69]]
 func build() -> void:
+	if not b.lite: for j in JUMPS: if World.chunk_of(j[0], j[1]) == b.ck: b._ramp(j[0], j[1], sin(j[2]), cos(j[2]))
 	for n: String in World.sites:
 		var s: Array = World.sites[n]
 		if World.chunk_of(s[0], s[1]) != b.ck or n == "plaza": continue

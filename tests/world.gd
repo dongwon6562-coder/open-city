@@ -9,7 +9,11 @@ func _views() -> Dictionary:
 		start = _road(T.start, 1.0, 5.5, 2.2), old = _road(Vector2(-230, 280), 1.0, 4.0, 1.8), row = _road(Vector2(280, -330), 1.0, 4.0, 1.8), sub = _road(Vector2(-1050, -900), 1.0, 4.0, 2.0), mid = _road(Vector2(-900, -200), 1.0, 4.0, 1.8), fact = _road(Vector2(720, 420), 1.0, 4.0, 2.0), hill = _road(Vector2(1080, -950), 1.0, 4.0, 2.4), beach = _road(Vector2(150, 1130), 1.0, 4.0, 1.8), plaza = _road(Vector2(S.plaza[0], S.plaza[1] + 30), -1.0, -14.0, 2.2),
 		hw = _hw(0), hw2 = _hw(1), ramp = _hw(2), span = _span(1.0, 0.0), onspan = _span(0.0, 3.0), college = [Vector3(S.college[0] - 50, 9, S.college[1] + 95), Vector3(S.college[0], 9, S.college[1])], pond = [Vector3(S.pond[0] + 36, 3, S.pond[1] + 40), Vector3(S.pond[0] - 6, 1, S.pond[1])], light = [Vector3(S.light[0] - 40, 6, S.light[1] + 26), Vector3(S.light[0], 12, S.light[1])], crane = [Vector3(S.crane0[0] + 46, 5, S.crane0[1] - 40), Vector3(S.crane0[0], 14, S.crane0[1])],
 		fun = [Vector3(330, 6, 1160), Vector3(400, 16, 1250)], stad = [Vector3(S.stad[0] + 120, 16, S.stad[1] - 80), Vector3(S.stad[0], 6, S.stad[1])], air = [Vector3(S.tower[0] + 70, 8, S.tower[1] + 40), Vector3(S.term[0], 8, S.term[1])],
+		gun1 = _door("gun1"), haul = _door("haul"), arena = _door("arena"), home3 = _door("home3"), home1 = _door("home1"), home4 = _door("home4"),
 		sky = [Vector3(-560, 60, 560), Vector3(40, 60, 60)], sky2 = [Vector3(1200, 25, -1180), Vector3(0, 0, -100)], sky3 = [Vector3(60, 160, 980), Vector3(20, 20, 0)], edge = [Vector3(1452, 2.4, -948), Vector3(1474, 1, -955)]}
+func _door(id: String) -> Array: # 가게 앞 길 건너에서
+	for p in g.shops.places: if p.id == id: var v: Vector2 = p.at + p.out * 11 + Vector2(-p.out.y, p.out.x) * 5; return [Vector3(v.x, 2.2, v.y), Vector3(p.at.x, 2, p.at.y)]
+	return []
 func _road(v: Vector2, dr: float, back: float, h: float) -> Array:
 	var q = W.near(v.x, v.y); var a: Array = q.e.at(clampf(q.s - back, 0, q.e.len)); var b: Array = q.e.at(clampf(q.s + 45 * dr, 0, q.e.len)); var n: Vector2 = Vector2(-a[1].y, a[1].x) * q.e.w * .4; return [Vector3(a[0].x + n.x, h, a[0].y + n.y), Vector3(b[0].x, h + 1, b[0].y)]
 func _hw(k: int) -> Array:

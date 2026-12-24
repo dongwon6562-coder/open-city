@@ -14,8 +14,11 @@ static func curb(at: Vector2) -> Array:
 	var g := World.near(at.x, at.y); var e: World.Edge = g.e; var s := clampf(g.s, minf(e.sa + 4, e.len / 2), maxf(e.len - e.sb - 4, e.len / 2)); var f := e.dir(s); var n := Vector2(-f.y, f.x); var c: Vector2 = e.at(s)[0]
 	var side := 1.0 if (at - c).dot(n) >= 0 else -1.0; var d := f * side; return [c + n * side * (e.w - 1.3), atan2(d.x, d.y)]
 
-static var start: Vector2 = curb(Vector2(20, 40))[0] ## 처음 시작하는 곳
+## 길가 인도 위
+static func walk(at: Vector2) -> Vector2: var c := curb(at); return c[0] + Vector2(-cos(c[1]), sin(c[1])) * 3.9
+
+static var start: Vector2 = walk(Vector2(20, 40)) ## 처음 시작하는 곳
 static var garages: Array = [Vector2(-90, 120), Vector2(300, -250), Vector2(-820, 150), Vector2(800, -330), Vector2(700, 400), Vector2(150, 1130), Vector2(-980, -860)].map(func(v): return curb(v)[0]) ## 수리점
 static var fence: Vector2 = curb(Vector2(600, 480))[0] ## 장물 창고
-static var hospital: Vector2 = curb(Vector2(230, 60))[0]
-static var police: Vector2 = curb(Vector2(-40, 420))[0]
+static var hospital: Vector2 = walk(Vector2(230, 60))
+static var police: Vector2 = walk(Vector2(-40, 420))
