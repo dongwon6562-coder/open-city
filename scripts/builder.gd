@@ -342,10 +342,10 @@ func _wild(x0: float, z0: float) -> void:
 			var d := Vector2(x - l[0], z - l[1])
 			if d.length_squared() < 700 and absf(d.x * cos(l[2]) - d.y * sin(l[2])) < l[3] / 2 + 2.2 and absf(d.x * sin(l[2]) + d.y * cos(l[2])) < l[4] / 2 + (9.0 if l[5] == "sub" else 3.4): ok = false; break
 		for e in World.sites: var s: Array = World.sites[e]; if ok and Vector2(x - s[0], z - s[1]).length() < {stad = 84.0, pond = 22.0, wheel = 34.0, coaster = 66.0, college = 58.0}.get(e, 14.0): ok = false
-		if ok: _trees.append([x, z, kind])
+		if ok and World.on_way(x, z, h + 9).is_empty(): _trees.append([x, z, kind])
 	if lite: return
 	var spots := []
-	for q in 1800: var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; if World.sdf(x, z) > 3.5 and World.land(x, z) > 2.2 and World.soil(x, z, 0) < 30 and World.soil(x, z, 1) < 60 and World.soil(x, z, 2) < 40: spots.append(Vector2(x, z))
+	for q in 1800: var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; if World.sdf(x, z) > 3.5 and World.land(x, z) > 2.2 and World.soil(x, z, 0) < 30 and World.soil(x, z, 1) < 60 and World.soil(x, z, 2) < 40 and World.on_way(x, z, World.land(x, z) + 3).is_empty(): spots.append(Vector2(x, z))
 	if spots.is_empty(): return
 	var cells := {}
 	for v: Vector2 in spots:

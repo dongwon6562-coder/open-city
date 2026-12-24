@@ -11,6 +11,7 @@ instance uniform vec4 hairc : source_color = vec4(.1, .08, .07, 1.0);
 instance uniform vec4 shape = vec4(0.0); // 턱 너비, 코 크기, 얼굴 길이, 여성스러움
 instance uniform vec4 mood = vec4(0.0); // 눈 감음, 입 벌림, 웃음, 눈썹(+놀람 -화남)
 instance uniform vec4 look = vec4(0.0); // 시선 x, y, 수염, 눈동자 색
+instance uniform vec4 cut = vec4(0.0); // 몸집(마름 -1 ~ 1 큼), 윗옷 무늬, 바지 끝 높이, 치마
 instance uniform vec4 headq = vec4(0.0, 0.0, 0.0, 1.0); // 머리가 돌아간 만큼
 varying flat int reg;
 varying vec3 fp;
@@ -19,6 +20,12 @@ float bump(vec2 d, float r) { return exp(-dot(d, d) / (r * r)); }
 vec3 turn(vec3 v, vec4 q) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void vertex() {
 	reg = int(UV.x + .5); fp = vec3(UV2.x, UV2.y - 1.592, UV.y - .002);
+	if (reg == 0 || reg == 1 || reg == 4) { // 몸집
+		float y = UV2.y; float body = 1.0 - smoothstep(.15, .21, abs(UV2.x)); float belly = exp(-sq((y - 1.05) / .13)); float b = cut.x > 0.0 ? cut.x : cut.x * .4;
+		VERTEX += NORMAL * b * (reg == 1 ? .012 * smoothstep(.45, .9, y) + .022 * exp(-sq((y - .97) / .09)) : mix(.009, .012 + (.02 + .024 * smoothstep(-.02, .1, UV.y)) * belly, body));
+		if (reg == 1 && cut.w > .5) VERTEX -= NORMAL * .055 * smoothstep(.56, .66, y); // 치마 속 허벅지는 가늘게 숨긴다
+		if (reg == 1 && y < cut.z) VERTEX -= NORMAL * .013;
+	}
 	if (reg == 6) {
 		float a = abs(fp.x); float s = sign(fp.x); vec3 o = vec3(0.0); float low = smoothstep(.1, .03, fp.y); float face = smoothstep(-.03, .04, fp.z); float neck = smoothstep(.0, -.03, fp.y);
 		o.x += fp.x * (shape.x * .13 * low * (1.0 - neck) - shape.w * (.065 * low * (1.0 - neck) + .13 * neck));
@@ -39,7 +46,18 @@ void vertex() {
 float grain(vec2 p) { return sin(p.x * 1.7 + sin(p.y * 2.3)) * sin(p.y * 1.9 + sin(p.x * 1.3)); }
 void fragment() {
 	vec3 c = reg == 0 ? top.rgb : reg == 1 ? legs.rgb : reg == 3 ? shoes.rgb : reg == 4 ? inner.rgb : skin.rgb;
-	c *= COLOR.rgb * 4.0; bool flesh = reg == 2 || reg >= 6; float rough = flesh ? .5 : reg == 3 ? .5 : .92; float spec = flesh ? .42 : .22;
+	bool bare = reg == 1 && UV2.y < cut.z; if (bare) c = skin.rgb;
+	if (reg == 0 && cut.y > .5) { // 윗옷 무늬
+		float w = fwidth(UV2.y) + .0004; float y = UV2.y; float x = UV2.x; float k = 0.0; int kind = int(cut.y + .5);
+		if (kind == 1) k = smoothstep(.5 - w * 22.0, .5 + w * 22.0, abs(fract(y * 22.0) - .5) * 2.0);
+		else if (kind == 2) { float a = smoothstep(.42 - w * 16.0, .42 + w * 16.0, abs(fract(y * 16.0) - .5)); float b = smoothstep(.40 - w * 16.0, .40 + w * 16.0, abs(fract(x * 16.0 + .25) - .5)); k = (a + b) * .42; }
+		else if (kind == 3) k = step(.0, UV.y) * (smoothstep(.047 + w, .047 - w, length(vec2(x, (y - 1.315) * 1.1))) * smoothstep(.0, w * 2.0, abs(y - 1.315 + .25 * x) - .006) + smoothstep(.055, .053, abs(x)) * smoothstep(.007 + w, .007 - w, abs(y - 1.235)));
+		else if (kind == 4) k = smoothstep(.168, .172, abs(x) - (1.42 - y) * .12);
+		else k = smoothstep(.042 + w, .042 - w, abs(y - 1.27)) - .8 * smoothstep(.012 + w, .012 - w, abs(y - 1.27));
+		c = mix(c, inner.rgb, clamp(k, 0.0, 1.0) * .9);
+	}
+	if (reg == 1 && !bare) c *= 1.0 + .16 * bump(vec2((abs(UV2.x) - .09) * .6, (UV2.y - .7) * .35), .05) * smoothstep(.0, .05, UV.y) - .18 * smoothstep(.0035, .0, abs(UV.y + .002)) * smoothstep(.12, .13, abs(UV2.x)); // 허벅지 물 빠짐과 옆선
+	c *= COLOR.rgb * 4.0; bool flesh = reg == 2 || reg >= 6 || bare; float rough = flesh ? .5 : reg == 3 ? .5 : .92; float spec = flesh ? .42 : .22;
 	if (flesh) c *= .78; else c *= mix(.8, 1.16, texture(weave, reg == 1 ? UV2 * vec2(7.0, 5.0) : UV2 * 5.0).r);
 	if (reg >= 6) {
 		float a = abs(fp.x); float s = fp.x < 0.0 ? -1.0 : 1.0; float w = max(fwidth(fp.y), .0002); vec3 sk = c; float lid = 0.0;
@@ -52,7 +70,7 @@ void fragment() {
 			float bd = smoothstep(.074, .05, fp.y + a * -.35 + .012) * smoothstep(-.025, -.004, fp.y) * smoothstep(-.005, .03, fp.z); bd = max(bd, front * smoothstep(.0045, .001, abs(fp.y - .0655) - .002) * smoothstep(.024, .017, a)); bd *= 1.0 - front * smoothstep(.022, .015, a) * smoothstep(.013, .009, abs(fp.y - .049));
 			c = mix(c, hairc.rgb * .9 + sk * .12, clamp(bd * look.z * (.85 + .22 * grain(fp.xy * 1300.0)), 0.0, .92));
 			// 머리카락 뿌리: 머리선이 뚝 끊기지 않게 옅게 번진다
-			float ln = fp.z > .06 ? .1865 : fp.z > .012 ? mix(.122, .1865, smoothstep(.008, .062, fp.z)) : fp.z > -.03 ? mix(.055, .122, (fp.z + .03) / .042) : .04; c = mix(c, hairc.rgb * .8 + sk * .15, smoothstep(-.0075, .004, fp.y - ln + .0016 * grain(fp.xz * 900.0)) * .8 * step(.0, fp.y - .035));
+			float ln = fp.z > .06 ? .1865 : fp.z > .012 ? mix(.122, .1865, smoothstep(.008, .062, fp.z)) : fp.z > -.03 ? mix(.055, .122, (fp.z + .03) / .042) : .04; c = mix(c, hairc.rgb * .9 + sk * .03, smoothstep(-.006, .0045, fp.y - ln + .0022 * grain(vec2(fp.x * 1500.0, fp.y * 300.0))) * .97 * step(.0, fp.y - .035));
 			// 눈썹
 			float e = (a - .0145) / .036; float by = .1345 + .0052 * sin(clamp(e, 0.0, 1.0) * 2.3) - .0025 * clamp(e, 0.0, 1.0); float th = mix(.0036, .0013, clamp(e, 0.0, 1.0)) * mix(1.0, .68, shape.w); float edge = grain(vec2(a * 1500.0 - fp.y * 900.0, fp.y * 300.0));
 			float brow = smoothstep(th + w + .0008, th - .0008, abs(fp.y - by) + edge * .0004) * smoothstep(-.05, .1, e) * smoothstep(1.05, .85, e) * front; c = mix(c, hairc.rgb * .5 + sk * .1, brow * .86);

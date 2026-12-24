@@ -186,7 +186,7 @@ func errand() -> bool:
 		return true
 	for _q in 12: # 근처에 나올 사람이 없으면, 밖에서 들어오던 주민을 길 위에 세운다
 		var id := _near[randi() % _near.size()]; if out.has(id) or _clerks.has(id) or away.get(id, -1.0) > game.clock: continue
-		var g := World.spot(game.px, game.pz, 18, 90); if g.is_empty() or g.e.k not in ["st", "main"]: continue
+		var g := World.spot(game.px, game.pz, 16, 58 if _new > 0 else 88); if g.is_empty() or g.e.k not in ["st", "main"]: continue
 		var v: Vector2 = g.p + g.n * (1 if randf() < .5 else -1) * People._side(g.e); var d := v.distance_to(me); if d < (46 if game.on_screen(v.x, v.y) and _new <= 0 else 14): continue
 		var to: int = now(souls[id], game.hour)[2]; if at(to).distance_to(v) < 50: continue
 		var y := World.land(v.x, v.y); if y < .6 or City.hits(v.x, v.y, .3, y + .5).size(): continue
@@ -205,11 +205,13 @@ func spawn_one() -> bool:
 		var s := souls[id]; var n := now(s, game.hour); if n[0] < 0 or _done.get(id, -1) == day + n[0] or away.get(id, -1.0) > game.clock: continue
 		if game.weather.rain > .5 and s.legs[n[0]][4] in ["stroll", "dog", "shop"] and s.nerve < .7: continue # 비가 많이 오면 볼일은 미룬다
 		var e: Array = s.legs[n[0]]; var a := at(e[2]); var v := a.lerp(at(e[3]), n[1]); var d := v.distance_to(me); var door: bool = n[1] * e[1] < .25
-		if door: v = a; d = v.distance_to(me); if d < 9 or d > 100: continue
+		if door:
+			v = a; d = v.distance_to(me)
+			if d < 9 or d > 100: continue
 		else:
 			if d > 95 or d < 14: continue
 			var g := World.near(v.x, v.y); if g.e.k not in ["st", "main"]: continue
-			var f: Vector2 = g.e.dir(g.s); var sd := 1.0 if (v - Vector2(g.x, g.z)).dot(Vector2(-f.y, f.x)) > 0 else -1.0; v = Vector2(g.x, g.z) + Vector2(-f.y, f.x) * sd * People._side(g.e); d = v.distance_to(me); if d < (46 if game.on_screen(v.x, v.y) else 14): continue
+			var f: Vector2 = g.e.dir(g.s); var sd := 1.0 if (v - Vector2(g.x, g.z)).dot(Vector2(-f.y, f.x)) > 0 else -1.0; v = Vector2(g.x, g.z) + Vector2(-f.y, f.x) * sd * People._side(g.e); d = v.distance_to(me); if d < (46 if game.on_screen(v.x, v.y) and _new <= 0 else 14) or d > (58 if _new > 0 else 95): continue
 		var y := World.land(v.x, v.y); if y < .6 or City.hits(v.x, v.y, .3, y + .5).size(): continue
 		var p := body(id, "ped", v); _done[id] = day + n[0]; out[id] = p; p.why = e[4]; p.dest = e[3]; if not game.people.send(p, at(e[3])): p.gone = true
 		return true

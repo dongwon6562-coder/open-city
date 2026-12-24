@@ -24,7 +24,8 @@ static func at_stop(n: String) -> Dictionary:
 
 # ---------- 땅 위의 역 건물 (Builder의 지역 좌표, +z가 길) ----------
 static func house(b: Builder, j: int, w: float, d: float) -> void:
-	var s: Dictionary = lots[j]; var lt := b.lite; var g := b._b("far" if lt else "plain", 0, 0); var W := minf(w - .6, 9.0); var D := minf(d - 1.0, 8.0); var z0 := d / 2 - .3; var zc := z0 - D / 2; var gn := Color("#1f4a3a"); var brick := Color("#8a4a38")
+	var s: Dictionary = lots[j]; var lt := b.lite; var g := b._b("far" if lt else "plain", 0, 0); var W := minf(w - .6, 9.0); var D := minf(d - 1.0, 8.0); var z0 := d / 2 - .3; var zc := z0 - D / 2; var gn := Color("#3d8a6c"); var brick := Color("#8a4a38")
+	if not lt: _top(g, 0, 3.74, zc, W + .5, D + .5, Color("#cfcabb"))
 	b.base(w, d, Color("#a8a49a")); g.box(0, .16, zc - D * .32, W, 3.6, D * .36, brick); g.box(0, 3.76, zc, W + .5, .34, D + .5, gn); g.box(0, 4.1, zc, W * .72, .5, D * .6, gn.darkened(.15)); b.box_col(0, zc - D * .32, W, D * .36, 4.0)
 	if lt: return
 	for sx in [-1, 1]: # 기둥과 옆 유리
@@ -62,7 +63,7 @@ func near_door() -> Dictionary:
 	return {}
 
 func _box(g: Geo, x: float, y: float, z: float, w: float, h: float, d: float, c: Color) -> void: g.box(x, y, z, w, h, d, c)
-func _top(g: Geo, x: float, y: float, z: float, w: float, d: float, c: Color) -> void: g.quad(Vector3(x, y, z), Vector3(w / 2, 0, 0), Vector3(0, 0, d / 2), Vector3.DOWN, c) ## 아래에서 보이는 천장
+static func _top(g: Geo, x: float, y: float, z: float, w: float, d: float, c: Color) -> void: g.quad(Vector3(x, y, z), Vector3(w / 2, 0, 0), Vector3(0, 0, d / 2), Vector3.DOWN, c) ## 아래에서 보이는 천장
 func _node(parts: Array) -> Node3D:
 	var n := Node3D.new(); add_child(n)
 	for e in parts: if e[0].p.size(): var m := MeshInstance3D.new(); m.mesh = e[0].mesh(e[1]); m.cast_shadow = 0; n.add_child(m)

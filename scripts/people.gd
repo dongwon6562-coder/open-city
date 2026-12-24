@@ -17,7 +17,7 @@ class Person:
 	var sv := 0.0; var yaw0 := 0.0; var bank := 0.0 # 동작
 	var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
-	var id := -1; var why := ""; var dest := -1; var plan := []; var goal := {}; var seen := 0.0; var tries := 0; var base := Rooms.FLOOR; var sit := 0.0; var way := []; var bag := 0 ## 1 가방을 뺏긴 사람, 2 가방을 든 도둑
+	var id := -1; var why := ""; var dest := -1; var plan := []; var goal := {}; var seen := 0.0; var tries := 0; var base := Rooms.FLOOR; var sit := 0.0; var way := []; var cut := Vector4.ZERO; var skirt := Color.WHITE; var carry := ""; var carryc := Color.WHITE; var bag := 0 ## 1 가방을 뺏긴 사람, 2 가방을 든 도둑
 	# 싸움
 	var maxhp := 60.0; var atk := ""; var at := 0.0; var ad := 1.0; var struck := false; var stag := 0.0; var stance := 0.0; var guard := false; var aim := false; var kick := 0.0; var weapon := "fist"
 	var ko := false; var boss := false; var ally := false; var wait := false; var token := false; var cool := 0.0; var warn := 0.0; var shot_t := 0.0; var skill := 1.0; var grudge := 0.0; var hurt_t := 0.0; var phase0 := randf() * 6
@@ -66,7 +66,14 @@ func setup(g) -> void:
 		umb.patch(B, A, A2, B2, tint); umb.tri(B2, A2, Vector3(0, .98, 0), tint)
 	var hold := Geo.mat({roughness = .45, metallic_specular = .5}); var uc := Geo.mat({roughness = .5, metallic_specular = .4, cull_mode = 2})
 	var sh := Geo.new(); sh.flat(0, 0, 0, 1, 1, Color(0, 0, 0, .7))
-	for e in [["cap", cap, 1, cloth], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]]:
+	var case := Geo.new(); case.box(0, -.4, 0, .1, .28, .4, w); case.box(0, -.12, 0, .025, .02, .14, d1); for s in [-1, 1]: case.box(0, -.12, s * .065, .025, .06, .02, d1); case.box(s * .052, -.2, .1, .006, .035, .03, Color("#c9b070")); case.box(s * .052, -.2, -.1, .006, .035, .03, Color("#c9b070"))
+	var tote := Geo.new(); tote.body([[-.5, .055, .13], [-.46, .065, .15], [-.22, .05, .16], [-.2, .046, .155]], w, 3.2, 14, 2); for s in [-1, 1]: for z in [-1, 1]: tote.box(s * .035, -.21, z * .07, .008, .2, .018, d1)
+	for s in [-1, 1]: tote.box(s * .035, -.02, 0, .008, .012, .15, d1)
+	var paper := Geo.new(); paper.box(0, -.42, 0, .14, .3, .26, w); paper.box(0, -.119, 0, .13, .002, .25, w.darkened(.6)); for s in [-1, 1]: paper.box(s * .06, -.12, -.05, .006, .1, .006, d1); paper.box(s * .06, -.12, .05, .006, .1, .006, d1); paper.box(s * .06, -.024, 0, .006, .006, .1, d1); paper.box(s * .0705, -.33, 0, .001, .1, .12, w.darkened(.35))
+	var skirt := Geo.new(); skirt.body([[-.4, .215, .185], [-.36, .211, .181], [-.2, .195, .162], [-.05, .176, .134], [.02, .15, .112], [.05, .13, .095]], w, 2.1, 26, 3)
+	for q in skirt.p.size(): var sa := atan2(skirt.p[q].x, skirt.p[q].z); var sk3 := (.05 - skirt.p[q].y) / .45; var fl := 1.0 + sin(sa * 11.0) * .045 * maxf(0, sk3); skirt.p[q].x *= fl; skirt.p[q].z *= fl; skirt.c[q] = Color.WHITE * (1.0 + sin(sa * 11.0) * .12 * maxf(0, sk3)); skirt.c[q].a = 1
+	var both := Geo.mat({roughness = .88, metallic_specular = .25, cull_mode = 2}); _m["skirt"] = Geo.multi(self, skirt.mesh(both), CAP, true, true)
+	for e in [["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]]:
 		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["shades", "pistol"])
 	var hs0 := ShaderMaterial.new(); hs0.shader = load("res://scripts/hair.gdshader")
 	for k in ["hair", "hairl", "part", "buzz", "curl", "bun", "bob"]: _m[k] = Geo.multi(self, load("res://assets/body/%s.res" % k).duplicate(), CAP, true, false); _m[k].mesh.surface_set_material(0, hs0)
@@ -90,8 +97,13 @@ func make(kind: String, x: float, z: float, y := -999.0) -> Person:
 	if p.skin.v < .7: p.hair = Color(HAIR[[0, 1, 2, 3, 5].pick_random()]) # 피부색에 어울리는 머리색
 	if p.style == "curl" and randf() < .7: p.skin = Color(SKIN.slice(4).pick_random()); p.hair = Color(HAIR[randi() % 2]); p.iris = 0
 	p.jacket = randf() < .5; p.bare = kind == "ped" and not p.long; p.umbc = Color(TOPS[randi() % TOPS.size()]); p.rainy = randf(); p.inner = Color(INNER[randi() % INNER.size()]); p.walk = randf_range(1.2, 1.7)
-	if kind == "cop": p.top = Color("#3f6f9f"); p.legs = Color("#1d2530"); p.cap = true; p.long = false; p.jacket = false; p.size = 1.03; p.beard = .2
-	if kind == "player": p.top = Color("#d9822b"); p.legs = Color("#26303c"); p.skin = Color("#e2b48c"); p.hair = Color("#17140f"); p.long = false; p.jacket = false; p.size = 1.02; p.shape = Vector4(.1, -.1, 0, 0); p.beard = .22; p.iris = .1; p.cheer = 0; p.style = "hair"; p.kit = true; p.hp = 100
+	var st := randf(); p.cut = Vector4(clampf(randfn(.08, .5), -1, 1.25), 0, 0, 0)
+	if st < .5: p.cut.y = [1, 1, 2, 3, 3, 4, 5].pick_random() if not p.jacket else 2 if st < .12 else 0
+	if p.cut.y > 0: p.inner = Color(["#efece4", "#1d2026", "#d8a03a", "#b8322c", "#24406e", "#e4d6b8"].filter(func(q): return absf(Color(q).v - p.top.v) > .25).pick_random())
+	if p.long and randf() < .38: p.cut.w = 1; p.cut.z = .62; p.skirt = Color([p.top.to_html(false), "#23262c", "#6b3a42", "#c9b48c", "#38506e", "#7a8a5a"].pick_random())
+	elif not p.jacket and randf() < .22: p.cut.z = .47
+	if kind == "cop": p.cut = Vector4(.35, 0, 0, 0); p.top = Color("#3f6f9f"); p.legs = Color("#1d2530"); p.cap = true; p.long = false; p.jacket = false; p.size = 1.03; p.beard = .2
+	if kind == "player": p.cut = Vector4.ZERO; p.top = Color("#d9822b"); p.legs = Color("#26303c"); p.skin = Color("#e2b48c"); p.hair = Color("#17140f"); p.long = false; p.jacket = false; p.size = 1.02; p.shape = Vector4(.1, -.1, 0, 0); p.beard = .22; p.iris = .1; p.cheer = 0; p.style = "hair"; p.kit = true; p.hp = 100
 	list.append(p); return p
 
 # ---------- 보행자 ----------
@@ -157,6 +169,11 @@ func dress(p: Person, s: Folk.Soul) -> void:
 	if p.style == "curl" and p.skin.v > .75: p.hair = Color(HAIR[4 + randi() % 4])
 	if s.old: p.hair = Color(["#b9b6b0", "#d8d5cd", "#8d8d8d"].pick_random()); p.walk = randf_range(.95, 1.2); p.style = "bob" if s.fem else ["part", "buzz", "hair"].pick_random()
 	p.bare = not p.jacket and randf() < .5
+	if s.old and randf() < .7: p.cut.w = 0; p.cut.z = 0
+	if randf() < .3: p.carry = "tote" if s.fem else ["paper", "tote"].pick_random(); p.carryc = Color(["#c9b48c", "#6b4a30", "#23262c", "#8a5a34", "#b7776a", "#d8cfb8"].pick_random())
+	if s.job in Folk.SUIT or s.job in Folk.HARD or s.job in ["간호사", "치과 의사", "요리사", "제빵사", "튀김집 직원"]: p.cut.y = 0; p.cut.z = 0; p.cut.w = 0
+	if s.job in Folk.SUIT and s.fem and randf() < .5: p.cut.w = 1; p.cut.z = .62; p.skirt = Color("#23272f")
+	if s.job in Folk.SUIT and randf() < .6: p.carry = "case"; p.carryc = Color(["#3a2618", "#1c1a19", "#5c3a22"].pick_random())
 	if s.job in Folk.SUIT: p.jacket = true; p.bare = false; p.top = Color(["#23272f", "#2f3a4d", "#4a4640", "#5a4a3c", "#6a6d72"].pick_random()); p.inner = Color(["#efece4", "#dfe6ea", "#e8dccb"].pick_random()); p.legs = p.top.darkened(.12); p.shoes = Color("#1d1713")
 	elif s.job in Folk.HARD: p.jacket = false; p.bare = randf() < .4; p.top = Color(["#e0701f", "#c8b32a", "#3f5a78", "#5b6a4a"].pick_random()); p.legs = Color(["#3b4a5e", "#4a4038"].pick_random()); p.shoes = Color("#6b4a2a"); p.hat = "beanie" if randf() < .3 else "ball" if randf() < .5 else ""; p.hatc = Color(["#d8a21f", "#33383f", "#7a2f28"].pick_random())
 	elif s.job in ["간호사", "치과 의사"]: p.jacket = false; p.bare = true; p.top = Color("#6fa9b8"); p.legs = Color("#5d94a3"); p.shoes = Color("#e9e6de")
@@ -240,7 +257,9 @@ func _indoor(p: Person, dt: float) -> void:
 	var t = p.way[0]
 	if t is String: p.gone = t == "out"; p.way.pop_front(); return
 	if t is Dictionary: p.sit = t.sit; p.way.pop_front(); return
-	if t is float: p.yaw = lerp_angle(p.yaw, t, minf(1, 8 * dt)); if absf(angle_difference(p.yaw, t)) < .08: p.way.pop_front()
+	if t is float:
+		p.yaw = lerp_angle(p.yaw, t, minf(1, 8 * dt))
+		if absf(angle_difference(p.yaw, t)) < .08: p.way.pop_front()
 	else:
 		var d: Vector2 = t - Vector2(p.x, p.z); var l := d.length(); if l < .12: p.way.pop_front(); return
 		d /= l; var sp := minf(p.walk, l / dt); p.speed = p.walk; pace(p, p.walk, dt); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); p.x += d.x * sp * dt; p.z += d.y * sp * dt
@@ -386,7 +405,7 @@ func draw() -> void:
 		var fem := 1.0 if p.fem else 0.0; if p.fem: t2.basis = t2.basis * Basis.from_scale(Vector3(.93, 1, .95))
 		var B: Dictionary = _body[n]; var kn2 := "coat" if p.jacket else "tee" if p.bare else "hood"; var mi: MeshInstance3D = B.mi; mi.visible = true; mi.transform = base
 		if B.k != kn2: B.k = kn2; mi.mesh = _bm[kn2]; RenderingServer.instance_attach_skeleton(mi.get_instance(), B.sk)
-		for e in [["top", p.top], ["legs", p.legs], ["skin", p.skin], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair], ["shape", p.shape + Vector4(0, 0, 0, fem)]]: if B.get(e[0]) != e[1]: B[e[0]] = e[1]; mi.set_instance_shader_parameter(e[0], e[1])
+		for e in [["top", p.top], ["legs", p.legs], ["skin", p.skin], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair], ["shape", p.shape + Vector4(0, 0, 0, fem)], ["cut", p.cut if not sat else Vector4(p.cut.x, p.cut.y, p.cut.z, 0)]]: if B.get(e[0]) != e[1]: B[e[0]] = e[1]; mi.set_instance_shader_parameter(e[0], e[1])
 		var bone := func(i: int, t: Transform3D) -> void: RenderingServer.skeleton_bone_set_transform(B.sk, i, t * _bind[i])
 		bone.call(0, H); bone.call(1, t2)
 		# 머리: 앞을 보되 가까운 사람을 쳐다본다
@@ -412,6 +431,7 @@ func draw() -> void:
 		if p.cap: _put("cap", bh, Color("#1d2f4d"))
 		if p.hat != "": _put(p.hat, bh, p.hatc)
 		if p.shades: _put("shades", bh)
+		if p.cut.w > 0 and not sat: var sw := 1 + .3 * mv * absf(c1); _put("skirt", base * H * Transform3D(Basis.from_scale(Vector3(1 + p.cut.x * .12, 1, sw * (1 + p.cut.x * .16))), Vector3.ZERO), p.skirt)
 		for q in 2:
 			var sd := 1.0 if q else -1.0; var g := gait(u + (.0 if q else .5), run, clampf(p.sv / lerpf(1.4, 5.0, run), .75, 1.25)); var hip := H * Vector3(sd * .085, -.03, 0)
 			# 가만히 섰을 때, 싸울 때의 발자리
@@ -450,6 +470,9 @@ func draw() -> void:
 			if p.kind == "cop" and p.sv < 1 and p.down <= 0 and p.stag <= 0 and not p.aim and not ready: aa = .22 if q == 0 else -1.32; el = -.95 if q == 0 else -.25; out = sd * (.3 if q == 0 else .02) # 한 손은 허리띠, 한 손은 멈추라는 손짓
 			var ar := t2 * Transform3D(Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, aa) * Basis(Vector3.UP, tw), Vector3(sd * .186, .42, -.004)); var fo := ar * Transform3D(Basis(Vector3.RIGHT, el), Vector3(0, -.27, 0))
 			bone.call(7 + q * 2, ar); bone.call(8 + q * 2, fo)
+			if q == 1 and p.sv < 3 or p.bag == 2 and q == 1: # 손에 든 가방은 똑바로 늘어진다
+				var cr := "tote" if p.bag == 2 else p.carry
+				if cr != "" and p.down <= 0 and p.stag <= 0 and p.hands <= 0 and not sat and p.kind in ["ped", "thief"]: _put(cr, Transform3D(base.basis * Basis(Vector3.RIGHT, c1 * .22 * mv), base * fo * Vector3(0, -.32, 0)), p.carryc if p.bag != 2 else Color("#b8322c"))
 			if q == 0 and p.weapon != "fist" and _m.has(p.weapon) and not p.wave: _put(p.weapon, base * fo)
 		n += 1
 	for i in range(n, CAP): _body[i].mi.visible = false

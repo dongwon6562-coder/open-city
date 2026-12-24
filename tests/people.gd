@@ -17,6 +17,8 @@ func run() -> void:
 			"walk": p.speed = 1.4; p.yaw = PI / 2
 			"run": p.speed = 5.2; p.yaw = PI / 2
 			"idle": p.yaw = .3 * (k - 4); p.say_t = 2.0 if k in [2, 3] else 0.0; p.hands = 2.0 if k == 5 else 0.0; if k == 7: p.kind = "cop"; p.cap = true
+			"wear": # 몸집, 무늬, 치마, 반바지, 가방
+				p.kind = "ped"; p.kit = false; p.yaw = [.3, -.4, .9, PI / 2, 0, -.6, PI / 2, .5][k]; p.speed = 1.3 if k in [2, 3, 6] else 0.0; p.phase = k * 1.1; p.jacket = k == 4; p.bare = k in [0, 5, 7]; p.cut = Vector4([1.2, -1, 0, 0, .8, 0, .3, .6][k], [3, 1, 0, 0, 0, 4, 2, 5][k], [0, .62, .62, .62, 0, .47, 0, .47][k], [0, 1, 1, 1, 0, 0, 0, 0][k]); p.skirt = Color(["#23262c", "#6b3a42", "#c9b48c", "#38506e"][k % 4]); p.carry = ["", "tote", "", "paper", "case", "", "case", ""][k]; p.carryc = Color(["#c9b48c", "#6b4a30"][k % 2]); if k in [1, 2, 3]: p.long = true; p.style = "hairl"
 			"fight":
 				p.yaw = PI / 2 - .5; p.stance = 2; var mv: String = ["", "jab", "cross", "kick", "bat1", "", "", ""][k]
 				if mv != "": var m: Dictionary = load("res://scripts/fight.gd").MOVES[mv]; p.atk = mv; p.ad = m.d; p.at = m.d - m.h; if mv == "bat1": p.weapon = "bat"

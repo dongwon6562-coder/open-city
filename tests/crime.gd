@@ -25,7 +25,7 @@ func _go() -> void:
 	elif what == "car": await _car(o)
 	if what != "law": print("실패 ", bad); quit(); return
 	for p in R.list:
-		C.stream(p.at.x, p.at.y, true); await f(1)
+		g.respawn(p.at); await f(1)
 		ok(C.hits(p.at.x, p.at.y, .3, C.ground(p.at.x, p.at.y) + .5).is_empty(), "%s 문 앞이 비어 있음" % p.name)
 		ok(range(4, 14).any(func(m): return C.solid_at(p.at.x - p.street.x * m, p.at.y - p.street.y * m, C.ground(p.at.x, p.at.y) + 2.0)), "%s 뒤에 건물이 있음" % p.name)
 		for q in g.shops.places: if q.at.distance_to(p.at) < 6: ok(false, "%s 문이 %s와 겹침" % [p.name, q.name])

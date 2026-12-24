@@ -34,7 +34,7 @@ func _run() -> void:
 		for e in [[-8.0, 0.0], [1.5, 9.0], [10.8, 18.0]]: var v: Vector2 = o + f * e[0]; var to: Vector2 = o + f * e[1]; g.cam.position = Vector3(v.x, City().ground(v.x, v.y) + 1.7, v.y); g.cam.look_at(Vector3(to.x, City().ground(to.x, to.y) + .8, to.y)); want.append("f%d" % q); await shot(want[-1]); q += 1
 		quit(); return
 	if "shop" in want:
-		g.hour = 13.0; g._set_env(); g.cash = 5000; g.respawn(g.shops.places[0].at ); await frames(4); g.hud._down(3, g.hud._pads().shop[0]); g.shops._pick_wear("top", 6); g.shops.set_tab("eye"); g.shops._pick_wear("eye", 1); await shot("shop"); g.hud.close_shop()
+		g.hour = 13.0; g._set_env(); g.cash = 5000; g.respawn(g.shops.places[0].at ); await frames(4); g.shops.open(g.shops.places[0]); g.shops._pick_wear("top", 6); g.shops.set_tab("eye"); g.shops._pick_wear("eye", 1); await shot("shop"); g.hud.close_shop()
 		g.respawn(g.shops.places[7].at); await frames(3); g.shops.open(g.shops.places[7]); g.shops._buy_car("sport", 1); await shot("carz"); quit(); return
 	if "jobs" in want:
 		g.hour = 17.6; g.weather.set_kind("clear", true); g._set_env(); g.jobs.start(g.shops.places.filter(func(p): return p.id == "race0")[0]); await frames(60); g.jobs.count = 0; for c in g.jobs.racers + [g.jobs.mine]: c.vx = sin(c.yaw) * 9; c.vz = cos(c.yaw) * 9

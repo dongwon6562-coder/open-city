@@ -18,7 +18,7 @@ func press(n: String) -> void:
 func _shops() -> void:
 	for p in g.shops.places: C.stream(p.at.x, p.at.y, true); ok(C.hits(p.at.x, p.at.y, .3, C.ground(p.at.x, p.at.y) + .5).is_empty(), "%s 자리가 비어 있음" % p.name)
 	g.cash = 40000; var P = {}; for p in g.shops.places: P[p.id] = p
-	var go := func(id: String): g.respawn(P[id].at); g.shops.open(g.shops.near()); 
+	var go := func(id: String): g.respawn(P[id].at); g.shops.open(P[id]); 
 	go.call("wear0"); press("가죽 재킷"); ok(g.cash == 40000, "입어 보기는 무료"); press("가죽 재킷"); ok(g.cash == 39760 and g.me.jacket, "옷 사기"); H.close_shop()
 	go.call("gun0"); press("권총"); press("권총 총알"); press("방탄조끼"); ok(g.fight.owned.has("pistol") and g.fight.armor == 100 and g.fight.ammo.pistol + g.fight.mag.pistol == 72, "총, 총알, 조끼 사기"); H.close_shop()
 	go.call("food0"); g.health = 30; press("더블 치즈버거 세트"); ok(g.health == 100, "버거 먹기"); press("비타민 주스"); ok(g.shops.max_hp == 110, "비타민 주스"); H.close_shop()
