@@ -69,10 +69,13 @@ func snatch() -> void:
 	for i in 1200: await physics_frame; g.cam_yaw += .01; if F.bag.size(): break
 	ok(F.bag.size() > 0, "날치기가 일어남"); if F.bag.is_empty(): return
 	var t = F.bag.t; var v = F.bag.v; for i in 300: await physics_frame; if t.bag == 2: break
-	ok(t.bag == 2 and v.bag == 1, "가방을 뺏음"); var a := Vector2(t.x, t.z); await f(180); print("  3초 동안 달아난 거리 ", a.distance_to(Vector2(t.x, t.z))); ok(a.distance_to(Vector2(t.x, t.z)) > 7, "도둑이 달아남")
+	ok(t.bag == 2 and v.bag == 1, "가방을 뺏음"); var a := Vector2(t.x, t.z); var far := 0.0; var tr := ""
+	for i in 360:
+		await physics_frame; far = maxf(far, a.distance_to(Vector2(t.x, t.z))); if i % 30 == 0: tr += "(%.0f,%.0f %s) " % [t.x - a.x, t.z - a.y, t.did]
+	print("  ", tr); ok(far > 9, "도둑이 달아남")
 	g.me.x = t.x + .8; g.me.z = t.z; g.px = g.me.x; g.pz = g.me.z; g.fight.weapon = "fist"
-	for i in 900: await physics_frame; if i % 12 == 0: g.me.x = t.x + .8; g.me.z = t.z; g.fight.attack(); if F.bag.get("got", false) or F.bag.is_empty(): break
-	ok(F.bag.get("got", false), "넘어뜨리면 가방을 되찾음"); ok(g.stars == 0, "도둑을 때려도 수배되지 않음"); await f(60)
+	for i in 900: await physics_frame; if i % 12 == 0: g.me.x = t.x + .8; g.me.z = t.z; g.me.speed = 6; g.fight.attack(); if F.bag.get("got", false) or F.bag.is_empty(): break
+	print("  ", F.bag.size(), " ", t.kind, " 넘어짐 ", t.down, " ", t.hp, " 버림 ", t.gone, " ", g.hud._toast); ok(F.bag.get("got", false), "넘어뜨리면 가방을 되찾음"); ok(g.stars == 0, "도둑을 때려도 수배되지 않음"); await f(60)
 	g.me.x = v.x + 1; g.me.z = v.z; g.px = g.me.x; g.pz = g.me.z; await f(5); var c0: int = g.cash; ok(F.helpable() == v, "주인에게 돌려줄 수 있음"); if F.helpable(): F.help(v); ok(g.cash > c0 and F.like(v) >= 5, "사례금을 받고 친해짐")
 
 func rooms() -> void:

@@ -62,6 +62,8 @@ func attack() -> void: # 버튼을 누른 순간
 	if game.car or game.state != "play" or me.down > 0 or me.stag > 0 or guard: return
 	if is_gun(weapon): _fire(); return
 	if me.at > .1: return
+	for p in game.people.list: if p.kind == "thief" and p.down <= 0 and me.speed > 3 and Vector2(p.x - me.x, p.z - me.z).length() < 2.6: # 달리던 힘으로 덮쳐 넘어뜨린다
+		var d := Vector2(p.x - me.x, p.z - me.z).normalized(); me.yaw = atan2(d.x, d.y); game.people.knock(p, d.x * 5, d.y * 5, .8); start_move(me, "cross"); me.struck = true; Sfx.play("hit"); game.shake = .4; return
 	pick_lock(3.4)
 	if lock: me.yaw = atan2(lock.x - me.x, lock.z - me.z)
 	var c: Array = COMBO[weapon]

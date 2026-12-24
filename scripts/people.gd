@@ -321,7 +321,7 @@ func _manage(dt: float) -> void:
 		if p.inside: continue
 		if p.kind == "ped":
 			n += 1
-			if d > 110 or (d > 60 and not game.on_screen(p.x, p.z)): p.gone = true
+			if p.bag == 0 and d > 110 or p.bag == 0 and (d > 60 and not game.on_screen(p.x, p.z)): p.gone = true
 		if p.kind == "cop" and d > 160 and p.car: p.gone = true; p.car.officer = null
 	list = list.filter(func(q): return not q.gone)
 	if not game.folk: return

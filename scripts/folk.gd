@@ -349,7 +349,10 @@ func thief(p: People.Person, dt: float) -> void:
 		if p.did == "walk": game.people._along(p)
 		elif Vector2(p.tx - p.x, p.tz - p.z).length() < 1.2: game.people._next(p); p.stop = 0
 		d = Vector2(p.tx - p.x, p.tz - p.z)
-	var l := maxf(d.length(), .01); d /= l; var sp := 5.6 if p.bag == 0 else 5.25; p.speed = sp; People.pace(p, sp, dt); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); game.people.move(p, d.x, d.y, sp, dt)
+	var l := maxf(d.length(), .01); d /= l; var sp := 5.6 if p.bag == 0 else 5.25; p.speed = sp; People.pace(p, sp, dt); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); var ox := p.x; var oz := p.z; game.people.move(p, d.x, d.y, sp, dt)
+	p.tries = p.tries + 1 if Vector2(p.x - ox, p.z - oz).length() < sp * dt * .4 else maxi(0, p.tries - 1) # 걸리면 옆으로 비켜 간다
+	if p.tries > 3: var sd := 1.0 if (p.tries / 40) % 2 == 0 else -1.0; game.people.move(p, -d.y * sd, d.x * sd, sp, dt)
+	if p.tries > 160: p.e = null; p.tries = 0
 
 func pack() -> Dictionary:
 	var o := {}; for k in mem: o[str(k)] = mem[k]
