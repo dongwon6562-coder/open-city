@@ -171,7 +171,10 @@ func step(c: Car, dt: float) -> void:
 	# 높이
 	var L: float = s.L * .36
 	var hf := City.ground(c.x + f.x * L, c.z + f.y * L, c.y); var hb := City.ground(c.x - f.x * L, c.z - f.y * L, c.y); var g := (hf + hb) / 2
-	if maxf(hf, hb) > c.y + 1.0: # 점프대 뒷면
+	var top_h := maxf(hf, hb); var bank_ := top_h > c.y + 1.0 and top_h < c.y + 2.4 and World.land(c.x + f.x * L, c.z + f.y * L) > hf - .4 and World.land(c.x - f.x * L, c.z - f.y * L) > hb - .4
+	if bank_: # 길가의 가파른 비탈은 벽이 아니다. 느려지지만 올라간다
+		c.vx *= 1 - 1.5 * dt; c.vz *= 1 - 1.5 * dt
+	if top_h > c.y + 1.0 and not bank_: # 점프대 뒷면이나 절벽
 		c.x -= c.vx * dt * 2; c.z -= c.vz * dt * 2; c.vx *= -.3; c.vz *= -.3
 	elif c.grounded:
 		if g < c.y - .14 and c.vy > 1.0: c.grounded = false; c.air = 0

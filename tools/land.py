@@ -11,11 +11,11 @@ from shapely import STRtree
 from PIL import Image, ImageDraw
 T0 = time.time(); HERE = os.path.dirname(os.path.abspath(__file__)); rnd = random.Random(23)
 def log(*a): print("%5.1fs" % (time.time() - T0), *a, flush=True)
-key = hashlib.md5(open(HERE + "/country.py", "rb").read()).hexdigest(); PK = "/tmp/country.pkl"
+key = hashlib.md5(open(HERE + "/country.py", "rb").read() + open(HERE + "/metro.py", "rb").read()).hexdigest(); PK = "/tmp/country.pkl"
 K = pickle.load(open(PK, "rb")) if os.path.exists(PK) else {}
 if K.get("key") != key:
     sys.path.insert(0, HERE); import country as C
-    K = dict(key=key, H=C.H, isl=C.isl, dl=C.dl, FOR=C.FOR, RED=C.RED, slope=C.slope, HWY=C.HWY, MAINS=C.MAINS, MINOR=C.MINOR, TOWN=C.TOWN, town={n: C.town(n) for n in C.TOWN}, LAKE=C.LAKE, SPOT=C.SPOT, RAW=C.RAW, Q=C.S * C.Q, n_=C.n_, cH=C.CH5); pickle.dump(K, open(PK, "wb"))
+    K = dict(key=key, H=C.H, isl=C.isl, dl=C.dl, FOR=C.FOR, RED=C.RED, slope=C.slope, HWY=C.HWY, MAINS=C.MAINS, MINOR=C.MINOR, TOWN=C.TOWN, town={n: C.town(n) for n in C.TOWN}, big={n: [b for _, b in l] for n, l in C.METRO.items()}, LAKE=C.LAKE, SPOT=C.SPOT, RAW=C.RAW, Q=C.S * C.Q, n_=C.n_, cH=C.CH5); pickle.dump(K, open(PK, "wb"))
 log("설계")
 X0, Z0, W = -5000, -7800, 10000; S = 5; N = W // S + 1; ax = np.arange(N) * S + X0; az = np.arange(N) * S + Z0; X, Z = np.meshgrid(ax, az)
 CITY = json.load(open(HERE + "/city/world.json")); cb = lambda n, t: np.frombuffer(zlib.decompress(open(f"{HERE}/city/{n}.bin", "rb").read()), t)
@@ -38,7 +38,7 @@ isl = H > .3; dl = nd.distance_transform_edt(isl) * S; log("땅")
 # ---------- 길: 칸 위의 길들을 교차로에서 나누고 다듬는다
 Q, n_ = K["Q"], K["n_"]; pt = lambda c: (X0 + (c % n_) * Q, Z0 + (c // n_) * Q); nh, nm = len(K["HWY"]), len(K["MAINS"]); lines = {"main": [], "st": [], "dirt": []}
 for i, r in enumerate(K["RAW"]): lines["main" if i < nh + nm else "dirt" if K["MINOR"][i - nh - nm][1] == "dirt" else "st"].append(LineString([pt(c) for c in r]))
-hull = {n: unary_union(l).convex_hull.buffer(18) for n, l in K["town"].items()}; core = Polygon([(-1500, -1500), (1500, -1500), (1500, 1500), (-1500, 1500)])
+hull = {n: unary_union(l).buffer(95).buffer(-77) if n in K["big"] else unary_union(l).convex_hull.buffer(18) for n, l in K["town"].items()}; core = Polygon([(-1500, -1500), (1500, -1500), (1500, 1500), (-1500, 1500)])
 im = Image.fromarray((deep > 34).astype("u1")[::2, ::2]); import itertools
 def ring_of(mask): # 도시 안쪽(해안도로까지)의 테두리
     from shapely.geometry import box; g = [box(X0 + a * S, Z0 + j * S, X0 + b * S, Z0 + (j + 2) * S) for j in range(j0, j0 + 600, 2) for a, b in runs(mask[j])]; return unary_union(g).buffer(4).buffer(-4)
@@ -66,6 +66,9 @@ allu = unary_union([q for q, _ in segs]); tr = {kd: unary_union([q for q, k2 in 
 for q in parts(allu): kd = next((k2 for k2 in ("main", "st", "dirt") if tr[k2].contains(q)), "dirt"); g.edge(nid(q.coords[0]), nid(q.coords[-1]), q.coords, kd)
 TN = {}
 for n, l in K["town"].items(): # 마을 길. 가운데 두 줄은 큰길
+    if n in K["big"]: # 도시 바깥 동네
+        for q, b in zip(l, K["big"][n]): a, b_ = nid(q.coords[0]), nid(q.coords[-1]); g.edge(a, b_, q.coords, "main" if b else "st", town=n); TN.setdefault(n, set()).update((a, b_))
+        continue
     m = K["TOWN"][n][4]; mid = l[len([1 for q in l if 1]) and min(range(min(m + 1, len(l))), key=lambda i: l[i].distance(Point(K["TOWN"][n][:2])))]
     for q in parts(unary_union(l)): a, b = nid(q.coords[0]), nid(q.coords[-1]); g.edge(a, b, q.coords, "main" if mid.buffer(1).contains(q) else "st", town=n); TN.setdefault(n, set()).update((a, b))
 def join2(): # 이어지는 두 길은 하나로
@@ -128,6 +131,19 @@ def prune(lim):
         if not k_: break
 # 마을 어귀와 도시 가장자리의 끊긴 끝을 잇는다
 cedge = [(i, LineString(np.array(e["p"]).reshape(-1, 2))) for i, e in enumerate(CITY["edges"]) if e["k"] not in ("hw", "ramp", "bridge")]; link = {}
+for n in sorted({n for t in K["big"] for n in TN[t]}): # 바깥 동네의 길이 도시의 가장자리 길에 닿는 곳
+    P = Point(g.p[n]); i, q = min(cedge, key=lambda q: q[1].distance(P))
+    if q.distance(P) > 3: continue
+    s_ = q.project(P); s_ = 0 if s_ < 28 else q.length if s_ > q.length - 28 else s_; c = q.interpolate(s_); at_ = [m for m, v in link.items() if math.dist(g.p[m], (c.x, c.y)) < 30]
+    if at_: # 바로 옆에 이미 이은 곳이 있으면 거기로
+        for e in g.e.values():
+            for k_, w in ((0, "a"), (1, "b")):
+                if e[w] == n: e[w] = at_[0]; e["c"] = bend(e["c"], k_, g.p[at_[0]])
+        g.p.pop(n); [t.discard(n) for t in TN.values()]; continue
+    for e in g.e.values():
+        for k_, w in ((0, "a"), (1, "b")):
+            if e[w] == n: e["c"] = bend(e["c"], k_, (c.x, c.y))
+    g.p[n] = (c.x, c.y); FIX.add(n); link[n] = (i, s_, q.length); CITY["edges"][i].setdefault("cut", [])
 for n, l in list(g.at().items()):
     if len(l) != 1 or any(n in t for t in TN.values()): continue
     P = Point(g.p[n]); t = min(hull, key=lambda q: hull[q].distance(P))
@@ -190,6 +206,10 @@ for n, l in list(g.at().items()): # 다른 길 가까이에서 끊긴 끝은 거
         q = LineString(g.e[i]["c"]); q = q.interpolate(q.project(p)); m = splitat(i, (q.x, q.y))
         if m != n: g.edge(n, m, resample([g.p[n], g.p[m]], 12), g.e[l[0]]["k"] if l[0] in g.e else "st"); log("끝 잇기", round(d), round(p.x), round(p.y))
 join2(); merge(40); thin(); join2()
+for t_ in comps()[1:]: # 다듬다가 외톨이로 남은 짧은 길은 뺀다 (도시와 이어진 것은 둔다)
+    if len(t_) > 6 or any(n in link for n in t_): continue
+    for i in [i for i, e in g.e.items() if e["a"] in t_]: del g.e[i]
+    for n in t_: g.p.pop(n, None); [t.discard(n) for t in TN.values()]
 for m in [m for m in link if m not in g.p or not g.at()[m]]: del link[m]; g.p.pop(m, None)
 # 막다른 길 끝에는 차를 돌리는 작은 고리
 for n, l in list(g.at().items()):
@@ -313,12 +333,12 @@ if "--net" in sys.argv: sys.exit()
 LOT = {"old": (9, 14, 12.5, .2, 0), "row": (7.5, 7.5, 12, 2.6, 0), "mid": (15, 20, 19, .3, 0), "fact": (22, 38, 28, 5, 7), "sub": (16.4, 16.4, 11, 7, .6)}
 lots = CITY["lots"]; nl = len(lots); blocks = CITY["blocks"]
 for tn, l in K["town"].items():
-    es = [e for e in g.e.values() if LineString(e["c"]).distance(hull[tn]) < 40]; road = [LineString(e["c"]).buffer(wid(e) + 3.3) for e in es]; tr_ = STRtree(road); near = [(LineString(e["c"]), wid(e), e["k"]) for e in es]; c0 = Point(K["TOWN"][tn][:2]); big = K["TOWN"][tn][3] > 9; Rr = math.sqrt(hull[tn].area / math.pi)
-    for b in polygonize(unary_union([LineString(e["c"]) for e in es])):
-        if b.area > 40000 or b.distance(hull[tn]) > 5: continue
+    es = [e for e in g.e.values() if LineString(e["c"]).distance(hull[tn]) < 40]; road = [LineString(e["c"]).buffer(wid(e) + 3.3) for e in es]; tr_ = STRtree(road); near = [(LineString(e["c"]), wid(e), e["k"]) for e in es]; rim = [l_ for _, l_ in cedge if tn in K["big"] and l_.distance(hull[tn]) < 60]; road += [l_.buffer(12) for l_ in rim]; tr_ = STRtree(road); near += [(l_, 8.5, "main") for l_ in rim]; c0 = Point(K["TOWN"][tn][:2]); big = K["TOWN"][tn][3] > 9; Rr = math.sqrt(hull[tn].area / math.pi)
+    for b in polygonize(unary_union([LineString(e["c"]) for e in es] + rim)):
+        if b.area > 40000 or rim and inner.contains(b.representative_point()) or b.distance(hull[tn]) > 5: continue
         for poly in getattr(z := b.difference(unary_union([road[j] for j in tr_.query(b)])).buffer(-1.5).buffer(1.5), "geoms", [z]):
             if poly.is_empty or poly.geom_type != "Polygon" or poly.area < 140: continue
-            r_ = poly.centroid.distance(c0) / Rr; kd = ("old" if r_ < .15 else "row" if r_ < .32 else "sub") if tn in ("애시우드", "노스게이트", "이스트브룩", "버치 레인") else ("mid" if big and r_ < .3 else "old") if r_ < (.5 if big else .42) else "row" if big and r_ < .75 else "sub"; blocks.append([kd, [round(v, 1) for c in poly.simplify(.5).exterior.coords[:-1] for v in c]]); bi = len(blocks) - 1
+            r_ = poly.centroid.distance(c0) / Rr; dc_ = poly.distance(inner) + rnd.uniform(-60, 60) if tn in K["big"] else 0; kd = ("row" if dc_ < 130 else "mid" if dc_ < 420 and rnd.random() < .22 else "row" if dc_ < 420 else "old" if rnd.random() < .06 else "sub") if tn in K["big"] else ("mid" if big and r_ < .3 else "old") if r_ < (.5 if big else .42) else "row" if big and r_ < .75 else "sub"; blocks.append([kd, [round(v, 1) for c in poly.simplify(.5).exterior.coords[:-1] for v in c]]); bi = len(blocks) - 1
             pp = shapely.prepared.prep(poly.buffer(.7)); ring = LineString(shapely.geometry.polygon.orient(poly, 1).exterior.coords); L = ring.length; s = 0.0; placed = []; w0, w1, d, back, gap = LOT[kd]
             while s < L - 6:
                 ok = False

@@ -22,7 +22,7 @@ static func all() -> Array:
 	] + _village())
 static func _village() -> Array:
 	var o := []; var V := Shops.VILLAGE
-	for q in [["포트 그레이슨점", 620, -6720], ["윌로 크로싱점", 1540, -3260], ["파인 갭점", -1520, -3160], ["솔트 하버점", 3980, -80], ["더스티 플랫점", 2740, -4920], ["실버 크릭점", -3510, -2590], ["이글 포인트점", -3130, 500], ["헤이필드점", 2990, -1780], ["콜드 하버점", -3290, -6210], ["레이크사이드점", -640, -4100]]: o.append({id = "mart%d" % (6 + o.size()), k = "mart", name = "웨이브 마트 " + q[0], near = Vector2(q[1], q[2]), kinds = V})
+	for q in [["포트 그레이슨점", 620, -6720], ["윌로 크로싱점", 1540, -3260], ["파인 갭점", -1520, -3160], ["솔트 하버점", 4210, -120], ["더스티 플랫점", 2740, -4920], ["실버 크릭점", -3510, -2590], ["이글 포인트점", -3130, 500], ["헤이필드점", 2990, -1780], ["콜드 하버점", -3440, -6280], ["레이크사이드점", -640, -4100]]: o.append({id = "mart%d" % (6 + o.size()), k = "mart", name = "웨이브 마트 " + q[0], near = Vector2(q[1], q[2]), kinds = V})
 	return o + [{id = "bar10", k = "bar", name = "그레이슨 선원 술집", near = Vector2(680, -6680), kinds = V}, {id = "bar11", k = "bar", name = "레드록 살룬", near = Vector2(2800, -4980), kinds = V}, {id = "bar12", k = "bar", name = "블랙손 로지", near = Vector2(-1500, -3090), kinds = V}, {id = "bar13", k = "bar", name = "헤이필드 헛간", near = Vector2(2920, -1720), kinds = V},
 		{id = "clinic1", k = "clinic", name = "그레이슨 의원", near = Vector2(500, -6720), kinds = V}, {id = "cops1", k = "cops", name = "그레이슨 보안관 사무소", near = Vector2(740, -6740), kinds = V}]
 
