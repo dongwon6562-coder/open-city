@@ -11,7 +11,7 @@ func _spot(W, k: String) -> Array:
 	else: o = W._lay[i][0]; yaw = W._lay[i][1] + .5; d = {11: 190.0, 9: 90.0, 10: 80.0}.get(i, 34.0)
 	return [o.x + sin(yaw) * d, o.y + cos(yaw) * d, d * .36 + 1.4, yaw + PI, -.3]
 func _run() -> void:
-	var k: String = OS.get_cmdline_user_args()[0]; var W0 = load("res://scripts/world.gd"); var v: Array = V[k] if V.has(k) else _spot(W0, k); root.get_node("Sfx").enabled = false; g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; g.start(); g.hour = 15.0; root.disable_3d = true
+	var k: String = OS.get_cmdline_user_args()[0]; var W0 = load("res://scripts/world.gd"); var v: Array = V[k] if V.has(k) else _spot(W0, k); root.get_node("Sfx").enabled = false; g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; g.start(); g.hour = 15.0; g.weather.set_kind("clear", true); root.disable_3d = true
 	var e: Dictionary = load("res://scripts/world.gd").near(v[0], v[1]); g.respawn(Vector2(e.x, e.z)); 
 	for i in 150: await process_frame
 	g.process_mode = Node.PROCESS_MODE_DISABLED; g.hud.visible = false; root.disable_3d = false; var W = load("res://scripts/world.gd"); var p := Vector2(v[0], v[1]) if v[2] > 13 or not V.has(k) else Vector2(e.x, e.z)

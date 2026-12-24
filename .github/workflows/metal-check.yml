@@ -16,12 +16,7 @@ jobs:
           unzip -q g.zip; ls -d *.app; G=Godot.app/Contents/MacOS/Godot
           $G --headless --import 2>&1 | grep -i error || true
           mkdir -p shots shots/wide shots/night shots/wet
-          perl -e 'alarm 90; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" fight 2>&1 | tail -40 || true
-          for s in loop town wood burb port farm; do perl -e 'alarm 70; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
-          for s in start,plaza,span coast,hwend,isle1 old,hill,mid; do perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
-          perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/night" plaza,onspan,sky,hw,start 21.5 2>&1 | grep -v at: | tail -8 || true
-          perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wet" start,mid,old 21.5 rain 2>&1 | grep -v at: | tail -8 || true
-          for s in farm mount peak town lake s1 s4 s11 p0 x-1900,-900,1.2 x1700,-1500,-1 over; do perl -e 'alarm 45; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/country.gd -- $s "$PWD/shots" 2>&1 | grep -v at: | tail -4 || true; done
+          for s in farm farm port town port; do perl -e 'alarm 70; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
           ls -la shots
       - uses: actions/upload-artifact@v4
         with: { name: shots, path: shots, retention-days: 3 }

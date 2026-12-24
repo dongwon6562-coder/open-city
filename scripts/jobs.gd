@@ -17,7 +17,7 @@ static func places() -> Array:
 		{id = "haul2", k = "job", name = "공항 화물", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", near = Vector2(880, 640), kinds = ["fact"]},
 		{id = "race6", k = "job", name = "블랙손 산길 레이스", d = "항구에서 산 위까지 오르는 굽잇길", near = Vector2(-3500, -6240), kinds = Shops.VILLAGE},
 		{id = "race7", k = "job", name = "솔트 해안 레이스", d = "바다를 끼고 달리는 빠른 길", near = Vector2(4160, -200), kinds = Shops.VILLAGE},
-		{id = "race8", k = "job", name = "레드록 레이스", d = "붉은 황무지를 도는 긴 코스", near = Vector2(2820, -4940), kinds = Shops.VILLAGE},
+		{id = "race8", k = "job", name = "레드록 레이스", d = "붉은 황무지에서 항구 도시 포트 그레이슨까지", near = Vector2(2820, -4940), kinds = Shops.VILLAGE},
 		{id = "race9", k = "job", name = "서쪽 숲 흙길 레이스", d = "포장 안 된 숲길. SUV가 유리해요", near = Vector2(-3450, -2650), kinds = Shops.VILLAGE},
 	])
 ## 지나갈 곳들. 그 사이는 길 찾기가 진짜 도로로 잇는다
@@ -30,7 +30,7 @@ const TRACKS := {
 	race5 = {pay = 1300, via = [Vector2(-1020, -880), Vector2(-820, -960), Vector2(-900, -1200), Vector2(-1120, -1080), Vector2(-1160, -780), Vector2(-900, -700)]},
 	race6 = {pay = 2400, via = [Vector2(-3150, -6400), Vector2(-2300, -5950), Vector2(-2000, -5300), Vector2(-1980, -4900)]},
 	race7 = {pay = 2000, via = [Vector2(4180, -330), Vector2(4380, -1200), Vector2(3520, -2850)]},
-	race8 = {pay = 2600, via = [Vector2(2780, -4960), Vector2(2200, -5000), Vector2(1900, -5600), Vector2(2900, -6000)]},
+	race8 = {pay = 2600, via = [Vector2(2780, -4960), Vector2(1750, -5730), Vector2(1240, -6450), Vector2(984, -6581)]},
 	race9 = {pay = 2200, via = [Vector2(-3480, -2620), Vector2(-3350, -2220), Vector2(-3170, -1680), Vector2(-3642, -881)]},
 }
 const RIVALS := [["까치", "#e5b32b"], ["번개", "#1f7a8c"], ["밤톨", "#5b3b8c"]]
