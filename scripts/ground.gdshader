@@ -13,6 +13,7 @@ varying vec3 wp; varying vec3 wn;
 vec3 street_at(vec3 o, vec3 r) {
 	vec2 h = normalize(r.xz + vec2(1e-5)); float sl = r.y / max(length(r.xz), .02); float t = 0.0; float hit = 0.0; float d = 0.0;
 	for (int i = 0; i < 9; i++) { d = textureLod(sdf, ((o.xz + h * t) / 2.0 + 750.5) / 1501.0, 0.0).r; if (d > 4.6) { hit = 1.0; break; } t += max(4.9 - d, .9); if (t * sl > 90.0) break; }
+	hit = max(hit, smoothstep(-6.0, 4.6, d) * .9);
 	vec3 sky = mix(sky_hor, sky_top, smoothstep(.0, 1.2, sl)); vec2 q = o.xz + h * t; vec4 s = textureLod(shade_map, (q / 2.5 + 600.5) / 1201.0, 0.0); float built = textureLod(gnd, (q / 2.5 + 600.5) / 1201.0, 0.0).r;
 	float y = t * sl; float top = mix(5.0, max(s.b * 255.0 - s.g * 127.5, 6.0) * 1.35, built); float wall = max(hit, smoothstep(.12, .03, sl)) * smoothstep(top * 1.5 + 3.0, top * .5, y);
 	vec2 us = (q / 2.0 + 750.5) / 1501.0; float e = 2.0 / 1501.0; vec2 gr = vec2(textureLod(sdf, us + vec2(e, 0.0), 0.0).r - textureLod(sdf, us - vec2(e, 0.0), 0.0).r, textureLod(sdf, us + vec2(0.0, e), 0.0).r - textureLod(sdf, us - vec2(0.0, e), 0.0).r); gr = floor(atan(gr.x, gr.y) * 12.0 + .5) / 12.0 * vec2(1.0); float al = q.x * cos(gr.x) - q.y * sin(gr.x); float sid = floor(al / 5.0); float on = step(.25, h21(vec2(sid, 3.0)));
@@ -29,7 +30,7 @@ void fragment() {
 	float dist = length(VERTEX); vec3 n = normalize(wn); float steep = smoothstep(.86, .72, n.y);
 	float big = texture(conc, p * .011).r; float mid = texture(conc, p * .047).g; float v = (big * .6 + mid * .4) * 2.0; // 넓은 얼룩
 	// 풀, 숲, 모래, 바위
-	vec3 gt = texture(grass, p / 6.0).rgb; vec3 c = gt * mix(vec3(.46, .54, .36), vec3(.62, .62, .42), clamp(v - .55, 0.0, 1.0)) * 1.05; vec3 nm = texture(grass_n, p / 6.0).rgb; float bump = .7;
+	vec3 gt = texture(grass, p / 6.0).rgb; vec3 c = gt * mix(vec3(.38, .51, .32), vec3(.52, .58, .36), clamp(v - .55, 0.0, 1.0)) * 1.05; vec3 nm = texture(grass_n, p / 6.0).rgb; float bump = .7;
 	c = mix(c, gt * vec3(.52, .44, .30) * (.7 + .4 * v), g.a * .8);
 	vec3 st = texture(conc, vec2(p.x + p.y, wp.y * 1.6) / 9.0).rgb; vec3 rock = st * mix(vec3(.50, .46, .41), vec3(.36, .33, .30), fract(wp.y * .31 + mid)); c = mix(c, rock, steep);
 	float shore = smoothstep(2.1, 1.3, wp.y + (mid - .5) * .8) * (1.0 - g.r); c = mix(c, rock * .8, g.r * smoothstep(1.9, 1.5, wp.y)); g.r *= smoothstep(1.5, 1.9, wp.y);

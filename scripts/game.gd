@@ -488,7 +488,7 @@ func _job_end(why: String) -> void:
 
 # ---------- 매 프레임 ----------
 func _physics_process(dt: float) -> void:
-	City.stream(px, pz); City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.update_props(dt)
+	City.stream(px, pz); City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.update_lawn(cam_pos); City.update_props(dt)
 	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
 	if _env_t <= 0: _env_t = .5; _set_env()
 	enter_t -= dt

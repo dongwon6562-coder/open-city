@@ -359,7 +359,7 @@ func _wild(x0: float, z0: float) -> void:
 		if ok: _trees.append([x, z, kind])
 	if lite: return
 	var spots := []
-	for q in 900: var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; if World.sdf(x, z) > 3.5 and World.land(x, z) > 2.2 and World.soil(x, z, 0) < 30 and World.soil(x, z, 1) < 60 and World.soil(x, z, 2) < 40: spots.append(Vector2(x, z))
+	for q in 1800: var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; if World.sdf(x, z) > 3.5 and World.land(x, z) > 2.2 and World.soil(x, z, 0) < 30 and World.soil(x, z, 1) < 60 and World.soil(x, z, 2) < 40: spots.append(Vector2(x, z))
 	if spots.is_empty(): return
 	var cells := {}
 	for v: Vector2 in spots:
@@ -368,7 +368,7 @@ func _wild(x0: float, z0: float) -> void:
 		cells[k].append(v)
 	for k: Vector2i in cells:
 		var l: Array = cells[k]; var tm := Geo.multi(root, City.shared.tuft, l.size(), true, false); tm.custom_aabb = AABB(Vector3(k.x * 50 - 2, -5, k.y * 50 - 2), Vector3(54, 130, 54)); var ins: MultiMeshInstance3D = root.get_child(-1); ins.visibility_range_end = 95
-		for q in l.size(): var s := .7 + rg.randf() * .8; tm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, rg.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(l[q].x, World.land(l[q].x, l[q].y), l[q].y))); tm.set_instance_color(q, Color(["#7ea152", "#8fae5a", "#6f9448", "#a3b566"][rg.randi() % 4]))
+		for q in l.size(): var s := .7 + rg.randf() * .8; tm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, rg.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(l[q].x, World.land(l[q].x, l[q].y), l[q].y))); tm.set_instance_color(q, Color(["#7f9655", "#8a9d58", "#76904e", "#98a262"][rg.randi() % 4]))
 
 # ---------- 건물의 부분 ----------
 func _sign(x: float, z: float, w: float, d: float, side: int, y: float, k: int) -> void:
@@ -615,7 +615,7 @@ func _split(me: Mesh, at: Array, shadow := true, far := 0.0) -> Array:
 func _prop(p: City.Prop, v: Vector2, r: float, h: float, mm: Array) -> void:
 	p.pos = Vector3(v.x, World.land(v.x, v.y), v.y); p.idx = mm[1]; p.mms = [mm[0]]; circle_col(v.x, v.y, r, p.pos.y + h, p); City._set_prop(p)
 
-const LEAF := [["#c99a3c", "#b9853a", "#b3a24c", "#7f9447", "#6c8a45", "#84984c"], ["#4f7f5a", "#5d8c5e", "#46755c", "#6b935c"]]
+const LEAF := [["#c99a3c", "#b9853a", "#b3a24c", "#7f9447", "#6c8a45", "#84984c"], ["#50784a", "#5f8450", "#486e4c", "#6c8a52"]]
 const NEARTREE := 85.0 ## 이보다 먼 나무는 간단한 덩어리로 그린다
 func _instances() -> void:
 	var S: Dictionary = City.shared; var cells := {}
@@ -676,23 +676,29 @@ static func make_shared() -> Dictionary:
 	var bk := Color.WHITE; var top := Vector3(0, 4.35, 0); var limb := func(o: Vector3, e: Vector3, r0: float, r1: float) -> void:
 		var pr := []; for q in 3: var u := q / 2.0; var m := o.lerp(e, u) + Vector3.DOWN * sin(u * PI) * .12; pr.append([m.y, lerpf(r0, r1, u), lerpf(r0, r1, u), m.x, m.z])
 		trunks[0].body(pr, bk, 2, 4 if r0 < .05 else 5)
-	for m in 7:
-		var a := m * 2.39996 + tr.randf() * .4; var o := Vector3(0, 1.9 + m * .24, 0); var up := .55 + m * .17; var e := o + Vector3(cos(a), up, sin(a)).normalized() * (1.7 - m * .07 + tr.randf() * .3); limb.call(o, e, .075 - m * .004, .025)
-		for w in 4:
-			var o2 := o.lerp(e, .45 + w * .18); var a2 := a + (w - 1.4) * .75 + tr.randf() * .4; var e2 := o2 + Vector3(cos(a2), .5 + tr.randf() * .5, sin(a2)).normalized() * (.45 + tr.randf() * .4)
-			if w < 3: limb.call(o2, e2, .028, .01)
-			card.call(kinds[0], e2, o2 - Vector3.UP * .4, .72 + tr.randf() * .22, 1.2); card.call(kinds[0], e2 - Vector3(0, .16, 0), top - Vector3(cos(a2 + 1.4), .2, sin(a2 + 1.4)) * 1.5, .6 + tr.randf() * .2, TAU)
-	for q in 5: card.call(kinds[0], Vector3(cos(q * 1.26) * .4, 5.5 + tr.randf() * .4, sin(q * 1.26) * .4), top, .8, TAU)
-	for i in kinds[0].p.size(): # 안쪽과 아래는 그늘지고, 빛은 둥근 덩어리처럼 받는다
-		var v: Vector3 = kinds[0].p[i]; var out: float = clampf(((v - top) / Vector3(2.1, 1.7, 2.1)).length(), 0, 1); kinds[0].c[i] = Color.WHITE * lerpf(.42, 1.0, out * .7 + clampf((v.y - 2.8) / 3.0, 0, 1) * .3); kinds[0].c[i].a = 1; kinds[0].n[i] = ((v - top) * Vector3(1, 1.2, 1) + Vector3.UP * .7).normalized()
-	for lv in 6: # 침엽수: 층층이 처진 가지
-		var rad := 1.75 - lv * .27; var y := 1.7 + lv * .82
-		for q in 7: var a := TAU * q / 7 + lv * .5; card.call(kinds[1], Vector3(cos(a) * rad * .55, y, sin(a) * rad * .55), Vector3(0, y - .55, 0), .5 + rad * .42, .5)
-	for q in 3: card.call(kinds[1], Vector3(cos(q * 2.1) * .12, 6.6, sin(q * 2.1) * .12), Vector3(0, 5.4, 0), .5, .3)
+	var lobes := []
+	for m in 8:
+		var a := m * 2.39996 + tr.randf() * .4; var o := Vector3(0, 1.9 + m * .24, 0); var up := .5 + m * .2; var e := o + Vector3(cos(a), up, sin(a)).normalized() * (1.75 - m * .09 + tr.randf() * .4); limb.call(o, e, .075 - m * .004, .025); lobes.append([e + Vector3.UP * .15, .82 + tr.randf() * .3])
+		for w in 3: var o2 := o.lerp(e, .5 + w * .2); var a2 := a + (w - 1) * .9 + tr.randf() * .4; limb.call(o2, o2 + Vector3(cos(a2), .5 + tr.randf() * .5, sin(a2)).normalized() * (.55 + tr.randf() * .4), .026, .01)
+	lobes.append([Vector3(.1, 5.5, .1), 1.0]); lobes.append([Vector3(-.25, 4.5, .2), 1.15])
+	var puff := func(g: Geo, l: Array, n: int, sz: float) -> void: # 잎 덩어리 하나: 공 겉면에 잎가지를 비스듬히 단다
+		for q in n:
+			var y := 1.0 - (q + .5) / n * 1.75; var r := sqrt(maxf(0, 1 - y * y)); var a: float = q * 2.39996 + l[0].x * 3.0; var d := Vector3(cos(a) * r, y, sin(a) * r); var o: Vector3 = l[0] + d * l[1] * (.55 + tr.randf() * .4); var f := (d + Vector3(tr.randf() - .5, tr.randf() * .5, tr.randf() - .5) * 1.1).normalized()
+			var x := f.cross(Vector3.UP).normalized(); if x.length() < .5: x = Vector3.RIGHT
+			x = x.rotated(f, tr.randf() * TAU); var k := g.p.size(); var s: float = sz * (.85 + tr.randf() * .35); g.quad(o, x * s, x.cross(f) * s, f, Color.WHITE)
+			for e in range(k, k + 4):
+				var v: Vector3 = g.p[e]; var lo: Vector3 = ((v - l[0]) / l[1]).limit_length(1.2); var cr := (v - top) / Vector3(2.3, 1.9, 2.3); g.n[e] = (lo * .8 + cr * .7 + Vector3.UP * .45).normalized(); g.c[e] = Color.WHITE * clampf(.50 + lo.y * .2 + cr.length() * .28 + cr.y * .12, .34, 1.0); g.c[e].a = 1
+	for l in lobes: puff.call(kinds[0], l, 11, .62)
+	for lv in 11: # 침엽수: 층마다 가지가 바깥으로 처진다
+		var rad := 1.9 * pow(1 - lv / 11.5, .85); var y := 1.35 + lv * .49; var n := 8 if lv < 5 else 6 if lv < 9 else 4
+		for q in n:
+			var a := TAU * (q + tr.randf() * .4) / n + lv * 1.3; var out := Vector3(cos(a), -.32 - tr.randf() * .2, sin(a)).normalized(); var sd := Vector3(-sin(a), (tr.randf() - .5) * .5, cos(a)).normalized(); var s := .28 + rad * .42; var k: int = kinds[1].p.size(); kinds[1].quad(Vector3(0, y, 0) + out * rad * .56, sd * s, out * s * 1.1, sd.cross(out) * -1.0, Color.WHITE)
+			for e in range(k, k + 4): var v: Vector3 = kinds[1].p[e]; var r := Vector2(v.x, v.z).length() / maxf(rad, .3); kinds[1].n[e] = Vector3(v.x, .7 + rad * .3, v.z).normalized(); kinds[1].c[e] = Color.WHITE * clampf(.42 + r * .5, .3, 1.0); kinds[1].c[e].a = 1
+	for q in 3: var a := q * PI / 3; kinds[1].quad(Vector3(0, 6.75, 0), Vector3(cos(a), 0, sin(a)) * .34, Vector3.UP * .55, Vector3.UP, Color.WHITE)
 	for t in 2:
 		trunks[t].body([[0, .26, .26], [.25, .19, .19], [1.6, .15, .15], [3.2, .11, .11, .05, 0], [4.4, .05, .05]], Color.WHITE if t == 0 else Color("#b8a890"), 2, 8)
 	var fm := []
-	for f in ["leaf", "needle"]: fm.append(Geo.mat({albedo_texture = City.tex(f), transparency = 2, alpha_scissor_threshold = .42, cull_mode = 2, albedo_color = Color(1.4, 1.4, 1.35), backlight_enabled = true, backlight = Color(.32, .34, .14)}))
+	for f in ["leaf", "needle"]: fm.append(City._sm("leaf", {tex = City.tex(f), sway = .10 if f == "leaf" else .06}))
 	var bark := Geo.mat({albedo_texture = City.tex("bark"), normal_enabled = true, normal_texture = City.tex("bark_n"), uv1_triplanar = true, uv1_scale = Vector3.ONE * .9})
 	S.tree = [kinds[0].mesh(fm[0]), kinds[1].mesh(fm[1])]; S.trunk = [trunks[0].mesh(bark), trunks[1].mesh(bark)]
 	var g := Geo.new(); g.body([[0, .12, .12], [6.4, .07, .07]], Color("#4a565c"), 2, 6); g.box(0, 6.35, .9, .1, .1, 2, Color("#4a565c"))
@@ -713,15 +719,16 @@ static func make_shared() -> Dictionary:
 	for a in 2: for q in 3:
 		var lg := Geo.new(); var lo := Vector3(-4.7, 5.64 - q * .37, .135); for e in 14: lg.tri(lo, lo + Vector3(cos(TAU * e / 14), sin(TAU * e / 14), 0) * .145, lo + Vector3(cos(TAU * (e + 1) / 14), sin(TAU * (e + 1) / 14), 0) * .145, Color.WHITE); var mt := Geo.mat({shading_mode = 0, cull_mode = 2}); City._sig_mats.append(mt); S.lens.append(lg.mesh(mt))
 	var tg2 := Geo.new()
-	for q in 3: var a := q * PI / 3; tg2.quad(Vector3(0, .22, 0), Vector3(cos(a), 0, sin(a)) * .42, Vector3(0, .24, 0), Vector3.UP, Color.WHITE)
-	var gm := Geo.mat({albedo_texture = City.tex("tuft"), transparency = 2, alpha_scissor_threshold = .4, cull_mode = 2, albedo_color = Color(1.3, 1.3, 1.3)});
+	for q in 3: var a := q * PI / 3; tg2.quad(Vector3(0, .15, 0), Vector3(cos(a), 0, sin(a)) * .46, Vector3(0, .17, 0), Vector3.UP, Color.WHITE)
+	var gm := City._sm("leaf", {tex = City.tex("tuft"), grass = 1.0, sway = .16}); City._lawn_mesh = tg2.mesh(City._sm("leaf", {tex = City.tex("tuft"), grass = 1.0, sway = .13, reach = 19.0}))
 	S.tuft = tg2.mesh(gm)
 	S.low = [] # 먼 나무: 어두운 속 덩어리에 잎 무늬 껍질을 씌운다
 	for t in 2:
-		var b := Geo.new(); var solid := Vector2(.06, .54) if t == 0 else Vector2(.72, .207)
-		b.body([[0, .16, .16], [2.2, .12, .12], [2.6, 1.3, 1.3], [4.3, 1.75, 1.75], [5.8, .7, .7]] if t == 0 else [[0, .17, .17], [1.0, .15, .15], [1.1, 1.25, 1.25], [4.0, .7, .7], [6.6, .05, .05]], Color.WHITE, 2, 5)
-		for q in b.p.size(): b.u[q] = solid; b.c[q] = Color.WHITE * (.34 if b.p[q].y > 2.3 or t == 1 else .5); b.c[q].a = 1
-		var k := b.p.size(); b.body([[2.0, 1.1, 1.1], [2.9, 2.0, 1.9], [4.4, 2.25, 2.35], [5.7, 1.45, 1.35], [6.5, .3, .3]] if t == 0 else [[.7, 1.5, 1.5], [1.2, 1.95, 1.85], [3.4, 1.2, 1.25], [5.4, .62, .6], [7.4, .06, .06]], Color.WHITE, 2, 7)
-		for q in range(k, b.p.size()): var v := b.p[q]; b.u[q] = Vector2(atan2(v.x, v.z) / TAU * (3 if t == 0 else 6), v.y * (.24 if t == 0 else .5)); b.c[q] = Color.WHITE * lerpf(.5, 1.0, clampf((v.y - 1.4) / 4.2, 0, 1)); b.c[q].a = 1; if t == 0: b.p[q] += Vector3(sin(q * 5.1), sin(q * 3.7) * .7, cos(q * 4.3)) * .28
+		var b := Geo.new()
+		b.body([[0, .16, .16], [2.2, .12, .12], [2.6, .9, .9], [4.3, 1.45, 1.45], [5.7, .6, .6]] if t == 0 else [[0, .17, .17], [1.0, .15, .15], [1.1, 1.0, 1.0], [4.0, .55, .55], [6.6, .05, .05]], Color.WHITE, 2, 6)
+		for q in b.p.size(): b.c[q] = Color.WHITE * (.62 if b.p[q].y > 2.3 or t == 1 else .8); b.c[q].a = 0 # 투명도 0 = 무늬 없는 속
+		if t == 0: for l in lobes: puff.call(b, l, 4, .95)
+		else:
+			for lv in 5: for q in 5: var rad := 1.75 - lv * .33; var a := TAU * q / 5 + lv * .6; card.call(b, Vector3(cos(a) * rad * .55, 1.8 + lv * 1.0, sin(a) * rad * .55), Vector3(0, 1.2 + lv, 0), .62 + rad * .45, .5)
 		S.low.append(b.mesh(fm[t]))
 	Sites.shared(S); return S

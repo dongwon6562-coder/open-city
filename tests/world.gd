@@ -6,7 +6,7 @@ var g; var W = load("res://scripts/world.gd")
 func _views() -> Dictionary:
 	var T = load("res://scripts/town.gd"); var S = W.sites
 	return {
-		face1 = _face(Vector2(-230, 280)), face2 = _face(T.start), face3 = _face(Vector2(80, 60)),
+		car1 = _cars(Vector2(280, -330)), car2 = _cars(Vector2(280, -330), 1), car3 = _cars(Vector2(280, -330), 2), lawn = [Vector3(-30, 1.8, -260), Vector3(-60, 2.5, -300)], woods = [Vector3(700, 1.8, -900), Vector3(740, 4, -930)], face1 = _face(Vector2(-230, 280)), face2 = _face(T.start), face3 = _face(Vector2(80, 60)),
 		start = _road(T.start, 1.0, 5.5, 2.2), old = _road(Vector2(-230, 280), 1.0, 4.0, 1.8), row = _road(Vector2(280, -330), 1.0, 4.0, 1.8), sub = _road(Vector2(-1050, -900), 1.0, 4.0, 2.0), mid = _road(Vector2(-900, -200), 1.0, 4.0, 1.8), fact = _road(Vector2(720, 420), 1.0, 4.0, 2.0), hill = _road(Vector2(1080, -950), 1.0, 4.0, 2.4), beach = _road(Vector2(150, 1130), 1.0, 4.0, 1.8), plaza = _road(Vector2(S.plaza[0], S.plaza[1] + 30), -1.0, -14.0, 2.2),
 		hw = _hw(0), hw2 = _hw(1), ramp = _hw(2), span = _span(1.0, 0.0), onspan = _span(0.0, 3.0), college = [Vector3(S.college[0] - 50, 9, S.college[1] + 95), Vector3(S.college[0], 9, S.college[1])], pond = [Vector3(S.pond[0] + 36, 3, S.pond[1] + 40), Vector3(S.pond[0] - 6, 1, S.pond[1])], light = [Vector3(S.light[0] - 40, 6, S.light[1] + 26), Vector3(S.light[0], 12, S.light[1])], crane = [Vector3(S.crane0[0] + 46, 5, S.crane0[1] - 40), Vector3(S.crane0[0], 14, S.crane0[1])],
 		fun = [Vector3(330, 6, 1160), Vector3(400, 16, 1250)], stad = [Vector3(S.stad[0] + 120, 16, S.stad[1] - 80), Vector3(S.stad[0], 6, S.stad[1])], air = [Vector3(S.tower[0] + 70, 8, S.tower[1] + 40), Vector3(S.term[0], 8, S.term[1])],
@@ -15,6 +15,9 @@ func _views() -> Dictionary:
 func _door(id: String) -> Array: # 가게 앞 길 건너에서
 	for p in g.shops.places: if p.id == id: var v: Vector2 = p.at + p.out * 11 + Vector2(-p.out.y, p.out.x) * 5; return [Vector3(v.x, 2.2, v.y), Vector3(p.at.x, 2, p.at.y)]
 	return []
+func _cars(v: Vector2, k := 0) -> Array: # 차를 가까이: 앞, 뒤, 옆
+	var q = W.near(v.x, v.y); var a: Array = q.e.at(q.s); var f: Vector2 = a[1]; var n := Vector2(-f.y, f.x); var c: Vector2 = a[0]
+	var p: Vector2 = [c + f * 7.5 + n * 3.6, c - f * 7.5 + n * 3.4, c + n * 7.0 - f * 2.0][k]; return [Vector3(p.x, 1.5, p.y), Vector3(c.x, .7, c.y)]
 func _face(v: Vector2) -> Array: # 길 건너 건물 벽을 비스듬히
 	var q = W.near(v.x, v.y); var a: Array = q.e.at(q.s); var n := Vector2(-a[1].y, a[1].x); var c: Vector2 = a[0] - n * q.e.w * .6; var t: Vector2 = a[0] + n * (q.e.w + 6) + a[1] * 9; return [Vector3(c.x, 2.0, c.y), Vector3(t.x, 5.5, t.y)]
 func _road(v: Vector2, dr: float, back: float, h: float) -> Array:
@@ -26,6 +29,7 @@ func _span(side: float, lat: float) -> Array:
 	var c: Vector3 = load("res://scripts/sights.gd")._over("bridge", Vector2(-600, 100)); var w = W.near(c.x, c.z, c.y, true).e.way; var a: Array = w.at(w.length() * .22); var b: Array = w.at(w.length() * .8); var n: Vector2 = Vector2(-a[1].y, a[1].x)
 	if side: return [Vector3(a[0].x + n.x * 90, 9 - W.land(a[0].x + n.x * 90, a[0].y + n.y * 90), a[0].y + n.y * 90), Vector3(b[0].x, 20 - W.land(b[0].x, b[0].y), b[0].y)]
 	return [Vector3(a[0].x + n.x * lat, a[2] + 2.2 - W.land(a[0].x, a[0].y), a[0].y + n.y * lat), Vector3(b[0].x, b[2] + 4 - W.land(b[0].x, b[0].y), b[0].y)]
+func a_dir(a: Array) -> Vector2: return a[1]
 func frames(n: int) -> void: for i in n: await process_frame
 func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 func _run() -> void:
@@ -67,7 +71,11 @@ func _run() -> void:
 			if idle > 12: break
 		g.me.x = p.x; g.me.z = p.z; g.me.y = C.ground(p.x, p.z, p.y); g.px = p.x; g.pz = p.z; g.cam.position = p; g.cam.look_at(to); g.cars.list.clear(); g.people.list.assign([g.me])
 		for q in 600: g.cars.tick(1 / 60.0); g.people.tick(1 / 60.0); C.update_signals(1 / 60.0) # 차와 사람이 돌아다니게
-		g.cars.draw(g.night); g.people.draw()
+		if k.begins_with("car"):
+			g.cars.list.clear(); g.people.list.assign([g.me]); var q = W.near(280, -330); var i := 0
+			for t in ["sedan", "sport", "suv", "taxi", "truck", "hatch"]:
+				var at: Array = q.e.at(q.s + [0.0, 0.0, 6.5, 6.5, -6.5, -6.5][i]); var n: Vector2 = Vector2(-a_dir(at).y, a_dir(at).x) * float([-1.6, 1.4][i % 2]); var c = g.cars.make(t, at[0].x + n.x, at[0].y + n.y, atan2(a_dir(at).x, a_dir(at).y), "park"); c.y = W.land(c.x, c.z); i += 1
+		g.cars.draw(g.night); g.people.draw(); for q in 8: C.update_lawn(p)
 		root.disable_3d = false; g.cam.position = p; g.cam.look_at(to); g.cam_pos = p; await frames(4); await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, k]); print("shot ", k, " fps ", Engine.get_frames_per_second(), " 삼각형 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " 드로콜 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	quit()

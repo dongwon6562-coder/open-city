@@ -131,7 +131,7 @@ func _wall(k: String, o: Dictionary) -> void:
 func _solid(k: String, o: Dictionary) -> ShaderMaterial: o.tex = tex(k); return _sm("solid", o)
 
 func build(parent: Node3D) -> void:
-	root = parent; _steam = null
+	root = parent; _steam = null; _lawn = null
 	for k in live: if live[k].job >= 0: WorkerThreadPool.wait_for_task_completion(live[k].job)
 	live.clear(); grid.clear(); pickups.clear(); _night.clear(); falling.clear(); _sig_mats.clear(); _way_col.h = 99
 	RenderingServer.global_shader_parameter_set("shade_map", World.shade_tex); RenderingServer.global_shader_parameter_set("street_map", tex("street"))
@@ -290,6 +290,23 @@ func set_wet(w: float) -> void:
 	for e in [[_mats.pave, 1.0, .36], [_mats.deck, 1.0, .2]]:
 		var m: StandardMaterial3D = e[0]
 		if m: m.roughness = lerpf(e[1], e[2], w); m.metallic_specular = lerpf(.25, .75, w); m.albedo_color = Color.WHITE.lerp(Color(.6, .62, .66), w)
+
+## 발밑 둘레의 촘촘한 풀. 바둑판 자리를 돌려 쓰며 새로 들어온 칸만 다시 심는다
+const LN := 56; const LS := .7
+var _lawn: MultiMesh; var _lawn_mesh: Mesh; var _lawn_at := {}
+func update_lawn(cam: Vector3) -> void:
+	if not _lawn: _lawn = Geo.multi(root, _lawn_mesh, LN * LN, true, false); _lawn_at = {}
+	var cx := floori(cam.x / LS); var cz := floori(cam.z / LS); var n := 0
+	if _lawn_at.get("c") == Vector2i(cx, cz): return
+	_lawn.custom_aabb = AABB(Vector3(cam.x - 24, cam.y - 60, cam.z - 24), Vector3(48, 120, 48))
+	for i in range(cx - LN / 2, cx + LN / 2): for j in range(cz - LN / 2, cz + LN / 2):
+		var q := posmod(i, LN) * LN + posmod(j, LN); var k := Vector2i(i, j)
+		if _lawn_at.get(q) == k: continue
+		if n > 420: return # 나머지는 다음 화면에서
+		n += 1; _lawn_at[q] = k; var h := hash(k); var x := (i + (h & 255) / 255.0) * LS; var z := (j + (h >> 8 & 255) / 255.0) * LS; var y := World.land(x, z); var s := .55 + (h >> 16 & 255) / 380.0
+		if y < 2.0 or World.sdf(x, z) < 1.2 or World.soil(x, z, 0) > 30 or World.soil(x, z, 1) > 60 or World.soil(x, z, 2) > 40 or solid_at(x, z, y + .3, false): s = 0.0001
+		_lawn.set_instance_transform(q, Transform3D(Basis(Vector3.UP, h % 628 / 100.0).scaled(Vector3(s, s, s)), Vector3(x, y, z))); _lawn.set_instance_color(q, Color(["#7f9655", "#8a9d58", "#76904e", "#98a262"][(h >> 5) & 3]))
+	_lawn_at["c"] = Vector2i(cx, cz)
 
 ## 맨홀에서 오르는 김. 가까운 세 곳만 그린다
 var _steam: MultiMesh
