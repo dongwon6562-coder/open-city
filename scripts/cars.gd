@@ -183,9 +183,7 @@ func _build(t: String) -> Array:
 var _shines: Array[ShaderMaterial] = []
 func _shine(base: float, rough: float, metal: float) -> ShaderMaterial:
 	for m in _shines: if m.get_shader_parameter("base") == base: return m
-	var m := ShaderMaterial.new(); m.shader = load("res://scripts/car.gdshader"); m.set_shader_parameter("street", City.tex("street")); m.set_shader_parameter("base", base); m.set_shader_parameter("rough", rough); m.set_shader_parameter("metal", metal); m.set_shader_parameter("glass", 1.0 if base > .15 else 0.0); _shines.append(m); return m
-func set_sky(top: Color, hor: Color, night: float) -> void:
-	for m in _shines: m.set_shader_parameter("top", top); m.set_shader_parameter("hor", hor); m.set_shader_parameter("night", night)
+	var m := ShaderMaterial.new(); m.shader = load("res://scripts/car.gdshader"); m.set_shader_parameter("base", base); m.set_shader_parameter("rough", rough); m.set_shader_parameter("metal", metal); m.set_shader_parameter("glass", 1.0 if base > .15 else 0.0); _shines.append(m); return m
 
 func setup(g) -> void:
 	game = g

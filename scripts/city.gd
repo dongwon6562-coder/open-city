@@ -122,26 +122,33 @@ func _lit(name: String, o: Dictionary, k: float, mn := 0.0) -> void:
 	var m := Geo.mat(o); m.emission_enabled = true; m.emission = Color.BLACK; m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY; m.emission = Color.WHITE; m.emission_energy_multiplier = mn
 	_mats[name] = m; _night.append([m, k, mn])
 
+func _sm(sh: String, o: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://scripts/%s.gdshader" % sh)
+	for k in o: m.set_shader_parameter(k, o[k])
+	return m
+func _wall(k: String, o: Dictionary) -> void:
+	o.tex = tex(k); o.tex_n = tex(k + "_n"); o.tex_r = tex(k + "_r"); o.tex_em = tex(k + "_em"); _mats[k] = _sm("wall", o)
+func _solid(k: String, o: Dictionary) -> ShaderMaterial: o.tex = tex(k); return _sm("solid", o)
+
 func build(parent: Node3D) -> void:
 	root = parent; _steam = null
 	for k in live: if live[k].job >= 0: WorkerThreadPool.wait_for_task_completion(live[k].job)
 	live.clear(); grid.clear(); pickups.clear(); _night.clear(); falling.clear(); _sig_mats.clear(); _way_col.h = 99
-	for e in [["glass", 1.5, .75], ["office", 1.5, .5], ["brick", 1.5, .5], ["deco", 1.5, .5]]:
-		var k: String = e[0]
-		_lit(k, {albedo_texture = tex(k), emission_texture = tex(k + "_em"), normal_enabled = true, normal_texture = tex(k + "_n"), normal_scale = 1.0, roughness_texture = tex(k + "_r"), roughness_texture_channel = 1, metallic_specular = e[2]}, e[1])
-	_lit("shop", {albedo_texture = tex("shop"), emission_texture = tex("shop_em"), normal_enabled = true, normal_texture = tex("shop_n"), roughness_texture = tex("shop_r"), roughness_texture_channel = 1, metallic_specular = .5}, 1.1, .1)
+	RenderingServer.global_shader_parameter_set("shade_map", World.shade_tex); RenderingServer.global_shader_parameter_set("street_map", tex("street"))
+	for e in [["glass", 1.5, .75, .85], ["office", 1.5, .5, .5], ["brick", 1.5, .5, .45], ["deco", 1.5, .5, .5]]: _wall(e[0], {spec = e[2], shine = e[3], lit = e[1], glass_tint = Vector3(.62, .84, .95) if e[0] == "glass" else Vector3.ONE})
+	_wall("shop", {spec = .5, shine = .5, lit = 1.1, em_min = .1, cells = Vector2(8, 1), room = Vector3(5, 3.7, 6), store = 1.0})
 	_lit("sign", {albedo_texture = tex("sign"), emission_texture = tex("sign")}, 1.5, .12)
-	_mats.plain = Geo.mat({albedo_texture = tex("conc"), uv1_triplanar = true, uv1_world_triplanar = true, uv1_scale = Vector3.ONE * .3})
+	_mats.plain = _solid("conc", {scale = .3})
 	_mats.awning = Geo.mat({albedo_texture = tex("awning"), cull_mode = 2})
 	_mats.grass = Geo.mat({albedo_texture = tex("grass"), normal_enabled = true, normal_texture = tex("grass_n"), normal_scale = .7})
-	_mats.roof = Geo.mat({albedo_texture = tex("roof")})
+	_mats.roof = _solid("roof", {mapped = 1.0, wetness = 1.0})
 	_mats.pave = Geo.mat({albedo_texture = tex("pave"), normal_enabled = true, normal_texture = tex("pave_n"), roughness_texture = tex("pave_r"), roughness_texture_channel = 1, roughness = 1.0, metallic_specular = .25})
 	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .55, metallic_specular = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
 	_mats.mark = ShaderMaterial.new(); _mats.mark.shader = load("res://scripts/mark.gdshader")
 	_mats.prop = Geo.mat({roughness = .75, metallic_specular = .3}); _mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _mats.rail = Geo.mat({albedo_texture = tex("rail"), transparency = 2, alpha_scissor_threshold = .35, cull_mode = 2, roughness = .7}); _mats.road = Geo.mat({albedo_texture = tex("road"), transparency = 2, alpha_scissor_threshold = .4, roughness = .5});
 	_mats.asphalt = Geo.mat({albedo_texture = tex("asphalt"), normal_enabled = true, normal_texture = tex("asphalt_n"), normal_scale = .8, roughness_texture = tex("asphalt_r"), roughness_texture_channel = 1, uv1_scale = Vector3(86, 86, 1), roughness = 1.0, metallic_specular = .4}); _mats.deck = _mats.asphalt.duplicate(); _mats.deck.uv1_scale = Vector3.ONE
-	var gm := ShaderMaterial.new(); gm.shader = load("res://scripts/ground.gdshader"); _mats.ground = gm
+	var gm := _sm("ground", {}); _mats.ground = gm
 	for k in [["asph", "asphalt"], ["asph_n", "asphalt_n"], ["pave", "pave"], ["pave_n", "pave_n"], ["grass", "grass"], ["grass_n", "grass_n"], ["conc", "conc"]]: gm.set_shader_parameter(k[0], tex(k[1]))
 	gm.set_shader_parameter("sdf", ImageTexture.create_from_image(Image.create_from_data(World.SN, World.SN, false, Image.FORMAT_RH, World.sdfd))); gm.set_shader_parameter("gnd", ImageTexture.create_from_image(Image.create_from_data(World.GN, World.GN, false, Image.FORMAT_RGBA8, World.gnd)))
 	_mats.sand = Geo.mat({albedo_texture = tex("conc"), uv1_triplanar = true, uv1_world_triplanar = true, uv1_scale = Vector3.ONE * .16})
@@ -267,7 +274,7 @@ func update_spins(dt: float) -> void:
 
 # ---------- 매 프레임 ----------
 func set_night(k: float) -> void:
-	_far_sh.set_shader_parameter("night", k); _screen.set_shader_parameter("night", k)
+	RenderingServer.global_shader_parameter_set("night_k", k); _far_sh.set_shader_parameter("night", k); _screen.set_shader_parameter("night", k)
 	for e in _night: e[0].emission_energy_multiplier = maxf(e[2], e[1] * k)
 	_far_mat.albedo_color = Color.WHITE * (k * .9)
 	_pool_mat.albedo_color = Color("#ffc67a") * (k * .5)
@@ -279,7 +286,7 @@ var _wet := -1.0
 func set_wet(w: float) -> void:
 	if absf(w - _wet) < .01: return
 	_wet = w
-	_mats.ground.set_shader_parameter("wet", w)
+	RenderingServer.global_shader_parameter_set("wet_k", w)
 	for e in [[_mats.pave, 1.0, .36], [_mats.deck, 1.0, .2]]:
 		var m: StandardMaterial3D = e[0]
 		if m: m.roughness = lerpf(e[1], e[2], w); m.metallic_specular = lerpf(.25, .75, w); m.albedo_color = Color.WHITE.lerp(Color(.6, .62, .66), w)

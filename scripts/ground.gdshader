@@ -7,8 +7,21 @@ uniform sampler2D asph : source_color, filter_linear_mipmap_anisotropic; uniform
 uniform sampler2D pave : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D pave_n : filter_linear_mipmap;
 uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D grass_n : filter_linear_mipmap;
 uniform sampler2D conc : source_color, filter_linear_mipmap_anisotropic;
-uniform float wet = 0.0;
+#include "shade.gdshaderinc"
 varying vec3 wp; varying vec3 wn;
+// 젖은 길에서 되비친 빛을 따라가 길가 건물에 닿는 곳을 찾는다. 닿으면 가게 불빛과 창문, 못 닿으면 하늘
+vec3 street_at(vec3 o, vec3 r) {
+	vec2 h = normalize(r.xz + vec2(1e-5)); float sl = r.y / max(length(r.xz), .02); float t = 0.0; float hit = 0.0; float d = 0.0;
+	for (int i = 0; i < 9; i++) { d = textureLod(sdf, ((o.xz + h * t) / 2.0 + 750.5) / 1501.0, 0.0).r; if (d > 4.6) { hit = 1.0; break; } t += max(4.9 - d, .9); if (t * sl > 90.0) break; }
+	vec3 sky = mix(sky_hor, sky_top, smoothstep(.0, 1.2, sl)); vec2 q = o.xz + h * t; vec4 s = textureLod(shade_map, (q / 2.5 + 600.5) / 1201.0, 0.0); float built = textureLod(gnd, (q / 2.5 + 600.5) / 1201.0, 0.0).r;
+	float y = t * sl; float top = mix(5.0, max(s.b * 255.0 - s.g * 127.5, 6.0) * 1.35, built); float wall = max(hit, smoothstep(.12, .03, sl)) * smoothstep(top * 1.5 + 3.0, top * .5, y);
+	vec2 us = (q / 2.0 + 750.5) / 1501.0; float e = 2.0 / 1501.0; vec2 gr = vec2(textureLod(sdf, us + vec2(e, 0.0), 0.0).r - textureLod(sdf, us - vec2(e, 0.0), 0.0).r, textureLod(sdf, us + vec2(0.0, e), 0.0).r - textureLod(sdf, us - vec2(0.0, e), 0.0).r); gr = floor(atan(gr.x, gr.y) * 12.0 + .5) / 12.0 * vec2(1.0); float al = q.x * cos(gr.x) - q.y * sin(gr.x); float sid = floor(al / 5.0); float on = step(.25, h21(vec2(sid, 3.0)));
+	vec3 lamp = mix(vec3(1.0, .72, .40), mix(vec3(1.0, .25, .35), vec3(.4, .8, 1.0), h21(vec2(sid, 8.0))), step(.72, h21(vec2(sid, 5.0))));
+	float shop = on * smoothstep(6.5, .5, y) * smoothstep(.0, .3, fract(al / 5.0)) * smoothstep(1.0, .7, fract(al / 5.0));
+	vec2 wc = vec2(al / 3.0, y / 3.25); float win = step(.80, h21(floor(wc))) * step(4.0, y) * smoothstep(.1, .3, fract(wc.x)) * smoothstep(.9, .7, fract(wc.x)); float fade = 1.0 / (1.0 + t * .02);
+	vec3 face = mix(sky_hor * mix(vec3(.16, .13, .11), vec3(.22), h21(vec2(floor(al / 20.0), 1.0))), vec3(.012, .013, .02), night_k) + built * hit * night_k * fade * (lamp * shop * .8 + vec3(1.0, .76, .45) * win * .22);
+	return mix(sky, face, wall);
+}
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
 void fragment() {
 	vec2 p = wp.xz; vec2 us = (p / 2.0 + 750.5) / 1501.0; float d = texture(sdf, us).r; vec4 g = texture(gnd, (p / 2.5 + 600.5) / 1201.0);
@@ -35,7 +48,12 @@ void fragment() {
 		float curb = smoothstep(aa, -aa, abs(d - .17) - .17) * step(d, 1.5); vec3 cc = texture(conc, p * .4).rgb * vec3(.74, .73, .70); c = mix(c, cc, curb * (1.0 - smoothstep(60.0, 160.0, dist)));
 		if (dist < 70.0) { float e = 1.0 / 1501.0; vec2 gr = vec2(texture(sdf, us + vec2(e, 0.0)).r - d, texture(sdf, us + vec2(0.0, e)).r - d); float lip = smoothstep(.0, .05, d) * smoothstep(.16, .08, d); n = normalize(n - vec3(gr.x, 0.0, gr.y) * lip * .9); }
 	}
-	float w = wet * max(road, walk * .8); ROUGHNESS = mix(rough, .16, w * (.7 + .3 * (1.0 - v * .5))); SPECULAR = mix(spec, .7, w); c *= mix(1.0, .6, wet * mix(.5, 1.0, max(road, walk)));
+	float w = wet_k * max(road, walk * .8); ROUGHNESS = mix(rough, .16, w * (.7 + .3 * (1.0 - v * .5))); SPECULAR = mix(spec, .12, w); c *= mix(1.0, .6, wet_k * mix(.5, 1.0, max(road, walk)));
 	vec2 b = (nm.rg * 2.0 - 1.0) * bump * clamp(1.4 - dist / 60.0, 0.0, 1.0); n = normalize(n + vec3(b.x, 0.0, -b.y) * .8);
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALBEDO = c;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); float open = sky_vis(wp, vec3(0.0)); AO = mix(.25, 1.0, open); AO_LIGHT_AFFECT = .1;
+	if (w > .01 && dist < 220.0) { // 젖은 길에 하늘, 건물, 켜진 창이 비친다. 웅덩이는 거울에 가깝다
+		vec3 vd = normalize(CAMERA_POSITION_WORLD - wp); float pud = smoothstep(.52, .66, mid * .6 + big * .55) * road; vec3 fine = texture(asph_n, p / 2.6).rgb * 2.0 - 1.0; vec3 rn = normalize(mix(n + vec3(fine.x, 0.0, fine.y) * .35, vec3(0.0, 1.0, 0.0), .62 + .34 * pud)); vec3 r = reflect(-vd, rn); r.y = abs(r.y);
+		float f = mix(.04, .62, pow(1.0 - clamp(dot(rn, vd), 0.0, 1.0), 4.0)) * mix(.42, 1.0, pud) * mix(1.0, .75, texture(asph, p / 5.0).r) * w * smoothstep(220.0, 120.0, dist); EMISSION = street_at(wp, r) * f; c *= 1.0 - f * .7; ROUGHNESS = mix(ROUGHNESS, .06, pud * w);
+	}
+	ALBEDO = c;
 }

@@ -6,6 +6,7 @@ var g; var W = load("res://scripts/world.gd")
 func _views() -> Dictionary:
 	var T = load("res://scripts/town.gd"); var S = W.sites
 	return {
+		face1 = _face(Vector2(-230, 280)), face2 = _face(T.start), face3 = _face(Vector2(80, 60)),
 		start = _road(T.start, 1.0, 5.5, 2.2), old = _road(Vector2(-230, 280), 1.0, 4.0, 1.8), row = _road(Vector2(280, -330), 1.0, 4.0, 1.8), sub = _road(Vector2(-1050, -900), 1.0, 4.0, 2.0), mid = _road(Vector2(-900, -200), 1.0, 4.0, 1.8), fact = _road(Vector2(720, 420), 1.0, 4.0, 2.0), hill = _road(Vector2(1080, -950), 1.0, 4.0, 2.4), beach = _road(Vector2(150, 1130), 1.0, 4.0, 1.8), plaza = _road(Vector2(S.plaza[0], S.plaza[1] + 30), -1.0, -14.0, 2.2),
 		hw = _hw(0), hw2 = _hw(1), ramp = _hw(2), span = _span(1.0, 0.0), onspan = _span(0.0, 3.0), college = [Vector3(S.college[0] - 50, 9, S.college[1] + 95), Vector3(S.college[0], 9, S.college[1])], pond = [Vector3(S.pond[0] + 36, 3, S.pond[1] + 40), Vector3(S.pond[0] - 6, 1, S.pond[1])], light = [Vector3(S.light[0] - 40, 6, S.light[1] + 26), Vector3(S.light[0], 12, S.light[1])], crane = [Vector3(S.crane0[0] + 46, 5, S.crane0[1] - 40), Vector3(S.crane0[0], 14, S.crane0[1])],
 		fun = [Vector3(330, 6, 1160), Vector3(400, 16, 1250)], stad = [Vector3(S.stad[0] + 120, 16, S.stad[1] - 80), Vector3(S.stad[0], 6, S.stad[1])], air = [Vector3(S.tower[0] + 70, 8, S.tower[1] + 40), Vector3(S.term[0], 8, S.term[1])],
@@ -14,6 +15,8 @@ func _views() -> Dictionary:
 func _door(id: String) -> Array: # 가게 앞 길 건너에서
 	for p in g.shops.places: if p.id == id: var v: Vector2 = p.at + p.out * 11 + Vector2(-p.out.y, p.out.x) * 5; return [Vector3(v.x, 2.2, v.y), Vector3(p.at.x, 2, p.at.y)]
 	return []
+func _face(v: Vector2) -> Array: # 길 건너 건물 벽을 비스듬히
+	var q = W.near(v.x, v.y); var a: Array = q.e.at(q.s); var n := Vector2(-a[1].y, a[1].x); var c: Vector2 = a[0] - n * q.e.w * .6; var t: Vector2 = a[0] + n * (q.e.w + 6) + a[1] * 9; return [Vector3(c.x, 2.0, c.y), Vector3(t.x, 5.5, t.y)]
 func _road(v: Vector2, dr: float, back: float, h: float) -> Array:
 	var q = W.near(v.x, v.y); var a: Array = q.e.at(clampf(q.s - back, 0, q.e.len)); var b: Array = q.e.at(clampf(q.s + 45 * dr, 0, q.e.len)); var n: Vector2 = Vector2(-a[1].y, a[1].x) * q.e.w * .4; return [Vector3(a[0].x + n.x, h, a[0].y + n.y), Vector3(b[0].x, h + 1, b[0].y)]
 func _hw(k: int) -> Array:
@@ -27,7 +30,7 @@ func frames(n: int) -> void: for i in n: await process_frame
 func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); var out: String = a[0]; var C = root.get_node("City"); g.auto_quality = false
-	await frames(5); g.start(); g.weather.set_kind("clear", true); g.hour = float(a[2]) if a.size() > 2 else 15.0; g._set_env()
+	await frames(5); g.start(); g.weather.set_kind(a[3] if a.size() > 3 else "clear", true); g.weather.tick(.01); g.hour = float(a[2]) if a.size() > 2 else 15.0; g._set_env()
 	if out == "-":
 		var B = load("res://scripts/builder.gd"); var W = load("res://scripts/world.gd"); var worst := {}; var tot := {}; var n := 0
 		for x in 20: for z in 20:

@@ -130,7 +130,7 @@ func _set_env() -> void:
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", night * (1 - maxf(cl, fg)))
 	City.hill_mat.albedo_color = hz.lerp(c.call(1), .22)
 	City.set_night(night)
-	if cars: cars.set_sky(tp.lerp(hz, fg * .8), hz, night)
+	for e in [["sky_top", tp.lerp(hz, fg * .8)], ["sky_hor", hz]]: var q: Color = e[1].srgb_to_linear(); RenderingServer.global_shader_parameter_set(e[0], Vector3(q.r, q.g, q.b))
 
 ## 밤: 가까운 가로등 몇 개와 내 차 전조등만 진짜 빛으로 켠다
 func _lights(dt: float) -> void:

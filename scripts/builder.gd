@@ -272,9 +272,6 @@ func _paint(e: World.Edge) -> void:
 			if main: strip(e, s, t, .1, .23, yel); strip(e, s, t, -.23, -.1, yel); for q: float in [-1, 1]: strip(e, s, t, q * (e.w - 2.35), q * (e.w - 2.25), wh)
 			elif not sub: strip(e, s, t, -.07, .07, yel); if e.w > 6.5: for q: float in [-1, 1]: strip(e, s, minf(s + 5, t), q * (e.w - 2.25), q * (e.w - 2.15), wh)
 			else: strip(e, s, minf(s + 3.5, t), -.06, .06, yel)
-			_dr.seed = hash(Vector2i(e.i, int(s))); var k := _dr.randf(); var o := (_dr.randf() - .5) * (e.w * 1.1)
-			if k < .3: strip(e, s + 3, s + 3.75, o, o + .75, Color("#3c3e40"), .02)
-			elif k < .5: var L := 3 + _dr.randf() * 6; strip(e, s + 1, s + 1 + L, o, o + 1.2 + _dr.randf(), Color("#47494c"), .015)
 		s = t
 	for en in 2: # 신호가 있는 교차로: 횡단보도와 정지선
 		if not World.sig[e.a if en == 0 else e.b] or z - a < 16: continue

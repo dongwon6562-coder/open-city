@@ -46,10 +46,11 @@ static var lots := []; static var lchunk := {}; static var places := []; static 
 static var open := PackedByteArray() ## 갈 수 있는 교차로
 static var ready := _load()
 
+static var shade_tex: ImageTexture # 자리마다 하늘이 보이는 정도 (tools/shade.py)
 static func _bin(f: String, n: int) -> PackedByteArray: return FileAccess.get_file_as_bytes("res://assets/world/" + f).decompress(n, FileAccess.COMPRESSION_DEFLATE)
 
 static func _load() -> bool:
-	hgt = _bin("height.bin", HN * HN * 4).to_float32_array(); sdfd = _bin("sdf.bin", SN * SN * 2); gnd = _bin("ground.bin", GN * GN * 4); plc = _bin("place.bin", PN * PN); prk = _bin("park.bin", PN * PN); drys = _bin("dry.bin", PN * PN * 4)
+	hgt = _bin("height.bin", HN * HN * 4).to_float32_array(); sdfd = _bin("sdf.bin", SN * SN * 2); gnd = _bin("ground.bin", GN * GN * 4); shade_tex = ImageTexture.create_from_image(Image.create_from_data(GN, GN, false, Image.FORMAT_RGBA8, _bin("shade.bin", GN * GN * 4))); plc = _bin("place.bin", PN * PN); prk = _bin("park.bin", PN * PN); drys = _bin("dry.bin", PN * PN * 4)
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/world.json")); lots = d.lots; places = d.places; parks = d.parks; exits = d.exits; stad = d.stad; sites = d.sites; blocks = d.blocks
 	for v in d.nodes: nodes.append(Vector2(v[0], v[1])); adj.append([])
 	for q in d.edges:

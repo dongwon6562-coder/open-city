@@ -8,7 +8,7 @@ const NAMES := {clear = "맑음", cloud = "흐림", rain = "비", storm = "폭�
 const FLOW := {clear = ["cloud", "cloud", "fog"], cloud = ["clear", "rain", "rain", "clear"], rain = ["cloud", "storm", "cloud"], storm = ["rain"], fog = ["clear", "cloud"]}
 
 var game; var kind := "clear"; var left := 150.0; var cloud := 0.0; var rain := 0.0; var fog := 0.0; var wet := 0.0; var bolt := 0.0; var _bolt_t := 8.0; var _thunder := -1.0
-var _drops: MultiMesh; var _seed := PackedVector3Array(); var _splash: MultiMesh; var _road: Array[StandardMaterial3D] = []
+var _drops: MultiMesh; var _seed := PackedVector3Array(); var _splash: MultiMesh
 
 func setup(g) -> void:
 	game = g
@@ -17,7 +17,6 @@ func setup(g) -> void:
 	for i in 420: _seed.append(Vector3(randf(), randf(), randf()))
 	var s := Geo.new(); s.flat(0, 0, 0, 1, 1, Color.WHITE)
 	_splash = Geo.multi(self, s.mesh(Geo.mat({shading_mode = 0, transparency = 1, albedo_texture = City.tex("glow"), albedo_color = Color(.8, .88, .95, .4)})), 90, false, false); _splash.visible_instance_count = 0
-	for k in ["plain", "pave"]: _road.append(City._mats[k])
 
 func next() -> void:
 	var o: Array = FLOW[kind]; set_kind(o[randi() % o.size()])
