@@ -35,6 +35,7 @@ var sens := 1.0
 var night := 0.0; var _env_t := 0.0
 
 var missions: Array = []; var mi := 0; var active := -1; var si := 0; var timer := -1.0; var mcar: Cars.Car = null; var target = null; var say_t := 0.0; var say_i := 0; var npc: People.Person = null; var job := {}
+var way_pt = null; var gps_far := false ## 지도에서 직접 찍은 목적지
 var gps := PackedVector2Array(); var gps_t := 0.0
 
 var _mk := {}; var _pick: MultiMesh
@@ -198,6 +199,10 @@ var _stain: MultiMesh; var _stain_i := 0
 func stain(x: float, z: float, r: float) -> void:
 	_stain.set_instance_transform(_stain_i, Transform3D(Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(r * randf_range(1.2, 2.2), 1, r * 1.6)), Vector3(x, (Rooms.FLOOR if me.inside else City.ground(x, z)) + .045, z))); _stain_i = (_stain_i + 1) % 60
 
+func splash(x: float, z: float) -> void:
+	for q in 16: puff(Vector3(x, 0, z), Vector3(randf() - .5, randf() * 1.6, randf() - .5) * 8, 1.2, 2.0, .9, Color(.8, .9, .95, .6))
+	Sfx.play("crash", .5, .6)
+
 func puff(p: Vector3, v: Vector3, size: float, grow: float, life: float, col: Color) -> void:
 	if _fx.size() < 160: _fx.append([p, v, size, grow, life, life, col])
 
@@ -258,7 +263,7 @@ func _camera(dt: float) -> void:
 		var q := tgt + side + back * (want * i / n)
 		if City.solid_at(q.x, q.z, q.y): d = maxf(.9 if not me.inside else .45, want * (i - 1) / n - .25); break
 	cam_dist = d if d < cam_dist else lerpf(cam_dist, d, 4 * dt)
-	cam_pos = tgt + side + back * cam_dist; cam_pos = rooms.fit(cam_pos) if rooms.cur else Vector3(cam_pos.x, maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z) + .35), cam_pos.z)
+	cam_pos = tgt + side + back * cam_dist; cam_pos = rooms.fit(cam_pos) if rooms.cur else Vector3(cam_pos.x, maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z, tgt.y) + .35), cam_pos.z)
 	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
 	cam.position = cam_pos + j; cam.look_at(tgt + side + Vector3(f.x, 0, f.y) * 3); cam.fov = lerpf(cam.fov, 62 + clampf(absf(v) - 14, 0, 30) * .55, 3 * dt)
 
@@ -352,7 +357,7 @@ func go_down(why: String) -> void:
 func respawn(at: Vector2) -> void:
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car = null
-	me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = .15; me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw
+	me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = .15; me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
 
 # ---------- 수배 ----------
 func crime(k: float, tag := "fight") -> void: law.crime(k, tag)
@@ -469,8 +474,8 @@ func _mission(dt: float) -> void:
 
 func _new_fare() -> void: # 이야기를 다 끝내면 택시 일이 열림
 	for _q in 20:
-		var a := Vector2i(randi() % 9, randi() % 9); var b := a + Vector2i(0, 1)
-		if not City.node_ok(a.x, a.y) or not City.node_ok(b.x, b.y): continue
+		var a := Vector2i(World.idx(px) + randi_range(-7, 7), World.idx(pz) + randi_range(-7, 7))
+		if not World.edge_ok(a.x, a.y, 1): continue
 		var t := Vector2(City.road(a.x) + 5, City.road(a.y) + 42); var d := t.distance_to(Vector2(px, pz))
 		if d < 150: continue
 		target = t; timer = 14 + d / 9; job = {pay = int(d * .5)}; hud.objective = "손님을 %s까지 태워다주세요" % City.place_name(t.x + 20, t.y); gps_t = 0; return
@@ -481,7 +486,7 @@ func _job_end(why: String) -> void:
 
 # ---------- 매 프레임 ----------
 func _physics_process(dt: float) -> void:
-	City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.update_props(dt)
+	City.stream(px, pz); City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.update_props(dt)
 	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
 	if _env_t <= 0: _env_t = .5; _set_env()
 	enter_t -= dt
@@ -528,7 +533,9 @@ func _world(dt: float) -> void:
 	if gps_t <= 0:
 		gps_t = 1.0; var t = target
 		if t == null and active < 0 and mi < missions.size(): t = missions[mi].at
-		gps = City.route(px, pz, t.x, t.y) if t != null else PackedVector2Array()
+		gps_far = t == null and way_pt != null; if gps_far: t = way_pt
+		gps = City.route(px, pz, t.x, t.y, true, me.y) if t != null else PackedVector2Array()
+		if gps_far and Vector2(px, pz).distance_to(way_pt) < 14: way_pt = null; hud.toast("목적지에 도착했어요"); Sfx.play("coin", .5)
 
 func _marker_anim() -> void:
 	var t := Time.get_ticks_msec() * .001
@@ -564,7 +571,7 @@ func _audio() -> void:
 	if stars > 0: for c in cars.list: if c.mode == "police" and not c.dead: s = maxf(s, clampf(1 - Vector2(c.x - px, c.z - pz).length() / 130, 0, 1))
 	Sfx.loop("siren", s * s * .4)
 	Sfx.loop("radio", (.28 if hud.radio else 0.0) if car else 0.0)
-	Sfx.loop("sea", clampf((maxf(absf(px), absf(pz)) - 230) / 160, 0, 1) * .5)
+	Sfx.loop("sea", clampf((150 - World.shore(px, pz)) / 160, 0, 1) * .5)
 
 func _process(dt: float) -> void:
 	_lights(dt)

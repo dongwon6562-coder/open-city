@@ -360,7 +360,7 @@ func _minimap() -> void:
 	var f := Vector2(0, -1).rotated(yaw - game.me.yaw); var sd := f.orthogonal(); draw_colored_polygon(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
 	draw_arc(c, R + 6, PI * .5, PI * .5 + TAU * clampf(game.health / game.shops.max_hp, 0, 1), 60, Color("#7fd46a") if game.health > 35 else RED, 5, true)
 	if game.fight.armor > 1: draw_arc(c, R + 12, PI * .5, PI * .5 + TAU * game.fight.armor / 100, 60, Color("#5aa9ff"), 4, true)
-	_t(txt, Vector2(c.x, c.y + R + 36), City.place_name(game.px, game.pz), 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	_t(txt, Vector2(c.x, c.y + R + 36), City.place_name(game.px, game.pz, game.me.y), 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _button(r: Rect2, s: String, f: Callable, on := false) -> void:
 	_box(r, SUNC if on else Color(PAPER, .14), 12); _t(txt, Vector2(r.get_center().x, r.get_center().y + 8), s, 22, INK if on else PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false); _btn.append([r, f])

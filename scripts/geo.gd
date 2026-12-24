@@ -38,6 +38,12 @@ func tri(a: Vector3, b: Vector3, d: Vector3, col: Color) -> void:
 	for v in [a, d, b]:
 		i.append(p.size()); p.append(v); n.append(nor); u.append(Vector2.ZERO); c.append(col); t.append_array([1.0, 0.0, 0.0, 1.0])
 
+## 네 귀퉁이가 제각각인 면. a, b, d, e는 바깥에서 볼 때 반시계, uv는 귀퉁이마다
+func face(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color, uv: Array) -> void:
+	var k := p.size(); var nor := (b - a).cross(e - a).normalized(); var ta := (b - a).normalized(); var q := [a, b, d, e]
+	for j in 4: p.append(q[j]); n.append(nor); u.append(uv[j]); c.append(col); t.append_array([ta.x, ta.y, ta.z, 1.0])
+	i.append_array([k, k + 2, k + 1, k, k + 3, k + 2])
+
 ## 단면 고리들을 이어 매끈한 껍질을 만든다. 각 고리는 같은 개수의 점 (바깥에서 볼 때 반시계)
 func loft(rings: Array, col: Color, cap := true) -> void:
 	var m: int = rings[0].size()

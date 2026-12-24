@@ -34,7 +34,7 @@ func shame(n: float) -> void:
 
 func post(k: String) -> void:
 	if _post_t > 0 and k != "rob": return
-	_post_t = 14; var a: Array = POSTS[k]; feed.push_front("@%s  %s" % [NAMES[randi() % NAMES.size()], a[randi() % a.size()] % City.place_name(game.px, game.pz)]); pop_t = 6
+	_post_t = 14; var a: Array = POSTS[k]; feed.push_front("@%s  %s" % [NAMES[randi() % NAMES.size()], a[randi() % a.size()] % City.place_name(game.px, game.pz, game.me.y)]); pop_t = 6
 	if feed.size() > 6: feed.pop_back()
 
 # ---------- 인상착의 ----------

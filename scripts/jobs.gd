@@ -58,8 +58,8 @@ func bump(v: float) -> void: if id == "deliver" and game.car == mine and v > 5: 
 # ---------- 배달 ----------
 func _next_house() -> void:
 	for _q in 60:
-		var a := Vector2i(randi() % 8, randi() % 8); var v := Vector2(r(a.x) + 5.5, r(a.y) + randf_range(26, 58)); var d := v.distance_to(Vector2(game.px, game.pz))
-		if not City.node_ok(a.x, a.y) or not City.node_ok(a.x, a.y + 1) or d < 140 or d > 380: continue
+		var a := Vector2i(World.idx(game.px) + randi_range(-4, 4), World.idx(game.pz) + randi_range(-4, 4)); var v := Vector2(r(a.x) + 5.5, r(a.y) + randf_range(26, 58)); var d := v.distance_to(Vector2(game.px, game.pz))
+		if not World.edge_ok(a.x, a.y, 1) or d < 140 or d > 380: continue
 		game.target = v; full = 16 + d / 9.5; game.timer = full; game.gps_t = 0; return
 
 func _deliver() -> void:
@@ -157,8 +157,8 @@ func _arena(dt: float) -> void:
 # ---------- 현상금 ----------
 func _hideout() -> void:
 	for _q in 60:
-		var a := Vector2i(randi() % 8, randi() % 8); var v := Vector2(r(a.x) + 10.6, r(a.y) + randf_range(25, 60)); var d := v.distance_to(Vector2(game.px, game.pz))
-		if City.is_park(a.x, a.y) or not City.node_ok(a.x, a.y) or not City.node_ok(a.x, a.y + 1) or d < 160 or d > 420 or not City.hits(v.x, v.y, 1.0, .5).is_empty(): continue
+		var a := Vector2i(World.idx(game.px) + randi_range(-5, 5), World.idx(game.pz) + randi_range(-5, 5)); var v := Vector2(r(a.x) + 10.6, r(a.y) + randf_range(25, 60)); var d := v.distance_to(Vector2(game.px, game.pz))
+		if World.region(a.x, a.y) < 0 or World.merged(a.x, a.y) >= 0 or not World.edge_ok(a.x, a.y, 1) or d < 160 or d > 420 or not City.hits(v.x, v.y, 1.0, .5).is_empty(): continue
 		center = v; game.target = v; game.gps_t = 0; break
 
 func _bounty() -> void:

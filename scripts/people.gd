@@ -93,9 +93,7 @@ func make(kind: String, x: float, z: float) -> Person:
 
 # ---------- 보행자 ----------
 func _rect(x: float, z: float) -> Array:
-	var bx := clampi(floori((x + City.HALF) / City.P), 0, City.N - 1); var bz := clampi(floori((z + City.HALF) / City.P), 0, City.N - 1); var m := City.HR + 2.7
-	if City.is_park(bx, bz): return [-City.P + m, City.P - m, -City.P + m, City.P - m]
-	return [City.road(bx) + m, City.road(bx + 1) - m, City.road(bz) + m, City.road(bz + 1) - m]
+	var m := City.HR + 2.7; var b := World.block(World.idx(x), World.idx(z)); return [World.road(b[0]) + m, World.road(b[2]) - m, World.road(b[1]) + m, World.road(b[3]) - m]
 
 func _next(p: Person) -> void:
 	var r := _rect(p.tx, p.tz); var o := []
@@ -105,8 +103,8 @@ func _next(p: Person) -> void:
 		if (sx != sz) and not (absf(cx - p.lx) < 1.5 and absf(cz - p.lz) < 1.5): o.append([cx, cz])
 	if randf() < .45: # 횡단보도 건너기 (차가 빨간불일 때)
 		for ax in 2:
-			var v := p.tz if ax else p.tx; var rd := City.road(clampi(roundi((v + City.HALF) / City.P), 0, City.N))
-			if absf(v - rd) > 12 or absf(v) > City.HALF - 5 or City.green(1 if ax else 0): continue
+			var v := p.tz if ax else p.tx; var rd := World.road(roundi((v + City.HALF) / City.P))
+			if absf(v - rd) > 12 or World.region(World.idx(p.tx if ax else 2 * rd - p.tx), World.idx(2 * rd - p.tz if ax else p.tz)) < 0 or City.green(1 if ax else 0): continue
 			var t := [p.tx, 2 * rd - p.tz] if ax else [2 * rd - p.tx, p.tz]
 			o = [t]
 	if o.is_empty(): o = [[p.lx, p.lz]]
@@ -126,11 +124,11 @@ static func pace(p: Person, sp: float, dt: float) -> void: p.phase += sp * dt * 
 func move(p: Person, dx: float, dz: float, sp: float, dt: float) -> void:
 	p.x += dx * sp * dt; p.z += dz * sp * dt
 	for h in City.hits(p.x, p.z, .34, p.y + .5): p.x += h[0] * h[2]; p.z += h[1] * h[2]
-	p.x = clampf(p.x, -City.LIMIT, City.LIMIT); p.z = clampf(p.z, -City.LIMIT, City.LIMIT)
+	var q := City.keep(p.x, p.z, p.y); p.x = q.x; p.z = q.y
 
 func _exit_tree() -> void: for b in _body: RenderingServer.free_rid(b.sk)
 
-func floor_of(p: Person) -> float: return Rooms.FLOOR if p.inside else City.ground(p.x, p.z)
+func floor_of(p: Person) -> float: return Rooms.FLOOR if p.inside else City.ground(p.x, p.z, p.y)
 
 func tick(dt: float) -> void:
 	_manage(dt)
@@ -236,7 +234,7 @@ func _manage(dt: float) -> void:
 	if n >= game.ped_max: return
 	for _q in 6:
 		var a := randf() * TAU; var r := randf_range(22, 90); var x: float = game.px + cos(a) * r; var z: float = game.pz + sin(a) * r
-		if absf(x) > City.HALF or absf(z) > City.HALF: continue
+		if World.region(World.idx(x), World.idx(z)) < 0: continue
 		var k := _rect(x, z); var e := randi() % 4; var X: float = k[e] if e < 2 else clampf(x, k[0], k[1]); var Z: float = k[e] if e >= 2 else clampf(z, k[2], k[3])
 		if Vector2(X - game.px, Z - game.pz).length() < (48 if game.on_screen(X, Z) else 16): continue
 		var p := make("ped", X, Z); p.lx = X; p.lz = Z
