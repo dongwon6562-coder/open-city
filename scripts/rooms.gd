@@ -110,7 +110,7 @@ func enter(p: Dictionary) -> void:
 	clerk = _person("clerk", p.clerk, atan2(w(p, 0, 4.4).x - p.clerk.x, w(p, 0, 4.4).y - p.clerk.y)); clerk.top = Color("#2f8f7d") if not p.gem else Color("#1f2430"); clerk.jacket = p.gem; clerk.bare = not p.gem
 	for q in 2: var c := _person("ped", w(p, [-1.6, 2.0][q], [5.9, 1.0][q]), randf() * TAU); c.stop = 1e9
 	if p.gem: var gd := _person("foe", w(p, -5.0, .6), 0); gd.weapon = "pistol"; gd.wait = true; gd.guardian = true; gd.top = Color("#26303c"); gd.legs = Color("#1c1e23"); gd.cap = true; gd.jacket = false; gd.hp = 70; gd.maxhp = 70
-	Sfx.play("door"); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
+	Sfx.play("shopdoor", .8); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
 
 func _person(k: String, at: Vector2, yaw: float) -> People.Person:
 	var p: People.Person = game.people.make(k, at.x, at.y); p.inside = true; p.y = FLOOR; p.yaw = yaw; p.tx = at.x; p.tz = at.y; return p
@@ -124,7 +124,7 @@ func leave(quick := false) -> void:
 	var me: People.Person = game.me; me.inside = false
 	game.cam.far = far
 	if quick: me.y = City.ground(me.x, me.z); return
-	me.x = p.at.x + p.street.x * .6; me.z = p.at.y + p.street.y * .6; me.y = City.ground(me.x, me.z); me.yaw = atan2(p.street.x, p.street.y); game.cam_yaw = me.yaw; game.px = me.x; game.pz = me.z; game.last_seen = Vector2(me.x, me.z); Sfx.play("door"); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
+	me.x = p.at.x + p.street.x * .6; me.z = p.at.y + p.street.y * .6; me.y = City.ground(me.x, me.z); me.yaw = atan2(p.street.x, p.street.y); game.cam_yaw = me.yaw; game.px = me.x; game.pz = me.z; game.last_seen = Vector2(me.x, me.z); Sfx.play("shopdoor", .8); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
 	if robbing:
 		shut[p.id] = game.clock + 24.0
 		if cam_ok: game.law.learn(true); game.hud.toast("CCTV에 찍혔어요. 옷을 갈아입으세요")
@@ -156,11 +156,11 @@ func ring() -> void: alarm = 0; game.law.learn(cam_ok); game.law.add(maxf(2.0 if
 func smash(x: float, z: float, reach := 1.5, cam := false) -> void:
 	if not cur: return
 	var at := Vector2(x, z)
-	if cam_ok and at.distance_to(cur.cam) < (reach if not cam else 9.0): cam_ok = false; Sfx.play("crash", .6, 1.6); game.hud.toast("CCTV를 부쉈어요"); for q in 5: game.puff(Vector3(cur.cam.x, FLOOR + 2.5, cur.cam.y), Vector3(randf() - .5, randf() * .3, randf() - .5) * 4, .1, 0, .3, Color(3, 2, .8))
+	if cam_ok and at.distance_to(cur.cam) < (reach if not cam else 9.0): cam_ok = false; Sfx.play("bump", .9, 1.4); game.hud.toast("CCTV를 부쉈어요"); for q in 5: game.puff(Vector3(cur.cam.x, FLOOR + 2.5, cur.cam.y), Vector3(randf() - .5, randf() * .3, randf() - .5) * 4, .1, 0, .3, Color(3, 2, .8))
 	if not cur.gem or cam: return
 	for i in cur.cases.size():
 		if i in cur.broken or at.distance_to(cur.cases[i]) > reach: continue
-		cur.broken.append(i); start_rob(); var n := randi_range(120, 260); took += n; game.cash += n; Sfx.play("crash", .8, 1.8); Sfx.play("coin", .6); game.hud.toast("보석을 챙겼어요  +$%s" % game.hud.won(n)); if alarm < 0 and not wire: alarm = 9
+		cur.broken.append(i); start_rob(); var n := randi_range(120, 260); took += n; game.cash += n; Sfx.play("glass"); Sfx.play("coin", .6); game.hud.toast("보석을 챙겼어요  +$%s" % game.hud.won(n)); if alarm < 0 and not wire: alarm = 9
 		for q in 9: game.puff(Vector3(cur.cases[i].x, FLOOR + 1.1, cur.cases[i].y), Vector3(randf() - .5, randf(), randf() - .5) * 4, .07, 0, .4, Color(1.6, 2, 2.4))
 		return
 
@@ -203,6 +203,6 @@ func tick(dt: float) -> void:
 			if act_p >= 1: wire = true; act = ""; act_p = 0; Sfx.play("ping"); game.hud.toast("경보를 끊었어요")
 	if game.stars > 0: # 오래 있으면 경찰이 들어온다
 		raid += dt
-		if raid > 17 - game.stars * 2 and game.people.list.filter(func(q): return q.kind == "cop" and q.inside).size() < mini(3, game.stars): raid = 6; var q := _person("cop", w(cur, randf_range(-.6, .6), .4), game.me.yaw + PI); q.car = null; Sfx.play("door")
+		if raid > 17 - game.stars * 2 and game.people.list.filter(func(q): return q.kind == "cop" and q.inside).size() < mini(3, game.stars): raid = 6; var q := _person("cop", w(cur, randf_range(-.6, .6), .4), game.me.yaw + PI); q.car = null; Sfx.play("shopdoor", .8)
 
 func _loot(n: int, s: String) -> void: took += n; game.cash += n; Sfx.play("coin"); game.hud.toast("%s에서 $%s 챙겼어요" % [s, game.hud.won(n)])

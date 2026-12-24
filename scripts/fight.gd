@@ -124,7 +124,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 	if who is People.Person: damage(who, dmg * (clampf(1.35 - best / r, .25, 1.0) if r < 25 else 1.0), p, dmg > 50 and best < 8, true)
 	elif who is Cars.Car:
 		game.cars.hurt(who, dmg * .45); for q in 4: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 5, .1, 0, .25, Color(3, 2, .8))
-		Sfx.play("ping", game.cars._near(who) * .5, randf_range(.9, 1.2))
+		Sfx.at("ping", Vector3(who.x, who.y + .8, who.z), .7, randf_range(.9, 1.2))
 		if who == game.car: game.harm(dmg * .3)
 	elif best < r: for q in 3: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 2, .2, .8, .5, Color(.8, .78, .72, .5))
 
@@ -145,7 +145,7 @@ func progress(p: People.Person, dt: float) -> void:
 			if p != game.me or m.dmg < 20: break
 	if not hit and p == game.me and p.inside: game.rooms.smash(p.x + f.x * .9, p.z + f.y * .9)
 	elif not hit and p == game.me: # 자동차를 때리면 찌그러진다
-		for c in game.cars.list: if Vector2(c.x - p.x - f.x * 1.3, c.z - p.z - f.y * 1.3).length() < 1.5: game.cars.hurt(c, m.dmg * .3); Sfx.play("hit", .7, .7); break
+		for c in game.cars.list: if Vector2(c.x - p.x - f.x * 1.3, c.z - p.z - f.y * 1.3).length() < 1.5: game.cars.hurt(c, m.dmg * .3); Sfx.play("bump", .8); break
 
 func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gun := false) -> void:
 	var d := Vector2(v.x - src.x, v.z - src.z).normalized(); var at := Vector3(v.x - d.x * .25, v.y + 1.25, v.z - d.y * .25)
@@ -163,7 +163,7 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 	var ped := v.kind == "ped"; v.hp -= dmg; v.stag = .42 if not v.boss else .18; v.at = 0; v.kx = d.x * 3; v.kz = d.y * 3; v.hurt_t = 4; v.cool = maxf(v.cool, .35)
 	if src == game.me: hits_row += 1; hits_t = 2.5
 	bleed(at, d, 9 if gun or dmg > 30 else 4)
-	Sfx.play("hit", clampf(1 - Vector2(v.x - game.px, v.z - game.pz).length() / 60, 0, 1), randf_range(.85, 1.15))
+	Sfx.at("hit", Vector3(v.x, v.y + 1, v.z), 1, randf_range(.88, 1.1), 7)
 	if src == game.me and not _lawful():
 		if v.kind == "cop": game.law.crime(1.0); game.law.shame(4)
 		elif ped or v.kind == "clerk": game.law.crime(.4); game.law.shame(1.5 if v.hp > 0 else 4.0)
@@ -231,7 +231,7 @@ func foe(p: People.Person, dt: float) -> void:
 			p.shot_t -= dt; go = Vector2.ZERO
 			if p.shot_t <= 0:
 				var mv: float = game.me.speed if not game.car else 8.0; var miss := .03 + mv * .012 + l * .0015
-				p.kick = 1; shoot(p, atan2(d.x, d.y) + randf_range(-miss, miss) * 1.6, 30, 8.0 * p.skill, tg); Sfx.play("shot", clampf(1.1 - l / 50, .2, .8), .9)
+				p.kick = 1; shoot(p, atan2(d.x, d.y) + randf_range(-miss, miss) * 1.6, 30, 8.0 * p.skill, tg); _bang(p, l)
 	else:
 		p.aim = false; var busy := 0
 		for q in game.people.list: if q.kind == "foe" and q != p and q.token: busy += 1
@@ -261,7 +261,7 @@ func cop_gun(p: People.Person, l: float, dt: float) -> bool:
 	if p.cool <= 0: p.cool = randf_range(1.6, 2.6); p.warn = .5; p.shot_t = .5
 	if p.shot_t > 0:
 		p.shot_t -= dt
-		if p.shot_t <= 0: p.kick = 1; var ms: float = .04 + game.me.speed * .015; shoot(p, atan2(game.px - p.x, game.pz - p.z) + randf_range(-ms, ms) * 1.6, 30, 6.0, game.me); Sfx.play("shot", clampf(1.1 - l / 50, .2, .7))
+		if p.shot_t <= 0: p.kick = 1; var ms: float = .04 + game.me.speed * .015; shoot(p, atan2(game.px - p.x, game.pz - p.z) + randf_range(-ms, ms) * 1.6, 30, 6.0, game.me); _bang(p, l)
 	return l < 14
 
 func tick(dt: float) -> void:
@@ -287,3 +287,6 @@ func tick(dt: float) -> void:
 	for i in _tr.size():
 		var t: Array = _tr[i]; var f := Vector3(sin(t[1]), 0, cos(t[1])); _trm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, t[1]) * Basis.from_scale(Vector3(.025, .025, t[2])), t[0] + f * t[2] / 2))
 	_trm.visible_instance_count = _tr.size()
+
+## 남이 쏜 총: 가까우면 날카롭고 멀면 둔하게 울린다
+func _bang(p, l: float) -> void: Sfx.at("shot" if l < 38 else "shotfar", Vector3(p.x, p.y + 1.4, p.z), .9, randf_range(.94, 1.06), 16)

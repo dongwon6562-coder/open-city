@@ -287,7 +287,7 @@ func step(c: Car, dt: float) -> void:
 		for h in City.hits(c.x + ox, c.z + oz, .92, c.y + .3):
 			var k: City.Col = h[3]; var vn: float = c.vx * h[0] + c.vz * h[1]
 			if k.prop:
-				if Vector2(c.vx, c.vz).length() > 5: City.break_prop(k, c.vx, c.vz); c.vx *= .9; c.vz *= .9; Sfx.play("hit", _near(c) * .7, .8); continue
+				if Vector2(c.vx, c.vz).length() > 5: City.break_prop(k, c.vx, c.vz); c.vx *= .9; c.vz *= .9; Sfx.at("bump", Vector3(c.x, c.y + .6, c.z), .8, randf_range(.9, 1.1)); continue
 			c.x += h[0] * h[2]; c.z += h[1] * h[2]
 			if vn < 0: _impulse(c, h[0], h[1], -vn * 1.25, ox, oz); _dent(c, -vn, null, h[0], h[1])
 	var q := City.keep(c.x, c.z, c.y)
@@ -325,8 +325,8 @@ func _dent(c: Car, v: float, by, nx := 0.0, nz := 0.0) -> void:
 	elif ff < -.6: c.dmg.g = minf(1, c.dmg.g + add)
 	elif rr < 0: c.dmg.b = minf(1, c.dmg.b + add)
 	elif rr > 0: c.dmg.a = minf(1, c.dmg.a + add)
-	Sfx.play("crash" if v < 11 else "crunch", _near(c) * clampf(v / 16, .15, 1), randf_range(.85, 1.15))
-	if before < .4 and maxf(c.dmg.r, c.dmg.g) >= .4: Sfx.play("glass", _near(c) * .7, randf_range(.9, 1.1)); game.shatter(c, 1.0 if c.dmg.r >= c.dmg.g else -1.0)
+	Sfx.at("bump" if v < 5 else ("crash" if v < 14 else "crunch"), Vector3(c.x, c.y + .6, c.z), clampf(v / 13, .2, 1), randf_range(.9, 1.1), 11)
+	if before < .4 and maxf(c.dmg.r, c.dmg.g) >= .4: Sfx.at("glass", Vector3(c.x, c.y + .6, c.z), .8, randf_range(.9, 1.1)); game.shatter(c, 1.0 if c.dmg.r >= c.dmg.g else -1.0)
 	game.sparks(c, v)
 	hurt(c, (v - 3) * (.55 if c == game.car else 1.5))
 	if c == game.car: game.bump(v)
@@ -444,7 +444,7 @@ func drive_lane(c: Car, dt: float) -> void:
 		if stop:
 			cruise = minf(cruise, maxf(0, Vector2(hit.vx, hit.vz).dot(f) - 1)) if hit and hw and Vector2(hit.x - c.x, hit.z - c.z).length() > 8 else 0.0; c.wait += dt; c.honk -= dt
 			if hw and c.wait > .8 and c.slowt <= 0: c.slowt = 4; c.lane = 6.1 if c.lane < 4 else 2.7 # 옆 차로로 비킨다
-			if c.wait > 2.5 and c.honk <= 0 and _near(c) > .4: c.honk = 3 + randf() * 4; Sfx.play("horn", _near(c) * .35, randf_range(.85, 1.15))
+			if c.wait > 2.5 and c.honk <= 0 and _near(c) > .4: c.honk = 3 + randf() * 4; Sfx.at("horn" if randf() < .7 else "hornlong", Vector3(c.x, c.y + .6, c.z), .7, randf_range(.82, 1.12), 8)
 			if c.wait > 7: c.ignore = 2.5; c.wait = 0
 		else: c.wait = 0
 	_throttle(c, cruise, v, dt)
@@ -585,7 +585,7 @@ func tick(dt: float) -> void:
 	manage(dt)
 	for c in list:
 		if c.alarm > 0:
-			var ph := int(c.alarm * 2); c.alarm -= dt; if int(c.alarm * 2) != ph and ph % 2: Sfx.play("horn", _near(c) * .5, 1.25)
+			var ph := int(c.alarm * 2); c.alarm -= dt; if int(c.alarm * 2) != ph and ph % 2: Sfx.at("horn", Vector3(c.x, c.y + .6, c.z), .8, 1.15, 10)
 		if not c.dead and c != game.car:
 			match c.mode:
 				"traffic", "flee": drive_lane(c, dt)

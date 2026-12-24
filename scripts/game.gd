@@ -291,7 +291,7 @@ func toggle_car() -> void:
 			if City.hits(x, z, .34, car.y + .5).is_empty(): me.x = x; me.z = z; ok = true; break
 		if not ok: me.x = car.x - f.x * 3.4; me.z = car.z - f.y * 3.4
 		if car.speed() > 9: me.y = car.y; people.knock(me, car.vx, car.vz, .8); me.down = 1.6; harm(8)
-		me.y = car.y; me.hidden = false; me.yaw = car.yaw; car.mode = "park"; car.driver = false; car.thr = 0; car.brake = 0; car.st = 0; car.hand = false; car = null; Sfx.play("door"); return
+		me.y = car.y; me.hidden = false; me.yaw = car.yaw; car.mode = "park"; car.driver = false; car.thr = 0; car.brake = 0; car.st = 0; car.hand = false; car = null; Sfx.play("door_out", .9); return
 	var c := nearest_car()
 	if not c or me.down > 0: return
 	if c.driver and c.mode in ["traffic", "police"]: # 운전자를 내리게 함
@@ -304,7 +304,7 @@ func toggle_car() -> void:
 		if not brk: brk = c; brk_t = 1.9 if pick else .8; me.yaw = atan2(c.x - me.x, c.z - me.z); if not pick: fight.start_move(me, "cross")
 		return
 	if c.officer: c.officer.car = c
-	c.mode = "player"; c.driver = true; c.rev = 0; car = c; me.hidden = true; enter_t = .35; cam_free = 0; Sfx.play("door"); hud.name_t = 3.0
+	c.mode = "player"; c.driver = true; c.rev = 0; car = c; me.hidden = true; enter_t = .35; cam_free = 0; Sfx.play("door_in", .9); Sfx.play("start", .5); hud.name_t = 3.0
 
 func _breaking(dt: float) -> void:
 	if not brk: return
@@ -313,7 +313,7 @@ func _breaking(dt: float) -> void:
 	if brk_t > 0: return
 	var c := brk; brk = null; c.lock = false
 	if not pick:
-		Sfx.play("crash", .5, 1.7); c.alarm = 9; for q in 6: puff(Vector3(c.x, c.y + 1.1, c.z), Vector3(randf() - .5, randf() * .5, randf() - .5) * 4, .06, 0, .35, Color(1.6, 2, 2.2))
+		Sfx.play("glass", .9); c.alarm = 9; for q in 6: puff(Vector3(c.x, c.y + 1.1, c.z), Vector3(randf() - .5, randf() * .5, randf() - .5) * 4, .06, 0, .35, Color(1.6, 2, 2.2))
 	law.crime(.4 if not pick else .2, "car"); toggle_car()
 
 func do_punch() -> void: fight.attack()
@@ -333,7 +333,7 @@ func _walk(dt: float) -> void:
 	me.speed = move_toward(me.speed, top, 16 * dt)
 	if not fight.guard and not me.aim and me.at <= 0: me.yaw = lerp_angle(me.yaw, atan2(d.x, d.y), minf(1, 12 * dt))
 	var pv := me.phase; people.pace(me, me.speed, dt)
-	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step", .35 if me.speed > 3 else .18, randf_range(.9, 1.1))
+	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step" if me.inside or me.y > World.land(me.x, me.z) + .4 or World.paved(me.x, me.z) else "grass", .85 if me.speed > 3 else .5, randf_range(.92, 1.08))
 	people.move(me, d.x, d.y, me.speed, dt)
 
 func _drive(_dt: float) -> void:
@@ -349,7 +349,7 @@ func bump(v: float) -> void:
 	if v > 14: harm((v - 14) * .8)
 
 func landed(air: float, v: float) -> void:
-	if v > 6: shake = .5; Sfx.play("hit", .6, .7)
+	if v > 6: shake = .5; Sfx.play("bump", .8, .8)
 	if air > .85: var m := int(air * 60); cash += m; hud.toast("점프 %.1f초  +$%s" % [air, hud.won(m)]); Sfx.play("coin")
 
 func go_down(why: String) -> void:
@@ -516,7 +516,7 @@ func _world(dt: float) -> void:
 	if car and car.dead and car.burn > 4.5: # 폭발
 		var c := car; toggle_car()
 		for i in 14: puff(Vector3(c.x, c.y + 1, c.z), Vector3(randf() - .5, randf(), randf() - .5) * 11, 1.6, 2.5, .7, Color(3, 1.3, .3, .9))
-		Sfx.play("crash", 1, .5); shake = 1.2; harm(70)
+		Sfx.play("splash" if World.land(px, pz) < .3 else "crunch"); shake = 1.2; harm(70)
 	for p in City.pickups:
 		if not p.got and Vector2(p.x - px, p.z - pz).length() < (3.0 if car else 1.8) and absf(City.ground(p.x, p.z) - me.y) < 3:
 			p.got = true; cash += 50; hud.toast("빛나는 부표 %d/20  +$50" % found()); Sfx.play("coin")
@@ -551,29 +551,40 @@ func _marker_anim() -> void:
 		_pick.set_instance_transform(p.i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0)) if p.got else Transform3D(Basis(Vector3.UP, t * 1.5) * Basis(Vector3.RIGHT, .2), Vector3(p.x, City.ground(p.x, p.z) + .5 + sin(t * 2 + p.i) * .12, p.z)))
 
 var _load := 0.0
+var _far_t := 40.0
+var _city := {}
 func _audio() -> void:
-	if state == "title" or get_tree().paused: Sfx.quiet_drive(); Sfx.loop("siren", 0); Sfx.loop("radio", .3); return
-	var v := absf(car.speed()) if car else 0.0; var kind: String = car.spec.snd if car and not car.dead else ""
-	_load = lerpf(_load, car.thr if car else 0.0, .2)
-	for k in ["i4", "v8", "dsl"]: # 힘을 줄 때와 뗄 때의 소리를 섞는다
-		var on: float = 1.0 if k == kind else 0.0; var p: float = .55 + car.rpm * (2.1 if k != "dsl" else 1.35) if car else 1.0
-		Sfx.loop(k + "_on", on * (.05 + _load * .3) * (.55 if car and car.shift > 0 else 1.0), p); Sfx.loop(k + "_off", on * (.22 - _load * .12), p)
+	var title: bool = state == "title"; var paused := get_tree().paused; Sfx.loop("radio", .3 if title else (.28 if car and hud.radio and not paused else 0.0))
+	if title or paused:
+		Sfx.quiet_drive()
+		if title: Sfx.loop("sea", .35)
+		return
+	var dt := get_process_delta_time(); var v := absf(car.speed()) if car else 0.0; _load = lerpf(_load, car.thr if car else 0.0, .2)
+	Sfx.engine(car.spec.snd if car and not car.dead else "", car.rpm if car else 0.0, _load, .5 * (.55 if car and car.shift > 0 else 1.0))
 	var hard: float = clampf((absf(car.vx * -car.fwd().y + car.vz * car.fwd().x) - 2) / 9, .25, 1) if car else 0.0
-	Sfx.loop("skid", .3 * hard if car and car.skid else 0.0, .82 + hard * .25)
-	Sfx.loop("wind", clampf((v - 16) / 40, 0, 1) * .4, .8 + v * .012)
-	# 옆을 스쳐 가는 차: 다가오면 높고 멀어지면 낮다
-	var pb = null; var bd := 32.0
-	for c in cars.list:
+	Sfx.loop("skid", .5 * hard * (1.0 - weather.wet * .6) if car and car.skid else 0.0, .86 + hard * .2)
+	Sfx.loop("tyre", clampf(v / 34, 0, 1) * .45 if car and car.grounded else 0.0, .7 + v * .014); if sights.ride.is_empty(): Sfx.loop("wind", clampf((v - 18) / 40, 0, 1) * .5, .85 + v * .01)
+	# 가까운 차 네 대와 경찰차 두 대: 다가오면 높고 멀어지면 낮다
+	var mine := Vector2(car.vx, car.vz) if car else Vector2.ZERO; var near := []; var cops := []
+	if not me.inside: for c in cars.list:
 		if c == car or c.dead or c.mode == "park": continue
-		var d := Vector2(c.x - px, c.z - pz).length()
-		if d < bd and Vector2(c.vx, c.vz).length() > 3: bd = d; pb = c
-	if pb and not me.inside: var u := Vector2(px - pb.x, pz - pb.z) / maxf(bd, 1); Sfx.loop("pass", pow(1 - bd / 32, 2) * .3, clampf(.6 + Vector2(pb.vx, pb.vz).length() * .022 + (Vector2(pb.vx, pb.vz) - (Vector2(car.vx, car.vz) if car else Vector2.ZERO)).dot(u) * .008, .4, 1.8))
-	else: Sfx.loop("pass", 0)
-	var s := 0.0
-	if stars > 0: for c in cars.list: if c.mode == "police" and not c.dead: s = maxf(s, clampf(1 - Vector2(c.x - px, c.z - pz).length() / 130, 0, 1))
-	Sfx.loop("siren", s * s * .4)
-	Sfx.loop("radio", (.28 if hud.radio else 0.0) if car else 0.0)
-	Sfx.loop("sea", clampf((150 - World.shore(px, pz)) / 160, 0, 1) * .5)
+		var u := Vector2(c.x - px, c.z - pz); var d := u.length()
+		if d < 90 and (c.driver or c.mode != "player"): near.append([d, c, u / maxf(d, 1)])
+		if stars > 0 and c.mode == "police" and d < 320: cops.append([d, c, u / maxf(d, 1)])
+	near.sort_custom(func(a, b): return a[0] < b[0]); cops.sort_custom(func(a, b): return a[0] < b[0])
+	for i in 4:
+		if i >= near.size(): Sfx.passing(i, "i4", Vector3.ZERO, 0, 1, 0); continue
+		var c = near[i][1]; var vv := Vector2(c.vx, c.vz); Sfx.passing(i, c.spec.snd, Vector3(c.x, c.y + .6, c.z), vv.length(), 343.0 / clampf(343.0 + (vv - mine).dot(near[i][2]) * 1.4, 240, 480), .55)
+	for i in 2:
+		if i >= cops.size(): Sfx.siren(i, Vector3.ZERO, 1, false); continue
+		var c = cops[i][1]; Sfx.siren(i, Vector3(c.x, c.y + 1.6, c.z), 343.0 / clampf(343.0 + (Vector2(c.vx, c.vz) - mine).dot(cops[i][2]), 260, 450), true)
+	# 동네마다 다른 배경 소리
+	_far_t -= dt; var kind := World.district(px, pz); var night: float = 1.0 if hour > 21 or hour < 5.5 else 0.0; var shore := World.shore(px, pz); var tall: float = {tower = 1.0, mid = .75, old = .5, row = .4}.get(kind, .1); var up := clampf((me.y - World.land(px, pz)) / 60, 0, .7)
+	var busy: float = {tower = 1.0, mid = .85, old = .45, fact = .25, beach = .15, row = .2}.get(kind, .0) * (1 - night * .45); var calm: float = {row = .8, old = .5, sub = .45, fact = .7, mid = .25, beach = .3}.get(kind, 0.0) * (1 - night * .4); var green := (1.0 if kind == "sub" else .35 if kind in ["row", "beach"] else 0.0); var g := (1.0 - up) * (.32 if me.inside else .75 if car else 1.0); var dry: float = 1.0 - weather.rain * .7
+	if shore < 0: busy *= .3; calm = 0.0; green = 0.0
+	Sfx.ambient({city = busy * .26 * g, street = calm * .24 * g, park = green * .26 * (1 - night) * g * dry, night = maxf(green, .12) * night * .2 * g * dry, sea = clampf((130 - shore) / 140, 0, 1) * .34 * g, beach = (.24 if kind == "beach" and shore < 120 and not night else 0.0) * g * dry}, dt)
+	Sfx.space(tall if not me.inside else .1, 2 if me.inside else (1 if car else 0), dt)
+	if _far_t <= 0: _far_t = randf_range(70, 200); if busy > .3 and stars == 0: Sfx.play("sirenfar", .16)
 
 func _process(dt: float) -> void:
 	_lights(dt)

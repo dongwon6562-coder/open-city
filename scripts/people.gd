@@ -187,7 +187,7 @@ func _cars(p: Person) -> void:
 		if absf(a) > L or absf(b) > W: continue
 		var v: float = Vector2(c.vx, c.vz).length()
 		if v > 4.5 and p.down <= 0:
-			knock(p, c.vx, c.vz); Sfx.play("hit", game.cars._near(c)); game.run_over(p, c, v); continue
+			knock(p, c.vx, c.vz); Sfx.at("fall", Vector3(p.x, p.y + .5, p.z), 1, randf_range(.9, 1.1)); game.run_over(p, c, v); continue
 		if W - absf(b) < L - absf(a): var s := signf(b) * (W - absf(b)); p.x += -f.y * s; p.z += f.x * s
 		else: var s := signf(a) * (L - absf(a)); p.x += f.x * s; p.z += f.y * s
 

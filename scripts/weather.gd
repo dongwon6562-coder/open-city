@@ -51,4 +51,4 @@ func tick(dt: float) -> void:
 			var life := fposmod(t * 2.6 + _seed[i].x * 7, 1.0); var k := floorf(t * 2.6 + _seed[i].x * 7); var x: float = game.px + (fposmod(sin(k * 12.9 + i * 78.2) * 437.5, 1) - .5) * 20; var z: float = game.pz + (fposmod(sin(k * 39.3 + i * 11.1) * 918.3, 1) - .5) * 20
 			_splash.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (.05 + life * .3) * (1 - life * .4)), Vector3(x, City.ground(x, z) + .05, z)))
 	else: _splash.visible_instance_count = 0
-	Sfx.loop("rain", rain * .5 * (.6 if game.car else .3 if game.me.inside else 1.0))
+	Sfx.loop("rain", rain * .5 * (.6 if game.car else .3 if game.me.inside else 1.0)); Sfx.loop("raincar", rain * .45 if game.car else 0.0)
