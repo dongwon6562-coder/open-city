@@ -213,6 +213,7 @@ func _streets() -> void:
 func _slot(e: World.Edge, s: float, side: float, q: int, seed: int) -> void:
 	var f := e.dir(s); var nn := Vector2(-f.y, f.x) * side; var c: Vector2 = e.at(s)[0] + nn * (e.w + 6.0); var D := World.district(c.x, c.y); var o: Vector2 = e.at(s)[0] + nn * (e.w + 1.0)
 	if World.sdf(o.x, o.y) < .4 or not World.dry(c.x, c.y): return
+	if D == "wild": _rural(e, s, side, q, seed); return
 	_at(e, s, side, seed); var S := side; var r := R(); var r2 := R(); var r3 := R()
 	if q % 4 == 0: _lamps.append([0.0, S * (HR + .7), PI if S > 0 else 0.0])
 	elif r < (.8 if D in ["row", "tower", "mid"] else .35): _trees.append([0.0, S * (HR + 1.3), 0 if D != "beach" else 1])
@@ -221,6 +222,18 @@ func _slot(e: World.Edge, s: float, side: float, q: int, seed: int) -> void:
 		var v := w2(4.3, S * 6.75); if World.on_way(v.x, v.y, 90.0).is_empty(): park_spots.append({x = 4.3, z = S * 6.75, yaw = PI / 2 if S > 0 else -PI / 2})
 	if q % 4 and r3 < (.62 if D in ["tower", "old", "mid", "beach"] else .3): _item(D, S, q, r3 / .62 if D in ["tower", "old", "mid", "beach"] else .3 + r3 / .3 * .5, seed)
 	if D == "old" and q % 3 == 0: _pole(e, s, side)
+	end()
+
+## 시골길: 전봇대, 반사 말뚝, 비탈 쪽 가드레일
+func _rural(e: World.Edge, s: float, side: float, q: int, seed: int) -> void:
+	if lite or e.dirt: return
+	var f := e.dir(s); var n := Vector2(-f.y, f.x) * side; var v: Vector2 = e.at(s)[0]; var drop := World.land(v.x, v.y) - World.land(v.x + n.x * (e.w + 9), v.y + n.y * (e.w + 9))
+	_at(e, s, side, seed); var g := _b("prop", 0, 0)
+	if drop > 2.6 and e.k == "main": # 내리막 쪽
+		var z := side * (HR + .5); g.box(0, .5, z, 9.1, .34, .07, Color("#b9bdbc")); g.box(0, .62, z - side * .04, 9.1, .06, .05, Color("#8f9594")); for u in [-3.0, 0.0, 3.0]: g.box(u, -.3, z + side * .08, .12, 1.12, .1, Color("#7c8482"))
+		box_col(0, z, 9.0, .3, 1.0)
+	elif q % 2 == 0: var z := side * (HR + .25); g.box(0, .1, z, .1, .95, .1, Color("#e6e4dc")); g.box(0, .86, z - side * .01, .11, .13, .11, Color("#e2662c"))
+	if e.k == "main" and side > 0 and q % 3 == 0 and drop < 2: _pole(e, s, side)
 	end()
 
 ## 전봇대와 다음 전봇대까지 늘어진 전선
@@ -250,6 +263,7 @@ func strip(e: World.Edge, s0: float, s1: float, o0: float, o1: float, c: Color, 
 		pl = A; pr = B
 
 func _paint(e: World.Edge) -> void:
+	if e.dirt: return
 	var yel := Color("#e8b23a"); var wh := Color("#dcdad2"); var a := maxf(e.sa, 1.0); var z := e.len - maxf(e.sb, 1.0); var A := 4.8 if World.sig[e.a] else 0.0; var Z := 4.8 if World.sig[e.b] else 0.0; var s := a + A
 	var main := e.k == "main"; var D: Vector2 = e.at(e.len / 2)[0]; var sub := World.district(D.x, D.y) == "sub"
 	while s < z - Z - .5:
@@ -331,12 +345,12 @@ func _wild(x0: float, z0: float) -> void:
 	var rg := RandomNumberGenerator.new(); rg.seed = hash(ck) + 3; var foot := []; var n := 15; var c := CH / n
 	for a in range(-1, 2): for b in range(-1, 2): for j in World.lchunk.get(ck + Vector2i(a, b), []): foot.append(World.lots[j])
 	for a in n: for b in n:
-		var x := x0 + (a + rg.randf()) * c; var z := z0 + (b + rg.randf()) * c; var k := rg.randf(); var kind := 0 if rg.randf() < .5 else 1; var h := World.land(x, z)
+		var x := x0 + (a + rg.randf()) * c; var z := z0 + (b + rg.randf()) * c; var k := rg.randf(); var h := World.land(x, z); var kind := 0 if rg.randf() < (.5 if not World.out(x, z) else clampf(.75 - h / 160.0, .06, .7) * (.45 if x < -1500 else 1.0)) else 1
 		if h < 1.9 or World.sdf(x, z) < 4: continue
 		var far_ := World.out(x, z); var pk := World.prk[World._p(x, z)]
 		if pk == 20 or World.soil(x, z, 0) > 60 or World.soil(x, z, 1) > 80 or World.soil(x, z, 2) > 60: continue
 		var p := .78 if World.soil(x, z, 3) > 120 else .02 + .05 * float(h > 40) if far_ else (.34 if pk else (.3 if World.district(x, z) == "sub" else .16)); if h > 45 and not pk and not far_: p = .8
-		if far_ and (h > 330 or World.wild(x, z, 1) > 20 or World.wild(x, z, 0) > 90): p = 0
+		if far_ and (h > 285 + 40 * rg.randf() or World.wild(x, z, 1) > 20 or World.wild(x, z, 0) > 90): p = 0
 		if k > p or World.normal(x, z).y < .72: continue
 		var ok := true
 		for l in foot:
@@ -346,7 +360,7 @@ func _wild(x0: float, z0: float) -> void:
 		if ok and World.on_way(x, z, h + 9).is_empty(): _trees.append([x, z, kind])
 	if lite: return
 	var spots := []
-	for q in 1800: var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; if World.sdf(x, z) > 3.5 and World.land(x, z) > 2.2 and World.soil(x, z, 0) < 30 and World.soil(x, z, 1) < 60 and World.soil(x, z, 2) < 40 and World.on_way(x, z, World.land(x, z) + 3).is_empty(): spots.append(Vector2(x, z))
+	for q in 1800: var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; if World.sdf(x, z) > 3.5 and World.land(x, z) > 2.2 and World.soil(x, z, 0) < 30 and World.soil(x, z, 1) < 60 and World.soil(x, z, 2) < 40 and World.on_way(x, z, World.land(x, z) + 3).is_empty() and not (World.out(x, z) and (World.wild(x, z, 1) > 25 or World.wild(x, z, 0) > 60 and q % 5 or World.land(x, z) > 300)): spots.append(Vector2(x, z))
 	if spots.is_empty(): return
 	var cells := {}
 	for v: Vector2 in spots:
@@ -355,7 +369,7 @@ func _wild(x0: float, z0: float) -> void:
 		cells[k].append(v)
 	for k: Vector2i in cells:
 		var l: Array = cells[k]; var tm := Geo.multi(root, City.shared.tuft, l.size(), true, false); tm.custom_aabb = AABB(Vector3(k.x * 50 - 2, -5, k.y * 50 - 2), Vector3(54, 130, 54)); var ins: MultiMeshInstance3D = root.get_child(-1); ins.visibility_range_end = 95
-		for q in l.size(): var s := .7 + rg.randf() * .8; tm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, rg.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(l[q].x, World.land(l[q].x, l[q].y), l[q].y))); tm.set_instance_color(q, Color(["#7f9655", "#8a9d58", "#76904e", "#98a262"][rg.randi() % 4]))
+		for q in l.size(): var s := .7 + rg.randf() * .8; tm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, rg.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(l[q].x, World.land(l[q].x, l[q].y), l[q].y))); tm.set_instance_color(q, Color(["#7f9655", "#8a9d58", "#76904e", "#98a262"][rg.randi() % 4]) if not World.out(l[q].x, l[q].y) or World.wild(l[q].x, l[q].y, 0) < 60 else Color("#a8935c"))
 
 # ---------- 건물의 부분 ----------
 func _sign(x: float, z: float, w: float, d: float, side: int, y: float, k: int) -> void:

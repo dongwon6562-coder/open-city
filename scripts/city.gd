@@ -304,7 +304,7 @@ func update_lawn(cam: Vector3) -> void:
 		if _lawn_at.get(q) == k: continue
 		if n > 420: return # 나머지는 다음 화면에서
 		n += 1; _lawn_at[q] = k; var h := hash(k); var x := (i + (h & 255) / 255.0) * LS; var z := (j + (h >> 8 & 255) / 255.0) * LS; var y := World.land(x, z); var s := .55 + (h >> 16 & 255) / 380.0
-		if y < 2.0 or World.sdf(x, z) < 1.2 or World.soil(x, z, 0) > 30 or World.soil(x, z, 1) > 60 or World.soil(x, z, 2) > 40 or solid_at(x, z, y + .3, false) or not World.on_way(x, z, y + 3).is_empty(): s = 0.0001
+		if y < 2.0 or World.sdf(x, z) < 1.2 or World.soil(x, z, 0) > 30 or World.soil(x, z, 1) > 60 or World.soil(x, z, 2) > 40 or y > 300 or World.out(x, z) and (World.wild(x, z, 1) > 25 or World.wild(x, z, 0) > 60) or solid_at(x, z, y + .3, false) or not World.on_way(x, z, y + 3).is_empty(): s = 0.0001
 		_lawn.set_instance_transform(q, Transform3D(Basis(Vector3.UP, h % 628 / 100.0).scaled(Vector3(s, s, s)), Vector3(x, y, z))); _lawn.set_instance_color(q, Color(["#7f9655", "#8a9d58", "#76904e", "#98a262"][(h >> 5) & 3]))
 	_lawn_at["c"] = Vector2i(cx, cz)
 

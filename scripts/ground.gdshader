@@ -36,15 +36,16 @@ void fragment() {
 	c = mix(c, gt * vec3(.52, .44, .30) * (.7 + .4 * v), g.a * .8);
 	vec3 st = texture(conc, vec2(p.x + p.y, wp.y * 1.6) / 9.0).rgb; vec3 rock = st * mix(vec3(.50, .46, .41), vec3(.36, .33, .30), fract(wp.y * .31 + mid)); c = mix(c, rock, steep);
 	if (wild) { // 붉은 황무지, 줄 맞춘 밭, 산꼭대기의 눈
-		float red = k3.r; vec3 sandr = texture(conc, p / 9.0).rgb; vec3 rc = sandr * mix(vec3(.80, .47, .30), vec3(.72, .54, .38), clamp(v - .5, 0.0, 1.0)) * 1.15; float band = fract(wp.y * .085 + big * .5); vec3 rk = st * mix(vec3(.62, .30, .20), vec3(.78, .50, .34), smoothstep(.2, .3, band) * smoothstep(.9, .8, band)) * 1.1;
+		c = mix(c, c * (texture(grass, p / 71.0).g * 1.1 + .45), .55 * smoothstep(20.0, 90.0, dist)) * mix(vec3(1.0), vec3(1.12, 1.02, .84), smoothstep(.45, .7, big)); // 되풀이되는 무늬를 흐트린다
+		float red = k3.r; vec3 sandr = texture(conc, p / 9.0).rgb; vec3 rc = sandr * mix(vec3(.80, .47, .30), vec3(.72, .54, .38), clamp(v - .5, 0.0, 1.0)) * .62; float band = fract(wp.y * .085 + big * .5); vec3 rk = st * mix(vec3(.62, .30, .20), vec3(.78, .50, .34), smoothstep(.2, .3, band) * smoothstep(.9, .8, band)) * .75;
 		c = mix(c, mix(rc, rk, smoothstep(.93, .80, n.y)), red); bump *= 1.0 - red * .5;
 		vec4 fv = texelFetch(gnd3, ivec2((p - vec2(-5000.0, -7800.0)) / 5.0 + .5), 0); float fk = floor(fv.g * 255.0 / 45.0 - .1); float isf = step(.12, k3.g) * step(.15, fv.g);
-		if (isf > 0.0) { float a = fv.a * 3.14159; float row = dot(p, vec2(-sin(a), cos(a))); vec3 crop = fk < 1.5 ? vec3(.80, .66, .30) : fk < 2.5 ? vec3(.36, .50, .20) : fk < 3.5 ? vec3(.44, .32, .22) : fk < 4.5 ? vec3(.28, .43, .17) : vec3(.62, .62, .30); float w_ = fk < 1.5 ? .8 : 1.6; float rr = abs(fract(row / w_) - .5) * 2.0; float ff = clamp(1.6 - dist * .012 * 1.6 / w_, 0.0, 1.0); crop *= mix(.86, mix(.55, 1.12, smoothstep(.2, .75, rr)), ff) * (.72 + .3 * v); c = mix(c, crop * (.7 + .6 * gt.g), .9); }
+		if (isf > 0.0) { float a = fv.a * 3.14159; float row = dot(p, vec2(-sin(a), cos(a))); vec3 crop = fk < 1.5 ? vec3(.52, .40, .15) : fk < 2.5 ? vec3(.17, .27, .08) : fk < 3.5 ? vec3(.24, .16, .10) : fk < 4.5 ? vec3(.12, .22, .06) : vec3(.36, .35, .13); float w_ = fk < 1.5 ? .8 : 1.6; float rr = abs(fract(row / w_) - .5) * 2.0; float ff = clamp(1.6 - dist * .012 * 1.6 / w_, 0.0, 1.0); crop *= mix(.86, mix(.55, 1.12, smoothstep(.2, .75, rr)), ff) * (.72 + .3 * v); c = mix(c, crop * (.7 + .6 * gt.g), .9); }
 		float snow = smoothstep(300.0, 345.0, wp.y + (big - .5) * 70.0) * smoothstep(.55, .75, n.y); c = mix(c, vec3(.86, .89, .94) * (.9 + .12 * v), snow); bump *= 1.0 - snow * .7;
 	}
 	float shore = smoothstep(2.1, 1.3, wp.y + (mid - .5) * .8) * (1.0 - g.r); c = mix(c, rock * .8, g.r * smoothstep(1.9, 1.5, wp.y)); g.r *= smoothstep(1.5, 1.9, wp.y);
 	// 위: 도심 물가는 돌
-	 vec3 sandc = texture(conc, p / 7.0).rgb * vec3(.74, .63, .46); float sand = max(g.g, shore * step(d, 60.0));
+	 vec3 sandc = texture(conc, p / 7.0).rgb * vec3(.74, .63, .46) * (wild ? .72 : 1.0); float sand = max(g.g, shore * step(d, 60.0));
 	c = mix(c, sandc, sand); c = mix(c, c * .55, smoothstep(.5, -.1, wp.y)); bump *= 1.0 - sand * .6;
 	c = mix(c, texture(conc, p / 8.0).rgb * vec3(.30, .30, .29) * (.75 + .35 * v), g.b);
 	float rough = 1.0; float spec = .15;
@@ -58,7 +59,7 @@ void fragment() {
 		float patch_ = smoothstep(.60, .64, big + mid * .25); a *= mix(1.0, .86, patch_) * (.93 + .12 * v);
 		float lane = abs(fract((-d - .2) / 3.4) - .5) * 3.4; float wear = smoothstep(.42, .12, abs(lane - .82)); a *= 1.0 - .13 * wear * step(d, -.6); a *= 1.0 - .20 * smoothstep(.45, .0, lane) * step(d, -1.2) * (.4 + .6 * mid); // 바퀴가 지나 매끈해진 자국과 가운데 기름때
 		a = mix(a, a * .66, smoothstep(-.8, -.15, d)); // 배수로의 때
-		if (k3.b > .3) { vec3 e_ = texture(conc, p / 5.0).rgb; float rut = smoothstep(.55, .1, abs(abs(-d - 2.7) - .0)); a = e_ * mix(vec3(.50, .40, .28), vec3(.68, .40, .27), k3.r) * (.85 + .3 * v) * (1.0 - .22 * rut); road *= smoothstep(.3, -1.2, d + (mid - .5) * 1.6); }
+		if (k3.b > .3) { vec3 e_ = texture(conc, p / 5.0).rgb; float rut = smoothstep(.55, .1, abs(abs(-d - 2.7) - .0)); a = e_ * mix(vec3(.36, .28, .19), vec3(.46, .25, .16), k3.r) * (.85 + .3 * v) * (1.0 - .22 * rut); road *= smoothstep(.3, -1.2, d + (mid - .5) * 1.6); }
 		c = mix(c, a, road); nm = mix(nm, texture(asph_n, p / 8.0).rgb, road); bump = mix(bump, .8, road); walk = mix(walk, 1.0, road);
 		float curb = (wild ? smoothstep(.2, .5, g.r) : 1.0) * smoothstep(aa, -aa, abs(d - .17) - .17) * step(d, 1.5); vec3 cc = texture(conc, p * .4).rgb * vec3(.74, .73, .70); c = mix(c, cc, curb * (1.0 - smoothstep(60.0, 160.0, dist)));
 		if (dist < 70.0 && !wild) { float e = 1.0 / 1501.0; vec2 gr = vec2(texture(sdf, us + vec2(e, 0.0)).r - d, texture(sdf, us + vec2(0.0, e)).r - d); float lip = smoothstep(.0, .05, d) * smoothstep(.16, .08, d); n = normalize(n - vec3(gr.x, 0.0, gr.y) * lip * .9); }
