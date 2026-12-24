@@ -8,23 +8,20 @@ permissions:
 jobs:
   shots:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: |
           curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip
           unzip -q g.zip; ls -d *.app; G=Godot.app/Contents/MacOS/Godot
           $G --headless --import 2>&1 | grep -i error || true
-          perl -e 'alarm 240; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" 2>&1 | tail -40 || true
-          perl -e 'alarm 90; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" rain 2>&1 | tail -40 || true
+          mkdir -p shots shots/wide shots/night shots/wet
           perl -e 'alarm 90; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" fight 2>&1 | tail -40 || true
-          for s in shop; do perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots/$s" $s 2>&1 | tail -12 || true; done
-          for s in loop town; do perl -e 'alarm 70; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
+          for s in loop town wood burb port farm; do perl -e 'alarm 70; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
           for s in start,plaza,span coast,hwend,isle1 old,hill,mid; do perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
-          for s in sub bar0 food0 home0 clinic0; do perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/inside.gd -- "$PWD/shots/in" $s 2>&1 | grep -v at: | tail -8 || true; done
-          for s in heads wear; do perl -e 'alarm 40; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/people.gd -- "$PWD/shots" $s 11 2>&1 | grep -i error | head -4 || true; done
           perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/night" plaza,onspan,sky,hw,start 21.5 2>&1 | grep -v at: | tail -8 || true
           perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wet" start,mid,old 21.5 rain 2>&1 | grep -v at: | tail -8 || true
+          for s in farm mount peak town lake s1 s4 s11 p0; do perl -e 'alarm 45; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/country.gd -- $s "$PWD/shots" 2>&1 | grep -v at: | tail -4 || true; done
           ls -la shots
       - uses: actions/upload-artifact@v4
         with: { name: shots, path: shots, retention-days: 3 }

@@ -169,7 +169,7 @@ func _grid(_p: Dictionary) -> void:
 		if k == 3:
 			c = cs.make(g.t, q.x, q.y, yaw, "park", g.col); mine = c
 			if own: c.spec = game.shops.spec_of(g); c.hp = c.spec.hp; c.own = i
-		else: c = cs.make("sport", q.x, q.y, yaw, "race", RIVALS[k][1]); c.skill = .86 + k * .04 + .03 * minf(5, rec.get(id + "_wins", 0)); racers.append(c)
+		else: c = cs.make("sport", q.x, q.y, yaw, "race", RIVALS[k][1]); c.hp *= 3; c.skill = .86 + k * .04 + .03 * minf(5, rec.get(id + "_wins", 0)); racers.append(c)
 		c.mission = true; c.cp = 1; c.s = at; c.driver = true
 	mine.mode = "player"; game.car = mine; game.me.hidden = true; game.cam_yaw = yaw; game.cam_pitch = .17; game.cam_dist = 7; count = 3.6; _mark()
 
@@ -208,6 +208,10 @@ func _finish(pos: int) -> void:
 ## 상대 레이서 운전
 func drive(c: Cars.Car, dt: float) -> void:
 	if count > 0 or not on(): c.thr = 0; c.brake = 1; return
+	if absf(c.speed()) < 2.0 or pt(c.s).distance_to(Vector2(c.x, c.z)) > 28: c.jam += dt
+	else: c.jam = maxf(0, c.jam - dt * 2)
+	if c.jam > 3.0: # 굽잇길에서 벗어나 끼이면 길 위로 되돌린다
+		var h := way(c.s); var p := pt(c.s); c.jam = 0; c.x = p.x; c.z = p.y; c.y = World.land(p.x, p.y) + .3; c.yaw = atan2(h.x, h.y); c.vx = h.x * 4; c.vz = h.y * 4
 	var v := c.speed(); var me := Vector2(c.x, c.z); var a := c.s + 8 + absf(v) * .5; var d := way(a); var lane := 1.6 + (racers.find(c) - 1) * 1.5; var tg := pt(a) + Vector2(-d.y, d.x) * lane; var here := way(c.s); var s := Vector2(-here.y, here.x)
 	for o in game.cars.list: # 앞차 비켜 가기
 		if o == c or absf(o.y - c.y) > 3: continue

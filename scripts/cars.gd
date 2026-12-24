@@ -15,7 +15,7 @@ const TYPES := {
 const PAINT := ["#e9e7e1", "#e9e7e1", "#2a2e35", "#8e969c", "#5a6670", "#2f5d8a", "#a63a30", "#d8a23a", "#3e6b58", "#7a4a35"]
 
 class Car:
-	var e: World.Edge = null; var dr := 1.0; var s := 0.0; var ne: World.Edge = null; var nd := 1.0; var leg := 0; var lane := 6.1; var cruise := 1.0; var slowt := 0.0 ## 달리는 길, 방향(1이면 a에서 b로), 길 위의 거리, 다음 길과 방향, 교차로 안인가, 고속도로 차로, 성격(빠르기 배율)
+	var e: World.Edge = null; var dr := 1.0; var s := 0.0; var ne: World.Edge = null; var nd := 1.0; var leg := 0; var lane := 6.1; var cruise := 1.0; var slowt := 0.0; var jam := 0.0 ## 달리는 길, 방향(1이면 a에서 b로), 길 위의 거리, 다음 길과 방향, 교차로 안인가, 고속도로 차로, 성격(빠르기 배율)
 	var bank := 0.0 ## 길이 옆으로 기운 만큼
 	var type := "sedan"; var spec: Dictionary; var color := Color.WHITE
 	var x := 0.0; var y := 0.0; var z := 0.0; var yaw := 0.0; var pitch := 0.0; var roll := 0.0

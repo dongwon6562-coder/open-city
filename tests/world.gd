@@ -51,9 +51,10 @@ func _run() -> void:
 	if a[1].begins_with("menu"): # 큰 지도 화면
 		g.respawn(load("res://scripts/town.gd").start); g.way_pt = Vector2(800, -300); g.gps_t = 0; await frames(8); g.hud.visible = true; g.hud.open_menu(); if a[1] == "menu1": g.hud.mz = 1.0; g.hud.mc = Vector2.ZERO
 		await frames(6); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, a[1]]); quit(); return
-	if a[1] in ["loop", "town"]: # 실제로 달리면서 프레임 시간을 잰다 (Mac에서 속도 확인)
+	if a[1] in ["loop", "town", "wood", "burb", "port", "farm"]: # 실제로 달리면서 프레임 시간을 잰다 (Mac에서 속도 확인)
 		var K = g.cars; g.hud.visible = true; g.shops.max_hp = 1e9; g.health = 1e9; var ts: Array[float] = []; var e = null
-		for q in W.edges: if q.k == ("hw" if a[1] == "loop" else "main") and q.len > 200 and (e == null or q.at(q.len / 2)[0].length() < e.at(e.len / 2)[0].length()): e = q
+		var o0: Vector2 = {wood = Vector2(-2300, -6000), burb = Vector2(-1650, -700), port = Vector2(620, -6720), farm = Vector2(2900, -1750)}.get(a[1], Vector2.ZERO)
+		for q in W.edges: if q.k == ("hw" if a[1] == "loop" else "main") and q.len > (200 if a[1] in ["loop", "town"] else 90) and (e == null or q.at(q.len / 2)[0].distance_to(o0) < e.at(e.len / 2)[0].distance_to(o0)): e = q
 		var c = K.make("sport", 0, 0, 0, "flee"); var l = K.lane_at(e, 1.0, 40, 3.0); c.x = l[0].x; c.z = l[0].y; c.y = e.y_at(40); c.yaw = atan2(l[1].x, l[1].y); g.me.x = c.x; g.me.z = c.z; g.me.y = c.y; g.px = c.x; g.pz = c.z; K.join_lane(c); g.car = c; g.me.hidden = true; c.driver = true; c.mission = true; var t0 := Time.get_ticks_msec(); var tl := Time.get_ticks_usec(); var tri := 0; var dc := 0
 		while Time.get_ticks_msec() - t0 < 34000:
 			await process_frame
