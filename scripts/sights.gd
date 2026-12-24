@@ -11,7 +11,7 @@ static func all() -> Array:
 		["타이드 스타디움 잔디밭", at.call("stad"), 26.0, -99.0], ["시티 칼리지 도서관", at.call("college"), 34.0, -99.0], ["스크린 스퀘어", at.call("plaza"), 24.0, -99.0],
 		["공항 관제탑", at.call("tower"), 24.0, -99.0], ["활주로 끝", at.call("runway", 0, -260), 40.0, -99.0], ["코랄 비치 대관람차", at.call("wheel"), 24.0, -99.0],
 		["코랄 비치 모래밭", World.keep(180, 1330), 26.0, -99.0], ["오크리지 숲", Vector2(-1330, -900), 60.0, -99.0], ["아이언 베이 부두", at.call("crane2"), 26.0, -99.0],
-		["코럴 산 꼭대기", _peak(), 34.0, -99.0], ["큰 다리 한가운데", Vector2(big.x, big.z), 24.0, big.y - 2], ["북쪽 고속도로 다리", Vector2(n.x, n.z), 26.0, n.y - 2], ["남쪽 고속도로 다리", Vector2(s.x, s.z), 26.0, s.y - 2]]
+		["코럴 산 꼭대기", _peak(), 34.0, -99.0], ["큰 다리 한가운데", Vector2(big.x, big.z), 24.0, big.y - 2], ["북쪽 고속도로 다리", Vector2(n.x, n.z), 26.0, n.y - 2], ["남쪽 고속도로 다리", Vector2(s.x, s.z), 26.0, s.y - 2]] + range(World.spots.size()).map(func(i): return [World.spots[i][0], World.lay(i)[0], World.ROOM[World.spots[i][0]] + 14.0, -99.0])
 
 ## 물 위를 건너는 길에서 v에 가장 가까운 한가운데
 static func _over(k: String, v: Vector2) -> Vector3:
@@ -57,7 +57,7 @@ func tick(dt: float) -> void:
 			var e: Array = list[i]
 			if not seen(i) and me.distance_to(e[1]) < e[2] and game.me.y > e[3] and not game.me.inside:
 				game.jobs.rec["see%d" % i] = 1; game.cash += 150; Sfx.play("star"); game.hud.toast("볼거리 %d/%d: %s  +$150" % [count(), list.size(), e[0]])
-				if count() == list.size(): game.cash += 8000; game.hud.passed("도시 도감 완성", 8000)
+				if count() == list.size(): game.cash += 8000; game.hud.passed("볼거리 도감 완성", 8000)
 				game.save()
 	if game.car: # 과속 카메라
 		for i in _cam.size():

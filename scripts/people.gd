@@ -15,6 +15,7 @@ class Person:
 		set(v): long = v; fem = v; style = "hairl" if v else "hair"
 	var fem := false; var style := "hair"; var shape := Vector4.ZERO; var beard := 0.0; var iris := 0.0; var cheer := 0.0; var mood := Vector4.ZERO; var gaze := Vector2.ZERO; var blink := randf() * 4; var hd := Vector2.ZERO # 얼굴
 	var sv := 0.0; var yaw0 := 0.0; var bank := 0.0 # 동작
+	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
 	var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
 	var id := -1; var why := ""; var dest := -1; var plan := []; var goal := {}; var seen := 0.0; var tries := 0; var base := Rooms.FLOOR; var sit := 0.0; var way := []; var cut := Vector4.ZERO; var skirt := Color.WHITE; var carry := ""; var carryc := Color.WHITE; var bag := 0 ## 1 가방을 뺏긴 사람, 2 가방을 든 도둑
@@ -463,13 +464,14 @@ func draw() -> void:
 			if p.air and p.down <= 0: aa = -.5; el = -.7; out = sd * .7
 			if p.wave and q == 0: aa = -2.7; el = -.3 + sin(tm * 8) * .4
 			if p.umb and q == 0 and p.down <= 0: aa = -.55; el = -1.75; out = 0.0; _put("umb", bt * Transform3D(Basis(Vector3.RIGHT, -lean + .08), Vector3(-.17, .22, .3)), p.umbc)
+			if p.rod and p.down <= 0: aa = -.5 if q == 0 else -.62; el = -1.0 if q == 0 else -.85; out = -sd * (.18 if q == 0 else .4)
 			if p.hands > 0 and p.down <= 0: aa = -2.6; el = -.75; out = -sd * .28
 			elif p.call > 0 and p.flee <= 0 and q == 0 and p.down <= 0: aa = -1.05; el = -2.25; out = -.25
 			elif p.hello > 0 and q == 0: aa = -2.45; el = -.6 + sin(tm * 9) * .35; out = .42
 			elif p.say_t > 0 and mv < .3 and not plant and p.stag <= 0 and p.down <= 0 and p.kind != "cop": aa = -.35 - .22 * maxf(0, sin(t0 * 2.1 + q * 1.7)); el = -1.05 - .4 * sin(t0 * 2.9 + q * 2.2); out = sd * .1; tw = sd * .3 # 말할 때 손짓
 			if p.kind == "cop" and p.sv < 1 and p.down <= 0 and p.stag <= 0 and not p.aim and not ready: aa = .22 if q == 0 else -1.32; el = -.95 if q == 0 else -.25; out = sd * (.3 if q == 0 else .02) # 한 손은 허리띠, 한 손은 멈추라는 손짓
 			var ar := t2 * Transform3D(Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, aa) * Basis(Vector3.UP, tw), Vector3(sd * .186, .42, -.004)); var fo := ar * Transform3D(Basis(Vector3.RIGHT, el), Vector3(0, -.27, 0))
-			bone.call(7 + q * 2, ar); bone.call(8 + q * 2, fo)
+			bone.call(7 + q * 2, ar); bone.call(8 + q * 2, fo); if p.rod and q == 0: p.grip = base * fo * Transform3D(Basis(), Vector3(0, -.27, 0))
 			if q == 1 and p.sv < 3 or p.bag == 2 and q == 1: # 손에 든 가방은 똑바로 늘어진다
 				var cr := "tote" if p.bag == 2 else p.carry
 				if cr != "" and p.down <= 0 and p.stag <= 0 and p.hands <= 0 and not sat and p.kind in ["ped", "thief"]: _put(cr, Transform3D(base.basis * Basis(Vector3.RIGHT, c1 * .22 * mv), base * fo * Vector3(0, -.32, 0)), p.carryc if p.bag != 2 else Color("#b8322c"))

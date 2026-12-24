@@ -15,6 +15,10 @@ static func places() -> Array:
 		{id = "race5", k = "job", name = "오크리지 레이스", d = "상대 세 명, 주택가 골목", near = Vector2(-1020, -880), kinds = ["sub"]},
 		{id = "haul", k = "job", name = "루프 택배", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", near = Vector2(-860, 800), kinds = ["fact"]},
 		{id = "haul2", k = "job", name = "공항 화물", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", near = Vector2(880, 640), kinds = ["fact"]},
+		{id = "race6", k = "job", name = "블랙손 산길 레이스", d = "항구에서 산 위까지 오르는 굽잇길", near = Vector2(-2920, -6300), kinds = Shops.VILLAGE},
+		{id = "race7", k = "job", name = "솔트 해안 레이스", d = "바다를 끼고 달리는 빠른 길", near = Vector2(3820, -300), kinds = Shops.VILLAGE},
+		{id = "race8", k = "job", name = "레드록 레이스", d = "붉은 황무지를 도는 긴 코스", near = Vector2(2820, -4940), kinds = Shops.VILLAGE},
+		{id = "race9", k = "job", name = "서쪽 숲 흙길 레이스", d = "포장 안 된 숲길. SUV가 유리해요", near = Vector2(-3450, -2650), kinds = Shops.VILLAGE},
 	])
 ## 지나갈 곳들. 그 사이는 길 찾기가 진짜 도로로 잇는다
 const TRACKS := {
@@ -24,6 +28,10 @@ const TRACKS := {
 	race3 = {pay = 2200, via = [Vector2(-180, 60), Vector2(-880, 60), Vector2(-960, -420), Vector2(-820, 180), Vector2(-200, 260), Vector2(300, 100), Vector2(760, 160)]},
 	race4 = {pay = 1300, via = [Vector2(760, -360), Vector2(1050, -300), Vector2(1080, 60), Vector2(800, 180), Vector2(680, -120), Vector2(860, -560)]},
 	race5 = {pay = 1300, via = [Vector2(-1020, -880), Vector2(-820, -960), Vector2(-900, -1200), Vector2(-1120, -1080), Vector2(-1160, -780), Vector2(-900, -700)]},
+	race6 = {pay = 2400, via = [Vector2(-2900, -6330), Vector2(-2300, -5950), Vector2(-2000, -5300), Vector2(-1980, -4900)]},
+	race7 = {pay = 2000, via = [Vector2(3860, -260), Vector2(4200, -1300), Vector2(4100, -3000)]},
+	race8 = {pay = 2600, via = [Vector2(2780, -4960), Vector2(2200, -5000), Vector2(1900, -5600), Vector2(2900, -6000)]},
+	race9 = {pay = 2200, via = [Vector2(-3480, -2620), Vector2(-3350, -2220), Vector2(-3170, -1680), Vector2(-3642, -881)]},
 }
 const RIVALS := [["까치", "#e5b32b"], ["번개", "#1f7a8c"], ["밤톨", "#5b3b8c"]]
 
@@ -190,7 +198,7 @@ func _race(dt: float) -> void:
 		_mark()
 	var pos := 1; for c in racers: if _along(c) > _along(mine): pos += 1
 	game.hud.objective = "%d위 / 4   ·   %d/%d   ·   %.1f초" % [pos, mine.cp, cps.size() - 1, t]
-	if done == 3 and t > 400: stop("너무 늦었어요")
+	if done == 3 and t > 600: stop("너무 늦었어요")
 
 func _finish(pos: int) -> void:
 	var b := best(id, snappedf(t, .1), true); var pay := int(TRACKS[id].pay * [1.0, .5, .25, 0.0][pos - 1])

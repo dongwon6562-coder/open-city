@@ -7,7 +7,7 @@ const SHOP_COST := 100
 var cars: Cars
 var people: People
 var fight: Fight
-var sights: Sights; var shops: Shops
+var sights: Sights; var outdoors: Outdoors; var shops: Shops
 var weather: Weather
 var jobs: Jobs
 var law: Law
@@ -58,7 +58,7 @@ func _ready() -> void:
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
-	sights = Sights.new(); add_child(sights); sights.setup(self)
+	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc()
 
 # ---------- 저장 ----------
@@ -360,6 +360,11 @@ func go_down(why: String) -> void:
 	state = "down"; down_t = 3.6; down_why = why; Sfx.play("fail"); bust = 0
 	if not car: people.knock(me, 0, 0, .3); me.down = 99
 
+## 시골에서 쓰러지면 도시까지 실려 가지 않고 가까운 의원이나 보안관 사무소에서 깨어난다
+func _nearest(o: Vector2, k: String) -> Vector2:
+	var me := Vector2(px, pz)
+	for p in rooms.list: if p.k == k and World.out(p.at.x, p.at.y) and p.at.distance_to(me) < o.distance_to(me): o = p.at + p.street * 2.5
+	return o
 func respawn(at: Vector2) -> void:
 	sights.leave()
 	rooms.robbing = false; rooms.leave(true)
@@ -505,12 +510,12 @@ func _physics_process(dt: float) -> void:
 	weather.tick(dt); cars.tick(dt); fight.tick(dt); people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": law.tick(dt); rooms.tick(dt); folk.tick(dt); tipsy = maxf(0, tipsy - dt / 45); sights.tick(dt); _breaking(dt); _mission(dt); _world(dt)
+	if state != "title": law.tick(dt); rooms.tick(dt); folk.tick(dt); tipsy = maxf(0, tipsy - dt / 45); sights.tick(dt); outdoors.tick(dt); _breaking(dt); _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:
 			var fee := mini(cash, 100 + cash / 10); cash -= fee
-			var at := Town.hospital if down_why == "쓰러졌다" else Town.police
+			var at := _nearest(Town.hospital, "clinic") if down_why == "쓰러졌다" else _nearest(Town.police, "cops")
 			clear_stars(); jobs.stop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; fail("미션을 다시 시작할 수 있어요"); hud.toast("%s $%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
 			for c in cars.list: if c.mode == "police": c.gone = true
 			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
