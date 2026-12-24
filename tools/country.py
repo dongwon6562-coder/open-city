@@ -1,0 +1,175 @@
+"""가로세로 10km 큰 섬의 설계: python3 tools/country.py [그림.png]
+도시(plan.py)는 남쪽에 그대로 두고 북쪽과 양옆으로 산, 숲, 호수, 들판, 황무지, 작은 도시와 마을을 잇는다.
+길은 두 곳 사이에서 비탈과 물을 피해 가장 덜 힘든 자리를 찾아 놓는다 (route)."""
+import sys, os, math, random
+import numpy as np
+from scipy import ndimage as nd
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra
+from shapely.geometry import Polygon, LineString, Point
+from shapely.ops import unary_union
+
+X0, Z0, W = -5000, -7800, 10000; S = 10; N = W // S + 1 # 창의 왼쪽 위와 크기
+ax, az = np.linspace(X0, X0 + W, N), np.linspace(Z0, Z0 + W, N); X, Z = np.meshgrid(ax, az)
+def noise(scale, seed, oct=5):
+    r = np.random.default_rng(seed); o = np.zeros((N, N)); a = 1; t = 0
+    for k in range(oct):
+        n = max(4, int(W / scale * 2 ** k) + 4); g = r.standard_normal((n, n)); u = np.linspace(1, n - 3, N)
+        o += a * nd.map_coordinates(g, np.meshgrid(u, u, indexing="ij"), order=3); t += a; a *= .5
+    return o / t
+def curve(pts, closed=False, step=20):
+    p = np.array(pts, float); n = len(p); out = []
+    for i in range(n if closed else n - 1):
+        a, b, c, d = (p[(i - 1) % n], p[i], p[(i + 1) % n], p[(i + 2) % n]) if closed else (p[max(i - 1, 0)], p[i], p[i + 1], p[min(i + 2, n - 1)])
+        m = max(2, int(np.hypot(*(c - b)) / step))
+        for q in range(m): t = q / m; out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    if not closed: out.append(p[-1])
+    return np.array(out)
+def raster(poly):
+    from PIL import Image, ImageDraw
+    im = Image.new("L", (N, N)); d = ImageDraw.Draw(im); pt = lambda c: [((x - X0) / S, (z - Z0) / S) for x, z in c]
+    for g in getattr(poly, "geoms", [poly]):
+        if g.is_empty or g.geom_type != "Polygon": continue
+        d.polygon(pt(g.exterior.coords), fill=1)
+        for h in g.interiors: d.polygon(pt(h.coords), fill=0)
+    return np.array(im, bool)
+def samp(A, x, z): return nd.map_coordinates(A, [(np.atleast_1d(z) - Z0) / S, (np.atleast_1d(x) - X0) / S], order=1, mode="nearest")
+
+import plan as C # 도시
+CITY = C.build(); f = S // C.S
+def embed(A, fill): o = np.full((N, N), fill, A.dtype); j, i = int((-C.R - Z0) / S), int((-C.R - X0) / S); a = A[::f, ::f]; o[j:j + a.shape[0], i:i + a.shape[1]] = a; return o
+cis, cH = embed(C.isl, False), embed(C.H, 0.0)
+
+# ---- 해안선. 도시의 서쪽 섬과 동쪽 섬 바깥이 육지로 이어지고, 두 강은 북쪽 만에서 만난다
+COAST = [(-1300,300),(-1480,420),(-1640,560),(-1880,500),(-2080,640),(-2260,860),(-2560,900),(-2820,760),(-3020,560),(-3280,620),(-3560,520),(-3700,250),(-3640,-60),(-3820,-330),(-4080,-480),(-4160,-800),(-4020,-1120),(-4180,-1420),(-4420,-1650),(-4480,-1980),(-4300,-2300),(-4360,-2650),
+ (-4560,-2950),(-4600,-3350),(-4420,-3680),(-4250,-3950),(-4330,-4300),(-4520,-4650),(-4480,-5050),(-4260,-5330),(-4080,-5620),(-4100,-5980),(-3900,-6320),(-3560,-6500),(-3230,-6480),(-2950,-6680),(-2620,-6920),(-2230,-6980),(-1880,-6860),(-1580,-6930),(-1220,-7120),(-820,-7180),
+ (-450,-7080),(-120,-6940),(120,-6820),(330,-6900),(520,-7080),(860,-7180),(1230,-7130),(1560,-6980),(1930,-7050),(2320,-7160),(2720,-7100),(3060,-6900),(3300,-6620),(3620,-6500),(3960,-6320),(4130,-5980),(4080,-5620),(4260,-5300),(4500,-4980),(4530,-4580),(4340,-4240),(4260,-3900),
+ (4420,-3560),(4580,-3200),(4520,-2820),(4300,-2520),(4180,-2180),(4300,-1840),(4440,-1500),(4380,-1140),(4160,-880),(3960,-760),(3860,-560),(4040,-380),(4180,-120),(4100,220),(3880,480),(3780,800),(3560,1080),(3260,1260),(2960,1200),(2760,960),(2560,820),(2380,900),(2200,780),(2140,520),
+ (1980,300),(1820,60),(1660,-60),(1480,-20),(1300,-60),(1300,-1300),(620,-1330),(480,-1420),(440,-1580),(470,-1800),(400,-2040),(240,-2230),(60,-2330),(-160,-2290),(-370,-2130),(-520,-1920),(-560,-1700),(-640,-1500),(-760,-1360),(-1300,-1200)]
+w1, w2 = noise(560, 43), noise(560, 44)
+cz_ = np.exp(-((np.maximum(np.abs(X) - 1500, 0) ** 2 + np.maximum(np.abs(Z) - 1500, 0) ** 2) / 160 ** 2)) # 도시 가까이에서는 흔들지 않는다
+def rough(p, amp):
+    k = amp * (1 - samp(cz_, p[:, 0], p[:, 1])); q = p.copy(); q[:, 0] += k * samp(w1, p[:, 0], p[:, 1]); q[:, 1] += k * samp(w2, p[:, 0], p[:, 1]); return q
+blob = lambda p, amp=60: Polygon(rough(curve(p, True), amp)).buffer(0)
+LAKE = {"미러 호": blob([(-420,-3980),(-160,-4220),(240,-4330),(660,-4260),(930,-4040),(900,-3760),(640,-3560),(280,-3600),(60,-3480),(-200,-3560),(-430,-3730)], 90),
+ "이글 호": blob([(-3020,-3150),(-2820,-3300),(-2600,-3260),(-2560,-3060),(-2740,-2930),(-2960,-2960)], 50), "소금 호": blob([(2900,-5850),(3180,-5960),(3420,-5840),(3400,-5640),(3130,-5560),(2920,-5660)], 60)}
+RIV = [([(60,-2280),(130,-2520),(20,-2780),(90,-3040),(230,-3280),(240,-3600)], 38), ([(900,-3900),(1250,-3860),(1560,-3640),(1900,-3560),(2260,-3380),(2700,-3300),(3120,-3080),(3560,-3020),(4000,-2820),(4500,-2760)], 24),
+ ([(-2580,-3080),(-2240,-2960),(-1950,-2700),(-1580,-2620),(-1230,-2440),(-900,-2380),(-560,-2200),(-300,-2160)], 18), ([(-100,-4200),(-160,-4600),(-40,-5000),(-180,-5420),(-60,-5800),(80,-6200),(60,-6600),(140,-6900)], 22)]
+RIVER = unary_union([LineString(rough(curve(p), 60)).buffer(w) for p, w in RIV])
+ISLES = [blob(p, 40) for p in ([(-280,-3860),(-130,-3930),(10,-3860),(-60,-3760),(-220,-3770)], [(-4720,300),(-4480,180),(-4300,330),(-4360,560),(-4600,600)], [(2500,1700),(2780,1590),(3000,1720),(2900,1900),(2620,1900)], [(4660,900),(4800,780),(4880,980),(4760,1120)], [(-3300,1300),(-3120,1210),(-2980,1330),(-3080,1470),(-3260,1450)], [(1500,-7480),(1700,-7540),(1820,-7440),(1660,-7360)])]
+body = blob(COAST, 85); body = max(getattr(body, "geoms", [body]), key=lambda g: g.area)
+LAND = unary_union([body.difference(unary_union(list(LAKE.values()))).difference(RIVER), *ISLES]); isl = raster(LAND) | cis
+dl = nd.distance_transform_edt(isl) * S; dw = nd.distance_transform_edt(~isl) * S
+
+# ---- 높이
+def bump(x, z, r, h, sx=1.0, ang=0.0):
+    c, s = math.cos(ang), math.sin(ang); u = (X + 90 * w1 - x) * c + (Z + 90 * w2 - z) * s; v = -(X + 90 * w1 - x) * s + (Z + 90 * w2 - z) * c; return h * np.exp(-((u / (r * sx)) ** 2 + (v / r) ** 2))
+RED = nd.gaussian_filter(raster(blob([(1500,-6400),(2200,-6700),(3000,-6500),(3700,-6100),(3900,-5400),(4200,-4800),(3900,-4200),(3100,-4150),(2400,-4400),(1900,-4900),(1500,-5500)])).astype(float), 14) # 황무지
+def relief():
+    H = 14 + 13 * np.clip(noise(1300, 51, 4) + .7, 0, 2.2)
+    M = bump(-2350, -4650, 720, 270, 1.9, -.75) + bump(-2100, -4500, 330, 120, 1.3, .3) + bump(-3300, -5350, 560, 170, 1.6, .5) + bump(-1500, -5500, 520, 150, 1.5, -.4) + bump(-3500, -3950, 460, 120, 1.4, 1.2) + bump(-1350, -3750, 420, 90, 1.4, .9)
+    ridge = np.clip(1 - np.abs(noise(900, 53, 5)) * 1.7, 0, 1); H += M * (.62 + .5 * ridge) + np.clip(M / 160, 0, 1) * 26 * noise(300, 54, 4)
+    H += (bump(-3300, -1300, 480, 95, 1.7, 1.2) + bump(-2500, -300, 420, 44, 1.6, .4)) * (.8 + .4 * ridge) + bump(1500, -2700, 420, 46, 1.6, .5) + bump(3500, 450, 360, 52, 1.3, .6) + bump(1100, -5200, 420, 62, 1.5, 1.0)
+    m = noise(620, 57, 4) + .1; mesa = np.clip((m - .12) / .1, 0, 1) * 42 + np.clip((m - .42) / .08, 0, 1) * 40; H += RED * nd.gaussian_filter(mesa, 1.2) # 꼭대기가 평평한 붉은 바위산
+    sh = np.clip(dl / 260, 0, 1); sh = sh * sh * (3 - 2 * sh); cl = np.clip((H - 40) / 70, 0, 1); H = 1.6 + (H - 1.6) * np.maximum(sh, cl * np.clip(dl / 60, 0, 1))
+    # 도시와 만나는 자리: 도시 가장자리의 높이에서 출발해 천천히 시골 땅으로 넘어간다
+    ins = nd.distance_transform_edt(cis) * S > 70; d, ix = nd.distance_transform_edt(~ins, return_indices=True); e = nd.gaussian_filter(cH[ix[0], ix[1]], 5); k = np.clip(d * S / 700, 0, 1); k = k * k * (3 - 2 * k); H = np.where(cis & (dl < 300) | ins, cH, 0) * 0 + (e * (1 - k) + H * k)
+    keep = np.clip((nd.distance_transform_edt(cis) * S - 40) / 60, 0, 1); keep = np.where(cis & (nd.distance_transform_edt(~(isl & ~cis)) * S > 120), 1, keep); H = H * (1 - keep) + cH * keep
+    return np.where(isl, nd.gaussian_filter(H, .8), -np.clip(dw * .12, 0, 14))
+H = relief(); gz, gx = np.gradient(nd.gaussian_filter(H, 2), S); slope = np.hypot(gx, gz)
+
+# ---- 길 찾기: 비탈을 비스듬히 오르고 물은 짧게 건넌다
+Q = 3; n_ = (N - 1) // Q + 1; hq = nd.gaussian_filter(H, 1.5)[::Q, ::Q]; wq = ~isl[::Q, ::Q]; cq = nd.binary_dilation(cis, iterations=2)[::Q, ::Q]; dq = np.minimum(dl, 200)[::Q, ::Q]; lk = raster(unary_union(list(LAKE.values())))[::Q, ::Q]
+STEP = [(a, b) for a in range(-3, 4) for b in range(-3, 4) if (a, b) != (0, 0) and math.gcd(a, b) == 1]
+idx = np.arange(n_ * n_).reshape(n_, n_); used = np.zeros((n_, n_), bool); GI, GJ, GL, GC = [], [], [], []
+for a, b in STEP:
+    A = idx[max(0, -a):n_ - max(0, a), max(0, -b):n_ - max(0, b)]; B = idx[max(0, a):n_ - max(0, -a), max(0, b):n_ - max(0, -b)]; L = math.hypot(a, b) * S * Q; g = np.abs(hq.flat[A] - hq.flat[B]) / L
+    m = idx[0:1, 0:1]; mid = ((A + B) // 2); wt = wq.flat[A] | wq.flat[B]; c = L * (1 + (g / .07) ** 2 + np.where(g > .16, 60 * (g - .16) / .1, 0)); c = np.where(wt, L * 7, c) + np.where(cq.flat[A] | cq.flat[B], L * 9, 0) + np.where(~wt & (dq.flat[B] < 70), L * .8, 0) + np.where(lk.flat[A], L * 20, 0)
+    GI.append(A.ravel()); GJ.append(B.ravel()); GC.append(c.ravel())
+GI, GJ, GC = map(np.concatenate, (GI, GJ, GC))
+def cell(p): return int(np.clip(round((p[1] - Z0) / S / Q), 0, n_ - 1)) * n_ + int(np.clip(round((p[0] - X0) / S / Q), 0, n_ - 1))
+def route(pts, hw=False):
+    u = nd.binary_dilation(used, iterations=1).ravel(); near = nd.binary_dilation(used, iterations=6).ravel() & ~u; w = GC * np.where(u[GI] & u[GJ], .35, np.where(near[GJ], 1.5, 1)) if not hw else GC * np.where(near[GJ] | u[GJ], 1.6, 1)
+    g = coo_matrix((w, (GI, GJ)), (n_ * n_, n_ * n_)).tocsr(); out = []
+    for a, b in zip(pts, pts[1:]):
+        _, pr = dijkstra(g, indices=cell(a), return_predecessors=True); c = cell(b); r = [c]
+        while c != cell(a) and pr[c] >= 0: c = pr[c]; r.append(c)
+        out += r[::-1][1 if out else 0:]
+    used.flat[out] = True; p = np.array([(X0 + (c % n_) * S * Q, Z0 + (c // n_) * S * Q) for c in out], float); p[0] = pts[0]; p[-1] = pts[-1]
+    q = LineString(p); q = np.array([q.interpolate(t, True).coords[0] for t in np.linspace(0, 1, max(3, int(q.length / 20)))])
+    for _ in range(10 if hw else 4): q[1:-1] = q[1:-1] * .5 + (q[:-2] + q[2:]) * .25
+    return LineString(q)
+TOWN = { # 이름: 가운데, 방향, 칸 수, 칸 크기
+ "포트 그레이슨": (620, -6720, 8, 13, 7, 88, 66), "윌로 크로싱": (1500, -3230, 14, 7, 4, 82, 62), "파인 갭": (-1480, -3130, -14, 5, 3, 78, 60), "솔트 하버": (3860, -260, 74, 6, 3, 74, 62), "더스티 플랫": (2780, -4960, 4, 6, 4, 90, 70), "실버 크릭": (-3480, -2620, 40, 5, 3, 74, 60),
+ "이글 포인트": (-3300, 250, -8, 5, 3, 84, 64), "헤이필드": (2950, -1750, -6, 5, 3, 92, 74), "콜드 하버": (-2900, -6330, 20, 4, 2, 76, 60), "레이크사이드": (-620, -4060, 64, 4, 2, 76, 60)}
+def town(nm):
+    """휘어진 마을 길: 격자를 부드럽게 비틀고 가장자리를 들쭉날쭉하게 뺀다"""
+    x, z, a, n, m, u, v = TOWN[nm]; c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); r = random.Random(sum(map(ord, nm))); ph = r.uniform(0, 6)
+    def q(i, j):
+        e = (i - n / 2) * u; g = (j - m / 2) * v; g += 26 * math.sin(e / 105 + ph) + e * e / 2200; e += 16 * math.sin(g / 70 + ph * 2); return (x + e * c - g * s, z + e * s + g * c)
+    lo = [max(0, int(round(abs(j - m / 2) / m * n * .45 * r.uniform(.3, 1.4)))) for j in range(m + 1)]; hi = [n - max(0, int(round(abs(j - m / 2) / m * n * .45 * r.uniform(.3, 1.4)))) for j in range(m + 1)]
+    out = [LineString([q(i / 6, j) for i in range(lo[j] * 6, hi[j] * 6 + 1)]) for j in range(m + 1)]
+    for i in range(n + 1):
+        k = [j for j in range(m + 1) if lo[j] <= i <= hi[j]]; out += [LineString([q(i, j0 / 6) for j0 in range(a_ * 6, b_ * 6 + 1)]) for a_, b_ in zip(k, k[1:]) if b_ - a_ < 2 and (r.random() < .9 or i % 3 == 0)]
+    return [g for l in out for h in [l.intersection(LAND.buffer(-22))] for g in getattr(h, "geoms", [h]) if g.geom_type == "LineString" and g.length > 30]
+T = {k: v[:2] for k, v in TOWN.items()}
+HWY = [route([(-745, -1330), (-800, -2050), (-900, -3300), (-760, -4700), (-600, -5900), (330, -6480)], True), route([(330, -6480), (1500, -6100), (2150, -5200), (2160, -4200), (2150, -3000), (1500, -2000), (610, -1260)], True)]
+MAINS = [route(p) for p in ( # 해안을 따라 도는 큰길, 그다음 가운데를 잇는 길
+ [(-1440, -300), (-2300, 250), T["이글 포인트"], (-3750, -700), (-4150, -1900), (-4250, -3000), (-4250, -4400), (-4150, -5200), (-3700, -6150), T["콜드 하버"], (-2000, -6700), (-900, -6950), T["포트 그레이슨"]],
+ [T["포트 그레이슨"], (1700, -6750), (2700, -6850), (3700, -6180), (3900, -5500), (4250, -4700), (4150, -3700), (4300, -3000), (4000, -2100), (4150, -1300), (3750, -800), T["솔트 하버"], (3650, 600), (3100, 1000), (2350, 500), (1950, -100), (1440, -350)],
+ [(-1380, -1000), (-2000, -1500), (-2600, -2000), T["실버 크릭"], (-4300, -2900)], [T["실버 크릭"], (-3150, -3300), (-2700, -3500), (-2050, -3150), T["파인 갭"], (-900, -3000), (-100, -3150), (700, -3200), T["윌로 크로싱"], (2150, -3050), (3000, -2700), (4100, -2500)],
+ [(1430, -1150), (2100, -1500), T["헤이필드"], (4100, -1500)], [(1440, -650), (2300, -700), (3100, -500), T["솔트 하버"]], [T["헤이필드"], (3000, -2700), (2900, -3700), T["더스티 플랫"], (2700, -5900), (2500, -6800)], [T["더스티 플랫"], (3500, -4900), (4300, -4700)], [T["더스티 플랫"], (2160, -5000), (1200, -4600), (500, -4500), (-300, -4500), T["레이크사이드"]],
+ [T["파인 갭"], (-1200, -3900), T["레이크사이드"]], [T["윌로 크로싱"], (1250, -4100), (1200, -4600), (1000, -5600), T["포트 그레이슨"]], [T["파인 갭"], (-1750, -3950), (-2020, -4520), (-2280, -4700)], [(-2020, -4520), (-1850, -5250), (-2150, -5900), T["콜드 하버"]], [T["헤이필드"], (3050, -700), (3100, 1000)], [(-1000, -1430), (-1500, -2200), T["파인 갭"]], [(800, -1420), (950, -2300), T["윌로 크로싱"]], [T["이글 포인트"], (-2700, -900), (-2000, -1500)])]
+def minor():
+    """들판과 숲의 작은 길: 큰길에서 떨어진 자리들을 큰길까지 잇는다"""
+    r = random.Random(9); out = []; pts = []
+    for _ in range(4000):
+        x, z = r.uniform(X0, X0 + W), r.uniform(Z0, Z0 + W); d = nd.distance_transform_edt(~used) if not len(out) % 6 and not pts else None
+        if abs(x) < 1700 and abs(z) < 1650 or samp(dl, x, z)[0] < 130 or samp(slope, x, z)[0] > .3 or any(math.hypot(x - a, z - b) < 430 for a, b in pts): continue
+        pts.append((x, z))
+    for x, z in pts:
+        j, i = np.nonzero(used); d = np.hypot(X0 + i * S * Q - x, Z0 + j * S * Q - z); o = np.argsort(d); a = o[0]
+        if d[a] < 150: continue
+        b = next((k for k in o if abs(math.remainder(math.atan2(Z0 + j[k] * S * Q - z, X0 + i[k] * S * Q - x) - math.atan2(Z0 + j[a] * S * Q - z, X0 + i[a] * S * Q - x), 2 * math.pi)) > 1.7), a); q = lambda k: (X0 + i[k] * S * Q, Z0 + j[k] * S * Q)
+        if d[b] > 1300: b = a
+        out.append((route([q(a), (x, z), q(b)] if a != b else [q(a), (x, z)]), "dirt" if samp(slope, x, z)[0] > .1 or samp(RED, x, z)[0] > .5 or r.random() < .45 else "lane"))
+    return out
+MINOR = minor()
+kinds = np.where(RED > .5, 3, 0); wet = noise(800, 61, 4); FOR = (((H > 60) | (X < -1900) & (wet > -.25) | (X < 1400) & (wet > .02) | (wet > .32)) & (RED < .4) & isl & ~nd.binary_dilation(cis, iterations=8) & (H < 330)); FOR &= nd.distance_transform_edt(~raster(unary_union([Point(v[0], v[1]).buffer(v[3] * v[5] * .62) for v in TOWN.values()]))) > 0
+FOR = nd.gaussian_filter(FOR.astype(float), 3) > .5
+SPOT = {"블랙손 전망대": (-2280, -4700), "캠핑장": (-3000, -2800), "낚시터": (740, -3480), "제재소": (-1750, -2350), "휴게소": (2230, -3900), "경비행장": (3250, -1250), "이글 등대": (-3620, 400), "남쪽 등대": (3080, 1090), "채석장": (3300, -4300), "댐": (120, -3330), "스키장": (-2750, -5000), "풍력 발전소": (3820, -1900), "온천": (-3700, -4700)}
+
+def draw(path):
+    from PIL import Image, ImageDraw, ImageFont
+    K = 2.2; m = int(N * K); up = lambda a: np.array(Image.fromarray(a.astype("f4")).resize((m, m), Image.BICUBIC)); h = up(H); g1, g0 = np.gradient(h, S / K); sh = np.clip(1 - (g0 + g1) * .9, .5, 1.4)[..., None]; a = up(isl) > .5; mix = lambda c, k, col: c * (1 - k) + np.array(col) * k
+    c = np.zeros((m, m, 3)); c[:] = (170, 184, 124); fld = up(noise(300, 71, 3))[..., None]; c = mix(c, np.clip(fld * .6 + .1, 0, .5), (196, 190, 128)); c = mix(c, up(nd.gaussian_filter(RED, 1))[..., None].clip(0, 1), (208, 160, 116)); c = mix(c, (up(RED)[..., None] > .5) * np.clip((h[..., None] - 45) / 30, 0, 1) * .6, (176, 104, 74))
+    c = mix(c, up(FOR)[..., None].clip(0, 1) * .85, (94, 128, 76)); c = mix(c, np.clip((h - 230) / 90, 0, 1)[..., None] * (up(RED)[..., None] < .5), (156, 152, 146)); c = mix(c, np.clip((h - 330) / 40, 0, 1)[..., None], (240, 243, 247)); cc = up(nd.gaussian_filter(cis.astype(float), 1.5))[..., None].clip(0, 1); c = mix(c, cc, (200, 197, 184)); c *= sh
+    d_ = np.clip(up(dw) / 260, 0, 1)[..., None]; c = np.where(a[..., None], c, np.array((112, 176, 190)) * (1 - d_) + np.array((56, 112, 146)) * d_); im = Image.fromarray(c.clip(0, 255).astype("u1")); d = ImageDraw.Draw(im); q = K / S; pt = lambda g: [((x - X0) * q, (z - Z0) * q) for x, z in g]; r = random.Random(3)
+    for _ in range(420): # 밭
+        x, z = r.uniform(1300, 4400), r.uniform(-3300, 1000); w, l, y = r.uniform(110, 220), r.uniform(90, 170), r.uniform(-.25, .25); b = Polygon([(x + u * math.cos(y) - v * math.sin(y), z + u * math.sin(y) + v * math.cos(y)) for u, v in ((-w / 2, -l / 2), (w / 2, -l / 2), (w / 2, l / 2), (-w / 2, l / 2))])
+        if samp(FOR.astype(float), x, z)[0] > .1 or samp(slope, x, z)[0] > .12 or samp(dl, x, z)[0] < 140 or abs(x) < 1650 and z > -1600 or any(b.distance(Point(v[0], v[1])) < v[3] * v[5] * .6 for v in TOWN.values()): continue
+        d.polygon(pt(b.exterior.coords), fill=r.choice([(208, 192, 118), (152, 172, 92), (190, 164, 108), (132, 156, 86), (178, 184, 110)]))
+    fz, fx = np.nonzero(FOR)
+    for k in np.random.default_rng(1).permutation(len(fz))[:26000]: v = r.randint(-12, 10); u, w = pt([(ax[fx[k]] + r.uniform(-5, 5), az[fz[k]] + r.uniform(-5, 5))])[0]; d.ellipse([u - 2, w - 2, u + 2, w + 2], fill=(74 + v, 108 + v, 60 + v))
+    for s, k in zip(CITY[0], CITY[1]): d.line(pt(s.coords), fill=(255, 158, 58) if k == "hw" else (255, 232, 160) if k in ("main", "bridge") else (250, 250, 246), width=5 if k == "hw" else 3 if k in ("main", "bridge") else 1)
+    def road(l, w, col): d.line(pt(l.coords), fill=(110, 104, 92), width=w + 2, joint="curve"); d.line(pt(l.coords), fill=col, width=w, joint="curve")
+    for l, k in MINOR: road(l, 2, (196, 156, 106) if k == "dirt" else (246, 244, 234))
+    for nm in TOWN:
+        for l in town(nm):
+            d.line(pt(l.coords), fill=(250, 250, 246), width=2)
+            for e in np.arange(10, l.length - 6, 19):
+                g, b = l.interpolate(e), l.interpolate(e + 1); ux, uz = b.x - g.x, b.y - g.y
+                for sg in (17, -17):
+                    p = (g.x - uz * sg, g.y + ux * sg)
+                    if LAND.contains(Point(p)): d.polygon(pt([(p[0] + ux * i - uz * j, p[1] + uz * i + ux * j) for i, j in ((-7, -6), (7, -6), (7, 6), (-7, 6))]), fill=(188, 122, 92) if nm != "더스티 플랫" else (222, 200, 164))
+    for l in MAINS: road(l, 4, (255, 232, 160))
+    for l in HWY: road(l, 6, (255, 158, 58))
+    F = lambda s: ImageFont.truetype(os.path.join(os.path.dirname(__file__), "..", "assets", "font", "BlackHanSans-Regular.ttf"), s); tx = lambda x, z, s, n, col=(255, 255, 255): d.text(pt([(x, z)])[0], n, font=F(s), fill=col, anchor="mm", stroke_width=4, stroke_fill=(48, 52, 56))
+    for n, (x, z) in SPOT.items(): u, v = pt([(x, z)])[0]; d.ellipse([u - 8, v - 8, u + 8, v + 8], fill=(255, 196, 46), outline=(40, 40, 40), width=2); tx(x, z + 105, 24, n)
+    for n, v in TOWN.items(): tx(v[0], v[1], 42 if v[3] > 9 else 32, n, (255, 236, 170))
+    for n, p in LAKE.items(): tx(p.centroid.x, p.centroid.y, 28, n, (214, 240, 255))
+    for n, x, z, s in (("지금 도시", 0, 0, 62), ("블랙손 산맥", -2500, -5250, 46), ("레드록 황무지", 3050, -5300, 40), ("헤이필드 들판", 2700, -2150, 38), ("파인 숲", -2350, -2250, 36)): tx(x, z, s, n)
+    u, v = pt([(-4700, 1950)])[0]; d.line([u, v, u + 1000 * q, v], fill=(255, 255, 255), width=6); d.text((u + 500 * q, v - 26), "1km", font=F(30), fill=(255, 255, 255), anchor="mm"); im.save(path)
+if __name__ == "__main__":
+    tot = lambda L: sum(l.length for l in L) / 1000
+    print("땅 %.1f km2, 가장 높은 곳 %.0f m, 고속도로 %.1f, 큰길 %.1f, 작은 길 %.1f, 마을 길 %.1f km, 숲 %.0f%%" % (isl.sum() * S * S / 1e6, H.max(), tot(HWY), tot(MAINS), tot([l for l, _ in MINOR]), tot([l for n in TOWN for l in town(n)]), 100 * FOR.sum() / isl.sum())); draw(sys.argv[1] if len(sys.argv) > 1 else "/tmp/country.png")
