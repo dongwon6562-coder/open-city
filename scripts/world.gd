@@ -33,6 +33,7 @@ static var hgt := PackedFloat32Array(); static var sdf2 := PackedByteArray(); st
 static var nodes := PackedVector2Array(); static var adj := []; static var sig := PackedByteArray(); static var edges: Array[Edge] = []; static var ways: Array[Way] = []; static var cells := {}; static var ecell := {}; static var echunk := {}
 static var lots := []; static var lchunk := {}; static var places := []; static var parks := []; static var exits := []; static var stad := []; static var sites := {}; static var blocks := []
 static var open := PackedByteArray() ## 갈 수 있는 교차로
+static var side := {} ## 조각 -> 길가에 띄엄띄엄 선 것들 [가운데, 방향(길 쪽), 종류]
 static var _lay := {}; static var piers := [] ## 낚시하는 나무 부두 {name, a 땅 쪽 끝, d 방향, L 길이, y 높이, sea, w}
 static var ready := _load()
 
@@ -70,6 +71,7 @@ static func _load() -> bool:
 		var k := chunk_of(lots[j][0], lots[j][1]); if lchunk.has(k): lchunk[k].append(j)
 		else: lchunk[k] = [j]
 	for i in spots.size(): _pad(i)
+	_roadside()
 	return true
 
 static func _cell(t: Dictionary, sz: float, a: Vector2, b: Vector2, m: float, v) -> void:
@@ -172,6 +174,29 @@ static func lay(i: int) -> Array:
 		var e := near(best.x, best.y); _lay[i] = [best, atan2(e.x - best.x, e.z - best.y)]
 	return _lay[i]
 
+## 시골길을 따라 200미터쯤마다 하나씩: 농가, 헛간, 쉼터, 광고판, 급수탑, 폐차, 과일 가판대
+const SIDE := {farm = 19.0, barn = 15.0, stop = 9.0, board = 7.0, tank = 8.0, wreck = 6.0, stall = 7.0, cabin = 10.0, ruin = 9.0}
+static func _roadside() -> void:
+	var rg := RandomNumberGenerator.new(); rg.seed = 1010; var all: Array[Vector2] = []
+	for e in edges:
+		if e.k not in ["st", "main"] or not out(e.p[0].x, e.p[0].y): continue
+		var s := rg.randf_range(30, 160)
+		while s < e.len - 30:
+			var c: Vector2 = e.at(s)[0]; var d := e.dir(s); s += rg.randf_range(110, 240); if district(c.x, c.y) != "wild": continue
+			var red := wild(c.x, c.y, 0) > 90; var hi := land(c.x, c.y) > 70; var wood := soil(c.x, c.y, 3) > 120
+			var l: Array = ["board", "ruin", "wreck", "tank", "stop"] if red else ["cabin", "stop", "ruin", "cabin"] if hi or wood else ["farm", "barn", "farm", "stall", "board", "tank", "stop", "wreck"]
+			var k: String = l[rg.randi() % l.size()]; if k in ["board", "stall"] and e.k != "main": k = "ruin" if red else "barn"
+			var r: float = SIDE[k]
+			for sg: float in ([1.0, -1.0] if rg.randf() < .5 else [-1.0, 1.0]):
+				var v := c + Vector2(-d.y, d.x) * sg * (e.w + r + 3); var h := land(v.x, v.y); if h < 2.4 or h > 280 or sdf(v.x, v.y) < r or soil(v.x, v.y, 0) > 60 or wild(v.x, v.y, 1) > 20: continue
+				var ok := true
+				for a in 6: var u := v + Vector2.from_angle(a * TAU / 6) * r; if absf(land(u.x, u.y) - h) > (.22 if r > 12 else .3) * r: ok = false
+				if ok: for o in all: if o.distance_squared_to(v) < 8100: ok = false; break
+				if ok: for i in spots.size(): if lay(i)[0].distance_to(v) < ROOM[spots[i][0]] + r + 12: ok = false
+				if not ok: continue
+				all.append(v); var ck := chunk_of(v.x, v.y); var f := (c - v).normalized()
+				if not side.has(ck): side[ck] = []
+				side[ck].append([v, atan2(f.x, f.y), k]); break
 const PAVE := {"휴게소": 1, "캠핑장": 2, "제재소": 2, "채석장": 2, "경비행장": 2, "온천": 2, "스키장": 2, "낚시터": 2, "블랙손 전망대": 2, "이글 등대": 2, "남쪽 등대": 2} ## 1 아스팔트, 2 흙마당
 ## 이름난 곳의 마당과, 길에서 거기까지 들어가는 진입로를 바닥에 칠한다
 static func _pad(i: int) -> void:
@@ -181,7 +206,7 @@ static func _pad(i: int) -> void:
 		var v := Vector2(X0 + gx * 5, Z0 + gz * 5); var k := clampf((R0 - v.distance_to(o)) / 7 + .5, 0, 1); k = maxf(k, clampf((5.5 - v.distance_to(Geometry2D.get_closest_point_to_segment(v, o, r))) / 5, 0, 1)); if k <= 0: continue
 		var c := (gz * GN2 + gx) * 4 + 2; gnd2[c] = maxi(gnd2[c], int(k * 255))
 		if kind == 2: gnd3[c] = maxi(gnd3[c], int(minf(k * 2, 1) * 255))
-const PIERS := [["미러 호 낚시터", 740, -3480, 0], ["레이크사이드 부두", -400, -4000, 0], ["이글 호 부두", -2950, -2960, 0], ["소금 호 부두", 2900, -5700, 0], ["그레이슨 낚시 부두", 620, -6960, 1], ["솔트 하버 낚시 부두", 4080, -200, 1], ["이글 포인트 부두", -3480, 300, 1], ["콜드 하버 부두", -2900, -6500, 1], ["코랄 비치 낚시 부두", -180, 1310, 1]]
+const PIERS := [["미러 호 낚시터", 740, -3480, 0], ["레이크사이드 부두", -400, -4000, 0], ["이글 호 부두", -2950, -2960, 0], ["소금 호 부두", 2900, -5700, 0], ["그레이슨 낚시 부두", 620, -7280, 1], ["솔트 하버 낚시 부두", 4300, -60, 1], ["이글 포인트 부두", -3560, 560, 1], ["콜드 하버 부두", -3180, -6330, 1], ["실버 크릭 부두", -3400, -2230, 1], ["코랄 비치 낚시 부두", -180, 1310, 1]]
 static func _make_piers() -> void:
 	for s in PIERS:
 		var o := Vector2(s[1], s[2]); var best := Vector2.ZERO; var bd := 1e9; var wet := land(o.x, o.y) < 0

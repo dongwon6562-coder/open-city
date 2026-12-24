@@ -342,7 +342,8 @@ func _mailbox(at: Callable, put: Callable, s: float) -> void:
 # ---------- 숲과 풀 ----------
 ## 건물이 없는 풀밭과 숲에 나무를 흩는다. 간단한 모양과 자세한 모양이 같은 자리를 쓴다
 func _wild(x0: float, z0: float) -> void:
-	var rg := RandomNumberGenerator.new(); rg.seed = hash(ck) + 3; var foot := []; var n := 15; var c := CH / n
+	var rg := RandomNumberGenerator.new(); rg.seed = hash(ck) + 3; var foot := []; var near_ := []; var n := 15; var c := CH / n
+	for a in range(-1, 2): for b in range(-1, 2): near_ += World.side.get(ck + Vector2i(a, b), [])
 	for a in range(-1, 2): for b in range(-1, 2): for j in World.lchunk.get(ck + Vector2i(a, b), []): foot.append(World.lots[j])
 	for a in n: for b in n:
 		var x := x0 + (a + rg.randf()) * c; var z := z0 + (b + rg.randf()) * c; var k := rg.randf(); var h := World.land(x, z); var kind := 0 if rg.randf() < (.5 if not World.out(x, z) else clampf(.75 - h / 160.0, .06, .7) * (.45 if x < -1500 else 1.0)) else 1
@@ -358,6 +359,7 @@ func _wild(x0: float, z0: float) -> void:
 			if d.length_squared() < 700 and absf(d.x * cos(l[2]) - d.y * sin(l[2])) < l[3] / 2 + 2.2 and absf(d.x * sin(l[2]) + d.y * cos(l[2])) < l[4] / 2 + (9.0 if l[5] == "sub" else 3.4): ok = false; break
 		for e in World.sites: var s: Array = World.sites[e]; if ok and Vector2(x - s[0], z - s[1]).length() < {stad = 84.0, pond = 22.0, wheel = 34.0, coaster = 66.0, college = 58.0}.get(e, 14.0): ok = false
 		if far_ and ok: for i in World.spots.size(): var s: Array = World.lay(i); if s[0].distance_squared_to(Vector2(x, z)) < World.ROOM[World.spots[i][0]] ** 2 * 1.1: ok = false
+		if ok and far_: for q in near_: if q[0].distance_squared_to(Vector2(x, z)) < World.SIDE[q[2]] ** 2: ok = false
 		if ok and World.on_way(x, z, h + 9).is_empty(): _trees.append([x, z, kind])
 	if lite: return
 	var spots := []

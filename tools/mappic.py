@@ -6,7 +6,9 @@ d = json.load(open("assets/world/world.json"))
 def raw(f): return zlib.decompress(open("assets/world/" + f, "rb").read())
 h = np.frombuffer(raw("height.bin"), np.float32).reshape(2181, 2181); g1 = np.frombuffer(raw("ground.bin"), np.uint8).reshape(1201, 1201, 4); g2 = np.frombuffer(raw("ground2.bin"), np.uint8).reshape(2001, 2001, 4); g3 = np.frombuffer(raw("ground3.bin"), np.uint8).reshape(2001, 2001, 4)
 from scipy import ndimage as nd
-CM = nd.gaussian_filter((np.frombuffer(raw("place.bin"), np.uint8).reshape(1001, 1001) < 18).astype(np.float32), 5) # 도시 자리
+CM = Image.new("L", (1001, 1001)); _d = ImageDraw.Draw(CM) # 건물이 모인 자리: 도시의 바탕색이 네모로 끊기지 않고 건물을 따라 번진다
+for l in d["lots"]: _x, _z = (l[0] + 5000) / 10, (l[1] + 7800) / 10; _d.ellipse((_x - 3.4, _z - 3.4, _x + 3.4, _z + 3.4), fill=1)
+CM = nd.gaussian_filter(np.asarray(CM, np.float32), 2.2)
 B = dict(tower=(150, 146, 150), old=(176, 142, 122), row=(182, 150, 130), mid=(170, 156, 142), fact=(160, 160, 160), sub=(190, 168, 146), beach=(206, 178, 148))
 def draw(out, X0, Z0, L, W, SS, big):
     """왼쪽 위 (X0, Z0)에서 한 변 L미터를 W픽셀로"""
@@ -26,7 +28,7 @@ def draw(out, X0, Z0, L, W, SS, big):
     wide = 1.9 if big else 1.0 # 큰 지도에서는 길을 굵게 그려야 보인다
     def road(kinds, extra, c, dirt=0):
         for e in d["edges"]:
-            if e["k"] in kinds and e.get("d", 0) == dirt: q = [P(e["p"][i], e["p"][i + 1]) for i in range(0, len(e["p"]), 2)]; w = (e["w"] * 2 * (wide if e["k"] != "st" or abs(e["p"][0]) > 1500 or abs(e["p"][1]) > 1500 else 1) + extra) * k; D.line(q, fill=c, width=max(1, round(w)), joint="curve"); [D.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=c) for x, y in (q[0], q[-1])]
+            if e["k"] in kinds and e.get("d", 0) == dirt: q = [P(e["p"][i], e["p"][i + 1]) for i in range(0, len(e["p"]), 2)]; w = (e["w"] * 2 * (wide if e["k"] != "st" or abs(e["p"][0]) > 2350 or abs(e["p"][1] + 200) > 2100 else 1) + extra) * k; D.line(q, fill=c, width=max(1, round(w)), joint="curve"); [D.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=c) for x, y in (q[0], q[-1])]
     road(("st",), 0, (196, 158, 112), 1); road(("st", "main", "bridge"), 5, (120, 116, 110)); road(("st",), 0, (250, 247, 238)); road(("main", "bridge"), 0, (255, 226, 150)); road(("hw", "ramp"), 4, (150, 92, 48)); road(("ramp",), 0, (244, 170, 96)); road(("hw",), 0, (240, 150, 72))
     x, z, r = d["stad"][:3]; a = P(x, z); D.ellipse((a[0] - r * k * .8, a[1] - r * k * .8, a[0] + r * k * .8, a[1] + r * k * .8), fill=(214, 210, 204), outline=(120, 116, 110), width=4); D.ellipse((a[0] - r * k * .45, a[1] - r * k * .35, a[0] + r * k * .45, a[1] + r * k * .35), fill=(120, 170, 96))
     x, z = d["sites"]["runway"][:2]; a, b = P(x - 24, z - 300), P(x + 24, z + 300); D.rectangle((*a, *b), fill=(96, 98, 102)); D.line((P(x, z - 280), P(x, z + 280)), fill=(236, 234, 226), width=max(1, int(1.4 * k)))

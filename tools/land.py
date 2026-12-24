@@ -318,7 +318,7 @@ for tn, l in K["town"].items():
         if b.area > 40000 or b.distance(hull[tn]) > 5: continue
         for poly in getattr(z := b.difference(unary_union([road[j] for j in tr_.query(b)])).buffer(-1.5).buffer(1.5), "geoms", [z]):
             if poly.is_empty or poly.geom_type != "Polygon" or poly.area < 140: continue
-            r_ = poly.centroid.distance(c0) / Rr; kd = ("mid" if big and r_ < .3 else "old") if r_ < (.5 if big else .42) else "row" if big and r_ < .75 else "sub"; blocks.append([kd, [round(v, 1) for c in poly.simplify(.5).exterior.coords[:-1] for v in c]]); bi = len(blocks) - 1
+            r_ = poly.centroid.distance(c0) / Rr; kd = ("old" if r_ < .15 else "row" if r_ < .32 else "sub") if tn in ("애시우드", "노스게이트", "이스트브룩", "버치 레인") else ("mid" if big and r_ < .3 else "old") if r_ < (.5 if big else .42) else "row" if big and r_ < .75 else "sub"; blocks.append([kd, [round(v, 1) for c in poly.simplify(.5).exterior.coords[:-1] for v in c]]); bi = len(blocks) - 1
             pp = shapely.prepared.prep(poly.buffer(.7)); ring = LineString(shapely.geometry.polygon.orient(poly, 1).exterior.coords); L = ring.length; s = 0.0; placed = []; w0, w1, d, back, gap = LOT[kd]
             while s < L - 6:
                 ok = False
@@ -334,7 +334,23 @@ for tn, l in K["town"].items():
                         if hh.max() - hh.min() > 5 or hh.min() < 2 or not any(l_.distance(Point(a.x + ux * ch / 2, a.y + uz * ch / 2)) < w_ + 7.5 for l_, w_, _ in near): continue
                         cx, cz = R.centroid.coords[0]; hf = float(bil(H, x0 + ux * ch / 2, z0 + uz * ch / 2)); lots.append([round(cx, 2), round(cz, 2), round(math.atan2(-nx, -nz), 4), round(Wd, 2), round(dd, 2), kd, round(max(hf, float(hh.min())), 2), round(float(hf - hh.min()), 2), bi]); placed.append(R); ok = True; s += w + (.05 if gap == 0 else 0); break
                 if not ok: s += 2.0
-log("마을 건물", len(lots) - nl)
+CR = unary_union([LineString(np.array(e["p"]).reshape(-1, 2)) for e in CITY["edges"]])
+# 마을과 도시의 끝이 뚝 끊기지 않게, 밖으로 나가는 길을 따라 집이 점점 드물어진다
+cis_ = unary_union([Polygon([(l[0] - 60, l[1] - 60), (l[0] + 60, l[1] - 60), (l[0] + 60, l[1] + 60), (l[0] - 60, l[1] + 60)]) for l in lots]).buffer(40).buffer(-40); rds = [LineString(e["c"]) if "c" in e else LineString(np.array(e["p"]).reshape(-1, 2)) for e in list(g.e.values()) + CITY["edges"][:0]]; wd = [wid(e) for e in g.e.values()]; tr_ = STRtree(rds); cp = [(l[0], l[1]) for l in lots]; tl = cKDTree(cp); new = []
+for e in list(g.e.values()):
+    if e["k"] not in ("main", "st"): continue
+    L_ = LineString(e["c"]); s_ = 12.0
+    while s_ < L_.length - 12:
+        p_ = L_.interpolate(s_); q_ = L_.interpolate(s_ + 1); far = cis_.distance(p_); s_ += 19.5
+        if far > 420: continue
+        for sg in (1, -1):
+            if rnd.random() > .62 * math.exp(-far / 170): continue
+            nx, nz = -(q_.y - p_.y) * sg, (q_.x - p_.x) * sg; o = wid(e) + 3.3 + 7 + 5.5; cx, cz = p_.x + nx * o, p_.y + nz * o; R = Polygon([(cx + ux_ * 8 * a_ + nx * 5.6 * b_, cz + uz_ * 8 * a_ + nz * 5.6 * b_) for ux_, uz_ in [(q_.x - p_.x, q_.y - p_.y)] for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]); hh = bil(H, *np.array(R.exterior.coords[:4]).T)
+            if hh.max() - hh.min() > 4 or hh.min() < 2.4 or any(rds[j].distance(R) < wd[j] + 5 for j in tr_.query(R.buffer(14))) or len(tl.query_ball_point((cx, cz), 21)) or any(math.hypot(cx - u, cz - v) < 20 for u, v in new) or max(abs(cx), abs(cz)) < 1500 and bil(up(K["isl"]), cx, cz) < .5: continue
+            if max(abs(cx), abs(cz)) < 1500: # 도시 창 안에서는 도시의 길과도 떨어져야 한다
+                if CR.distance(R) < 13: continue
+            hf = float(bil(H, p_.x + nx * (o - 5.5), p_.y + nz * (o - 5.5))); blocks.append(["sub", [round(v, 1) for c in R.exterior.coords[:-1] for v in c]]); lots.append([round(cx, 2), round(cz, 2), round(math.atan2(-nx, -nz), 4), 15.4, 11, "sub", round(max(hf, float(hh.min())), 2), round(float(hf - hh.min()), 2), len(blocks) - 1]); new.append((cx, cz))
+log("흩어진 집", len(new)); log("마을 건물", len(lots) - nl)
 
 # ---------- 바깥의 길 거리(4m)와 바닥(5m)
 def ras(ps, n, s):
@@ -379,6 +395,10 @@ pk = np.zeros((1001, 1001), "u1"); cp = cb("park", "u1").reshape(301, 301); full
 dry = H10 > 1.1; iz, ix = nd.distance_transform_edt(~dry, return_distances=False, return_indices=True)
 os.makedirs(HERE + "/../assets/world", exist_ok=True); wr = lambda f_, a: open(f"{HERE}/../assets/world/{f_}", "wb").write(zlib.compress(a.tobytes(), 9))
 HM = 90; Hp = np.pad(H, HM, mode="edge"); assert max(Hp[0].max(), Hp[-1].max(), Hp[:, 0].max(), Hp[:, -1].max()) < 0
-wr("height.bin", (np.round(Hp * 32) / 32).astype("<f4")); wr("sdf.bin", csdf); wr("sdf2.bin", sdf); wr("ground2.bin", (gr * 255).clip(0, 255).astype("u1")); wr("ground3.bin", (gr2 * 255).clip(0, 255).astype("u1")); wr("place.bin", plc); wr("park.bin", pk); wr("dry.bin", np.stack([ix, iz], -1).astype("<u2")); wr("ground.bin", cb("ground", "u1"))
+# 도시 창(±1500m) 안에서 도시 땅이 아닌 곳은 시골 바닥으로: 숲과 풀밭이 네모나게 끊기지 않게
+cg = cb("ground", "u1").reshape(1201, 1201, 4).astype("f4"); q_ = -1500 + np.arange(1201) * 2.5; u_, v_ = np.meshgrid(q_, q_); ci = K["cH"] > .3; cw = np.clip(nd.distance_transform_edt(~ci) * 5 / 30, 0, 1); cw = nd.map_coordinates(cw, [(v_ + 1500) / 5, (u_ + 1500) / 5], order=1, mode="nearest"); sd_ = nd.map_coordinates(sd5, [(v_ - Z0) / S, (u_ - X0) / S], order=1); cw = cw * np.clip(sd_ / 4, 0, 1)
+for c_ in range(4): cg[..., c_] += (nd.map_coordinates(gr[..., c_] * 255.0, [(v_ - Z0) / S, (u_ - X0) / S], order=1) - cg[..., c_]) * cw
+cg = cg.clip(0, 255).astype("u1")
+wr("height.bin", (np.round(Hp * 32) / 32).astype("<f4")); wr("sdf.bin", csdf); wr("sdf2.bin", sdf); wr("ground2.bin", (gr * 255).clip(0, 255).astype("u1")); wr("ground3.bin", (gr2 * 255).clip(0, 255).astype("u1")); wr("place.bin", plc); wr("park.bin", pk); wr("dry.bin", np.stack([ix, iz], -1).astype("<u2")); wr("ground.bin", cg)
 CITY.update(nodes=nodes, edges=edges, lots=lots, blocks=blocks, places=D, nlots=nl, spots=[[n, *p] for n, p in K["SPOT"].items()], fields=F, lakes=[[n, [round(v) for c in p.simplify(4).exterior.coords[:-1] for v in c]] for n, p in K["LAKE"].items()])
 json.dump(CITY, open(HERE + "/../assets/world/world.json", "w"), ensure_ascii=False, separators=(",", ":")); np.save("/tmp/H.npy", H.astype("f4")); log("저장", {f_: os.path.getsize(f"{HERE}/../assets/world/{f_}") // 1024 for f_ in sorted(os.listdir(HERE + "/../assets/world")) if not f_.endswith(".import")})

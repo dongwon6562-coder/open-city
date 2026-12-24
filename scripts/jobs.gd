@@ -15,8 +15,8 @@ static func places() -> Array:
 		{id = "race5", k = "job", name = "오크리지 레이스", d = "상대 세 명, 주택가 골목", near = Vector2(-1020, -880), kinds = ["sub"]},
 		{id = "haul", k = "job", name = "루프 택배", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", near = Vector2(-860, 800), kinds = ["fact"]},
 		{id = "haul2", k = "job", name = "공항 화물", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", near = Vector2(880, 640), kinds = ["fact"]},
-		{id = "race6", k = "job", name = "블랙손 산길 레이스", d = "항구에서 산 위까지 오르는 굽잇길", near = Vector2(-2920, -6300), kinds = Shops.VILLAGE},
-		{id = "race7", k = "job", name = "솔트 해안 레이스", d = "바다를 끼고 달리는 빠른 길", near = Vector2(3820, -300), kinds = Shops.VILLAGE},
+		{id = "race6", k = "job", name = "블랙손 산길 레이스", d = "항구에서 산 위까지 오르는 굽잇길", near = Vector2(-3350, -6160), kinds = Shops.VILLAGE},
+		{id = "race7", k = "job", name = "솔트 해안 레이스", d = "바다를 끼고 달리는 빠른 길", near = Vector2(3910, -160), kinds = Shops.VILLAGE},
 		{id = "race8", k = "job", name = "레드록 레이스", d = "붉은 황무지를 도는 긴 코스", near = Vector2(2820, -4940), kinds = Shops.VILLAGE},
 		{id = "race9", k = "job", name = "서쪽 숲 흙길 레이스", d = "포장 안 된 숲길. SUV가 유리해요", near = Vector2(-3450, -2650), kinds = Shops.VILLAGE},
 	])

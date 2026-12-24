@@ -33,10 +33,10 @@ static func all() -> Array:
 		{id = "home5", k = "home", name = "미드타운 꼭대기층", price = 80000, near = Vector2(-30, -200), kinds = ["tower"]},
 		# 시골 마을
 		{id = "food7", k = "food", name = "포트 그레이슨 크랩 하우스", near = Vector2(700, -6760), kinds = VILLAGE}, {id = "food8", k = "food", name = "윌로 다이너", near = Vector2(1500, -3230), kinds = VILLAGE}, {id = "food9", k = "food", name = "파인 갭 팬케이크", near = Vector2(-1480, -3130), kinds = VILLAGE},
-		{id = "food10", k = "food", name = "솔트 하버 피시앤칩스", near = Vector2(3860, -260), kinds = VILLAGE}, {id = "food11", k = "food", name = "더스티 플랫 바비큐", near = Vector2(2780, -4960), kinds = VILLAGE}, {id = "food12", k = "food", name = "실버 크릭 카페", near = Vector2(-3480, -2620), kinds = VILLAGE},
-		{id = "food13", k = "food", name = "헤이필드 파이", near = Vector2(2950, -1750), kinds = VILLAGE}, {id = "food14", k = "food", name = "콜드 하버 수프", near = Vector2(-2900, -6330), kinds = VILLAGE},
+		{id = "food10", k = "food", name = "솔트 하버 피시앤칩스", near = Vector2(3950, -120), kinds = VILLAGE}, {id = "food11", k = "food", name = "더스티 플랫 바비큐", near = Vector2(2780, -4960), kinds = VILLAGE}, {id = "food12", k = "food", name = "실버 크릭 카페", near = Vector2(-3480, -2620), kinds = VILLAGE},
+		{id = "food13", k = "food", name = "헤이필드 파이", near = Vector2(2950, -1750), kinds = VILLAGE}, {id = "food14", k = "food", name = "콜드 하버 수프", near = Vector2(-3330, -6190), kinds = VILLAGE},
 		{id = "wear5", k = "wear", name = "그레이슨 작업복", near = Vector2(560, -6640), kinds = VILLAGE}, {id = "wear6", k = "wear", name = "레드록 부츠", near = Vector2(2700, -4990), kinds = VILLAGE}, {id = "gun4", k = "gun", name = "블랙손 사냥용품", near = Vector2(-1430, -3080), kinds = VILLAGE}, {id = "gun5", k = "gun", name = "더스티 총포사", near = Vector2(2850, -4930), kinds = VILLAGE},
-		{id = "cars3", k = "cars", name = "그레이슨 중고차", near = Vector2(420, -6700), kinds = VILLAGE}, {id = "home6", k = "home", name = "미러 호 오두막", price = 9000, near = Vector2(-620, -4060), kinds = VILLAGE}, {id = "home7", k = "home", name = "이글 포인트 등대집", price = 18000, near = Vector2(-3300, 250), kinds = VILLAGE}, {id = "home8", k = "home", name = "포트 그레이슨 부둣집", price = 12000, near = Vector2(860, -6640), kinds = VILLAGE},
+		{id = "cars3", k = "cars", name = "그레이슨 중고차", near = Vector2(420, -6700), kinds = VILLAGE}, {id = "home6", k = "home", name = "미러 호 오두막", price = 9000, near = Vector2(-620, -4060), kinds = VILLAGE}, {id = "home7", k = "home", name = "이글 포인트 등대집", price = 18000, near = Vector2(-3170, 480), kinds = VILLAGE}, {id = "home8", k = "home", name = "포트 그레이슨 부둣집", price = 12000, near = Vector2(860, -6640), kinds = VILLAGE},
 	])
 const VILLAGE := ["old", "mid", "row", "sub"]
 

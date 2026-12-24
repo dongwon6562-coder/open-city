@@ -19,6 +19,7 @@ func build() -> void:
 	for i in World.spots.size():
 		var L: Array = World.lay(i); var v: Vector2 = L[0]; if World.chunk_of(v.x, v.y) != b.ck: continue
 		b.begin(v.x, v.y, L[1], World.land(v.x, v.y) + .15, hash(World.spots[i][0]) & 0xffff); Rural.build(self, World.spots[i][0]); b.end()
+	for q in World.side.get(b.ck, []): b.begin(q[0].x, q[0].y, q[1], World.land(q[0].x, q[0].y) + .15, hash(q[0]) & 0xffff); Rural.side(self, q[2]); b.end()
 	if not b.lite: for p in World.piers: if World.chunk_of(p.a.x, p.a.y) == b.ck: b.begin(p.a.x, p.a.y, atan2(p.d.x, p.d.y), p.y + .15, 77); Rural.pier(self, p); b.end()
 
 # ---------- 도구 ----------
