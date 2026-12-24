@@ -2,13 +2,13 @@ extends Node3D
 ## 게임 진행: 플레이어, 카메라, 시간, 수배, 미션, 저장
 
 const SAVE := "user://save.json"
-const SHOPS := [Vector2(-1.0 * 84 + 5, 84 * 2 + 42), Vector2(84 * 2 - 5, -84 * 2 + 42), Vector2(-84 * 3 + 5, 0 + 42)]
+const SHOPS := [Vector2(-1.0 * 84 + 5, 84 * 2 + 42), Vector2(84 * 2 - 5, -84 * 2 + 42), Vector2(-84 * 3 + 5, 0 + 42), Vector2(-84 * 8 + 5, 84 * 2 + 42), Vector2(-84 * 12 + 5, -84 * 7 + 42), Vector2(84 * 10 + 5, -84 * 2 + 42), Vector2(84 * 13 + 5, 84 * 1 + 42), Vector2(84 * 2 + 5, -84 * 10 + 42), Vector2(84 * 0 + 5, 84 * 8 + 42)]
 const SHOP_COST := 100
 
 var cars: Cars
 var people: People
 var fight: Fight
-var shops: Shops
+var sights: Sights; var shops: Shops
 var weather: Weather
 var jobs: Jobs
 var law: Law
@@ -57,6 +57,7 @@ func _ready() -> void:
 	law = Law.new(); add_child(law); law.setup(self); rooms = Rooms.new(); add_child(rooms); rooms.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	shops = Shops.new(); add_child(shops); shops.setup(self)
+	sights = Sights.new(); add_child(sights); sights.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc()
 
 # ---------- 저장 ----------
@@ -249,6 +250,7 @@ func _camera(dt: float) -> void:
 	if state == "title":
 		fly_t += dt; var a := fly_t * .05 + 2.3
 		cam_pos = Vector3(cos(a) * 190, 46 + sin(fly_t * .13) * 9, sin(a) * 190); cam.position = cam_pos; cam.look_at(Vector3(0, 26, 0)); cam.fov = 58; return
+	if sights.view(cam, dt): return
 	var v := 0.0; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 4.3 if not me.inside else 3.3; var f := Vector2(sin(cam_yaw), cos(cam_yaw))
 	cam_free -= dt
 	if car:
@@ -355,6 +357,7 @@ func go_down(why: String) -> void:
 	if not car: people.knock(me, 0, 0, .3); me.down = 99
 
 func respawn(at: Vector2) -> void:
+	sights.leave()
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car = null
 	me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = .15; me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
@@ -492,12 +495,12 @@ func _physics_process(dt: float) -> void:
 	enter_t -= dt
 	if state == "play":
 		if car: _drive(dt)
-		else: _walk(dt)
+		elif not sights.ride: _walk(dt)
 	elif car: car.thr = 0; car.brake = .5; car.st = 0
 	weather.tick(dt); cars.tick(dt); fight.tick(dt); people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": law.tick(dt); rooms.tick(dt); _breaking(dt); _mission(dt); _world(dt)
+	if state != "title": law.tick(dt); rooms.tick(dt); sights.tick(dt); _breaking(dt); _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:

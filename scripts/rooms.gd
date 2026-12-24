@@ -11,6 +11,10 @@ static func all() -> Array:
 		{id = "mart2", k = "mart", name = "웨이브 마트 벨포드점", at = Vector2(r(5) + 10.6, r(6) + 58)},
 		{id = "gem0", k = "gem", name = "펄 주얼리", at = Vector2(r(5) + 52, r(2) + 10.6)},
 		{id = "gem1", k = "gem", name = "라이트하우스 주얼리", at = Vector2(r(1) + 52, r(5) + 10.6)},
+		{id = "mart3", k = "mart", name = "웨이브 마트 린던점", at = Vector2(r(14) + 30, r(-6) + 10.6)},
+		{id = "mart4", k = "mart", name = "웨이브 마트 브릭야드점", at = Vector2(r(-5) + 30, r(2) + 10.6)},
+		{id = "mart5", k = "mart", name = "웨이브 마트 코랄 비치점", at = Vector2(r(2) + 30, r(12) + 10.6)},
+		{id = "gem2", k = "gem", name = "스크린 스퀘어 보석관", at = Vector2(r(17) + 52, r(1) + 10.6)},
 	]
 
 var game; var list := []; var cur = null; var shut := {}; var cash_p := 0.0; var safe_p := 0.0; var alarm := -1.0; var cam_ok := true; var code := false; var wire := false; var robbing := false; var took := 0; var inside_t := 0.0; var raid := 0.0; var act := ""; var act_p := 0.0; var clerk: People.Person = null; var mood := 0.0; var far := 0.0; var _light: Array[OmniLight3D] = []

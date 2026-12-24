@@ -49,6 +49,7 @@ func comma(n: int) -> String:
 # ---------- 배치 ----------
 func sz() -> Vector2: return get_viewport_rect().size
 func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
+	if game.sights.ride: return {shop = [Vector2(sz().x - ins.z - 90, sz().y - ins.w - 120), 60.0]}
 	var s := sz(); var r := s.x - ins.z; var b := s.y - ins.w
 	if game.car: return {gas = [Vector2(r - 78, b - 92), 74.0], brake = [Vector2(r - 236, b - 66), 58.0], hand = [Vector2(r - 214, b - 206), 50.0], car = [Vector2(r - 70, b - 258), 48.0], horn = [Vector2(r - 330, b - 176), 38.0]}
 	var d := {punch = [Vector2(r - 86, b - 84), 66.0], jump = [Vector2(r - 226, b - 62), 54.0]}
@@ -70,6 +71,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag and touches.has(e.index):
 		var t: Dictionary = touches[e.index]
 		if t.role == "look": game.look(e.relative)
+		elif t.role == "map": _map_drag(e.index, e.position, e.relative); return
 		t.pos = e.position
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
@@ -88,6 +90,7 @@ func _down(i: int, p: Vector2) -> void:
 	if menu or shop or game.state == "title":
 		for b in _btn:
 			if b[0].has_point(p): Sfx.play("tap"); b[1].call(); return
+		if menu and mr.has_point(p): touches[i] = {role = "map", start = p, pos = p, far = 0.0}; _pinch = 0.0
 		return
 	if p.distance_to(_pause_at()) < 44 or p.distance_to(_map_c()) < 88: open_menu(); return
 	var pads := _pads()
@@ -111,15 +114,26 @@ func _down(i: int, p: Vector2) -> void:
 	else: touches[i] = {role = "look", start = p, pos = p}
 
 func _use() -> void:
+	if game.sights.ride or game.sights.near() != "": game.sights.use(); return
 	if game.rooms.cur: game.rooms.use()
 	elif not game.rooms.near_door().is_empty(): game.rooms.enter(game.rooms.near_door())
 	elif not game.shops.near().is_empty(): game.shops.open(game.shops.near())
 func _use_name() -> String:
+	if game.sights.ride: return "내리기"
+	if game.sights.near() != "": return "타기 $%d" % Sights.RIDES[game.sights.near()][1]
 	if game.rooms.cur: return Rooms.LABEL.get(game.rooms.can(), "")
 	if not game.rooms.near_door().is_empty(): return "들어가기"
 	var np: Dictionary = game.shops.near(); return "" if np.is_empty() else "시작" if np.k == "job" else "들어가기"
 
-func _up(i: int) -> void: touches.erase(i)
+func _up(i: int) -> void:
+	if touches.has(i) and touches[i].role == "map" and menu and touches.size() == 1 and touches[i].far < 12: map_tap(touches[i].pos)
+	touches.erase(i)
+func _map_drag(i: int, p: Vector2, rel: Vector2) -> void:
+	var t: Dictionary = touches[i]; t.pos = p; t.far += rel.length(); var ks := touches.keys().filter(func(q): return touches[q].role == "map")
+	if ks.size() >= 2: # 두 손가락으로 확대
+		var a: Vector2 = touches[ks[0]].pos; var b: Vector2 = touches[ks[1]].pos; var d := a.distance_to(b); if _pinch > 0: map_zoom(d / _pinch, (a + b) / 2)
+		_pinch = d; for q in ks: touches[q].far = 99.0
+	else: mc -= rel / mr.size.x * _span(); _map_fit()
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_APPLICATION_FOCUS_OUT: touches.clear()
@@ -153,7 +167,7 @@ func open_shop() -> void: shop = true; touches.clear(); stick = Vector2.ZERO; Sf
 func close_shop() -> void: shop = false; get_tree().paused = false; game.shops.close(); queue_redraw()
 func open_menu() -> void:
 	if game.state == "title" or shop: return
-	menu = true; confirm = false; touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
+	menu = true; confirm = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
 func close_menu() -> void: menu = false; get_tree().paused = false; queue_redraw()
 
 # ---------- 그리기 도구 ----------
@@ -356,7 +370,9 @@ func _minimap() -> void:
 	if game.stars > 0: for k in game.cars.list: if k.mode == "police" and not k.dead: put.call(k.x, k.z, Color("#3c78ff") if (Time.get_ticks_msec() / 200) % 2 else RED, 5.0, false)
 	for q in game.jobs.racers: if not q.place: put.call(q.x, q.z, RED, 5.0, true)
 	if game.active < 0 and not game.jobs.on() and game.mi < game.missions.size(): put.call(game.missions[game.mi].at.x, game.missions[game.mi].at.y, SUNC, 8.0, true)
+	for i in game.sights.list.size(): if not game.sights.seen(i): put.call(game.sights.list[i][1].x, game.sights.list[i][1].y, Color(PAPER, .8), 4.0, false)
 	if game.target != null: put.call(game.target.x, game.target.y, TEAL, 8.0, true)
+	elif game.way_pt != null: put.call(game.way_pt.x, game.way_pt.y, Color("#d86bff"), 8.0, true)
 	var f := Vector2(0, -1).rotated(yaw - game.me.yaw); var sd := f.orthogonal(); draw_colored_polygon(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
 	draw_arc(c, R + 6, PI * .5, PI * .5 + TAU * clampf(game.health / game.shops.max_hp, 0, 1), 60, Color("#7fd46a") if game.health > 35 else RED, 5, true)
 	if game.fight.armor > 1: draw_arc(c, R + 12, PI * .5, PI * .5 + TAU * game.fight.armor / 100, 60, Color("#5aa9ff"), 4, true)
@@ -401,20 +417,65 @@ func _draw_shop() -> void:
 		_t(txt, Vector2(x + w - 74, by), "%d / %d" % [S.page + 1, pages], 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 		for q in [-1, 1]: var br := Rect2(x + w - (148 if q < 0 else 50), by - 32, 48, 48); _box(br, Color(PAPER, .16), 12); var bc := br.get_center(); draw_polyline(PackedVector2Array([bc + Vector2(-6 * q, -10), bc + Vector2(6 * q, 0), bc + Vector2(-6 * q, 10)]), PAPER, 5, true); _btn.append([br, func(): S.page = posmod(S.page + q, pages)])
 
+# ---------- 큰 지도 ----------
+var mr := Rect2(); var mz := 2.6; var mc := Vector2.ZERO; var _pinch := 0.0 ## 화면 자리, 확대, 가운데 (도시 좌표)
+var _areas := []
+func _span() -> float: return City.MAP_OFF * 2 / mz
+func map_to(p: Vector2) -> Vector2: return mc + (p - mr.get_center()) / mr.size.x * _span()
+func map_zoom(k: float, at := Vector2.INF) -> void:
+	if at == Vector2.INF: at = mr.get_center()
+	var w := map_to(at); mz = clampf(mz * k, 1.0, 9.0); mc += w - map_to(at); _map_fit()
+func _map_fit() -> void: var l := City.MAP_OFF - _span() / 2; mc = mc.clamp(Vector2(-l, -l), Vector2(l, l))
+func map_tap(p: Vector2) -> void: # 눌러서 목적지를 찍는다. 찍은 곳을 다시 누르면 지운다
+	var w := map_to(p); if game.way_pt != null and game.way_pt.distance_to(w) < 26 / mr.size.x * _span(): game.way_pt = null; game.gps = PackedVector2Array(); Sfx.play("tap"); return
+	var best := 24 / mr.size.x * _span(); var at := World.keep(w.x, w.y)
+	for q in game.shops.places + game.rooms.list: if q.at.distance_to(w) < best: best = q.at.distance_to(w); at = q.at
+	game.way_pt = at; Sfx.play("coin", .6); if game.target == null: game.gps = City.route(game.px, game.pz, at.x, at.y, true, game.me.y); game.gps_far = true
+
+func _map_areas() -> void: # 동네 이름이 놓일 자리: 같은 동네 블록들의 가운데
+	for k in World.REGIONS.size():
+		var g: Array = World.REGIONS[k].r; var sum := {}
+		for a in range(g[0], g[2]): for b in range(g[1], g[3]):
+			var D := World.district(a, b); if D == "yard": continue
+			var n: String = World.NAMES[k].get(D, ""); var e: Array = sum.get(n, [Vector2.ZERO, 0]); e[0] += Vector2(World.road(a) + 42, World.road(b) + 42); e[1] += 1; sum[n] = e
+		for n in sum: _areas.append([n, sum[n][0] / sum[n][1], sum[n][1]])
+
+func _draw_map(r: Rect2) -> void:
+	mr = r; if _areas.is_empty(): _map_areas()
+	var full := City.MAP_OFF * 2; var k := r.size.x / _span(); var tl := mc - Vector2.ONE * _span() / 2; var ts := Vector2(map_tex.get_size()); draw_texture_rect_region(map_tex, r, Rect2((tl + Vector2.ONE * City.MAP_OFF) / full * ts, ts / mz)); draw_rect(r, Color(PAPER, .35), false, 2)
+	var at := func(v: Vector2) -> Vector2: return r.position + (v - tl) * k
+	var on := func(v: Vector2) -> bool: return r.grow(-12).has_point(at.call(v))
+	for i in game.gps.size() - 1:
+		var a: Vector2 = at.call(game.gps[i]); var b: Vector2 = at.call(game.gps[i + 1]); var c := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]))
+		for l in c: draw_polyline(l, Color("#a43bd8"), 5, true)
+	var small := mz < 2.0
+	var put := func(v: Vector2, s: String, c: Color) -> void:
+		if not on.call(v): return
+		if small: _blip(at.call(v), c, 3.5)
+		else: _sign(at.call(v), s, c)
+	for q in game.SHOPS: put.call(q, "수", Color("#5aa9ff"))
+	for q in game.rooms.list: put.call(q.at, "보" if q.gem else "편", Color("#8fd0ff") if q.gem else Color("#5ff0b0"))
+	put.call(Law.FENCE, "장", Color("#ffb03a"))
+	for q in game.shops.places: put.call(q.at, Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
+	for i in game.sights.list.size():
+		var e: Array = game.sights.list[i]; if on.call(e[1]): var p: Vector2 = at.call(e[1]); var h := 5.0 if small else 9.0; draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h - 2), p + Vector2(h + 2, 0), p + Vector2(0, h + 2), p + Vector2(-h - 2, 0)]), INK); draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h), p + Vector2(h, 0), p + Vector2(0, h), p + Vector2(-h, 0)]), SUNC if game.sights.seen(i) else Color(PAPER, .75))
+	if not small: for p in City.pickups: if not p.got and on.call(Vector2(p.x, p.z)): _blip(at.call(Vector2(p.x, p.z)), Color("#ff7a3a"), 3)
+	for e in _areas: if (e[2] >= 14 or mz > 1.7) and on.call(e[1]): _t(big, at.call(e[1]), e[0], 17 if small else 21, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	if game.active < 0 and game.mi < game.missions.size(): _blip(at.call(game.missions[game.mi].at), SUNC, 10)
+	if game.target != null and on.call(game.target): _blip(at.call(game.target), TEAL, 10)
+	if game.way_pt != null and on.call(game.way_pt): var p: Vector2 = at.call(game.way_pt); draw_line(p, p + Vector2(0, -26), INK, 6); draw_line(p, p + Vector2(0, -26), PAPER, 3); _blip(p + Vector2(0, -30), Color("#d86bff"), 9)
+	var me := Vector2(game.px, game.pz)
+	if on.call(me): var c: Vector2 = at.call(me); var f := Vector2(sin(game.me.yaw), cos(game.me.yaw)); var sd := f.orthogonal(); draw_colored_polygon(PackedVector2Array([c + f * 17, c - f * 12 + sd * 12, c - f * 5, c - f * 12 - sd * 12]), INK); draw_colored_polygon(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
+	for e in [["+", 0, func(): map_zoom(1.6)], ["-", 1, func(): map_zoom(1 / 1.6)], ["o", 2, func(): mc = Vector2(game.px, game.pz); mz = maxf(mz, 2.6); _map_fit()]]:
+		var br := Rect2(r.end.x - 58, r.end.y - 176 + e[1] * 58, 50, 50); _box(br, Color(INK, .8), 12); var c := br.get_center(); _btn.append([br, e[2]])
+		if e[0] == "o": draw_arc(c, 10, 0, TAU, 24, PAPER, 3, true); draw_circle(c, 4, PAPER)
+		else:
+			draw_line(c - Vector2(11, 0), c + Vector2(11, 0), PAPER, 4)
+			if e[0] == "+": draw_line(c - Vector2(0, 11), c + Vector2(0, 11), PAPER, 4)
+	_t(txt, r.position + Vector2(14, 28), "누르면 목적지  ·  볼거리 %d/%d" % [game.sights.count(), game.sights.list.size()], 17, PAPER, 0, -1, true)
+
 func _draw_menu() -> void:
-	var s := sz(); draw_rect(Rect2(Vector2.ZERO, s), Color(INK, .88)); var m := minf(s.y - ins.y - ins.w - 20, 660.0); var o := Vector2(ins.x + 10, (s.y - m) / 2); var k := m / (City.MAP_OFF * 2)
-	draw_texture_rect(map_tex, Rect2(o, Vector2(m, m)), false)
-	var at := func(x: float, z: float) -> Vector2: return o + Vector2(x + City.MAP_OFF, z + City.MAP_OFF) * k
-	for i in game.gps.size() - 1: draw_line(at.call(game.gps[i].x, game.gps[i].y), at.call(game.gps[i + 1].x, game.gps[i + 1].y), Color("#a43bd8"), 5, true)
-	for q in game.SHOPS: _sign(at.call(q.x, q.y), "수", Color("#5aa9ff"))
-	for q in game.rooms.list: _sign(at.call(q.at.x, q.at.y), "보" if q.gem else "편", Color("#8fd0ff") if q.gem else Color("#5ff0b0"))
-	_sign(at.call(Law.FENCE.x, Law.FENCE.y), "장", Color("#ffb03a"))
-	for q in game.shops.places: _sign(at.call(q.at.x, q.at.y), Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
-	for p in City.pickups: if not p.got: _blip(at.call(p.x, p.z), Color("#ff7a3a"), 3)
-	if game.active < 0 and game.mi < game.missions.size(): _blip(at.call(game.missions[game.mi].at.x, game.missions[game.mi].at.y), SUNC, 10)
-	if game.target != null: _blip(at.call(game.target.x, game.target.y), TEAL, 10)
-	for l in [["다운타운", 60, -105], ["메이플 힐", 0, -252], ["올드 마켓", -210, 126], ["이스트 피어", 252, 210], ["하버 파크", 0, 0], ["벨포드", 250, -40]]: _t(big, at.call(l[1], l[2]), l[0], 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-	_blip(at.call(game.px, game.pz), PAPER, 8)
+	var s := sz(); draw_rect(Rect2(Vector2.ZERO, s), Color(INK, .88)); var m := minf(s.y - ins.y - ins.w - 20, 660.0); var o := Vector2(ins.x + 10, (s.y - m) / 2); _draw_map(Rect2(o, Vector2(m, m)))
 	var x := o.x + m + 44; var w := s.x - ins.z - x - 10; var y := o.y; var h := (w - 14) / 2
 	_t(big, Vector2(x, y + 38), "일시정지", 44, SUNC, 0, -1, false)
 	_t(txt, Vector2(x, y + 76), "부표 %d/20   $%s   평판: %s" % [game.found(), won(game.cash), Law.REP[game.law.level()]], 21, PAPER, 0, -1, false)

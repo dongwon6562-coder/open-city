@@ -133,7 +133,12 @@ func _sub() -> void:
 		g.box(dx, 2.7, fz + s * 1.0, 3.8, .16, 2.3, rc); g.flat(dx, .19, (fz + s * 2 + z + s * 34) / 2, 1.1, absf(z + s * 34 - fz - s * 2), Color("#b7b2a6"))
 		window(hx + gar * 2.2, 1.75, fz, n, 2.2, 1.3)
 		if two: for e: float in [-3.0, 0.0, 3.0]: window(hx + e, 4.6, fz, n, 1.2, 1.3); window(hx + e, 4.6, hz - s * d / 2, -n, 1.2, 1.3)
-		for e: float in [-1, 1]: window(hx + e * w / 2, 1.75 if not two else 4.6, hz + 1.5, Vector3(e, 0, 0), 1.2, 1.3)
+		for e: float in [-1, 1]:
+			for f: float in [-2.4, 1.6]:
+				if two: window(hx + e * w / 2, 4.6, hz + f, Vector3(e, 0, 0), 1.2, 1.3)
+				if e != gar: window(hx + e * w / 2, 1.75, hz + f, Vector3(e, 0, 0), 1.2, 1.3)
+			for f: float in [-1, 1]: g.box(hx + e * w / 2, .15, hz + f * d / 2, .26, h, .26, Color("#f2efe6"))
+		for e in int(h / .42): for f: float in [-1, 1]: g.quad(Vector3(hx, .4 + e * .42, hz + f * (d / 2 + .012)), Vector3(f * w / 2, 0, 0), Vector3(0, .018, 0), Vector3(0, 0, f), wc.darkened(.22)); g.quad(Vector3(hx + f * (w / 2 + .012), .4 + e * .42, hz), Vector3(0, 0, -f * d / 2), Vector3(0, .018, 0), Vector3(f, 0, 0), wc.darkened(.22)) # 판자벽 줄
 		window(hx - 2, 1.75, hz - s * d / 2, -n, 1.6, 1.3); g.box(hx - gar * 3.2, h, hz - s * 1.5, .9, 3.4, .9, Color("#8a4f3c"))
 		for e in 5: var r := .38 + b._dr.randf() * .2; b._b("prop", hx, fz).ball(Vector3(hx + gar * (.6 + e * .9), .4, fz + s * .55), Vector3(r, r, r), Color(["#4f7a45", "#5f8a4a", "#3f6b45", "#b0566a"][b._dr.randi() % 4]), 6)
 		b._trees.append([hx - gar * 5.8, z + s * (27 + b._dr.randf() * 4), 0]); if b._dr.randf() < .6: b._trees.append([hx + b._dr.randf_range(-6, 6), z + s * 4, b._dr.randi() % 2])
@@ -320,7 +325,7 @@ func _air() -> void:
 # ---------- 바닷가 놀이공원 ----------
 func _fun() -> void:
 	pad("pave", Color("#e8d3ae")); var cols := [Color("#d9543c"), Color("#e0a43a"), Color("#2f7d8c"), Color("#f0ece0"), Color("#7a4a8c")]
-	var fx := World.road(2); var fz := World.road(17)
+	var fx := World.road(2); var fz := World.road(17); var r5 := Vector2(World.road(5) + 30, World.road(17) + 42)
 	if own(fx + 1, fz + 1): # 대관람차
 		var g := big(fx, fz); for s: float in [-1, 1]: for e: float in [-1, 1]: g.quad(Vector3(fx + e * 7, 16, fz + s * 4), Vector3(.7, 0, 0), Vector3(-e * 7, 16, -s * 1.6), Vector3(0, 0, s), Color("#e9e6dc")); g.quad(Vector3(fx + e * 7, 16, fz + s * 4), Vector3(-.7, 0, 0), Vector3(-e * 7, 16, -s * 1.6), Vector3(0, 0, -s), Color("#e9e6dc")); b.box_col(fx + e * 13, fz + s * 5.4, 2, 2, 8)
 		if b.lite: for q in 24: var a := q * TAU / 24; g.quad(Vector3(fx + cos(a) * 27, 32 + sin(a) * 27, fz), Vector3(-sin(a), cos(a), 0) * 3.6, Vector3(cos(a), sin(a), 0) * .6, Vector3.BACK, cols[q % 5]); g.quad(Vector3(fx + cos(a) * 27, 32 + sin(a) * 27, fz), Vector3(sin(a), -cos(a), 0) * 3.6, Vector3(cos(a), sin(a), 0) * .6, Vector3.FORWARD, cols[q % 5])
@@ -342,14 +347,18 @@ func _fun() -> void:
 	if own(T[0].x, T[0].z) and not b.lite: var n := Node3D.new(); b.root.add_child(n); for q in 5: var mi := MeshInstance3D.new(); mi.mesh = City.shared.coach; n.add_child(mi)
 	if own(T[0].x, T[0].z) and not b.lite: b.spins.append([b.root.get_child(-1), "train", 0.0])
 	# 매점과 게임 천막
-	if bz <= 16 and not own(kx, kz):
-		for q in 4:
-			var px := x - 24 + q * 16; var pz := z + (18 if bz == 15 else -20)
-			if Vector2(px - fx, pz - fz).length() < 34: continue
+	if not own(kx, kz):
+		for q in 8:
+			var px := x - 24 + q % 4 * 16; var pz := z + (20.0 if q < 4 else -14.0)
+			if Vector2(px - fx, pz - fz).length() < 26 or Vector2((px - r5.x) / 104, (pz - r5.y) / 70).length() < 1 or px < World.road(1) + 16 or px > World.road(7) - 16 or pz > World.road(19) - 16: continue
 			var c: Color = cols[(q + bx) % 5]; bigbox(px, .15, pz, 8, 3.0, 5.5, Color("#efe6d0")); big(px, pz).body([[3.1, 4.8, 3.6, px, pz], [5.6, .3, .3, px, pz], [6.4, .05, .05, px, pz]], c, 6, 12); b.box_col(px, pz, 8, 5.5, 3.6)
 			if not b.lite: b._b("board", px, pz).quad(Vector3(px, 2.0, pz + 2.8), Vector3(3.4, 0, 0), Vector3(0, .8, 0), Vector3.BACK, Color.WHITE); b._b("win", px, pz).quad(Vector3(px, 3.02, pz + 2.9), Vector3(3.9, 0, 0), Vector3(0, .1, 0), Vector3.BACK, Color.WHITE, Vector4(.75, .5, .75, .5))
 	if b.lite: return
-	for q in 3: b._trees.append([x - 30 + q * 28, z - 32, 1]); parasol(x - 20 + q * 20, z + 6); bench(x - 26 + q * 24, z + 30, Vector2(0, -1))
+	for q in 3: b._trees.append([x - 30 + q * 28, z - 32, 1]); bench(x - 26 + q * 24, z + 30, Vector2(0, -1))
+	for q in 3: # 알전구가 걸린 기둥
+		var px := x - 28 + q * 28; b._b("plain", px, z).box(px, .15, z + 3, .18, 5.6, .18, Color("#e9e6dc")); b.circle_col(px, z + 3, .15, 5)
+		for e in 9: var f := e / 9.0; b._b("win", px, z).box(px + f * 28, 5.6 - sin(f * PI) * .9, z + 3, .22, .22, .22, Color.WHITE)
+		b._b("sign", px, z).quad(Vector3(px, 4.4, z + 3.12), Vector3(1.0, 0, 0), Vector3(0, .5, 0), Vector3.BACK, Color.WHITE, Vector4(.25 * (q % 4), 1 - (q + 1) / 16.0, .25 * (q % 4) + .25, 1 - q / 16.0))
 
 ## 롤러코스터 길: 닫힌 고리
 static var _track := PackedVector3Array()

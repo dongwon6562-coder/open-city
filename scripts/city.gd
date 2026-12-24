@@ -43,7 +43,7 @@ func trim(path: PackedVector2Array, x: float, z: float) -> PackedVector2Array:
 	var me := Vector2(x, z)
 	while path.size() > 1:
 		var a := path[0]; var b := path[1]
-		if (a.distance_to(me) < 11 or (a - me).dot(b - a) < 0) and (a.distance_to(me) < 3 or not blocked(x, z, b.x, b.y, 1.0)): path.remove_at(0)
+		if (a.distance_to(me) < 11 or ((a - me).dot(b - a) < 0 and absf((a - me).cross((b - a).normalized())) < 13)) and (a.distance_to(me) < 3 or not blocked(x, z, b.x, b.y, 1.0)): path.remove_at(0)
 		else: break
 	return path
 
@@ -89,18 +89,19 @@ func hits(x: float, z: float, r: float, y: float) -> Array:
 	World.rails(x, z, r, y, out, _way_col)
 	return out
 
-func solid_at(x: float, z: float, y: float) -> bool:
+func solid_at(x: float, z: float, y: float, deck := true) -> bool:
 	var list = grid.get(Vector2i(floori(x / CELL), floori(z / CELL)))
 	if list != null:
 		for k: Col in list:
 			if k.r == 0 and y < k.h and y > k.y0 and x > k.x0 and x < k.x1 and z > k.z0 and z < k.z1: return true
+	if not deck: return false
 	var w := World.on_way(x, z, y)
 	return not w.is_empty() and w.y > 1.5 and y < w.y and y > w.y - 1.2
 
 func blocked(x0: float, z0: float, x1: float, z1: float, y := 1.5) -> bool:
 	var m := ceili(Vector2(x1 - x0, z1 - z0).length() / 3)
 	for q in range(1, m):
-		if solid_at(lerpf(x0, x1, float(q) / m), lerpf(z0, z1, float(q) / m), y): return true
+		if solid_at(lerpf(x0, x1, float(q) / m), lerpf(z0, z1, float(q) / m), y, false): return true
 	return false
 
 ## 발밑의 높이. y는 지금 높이로, 다리나 고속도로 위인지 아래인지 가린다
@@ -235,7 +236,7 @@ func stream(x: float, z: float, now := false) -> void:
 			if not WorkerThreadPool.is_task_completed(e.job): busy += 1; continue
 			WorkerThreadPool.wait_for_task_completion(e.job); e.job = -1
 			if e.full and not e.out[0].lite: e.out[0].root.free(); continue # 기다리지 못하고 먼저 만들었다
-			_place(e, e.out[0]); changed = changed or not e.out[0].lite; break
+			_place(e, e.out[0]); changed = changed or not e.out[0].lite; _t = 0; break
 		elif e.full and d > KEEP: _part(e.full); e.full = null; changed = true; if e.lite: e.lite.root.visible = true
 		elif d > FAR + 150:
 			if e.lite: e.lite.root.queue_free()

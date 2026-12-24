@@ -186,6 +186,7 @@ static func edge_at(x: float, z: float) -> Dictionary:
 		if rad == 1: # 다리 위
 			for s in SPANS:
 				var A := Vector2(road(s[0].x), road(s[0].y)); var B := Vector2(road(s[1].x), road(s[1].y)); var q := Geometry2D.get_closest_point_to_segment(p, A, B); var d := absf(x - q.x) + absf(z - q.y)
+				if d > 11 and q != A and q != B: continue # 다리 옆 바닷가에서는 다리로 바로 올라갈 수 없다
 				if d < bd - .001: bd = d; best = {a = s[0], b = s[1], x = q.x, z = q.y}
 		if not best.is_empty(): return best
 	return {a = Vector2i(5, 6), b = Vector2i(5, 7), x = road(5), z = road(6)}
@@ -195,8 +196,10 @@ static func _pos(v: Vector2i) -> Vector2: return ways.jpos(v.y) if v.x == 9999 e
 
 ## 도로를 따라가는 길 (Vector2 = x, z). fast면 고속도로도 쓴다
 static func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 := 0.0) -> PackedVector2Array:
+	var hi := false # 고속도로 위에서 출발 (다리 위는 아님)
+	if fast and y0 > 5: var ow := on_way(x0, z0, y0); hi = not ow.is_empty() and ow.w == ways.loop
 	var s := edge_at(x0, z0); var e := edge_at(x1, z1); var goal := Vector2(e.x, e.z); var dist := {}; var prev := {}; var heap := []; var done := {}
-	if s.a == e.a and s.b == e.b and y0 < 5: return PackedVector2Array([Vector2(s.x, s.z), Vector2(e.x, e.z), Vector2(x1, z1)])
+	if s.a == e.a and s.b == e.b and not hi: return PackedVector2Array([Vector2(s.x, s.z), Vector2(e.x, e.z), Vector2(x1, z1)])
 	var push := func(k: Vector2i, d: float, from) -> void:
 		if d >= dist.get(k, 1e18): return
 		dist[k] = d; prev[k] = from; var pr := _pos(k); var f: float = d + (absf(pr.x - goal.x) + absf(pr.y - goal.y)) * (.5 if fast else 1.0); heap.append([f, k]); var i := heap.size() - 1
@@ -204,7 +207,7 @@ static func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 
 			var up := (i - 1) / 2
 			if heap[up][0] <= heap[i][0]: break
 			var t: Array = heap[up]; heap[up] = heap[i]; heap[i] = t; i = up
-	if y0 > 5 and fast: # 고속도로 위에서 출발
+	if hi:
 		var w := ways.loop.near(x0, z0); for q in JCT.size(): push.call(Vector2i(9999, q), ways.along(w.s, ways.jct_s[q]) * .55, null)
 	else: for q: Vector2i in [s.a, s.b]: push.call(q, absf(road(q.x) - s.x) + absf(road(q.y) - s.z), null)
 	var en = null
@@ -231,14 +234,23 @@ static func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 
 			var v := step(k, d)
 			if v != k: push.call(v, dist[k] + (absi(v.x - k.x) + absi(v.y - k.y)) * P, k)
 		if fast: for q in JCT.size(): var j: Array = JCT[q]; if (Vector2i(j[1], j[2]) if j[0] else Vector2i(j[2], j[1])) == k: push.call(Vector2i(9999, q), dist[k] + 60, k)
-	var o := PackedVector2Array([Vector2(x1, z1), goal]); var k = en
-	while k != null:
-		var f = prev[k]; o.append(_pos(k))
-		if k.x == 9999 and f != null and f.x == 9999: o.append_array(ways.arc(ways.jct_s[k.y], ways.jct_s[f.y]))
-		if f == null and k.x == 9999: o.append_array(ways.arc(ways.jct_s[k.y], ways.loop.near(x0, z0).s))
-		k = f
-	if y0 < 5 or not fast: o.append(Vector2(s.x, s.z))
-	o.reverse(); return o
+	var seq: Array[Vector2i] = []; var k = en
+	while k != null: seq.append(k); k = prev[k]
+	seq.reverse(); var o := PackedVector2Array(); var L := ways.loop.length()
+	var at: float = ways.loop.near(x0, z0).s if hi else 0.0 # 고속도로 위에서의 자리
+	if not hi: o.append(Vector2(s.x, s.z))
+	for i in seq.size():
+		var v := seq[i]
+		if v.x != 9999: o.append(_pos(v)); continue
+		var up := i > 0 and seq[i - 1].x != 9999 # 올라가는 곳인가, 내려가는 곳인가
+		if up:
+			if i + 1 >= seq.size() or seq[i + 1].x != 9999: continue
+			var d := wrapf(ways.jct_s[seq[i + 1].y] - ways.jct_s[v.y], -L / 2, L / 2); var w: Way = ways.ramps[v.y][2 if d > 0 else 3]; for q in [1, 6, 12, 18, 24]: o.append(w.p[q])
+			at = ways.jct_s[v.y] + 98 * signf(d)
+		else:
+			var d := wrapf(ways.jct_s[v.y] - at, -L / 2, L / 2); var g := absf(d) - 98; for q in int(maxf(g, 0) / 40) + 1: o.append(ways.loop.at(at + signf(d) * q * 40)[0])
+			var w: Way = ways.ramps[v.y][0 if d > 0 else 1]; for q in [2, 8, 14, 20, 24]: o.append(w.p[q])
+	o.append(goal); o.append(Vector2(x1, z1)); return o
 
 # ---------- 떠 있는 길: 고속도로, 진출입로, 다리 ----------
 class Way:

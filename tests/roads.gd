@@ -55,6 +55,23 @@ func _run() -> void:
 							if c.y < -.3 or (not W.dry(c.x, c.z) and c.y < .3): fell += 1
 					peds = maxi(peds, g.people.list.filter(func(p): return p.kind == "ped").size())
 				ok(tot > 0 and fell == 0 and still < tot * .45 and (peds > 5 or t[2] > 5), "%s: 차 %s, 멈춰 있던 비율 %d%%, 떨어진 차 %d, 사람 %d, 부서진 차 %d, 내 높이 %.1f" % [t[0], mx, still * 100 / maxi(1, tot), fell, peds, g.cars.list.filter(func(c): return c.dead).size(), g.me.y])
+		"sights": # 볼거리, 놀이기구, 지도에서 목적지 찍기, 가게 자리
+			for i in g.sights.list.size():
+				var e = g.sights.list[i]; g.respawn(e[1]); g.me.y = C.ground(e[1].x, e[1].y, 30.0 if e[3] > 0 else .5); await frames(25)
+				ok(g.sights.seen(i) and Vector2(g.px, g.pz).distance_to(e[1]) < 6, "%s (%s) 밀려난 거리 %.1f" % [e[0], C.place_name(g.px, g.pz, g.me.y), Vector2(g.px, g.pz).distance_to(e[1])])
+			for k in g.sights.RIDES:
+				var d: Vector2 = g.sights.door(k); g.respawn(d); g.cash = 100; await frames(30); g.hud._use(); await frames(3); var top := 0.0; var was = g.cam.position; var mv := 0.0
+				for f in 60 * 20: await physics_frame; top = maxf(top, g.cam.position.y); mv = maxf(mv, g.cam.position.distance_to(was)); was = g.cam.position
+				var on: bool = g.sights.ride.size() > 0; g.hud._use(); await frames(10); ok(on and g.cash < 100 and top > 9 and mv < 3 and not g.me.hidden and Vector2(g.px, g.pz).distance_to(d) < 3, "%s 가장 높은 곳 %.0fm, 한 번에 움직인 거리 %.2f" % [k, top, mv])
+			g.hud.mr = Rect2(20, 20, 600, 600); g.hud.mc = Vector2.ZERO; g.hud.mz = 1.0; g.respawn(Vector2(11, -170)); await frames(5); g.hud.map_tap(Vector2(520, 260)); await frames(70)
+			var L := 0.0; for q in g.gps.size() - 1: L += g.gps[q].distance_to(g.gps[q + 1])
+			ok(g.way_pt != null and g.gps.size() > 3, "지도에서 찍은 목적지 %s, 길 %.0fm 점 %d개" % [g.way_pt, L, g.gps.size()])
+			for p in g.rooms.list: C.stream(p.at.x, p.at.y, true); ok(C.hits(p.at.x, p.at.y, .3, .5).is_empty(), "%s 자리" % p.name)
+			for p in g.shops.places.slice(11, 25) + g.shops.places.slice(-5):
+				C.stream(p.at.x, p.at.y, true)
+				if C.hits(p.at.x, p.at.y, .3, .5).size(): print(range(20, 66).filter(func(q): return C.hits(p.at.x, W.road(W.idx(p.at.y)) + q, .5, .5).is_empty()))
+				ok(C.hits(p.at.x, p.at.y, .3, .5).is_empty() and absf(p.out.x) + absf(p.out.y) > .99, "%s 자리 (%s)" % [p.name, W.place_name(p.at.x, p.at.y)])
+			for q in g.SHOPS: ok(W.land(q.x, q.y) == 0.0 and C.hits(q.x, q.y, 1, .5).is_empty(), "수리점 %s" % q)
 		"chase": # 고속도로에서 쫓기기
 			var L = W.ways.loop; var e = L.at(900.0); var d: Vector2 = e[1]; var p: Vector2 = e[0] + Vector2(-d.y, d.x) * 4.4; pl("sport", p.x, p.y, atan2(d.x, d.y), 20.0); g.shops.max_hp = 1e9; g.health = 1e9; g.crime(4.0, "car"); var near := 1e9; var cops := 0; var low := 99.0; var nn := 0
 			for f in 60 * 50:

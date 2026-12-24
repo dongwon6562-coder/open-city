@@ -1,4 +1,5 @@
 extends SceneTree
+var W = load("res://scripts/world.gd")
 ## 봇이 부업과 싸움, 가게를 해본다: -s tests/play.gd -- deliver|race0|race1|race2|arena|bounty|shops [씨앗]
 var g; var H; var C; var t := 0.0; var what := ""; var stuck := 0.0; var rev := 0.0; var pt := 0.0; var path := PackedVector2Array(); var lp := Vector2.ZERO; var saw := 0.0; var worst := 0.0; var went := false; var title := ""; var fin := []; var rc := []
 func _initialize() -> void: _go.call_deferred()
@@ -33,7 +34,7 @@ func walk(p: Vector2) -> void:
 	if stuck > 2: stuck = 0
 func drive(p: Vector2, dt: float, stop: bool) -> void:
 	pt -= dt
-	if pt <= 0: pt = .8; path = C.route(g.px, g.pz, p.x, p.y)
+	if pt <= 0: pt = .8; path = C.route(g.px, g.pz, p.x, p.y, what.begins_with("haul"), g.me.y)
 	var me := Vector2(g.px, g.pz)
 	if not stop: var pr: Vector2 = g.jobs._pt(g.jobs.TRACKS[what].nodes[g.jobs.mine.cp - 1]); var dd := (p - pr).normalized(); path = PackedVector2Array([pr + dd * minf((me - pr).dot(dd) + 25, pr.distance_to(p))])
 	path = C.trim(path, g.px, g.pz); var q := path[0]; var v: float = g.car.speed(); var want := 32.0 if not stop else 26.0; var l := me.distance_to(p)
@@ -41,6 +42,9 @@ func drive(p: Vector2, dt: float, stop: bool) -> void:
 	elif path.size() == 1 or l < 25: q = p; want = clampf((l - 3) * .8, 2, 26) if stop else 16.0
 	elif q.distance_to(me) < 38: want = 12
 	if not stop and l < 60: want = minf(want, maxf(14.0, l * .55))
+	if what.begins_with("haul") and l > 30: # 오른쪽 차로로
+		var prv: Vector2 = path[0] if path.size() < 2 else path[1]; var hd := (q - me).normalized() if q.distance_to(me) > 30 or prv == q else (prv - q).normalized(); q = me + (q + Vector2(-hd.y, hd.x) * (3.2 if g.me.y < 1 or g.me.y < 7.9 else 4.4) - me).limit_length(30)
+		if W.on_way(g.px, g.pz, g.me.y).get("y", 0.0) > .2 and W.on_way(g.px, g.pz, g.me.y).w.k == "ramp": var rw = W.on_way(g.px, g.pz, g.me.y).w; q = rw.at(minf(rw.near(g.px, g.pz).s + 12, rw.length()))[0]; want = 14
 	var an := aim(q)
 	if absf(an) > .6: want = 8
 	H.steer = clampf(an * 2, -1, 1); H.gas = 1.0 if v < want else 0.0; H.brake = 1.0 if v > want + 2 else 0.0
@@ -58,7 +62,7 @@ func _tick() -> void:
 	if g.jobs.racers.size(): rc = g.jobs.racers
 	for c in rc: if c.place and fin.size() < c.place: fin.append("%.0f" % t)
 	if not g.jobs.on(): end("끝남: " + (H._title if H._title_t > 0 else H._toast)); return
-	if t > 420: end("시간 끝: " + H.objective); return
+	if t > (420 if not what.begins_with("haul") else 700): end("시간 끝: " + H.objective); return
 	if g.jobs.wave > 6: end("싸움터 6단계 통과"); return
 	var fs: Array = g.fight.near_foes(40.0)
 	if fs.size():

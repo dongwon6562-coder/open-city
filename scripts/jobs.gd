@@ -11,11 +11,19 @@ static func places() -> Array:
 		{id = "race2", k = "job", name = "해안 레이스", d = "상대 세 명, 도시 한 바퀴", at = Vector2(r(0) + 10.6, r(3) + 30)},
 		{id = "arena", k = "job", name = "부두 싸움터", d = "끝없이 몰려오는 상대", at = Vector2(r(7) + 30, r(7) + 10.6)},
 		{id = "bounty", k = "job", name = "현상금 게시판", d = "숨어 있는 무리를 찾아 쓰러뜨리기", at = Vector2(r(3) + 10.6, r(4) + 52)},
+		{id = "race3", k = "job", name = "세 섬 레이스", d = "상대 세 명, 다리 셋을 건너는 긴 코스", at = Vector2(r(2) + 60, r(-4) + 10.6)},
+		{id = "race4", k = "job", name = "스카이라인 레이스", d = "상대 세 명, 고층 건물 사이", at = Vector2(r(14) + 60, r(-2) + 10.6)},
+		{id = "race5", k = "job", name = "오크리지 레이스", d = "상대 세 명, 주택가 골목", at = Vector2(r(-10) + 60, r(-6) + 10.6)},
+		{id = "haul", k = "job", name = "루프 택배", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", at = Vector2(r(-5) + 30, r(8) + 10.6)},
+		{id = "haul2", k = "job", name = "공항 화물", d = "트럭으로 다른 섬 세 곳에 배달. 고속도로가 빨라요", at = Vector2(r(12) + 30, r(8) + 10.6)},
 	]
 const TRACKS := {
 	race0 = {pay = 500, nodes = [Vector2i(2, 2), Vector2i(6, 2), Vector2i(6, 5), Vector2i(2, 5), Vector2i(2, 7), Vector2i(5, 7)]},
 	race1 = {pay = 700, nodes = [Vector2i(1, 0), Vector2i(3, 0), Vector2i(3, 1), Vector2i(7, 1), Vector2i(7, 3), Vector2i(5, 3), Vector2i(5, 2), Vector2i(1, 2), Vector2i(1, 0)]},
 	race2 = {pay = 1000, nodes = [Vector2i(0, 3), Vector2i(0, 0), Vector2i(8, 0), Vector2i(8, 8), Vector2i(0, 8), Vector2i(0, 4)]},
+	race3 = {pay = 2200, nodes = [Vector2i(2, -4), Vector2i(2, 2), Vector2i(-4, 2), Vector2i(-4, 6), Vector2i(2, 6), Vector2i(2, 4), Vector2i(12, 4)]},
+	race4 = {pay = 1300, nodes = [Vector2i(14, -2), Vector2i(17, -2), Vector2i(17, 2), Vector2i(14, 2), Vector2i(14, 5), Vector2i(18, 5), Vector2i(18, -2)]},
+	race5 = {pay = 1300, nodes = [Vector2i(-10, -6), Vector2i(-6, -6), Vector2i(-6, -9), Vector2i(-9, -9), Vector2i(-9, -7), Vector2i(-5, -7), Vector2i(-5, -4)]},
 }
 const RIVALS := [["까치", "#e5b32b"], ["번개", "#1f7a8c"], ["밤톨", "#5b3b8c"]]
 
@@ -32,6 +40,7 @@ func start(p: Dictionary) -> void:
 	id = p.id; game.job = {ext = true}; game.target = null; game.timer = -1; t = 0; step = 0; house = null; earned = 0; wave = 0; foes = []; racers = []; mine = null; game.hud.title(p.name); game.hud._sub = p.d; Sfx.play("star")
 	match id:
 		"deliver": food = 100; mine = _loan(p, "hatch", "#1f6f63"); _next_house()
+		"haul", "haul2": food = 100; mine = _loan(p, "truck", "#c96a2c"); _next_haul()
 		"arena": center = p.at; rest = 3; game.hud.objective = "곧 시작해요"
 		"bounty": _hideout()
 		_: _grid(p)
@@ -53,7 +62,7 @@ func win(s: String, pay: int) -> void: game.cash += pay; game.hud.passed(s, pay)
 func best(k: String, v: float, low := false) -> bool:
 	if rec.has(k) and (v >= rec[k] if low else v <= rec[k]): return false
 	rec[k] = v; return true
-func bump(v: float) -> void: if id == "deliver" and game.car == mine and v > 5: food = maxf(0, food - v * 1.3); say("음식이 흔들렸어요! 상태 %d%%" % int(food))
+func bump(v: float) -> void: if id in ["deliver", "haul", "haul2"] and game.car == mine and v > 5: food = maxf(0, food - v * (1.3 if id == "deliver" else .6)); say(("음식이 흔들렸어요! 상태 %d%%" if id == "deliver" else "짐이 부딪쳤어요! 상태 %d%%") % int(food))
 
 # ---------- 배달 ----------
 func _next_house() -> void:
@@ -71,6 +80,28 @@ func _deliver() -> void:
 		var hot: bool = game.timer > full * .4; var pay := int((60 + step * 25) * (.4 + food / 100 * .6) * (1.4 if hot else 1.0)); earned += pay; game.cash += pay; Sfx.play("coin"); step += 1; food = minf(100, food + 15)
 		if step >= 5: var b := best("deliver", earned); win("배달 다섯 건, 모두 $%s%s" % [game.hud.won(earned), "  새 기록!" if b else ""], 250); return
 		say("%s+$%s" % ["따끈할 때 도착!  " if hot else "배달 완료  ", game.hud.won(pay)]); _next_house()
+
+# ---------- 다른 섬으로 가는 택배 ----------
+func _next_haul() -> void:
+	var here := World.region(clampi(World.idx(mine.x), World.B0, World.B1), clampi(World.idx(mine.z), World.B0, World.B1))
+	for _q in 200:
+		var a := Vector2i(randi_range(-11, 18), randi_range(-11, 18)); var g := World.region(a.x, a.y)
+		if g < 0 or g == here or not World.edge_ok(a.x, a.y, 1) or World.district(a.x, a.y) in ["yard", "park"]: continue
+		var v := Vector2(r(a.x) + 5.5, r(a.y) + 42); var p := World.route(mine.x, mine.z, v.x, v.y, true, mine.y); var L := 0.0; for i in p.size() - 1: L += p[i].distance_to(p[i + 1])
+		if L < 800 or L > 2600: continue
+		game.target = v; full = 25 + L / 13.5; game.timer = full; far = L; game.gps_t = 0; return
+	stop("지금은 맡길 짐이 없어요")
+
+var far := 0.0
+func _haul() -> void:
+	if mine.dead: stop("트럭이 부서졌어요"); return
+	if game.car != mine: game.hud.objective = "트럭에 타세요"; house = game.target if house == null else house; game.target = Vector2(mine.x, mine.z); return
+	if house != null: game.target = house; house = null; game.gps_t = 0
+	game.hud.objective = "%s까지 배달 %d/3  ·  짐 상태 %d%%" % [World.place_name(game.target.x + 6, game.target.y), step + 1, int(food)]
+	if Vector2(game.px, game.pz).distance_to(game.target) < 8 and absf(mine.speed()) < 4:
+		var pay := int(far * .28 * (.4 + food / 100 * .6)); earned += pay; game.cash += pay; Sfx.play("coin"); step += 1
+		if step >= 3: var b := best(id, earned); win("택배 세 건, 모두 $%s%s" % [game.hud.won(earned), "  새 기록!" if b else ""], 600); return
+		say("배달 완료  +$%s" % game.hud.won(pay)); _next_haul()
 
 # ---------- 레이스 ----------
 func _pt(v: Vector2i) -> Vector2: return Vector2(City.road(v.x), City.road(v.y))
@@ -178,6 +209,7 @@ func tick(dt: float) -> void:
 	match id:
 		"": pass
 		"deliver": _deliver()
+		"haul", "haul2": _haul()
 		"arena": _arena(dt)
 		"bounty": _bounty()
 		_: _race(dt)

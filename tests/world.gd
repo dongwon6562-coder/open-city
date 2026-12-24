@@ -29,12 +29,17 @@ func _run() -> void:
 		for q in 100: W.route(randf_range(-1200, 1200), randf_range(-1200, 1200), randf_range(-1200, 1200), randf_range(-1200, 1200), q % 2 == 0)
 		print("길 찾기 평균 %.1fms" % ((Time.get_ticks_usec() - t) / 100000.0)); quit(); return
 	DirAccess.make_dir_recursive_absolute(out); g.hud.visible = false; var V := _views()
+	if a[1].begins_with("menu"): # 큰 지도 화면
+		g.respawn(Vector2(11, -170)); g.way_pt = Vector2(700, 300); g.gps_t = 0; await frames(8); g.hud.visible = true; g.hud.open_menu(); if a[1] == "menu1": g.hud.mz = 1.0; g.hud.mc = Vector2.ZERO
+		await frames(6); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, a[1]]); quit(); return
 	g.set_physics_process(false); g.set_process(false); g.me.hidden = true; g.people.draw(); g.cam.fov = 62
 	for k: String in a[1].split(","):
 		var p: Vector3 = V[k][0]; root.disable_3d = true; C.stream(p.x, p.z, true)
+		var idle := 0
 		for q in 9000: # 조각이 다 올 때까지. 화면은 그리지 않는다
 			C.stream(p.x, p.z); await process_frame
-			if q > 20 and C.live.values().all(func(e): return e.job < 0): break
+			idle = idle + 1 if C.live.values().all(func(e): return e.job < 0) else 0
+			if idle > 12: break
 		root.disable_3d = false; g.cam.position = p; g.cam.look_at(V[k][1]); g.cam_pos = p; await frames(4); await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, k]); print("shot ", k, " fps ", Engine.get_frames_per_second(), " 삼각형 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " 드로콜 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	quit()

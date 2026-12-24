@@ -17,6 +17,21 @@ static func all() -> Array:
 		{id = "home0", k = "home", name = "올드 마켓 다락방", price = 500, at = Vector2(r(1) + 10.6, r(7) + 30)},
 		{id = "home1", k = "home", name = "메이플 힐 아파트", price = 4000, at = Vector2(r(4) + 10.6, r(1) + 30)},
 		{id = "home2", k = "home", name = "다운타운 펜트하우스", price = 15000, at = Vector2(r(4) + 52, r(2) + 10.6)},
+		# 새 동네
+		{id = "wear2", k = "wear", name = "웨스트게이트 스포츠", at = Vector2(r(-9) + 30, r(5) + 10.6)},
+		{id = "wear3", k = "wear", name = "유니언 정장", at = Vector2(r(5) + 30, r(-7) + 10.6)},
+		{id = "wear4", k = "wear", name = "스크린 스퀘어 스타일", at = Vector2(r(16) + 60, r(1) + 10.6)},
+		{id = "gun2", k = "gun", name = "브릭야드 전당포", at = Vector2(r(-6) + 10.6, r(1) + 30)},
+		{id = "gun3", k = "gun", name = "카고 로드 창고", at = Vector2(r(17) + 10.6, r(4) + 30)},
+		{id = "food3", k = "food", name = "오크리지 다이너", at = Vector2(r(-6) + 30, r(-6) + 10.6)},
+		{id = "food4", k = "food", name = "스카이라인 핫도그", at = Vector2(r(15) + 30, r(2) + 10.6)},
+		{id = "food5", k = "food", name = "칼리지 피자", at = Vector2(r(5) + 10.6, r(-5) + 52)},
+		{id = "food6", k = "food", name = "코랄 비치 튀김집", at = Vector2(r(5) + 30, r(12) + 10.6)},
+		{id = "cars1", k = "cars", name = "스카이라인 모터스", at = Vector2(r(14) + 30, r(3) + 10.6)},
+		{id = "cars2", k = "cars", name = "웨스트게이트 중고차", at = Vector2(r(-5) + 30, r(4) + 10.6)},
+		{id = "home3", k = "home", name = "오크리지 이층집", price = 22000, at = Vector2(r(-6) + 10.6, r(-9) + 36)},
+		{id = "home4", k = "home", name = "코랄 비치 해변집", price = 35000, at = Vector2(r(5) + 10.6, r(13) + 28)},
+		{id = "home5", k = "home", name = "스카이라인 꼭대기층", price = 80000, at = Vector2(r(15) + 28, r(-2) + 10.6)},
 	]
 
 const TABS := {top = "상의", legs = "하의", shoes = "신발", hat = "모자", eye = "안경", hair = "머리"}
