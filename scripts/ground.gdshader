@@ -34,7 +34,7 @@ void fragment() {
 	// 풀, 숲, 모래, 바위
 	vec3 gt = texture(grass, p / 6.0).rgb; vec3 c = gt * mix(vec3(.38, .51, .32), vec3(.52, .58, .36), clamp(v - .55, 0.0, 1.0)) * 1.05; vec3 nm = texture(grass_n, p / 6.0).rgb; float bump = .7;
 	c = mix(c, gt * vec3(.52, .44, .30) * (.7 + .4 * v), g.a * .8);
-	vec3 st = texture(conc, vec2(p.x + p.y, wp.y * 1.6) / 9.0).rgb; vec3 rock = st * mix(vec3(.50, .46, .41), vec3(.36, .33, .30), fract(wp.y * .31 + mid)); c = mix(c, rock, steep);
+	vec3 st = texture(conc, vec2(p.x + p.y, wp.y * 1.6) / 9.0).rgb; vec3 rock = st * mix(vec3(.50, .46, .41), vec3(.36, .33, .30), fract(wp.y * .31 + mid)); if (wild) { vec3 r1 = texture(conc, vec2(p.x * .7 + p.y * .7, wp.y * 1.1) / 23.0).rgb; rock = r1 * mix(vec3(.30, .29, .27), vec3(.17, .17, .165), smoothstep(.3, .7, texture(conc, vec2(p.x - p.y, wp.y * 2.2) / 61.0).g)); } c = mix(c, rock, steep);
 	if (wild) { // 붉은 황무지, 줄 맞춘 밭, 산꼭대기의 눈
 		c = mix(c, c * (texture(grass, p / 71.0).g * 1.1 + .45), .55 * smoothstep(20.0, 90.0, dist)) * mix(vec3(1.0), vec3(1.12, 1.02, .84), smoothstep(.45, .7, big)); // 되풀이되는 무늬를 흐트린다
 		float red = k3.r; vec3 sandr = texture(conc, p / 9.0).rgb; vec3 rc = sandr * mix(vec3(.80, .47, .30), vec3(.72, .54, .38), clamp(v - .5, 0.0, 1.0)) * .62; float band = fract(wp.y * .085 + big * .5); vec3 rk = st * mix(vec3(.62, .30, .20), vec3(.78, .50, .34), smoothstep(.2, .3, band) * smoothstep(.9, .8, band)) * .75;

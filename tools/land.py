@@ -161,6 +161,35 @@ for _ in range(40):
     ua, ub = unary_union([l for _, l in a_]), unary_union([l for _, l in b_]); from shapely.ops import nearest_points; p, q = nearest_points(ua, ub); log("덩어리 잇기", len(small), round(p.distance(q)), round(p.x), round(p.y))
     n = splitat(min(a_, key=lambda v: v[1].distance(p))[0], (p.x, p.y)); m = splitat(min(b_, key=lambda v: v[1].distance(q))[0], (q.x, q.y))
     if n != m: g.edge(n, m, resample([g.p[n], g.p[m]], 12), "main")
+def linked(i): # 이 길을 빼도 멀리 돌지 않고 두 끝이 이어지나
+    import heapq
+    e = g.e[i]; ad = g.at(); L = LineString(e["c"]).length; lim = L * 1.35 + 120; best = {e["a"]: 0}; q = [(0, e["a"])]
+    while q:
+        d, n = heapq.heappop(q)
+        if n == e["b"]: return True
+        if d > best.get(n, 1e9) or d > lim: continue
+        for j in ad[n]:
+            if j == i: continue
+            m = g.e[j]["b"] if g.e[j]["a"] == n else g.e[j]["a"]; v = d + LineString(g.e[j]["c"]).length
+            if v < best.get(m, 1e9) and v <= lim: best[m] = v; heapq.heappush(q, (v, m))
+    return False
+def doubles(): # 나란히 붙어 가는 두 길은 하나만 남긴다
+    n_ = 0; rank = lambda e: ({"main": 2, "st": 1, "dirt": 0}[e["k"]], LineString(e["c"]).length)
+    for i in sorted(g.e, key=lambda i: rank(g.e[i])):
+        e = g.e[i]
+        if e.get("town"): continue
+        l = LineString(e["c"]); q = [l.interpolate(s) for s in np.arange(0, l.length, 15)]; o = unary_union([LineString(x["c"]) for j, x in g.e.items() if j != i and not x.get("town")]); near = np.mean([o.distance(p) < 48 for p in q])
+        if near > (.55 if l.length > 260 else .97) and linked(i): del g.e[i]; n_ += 1
+    log("겹친 길 뺌", n_); prune(260); join2()
+doubles(); merge(40); thin(); prune(260); join2()
+for n, l in list(g.at().items()): # 다른 길 가까이에서 끊긴 끝은 거기에 잇는다
+    l = [i for i in l if i in g.e]
+    if len(l) != 1 or n in FIX or n not in g.p: continue
+    p = Point(g.p[n]); c = [(LineString(e["c"]).distance(p), i) for i, e in g.e.items() if i != l[0]]; d, i = min(c)
+    if d < 200:
+        q = LineString(g.e[i]["c"]); q = q.interpolate(q.project(p)); m = splitat(i, (q.x, q.y))
+        if m != n: g.edge(n, m, resample([g.p[n], g.p[m]], 12), g.e[l[0]]["k"] if l[0] in g.e else "st"); log("끝 잇기", round(d), round(p.x), round(p.y))
+join2(); merge(40); thin(); join2()
 for m in [m for m in link if m not in g.p or not g.at()[m]]: del link[m]; g.p.pop(m, None)
 # 막다른 길 끝에는 차를 돌리는 작은 고리
 for n, l in list(g.at().items()):
@@ -269,6 +298,12 @@ PT = {}
 for i, p_ in enumerate(nodes): PT.setdefault(f(i), []).append(p_)
 log("작은 덩어리", [(len(v), [round(q) for q in np.mean(v, 0)]) for v in PT.values() if 1 < len(v) < 200]); log("이어진 덩어리", sorted(cnt.values(), reverse=True)[:6], "길", len(edges), "도시", ncity)
 
+im = Image.fromarray(np.uint8(np.clip(np.where(H > .3, 70 + H * .45, 30), 0, 255))[::2, ::2]).resize((2000, 2000)).convert("RGB"); d_ = ImageDraw.Draw(im)
+for e in edges: d_.line([((x - X0) / 5, (z - Z0) / 5) for x, z in zip(e["p"][::2], e["p"][1::2])], fill=(210, 150, 90) if e.get("d") else dict(st=(240, 240, 240), main=(255, 220, 90), bridge=(90, 230, 255), hw=(255, 130, 30), ramp=(255, 60, 60))[e["k"]], width=2)
+for m in link: x, z = g.p[m]; d_.ellipse([(x - X0) / 5 - 6, (z - Z0) / 5 - 6, (x - X0) / 5 + 6, (z - Z0) / 5 + 6], outline=(255, 0, 255), width=3)
+im.save("/tmp/land.png");
+if "--net" in sys.argv: sys.exit()
+
 # ---------- 마을 건물
 LOT = {"old": (9, 14, 12.5, .2, 0), "row": (7.5, 7.5, 12, 2.6, 0), "mid": (15, 20, 19, .3, 0), "fact": (22, 38, 28, 5, 7), "sub": (16.4, 16.4, 11, 7, .6)}
 lots = CITY["lots"]; nl = len(lots); blocks = CITY["blocks"]
@@ -341,7 +376,4 @@ os.makedirs(HERE + "/../assets/world", exist_ok=True); wr = lambda f_, a: open(f
 HM = 90; Hp = np.pad(H, HM, mode="edge"); assert max(Hp[0].max(), Hp[-1].max(), Hp[:, 0].max(), Hp[:, -1].max()) < 0
 wr("height.bin", (np.round(Hp * 32) / 32).astype("<f4")); wr("sdf.bin", csdf); wr("sdf2.bin", sdf); wr("ground2.bin", (gr * 255).clip(0, 255).astype("u1")); wr("ground3.bin", (gr2 * 255).clip(0, 255).astype("u1")); wr("place.bin", plc); wr("park.bin", pk); wr("dry.bin", np.stack([ix, iz], -1).astype("<u2")); wr("ground.bin", cb("ground", "u1"))
 CITY.update(nodes=nodes, edges=edges, lots=lots, blocks=blocks, places=D, nlots=nl, spots=[[n, *p] for n, p in K["SPOT"].items()], fields=F, lakes=[[n, [round(v) for c in p.simplify(4).exterior.coords[:-1] for v in c]] for n, p in K["LAKE"].items()])
-im = Image.fromarray(np.uint8(np.clip(np.where(H > .3, 70 + H * .45, 30), 0, 255))[::2, ::2]).resize((2000, 2000)).convert("RGB"); d_ = ImageDraw.Draw(im)
-for e in edges: d_.line([((x - X0) / 5, (z - Z0) / 5) for x, z in zip(e["p"][::2], e["p"][1::2])], fill=(210, 150, 90) if e.get("d") else dict(st=(240, 240, 240), main=(255, 220, 90), bridge=(90, 230, 255), hw=(255, 130, 30), ramp=(255, 60, 60))[e["k"]], width=2)
-for m in link: x, z = g.p[m]; d_.ellipse([(x - X0) / 5 - 6, (z - Z0) / 5 - 6, (x - X0) / 5 + 6, (z - Z0) / 5 + 6], outline=(255, 0, 255), width=3)
-im.save("/tmp/land.png"); json.dump(CITY, open(HERE + "/../assets/world/world.json", "w"), ensure_ascii=False, separators=(",", ":")); np.save("/tmp/H.npy", H.astype("f4")); log("저장", {f_: os.path.getsize(f"{HERE}/../assets/world/{f_}") // 1024 for f_ in sorted(os.listdir(HERE + "/../assets/world")) if not f_.endswith(".import")})
+json.dump(CITY, open(HERE + "/../assets/world/world.json", "w"), ensure_ascii=False, separators=(",", ":")); np.save("/tmp/H.npy", H.astype("f4")); log("저장", {f_: os.path.getsize(f"{HERE}/../assets/world/{f_}") // 1024 for f_ in sorted(os.listdir(HERE + "/../assets/world")) if not f_.endswith(".import")})

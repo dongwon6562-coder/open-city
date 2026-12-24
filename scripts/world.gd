@@ -87,6 +87,7 @@ static func _phase(n: int) -> void:
 	var land := l.filter(func(x): return edges[x].k not in ["hw", "ramp"])
 	sig[n] = 1 if land.size() >= 3 and land.any(func(x): return edges[x].k == "main") or land.size() >= 4 else 0
 	if land.is_empty(): return
+	if out(nodes[n].x, nodes[n].y) and district(nodes[n].x, nodes[n].y) == "wild": sig[n] = 0 # 시골 교차로에는 신호가 없다
 	var main = land[0]; for x in land: if edges[x].w > edges[main].w: main = x
 	var d0 := out_dir(edges[main], n)
 	for x in l:
