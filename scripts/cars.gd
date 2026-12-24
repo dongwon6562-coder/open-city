@@ -50,7 +50,7 @@ func _build(t: String) -> Array:
 	var wt := W * lerpf(.70, .80, o.box); pa = CarBody.mesh(t, W, L, H, wr)
 	for sd in [-1.0, 1.0]:
 		mi.ball(Vector3(sd * (W + .075), belt + .07, c3 - .22), Vector3(.10, .07, .055), w, 12); de.quad(Vector3(sd * (W + .075), belt + .07, c3 - .279), Vector3(-.075, 0, 0), Vector3(0, .05, 0), Vector3(0, 0, -1), Color("#6f7d86")); de.box(sd * (W - .02), belt + .015, c3 - .22, .16, .03, .05, dark)
-		for zz in [-1, 1]: de.disc(Vector3(sd * W * .60, .33 * wr + .09, zz * L * .62), .345 * wr, sd, Color("#050506"), 20) # 바퀴집 안
+		for zz in [-1, 1]: de.disc(Vector3(sd * W * .60, .33 * wr + .065, zz * L * .62), .375 * wr, sd, Color("#050506"), 20) # 바퀴집 안
 	de.box(0, low - .02, 0, W * 1.62, .07, L * 1.86, Color("#08090a"))
 	for zz in [-1, 1]: de.box(0, low + .0, zz * L * .62, W * 1.2, .5, .86 * wr, Color("#050506"))
 	var ny := low + .15 if big else .42; var nz := .055; de.box(0, ny, L + nz - .02, .46, .11, .025, Color("#ecebe4")); de.box(0, ny + (.12 if not big else .02), -L - nz + .02, .46, .11, .025, Color("#ecebe4"))
