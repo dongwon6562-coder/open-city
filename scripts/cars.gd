@@ -162,7 +162,7 @@ func step(c: Car, dt: float) -> void:
 		c.skid = (absf(vr) > 3.8 or (c.brake > .5 and vf > 9) or (c.thr > .9 and vf > .5 and vf < 5 and s.acc > 14)) and not off
 		c.steer = move_toward(c.steer, c.st, ((5.5 if absf(c.st) > .05 else 8.0) if c != game.car else (lerpf(5.2, 2.6, clampf(absf(vf) / 34, 0, 1)) if absf(c.st) > .05 and c.st * c.steer >= 0 else 8.5)) * dt) # 빠를수록 핸들이 무겁다
 		var tw: float = -c.steer * clampf(vf / 6.0, -1, 1) * 2.5 * s.turn / (1 + absf(vf) * .038) * (1.45 if c.hand else 1.0)
-		if c == game.car and not c.hand and vf > 8: var lim: float = hold * lerpf(1.02, .8, clampf((vf - 12) / 22, 0, 1)) / vf; tw = clampf(tw, -lim, lim) # 빠를 때는 타이어가 버틸 만큼만 돈다
+		if c == game.car and not c.hand and vf > 8: var lim: float = hold * lerpf(1.02, .52, clampf((vf - 11) / 20, 0, 1)) / vf; tw = clampf(tw, -lim, lim) # 빠를 때는 타이어가 버틸 만큼만 돈다
 		if absf(vr) > 1.5 and vf > 6: tw -= clampf(vr * (.03 if c.hand else .075), -.9, .9) # 미끄러지는 쪽으로 차가 스스로 자세를 잡는다
 		c.w += (tw - c.w) * minf(1, 8 / sqrt(s.m / 1.5) * dt)
 	else: c.w *= 1 - .6 * dt

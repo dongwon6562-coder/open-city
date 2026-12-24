@@ -33,7 +33,7 @@ var traffic_max := 15; var ped_max := 24
 var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
 var sens := 1.0
 var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true} ## 조작 설정
-var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
+var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0; var _side := .42 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
 var mv := Vector2.ZERO; var jump_t := 0.0; var board: Cars.Car = null; var board_t := 0.0 ## 걷는 속도, 미리 누른 점프, 타러 가는 차
 var night := 0.0; var _env_t := 0.0
 
@@ -270,14 +270,14 @@ func _camera(dt: float) -> void:
 	elif cam_free <= -1 and me.speed > 2.5 and absf(hud.stick.x) > .25 and not aim: cam_yaw -= hud.stick.x * .9 * dt
 	if _was_car != (car != null): _off = _was_tgt - tgt; _was_car = car != null; _cy = tgt.y # 타고 내릴 때 화면이 튀지 않게
 	if _off.length() > 14: _off = Vector3.ZERO
-	_off *= exp(-7 * dt); _cy = lerpf(_cy, tgt.y, 1 - exp(-(14 if car else 18) * dt)) if absf(_cy - tgt.y) < 2.5 else tgt.y; tgt.y = _cy; _was_tgt = tgt; tgt += _off
+	_off *= exp(-5 * dt); _cy = lerpf(_cy, tgt.y, 1 - exp(-(14 if car else 18) * dt)) if absf(_cy - tgt.y) < 2.5 else tgt.y; tgt.y = _cy; _was_tgt = tgt; tgt += _off
 	var f := Vector2(sin(cam_yaw), cos(cam_yaw))
-	var cp := cos(cam_pitch); var back := Vector3(-f.x * cp, sin(cam_pitch), -f.y * cp); var side := Vector3(-f.y, 0, f.x) * (0.0 if car else .62 if aim else .42); var d := want
+	var cp := cos(cam_pitch); var back := Vector3(-f.x * cp, sin(cam_pitch), -f.y * cp); _side = lerpf(_side, 0.0 if car else .62 if aim else .42, minf(1, 7 * dt)); var side := Vector3(-f.y, 0, f.x) * _side; var d := want
 	var n := 10 if not me.inside else 26 # 실내 벽은 얇아서 촘촘히 본다
 	for i in range(1, n + 1): # 벽 뒤로 넘어가지 않게
 		var q := tgt + side + back * (want * i / n)
 		if City.solid_at(q.x, q.z, q.y): d = maxf(.9 if not me.inside else .45, want * (i - 1) / n - .25); break
-	cam_dist = (d if d < want - .05 else lerpf(cam_dist, d, minf(1, 12 * dt))) if d < cam_dist else lerpf(cam_dist, d, 4 * dt)
+	cam_dist = (d if d < want - .05 else lerpf(cam_dist, d, minf(1, 12 * dt))) if d < cam_dist else lerpf(cam_dist, d, (4.0 - minf(2, _off.length())) * dt)
 	cam_pos = tgt + side + back * cam_dist; cam_pos = rooms.fit(cam_pos) if rooms.cur else Vector3(cam_pos.x, maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z, tgt.y) + .35), cam_pos.z)
 	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
 	cam.position = cam_pos + j; cam.look_at(tgt + side + (Vector3(f.x * cp, -sin(cam_pitch), f.y * cp) * 20 if aim else Vector3(f.x, 0, f.y) * 3))
@@ -372,9 +372,10 @@ func _walk(dt: float) -> void:
 	if top > 0 and board: board = null
 	if board: # 문 쪽으로 알아서 걸어간다
 		board_t -= dt; var to := _door(board) - Vector2(px, pz)
-		if to.length() < .45 or board_t <= 0: var c := board; board = null; if not c.dead and Vector2(c.x - px, c.z - pz).length() < 3.4: _enter(c)
+		if to.length() < .45 or board_t <= 0:
+			var c := board; board = null
+			if not c.dead and Vector2(c.x - px, c.z - pz).length() < 3.8: _enter(c); return
 		else: d = to.normalized(); top = 5.2
-		if car: return
 	if me.at > 0 and fight.lock and not fight.is_gun(fight.weapon): # 주먹이 닿게 한 발 파고든다
 		var to := Vector2(fight.lock.x - px, fight.lock.z - pz)
 		if to.length() > 1.25 and to.length() < 3.6 and not me.struck: d = to.normalized(); top = 6.0
