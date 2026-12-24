@@ -42,15 +42,22 @@ func spot_of(d: Dictionary) -> int:
 # ---------- 명부 만들기 ----------
 func setup(g) -> void:
 	game = g; var rg := RandomNumberGenerator.new(); rg.seed = 20261224
-	for d in game.rooms.doors: spots.append(d)
+	for d in game.rooms.doors: if not World.out(d.at.x, d.at.y): spots.append(d)
 	for d in Metro.stations: spots.append(d)
 	for p in World.parks: var c := Vector2.ZERO; var n: int = p[1].size() / 2; for i in n: c += Vector2(p[1][i * 2], p[1][i * 2 + 1]) / n; if i == n - 1: spots.append({id = "park_" + p[0], k = "park", name = p[0], at = _edge_of(c)})
-	var bars := []; var subs := []
-	for j in spots.size():
+	_live(0, World.nlots, 0, rg) # 도시 사람이 늘 먼저라서 시골이 바뀌어도 도시 사람의 번호는 그대로다
+	var j0 := spots.size(); rg.seed = 1202; for d in game.rooms.doors: if World.out(d.at.x, d.at.y): spots.append(d)
+	_live(World.nlots, World.lots.size(), j0, rg)
+	for s in souls: _index(s)
+
+## 건물 j0~j1에 사는 사람들을 만들고, 이름난 곳 s0번부터의 점원을 뽑는다
+func _live(j0: int, j1: int, s0: int, rg: RandomNumberGenerator) -> void:
+	var bars := []; var subs := []; var from := souls.size()
+	for j in range(s0, spots.size()):
 		if spots[j].k in ["bar", "food", "park"]: bars.append(SPOT + j)
 		if spots[j].k == "sub": subs.append(SPOT + j)
-	var big := range(World.lots.size()).filter(func(j): return World.lots[j][5] in ["tower", "mid", "fact"])
-	for j in World.lots.size():
+	var big := range(World.nlots).filter(func(j): return World.lots[j][5] in ["tower", "mid", "fact"])
+	for j in range(j0, j1):
 		var l: Array = World.lots[j]; var want: float = HOMES[l[5]]; var n := int(want) + (1 if rg.randf() < want - int(want) else 0); if n == 0 or Metro.lots.has(j): continue
 		var fam: String = FAMILY[rg.randi() % FAMILY.size()]
 		for q in n:
@@ -69,8 +76,7 @@ func setup(g) -> void:
 				if s.work < 0: s.old = true; s.job = "프리랜서 작가"
 				else: var jl: Array = JOBS[World.lots[s.work][5]]; s.job = jl[rg.randi() % jl.size()]
 			_day(s, rg, subs); souls.append(s)
-	_staff(rg)
-	for s in souls: _index(s)
+	_staff(rg, s0, from)
 
 ## 공원은 가운데가 아니라 가장 가까운 길가를 만나는 곳으로 삼는다
 func _edge_of(c: Vector2) -> Vector2: var e := World.near(c.x, c.y); return Vector2(e.x, e.z) + (c - Vector2(e.x, e.z)).normalized() * (e.e.w + 6)
@@ -105,11 +111,12 @@ func _day(s: Soul, rg: RandomNumberGenerator, subs: Array) -> void:
 	if r > .86: _leg(s, h + 2, home, near.call(home), "dog"); var e: Array = s.legs[-1]; _leg(s, h + 2.2 + e[1], e[3], home, "home")
 
 ## 가게마다 낮과 밤 점원을 주민 가운데서 뽑는다
-func _staff(rg: RandomNumberGenerator) -> void:
-	for j in spots.size():
+func _staff(rg: RandomNumberGenerator, s0: int, from: int) -> void:
+	var here := souls.slice(from)
+	for j in range(s0, spots.size()):
 		var d: Dictionary = spots[j]; if d.k in ["park", "sub", "home"]: continue
-		var l := []; for s in souls: if not s.old and not s.sub and not _clerks.has(s.id) and at(s.home).distance_to(d.at) < 420: l.append(s)
-		if l.size() < 2: l = souls.filter(func(s): return not _clerks.has(s.id) and not s.old).slice(j * 7, j * 7 + 2)
+		var l := []; for s in here: if not s.old and not s.sub and not _clerks.has(s.id) and at(s.home).distance_to(d.at) < 420: l.append(s)
+		if l.size() < 2: l = here.filter(func(s): return not _clerks.has(s.id) and not s.old).slice((j - s0) * 7, (j - s0) * 7 + 2)
 		var two := []
 		for q in 2:
 			var s: Soul = l[rg.randi() % l.size()]; l.erase(s); s.work = SPOT + j; s.job = {mart = "마트 점원", gem = "보석상", bar = "바텐더", food = "요리사", wear = "옷 가게 점원", gun = "총포상", lobby = "안내 직원", clinic = "간호사", cops = "민원 담당"}.get(d.k, "점원")
@@ -165,7 +172,7 @@ const BUSY := [[0, .3], [2, .14], [5, .12], [6.5, .45], [8, .95], [10, .75], [12
 func busy() -> float:
 	var i := 0
 	while BUSY[i + 1][0] < game.hour: i += 1
-	var a: Array = BUSY[i]; var b: Array = BUSY[i + 1]; return lerpf(a[1], b[1], (game.hour - a[0]) / (b[0] - a[0])) * {tower = 1.0, mid = 1.0, old = .9, row = .7, beach = .7, fact = .5, sub = .45}.get(World.district(game.px, game.pz), .5) * (1 - .4 * game.weather.rain)
+	var a: Array = BUSY[i]; var b: Array = BUSY[i + 1]; return lerpf(a[1], b[1], (game.hour - a[0]) / (b[0] - a[0])) * {tower = 1.0, mid = 1.0, old = .9, row = .7, beach = .7, fact = .5, sub = .45, town = .6, wild = .15}.get(World.district(game.px, game.pz), .5) * (1 - .4 * game.weather.rain)
 
 ## 거리가 한산하면 근처 안에 있던 주민이 잠깐 볼일을 보러 나온다
 var _was := Vector2(1e6, 0); var _new := 0.0

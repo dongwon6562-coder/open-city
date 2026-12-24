@@ -33,6 +33,7 @@ static var hgt := PackedFloat32Array(); static var sdf2 := PackedByteArray(); st
 static var nodes := PackedVector2Array(); static var adj := []; static var sig := PackedByteArray(); static var edges: Array[Edge] = []; static var ways: Array[Way] = []; static var cells := {}; static var ecell := {}; static var echunk := {}
 static var lots := []; static var lchunk := {}; static var places := []; static var parks := []; static var exits := []; static var stad := []; static var sites := {}; static var blocks := []
 static var open := PackedByteArray() ## 갈 수 있는 교차로
+static var _lay := {}; static var piers := [] ## 낚시하는 나무 부두 {name, a 땅 쪽 끝, d 방향, L 길이, y 높이, sea, w}
 static var ready := _load()
 
 static var shade_tex: ImageTexture # 자리마다 하늘이 보이는 정도 (tools/shade.py)
@@ -55,6 +56,7 @@ static func _load() -> bool:
 			if echunk.has(k): echunk[k].append(e)
 			else: echunk[k] = [e]
 	for w in ways: for j in w.p.size() - 1: _cell(cells, 21.0, w.p[j], w.p[j + 1], w.hw + 2.5, [w, j])
+	_make_piers()
 	open.resize(nodes.size()); var q := [0]; for n in nodes.size(): if nodes[n].length() < nodes[q[0]].length(): q = [n]
 	open[q[0]] = 1
 	while q.size(): # 가운데에서 갈 수 있는 교차로
@@ -67,6 +69,7 @@ static func _load() -> bool:
 	for j in lots.size():
 		var k := chunk_of(lots[j][0], lots[j][1]); if lchunk.has(k): lchunk[k].append(j)
 		else: lchunk[k] = [j]
+	for i in spots.size(): _pad(i)
 	return true
 
 static func _cell(t: Dictionary, sz: float, a: Vector2, b: Vector2, m: float, v) -> void:
@@ -156,10 +159,57 @@ static func shore(x: float, z: float) -> float:
 static func district(x: float, z: float) -> String: return places[plc[_p(x, z)]][3]
 static func district_name(x: float, z: float) -> String: return places[plc[_p(x, z)]][0]
 static func region(x: float, z: float) -> int: return 4 if absf(x) > R or absf(z) > R else 0 if absf(x + 50) < 480 and z < 800 and z > -1340 else (1 if x < -480 else 2) if z < 1000 or absf(x - 150) > 600 else 3
+## 시골의 이름난 곳에 물건을 놓을 자리: 그 근처에서 길에 닿지 않고 가장 평평한 곳 [가운데, 방향(길 쪽)]
+const ROOM := {"블랙손 전망대": 13, "캠핑장": 26, "낚시터": 14, "제재소": 30, "휴게소": 24, "경비행장": 40, "이글 등대": 14, "남쪽 등대": 14, "채석장": 34, "댐": 0, "스키장": 26, "풍력 발전소": 30, "온천": 20}
+static func lay(i: int) -> Array:
+	if not _lay.has(i):
+		var o := Vector2(spots[i][1], spots[i][2]); var need: float = ROOM[spots[i][0]]; var best := o; var bk := 1e9
+		for q in 260:
+			var v := o + Vector2.from_angle(q * 2.4) * sqrt(q) * 7.5; var h := land(v.x, v.y); if h < 2.2 or sdf(v.x, v.y) < need or soil(v.x, v.y, 3) > 200 and q < 200 and need > 30: continue
+			var k := v.distance_to(o) * .02
+			for a in 8: var u := v + Vector2.from_angle(a * TAU / 8) * need * .8; var g := land(u.x, u.y); k += absf(g - h) + (40.0 if g < 1.2 else 0.0)
+			if k < bk: bk = k; best = v
+		var e := near(best.x, best.y); _lay[i] = [best, atan2(e.x - best.x, e.z - best.y)]
+	return _lay[i]
+
+const PAVE := {"휴게소": 1, "캠핑장": 2, "제재소": 2, "채석장": 2, "경비행장": 2, "온천": 2, "스키장": 2, "낚시터": 2, "블랙손 전망대": 2, "이글 등대": 2, "남쪽 등대": 2} ## 1 아스팔트, 2 흙마당
+## 이름난 곳의 마당과, 길에서 거기까지 들어가는 진입로를 바닥에 칠한다
+static func _pad(i: int) -> void:
+	var L := lay(i); var kind: int = PAVE.get(spots[i][0], 0); if kind == 0: return
+	var o: Vector2 = L[0]; var e := near(o.x, o.y); var r := Vector2(e.x, e.z); var R0: float = ROOM[spots[i][0]] * .82; var B := o.min(r) - Vector2.ONE * (R0 + 10); var E := o.max(r) + Vector2.ONE * (R0 + 10)
+	for gz in range(floori((B.y - Z0) / 5), ceili((E.y - Z0) / 5)): for gx in range(floori((B.x - X0) / 5), ceili((E.x - X0) / 5)):
+		var v := Vector2(X0 + gx * 5, Z0 + gz * 5); var k := clampf((R0 - v.distance_to(o)) / 7 + .5, 0, 1); k = maxf(k, clampf((5.5 - v.distance_to(Geometry2D.get_closest_point_to_segment(v, o, r))) / 5, 0, 1)); if k <= 0: continue
+		var c := (gz * GN2 + gx) * 4 + 2; gnd2[c] = maxi(gnd2[c], int(k * 255))
+		if kind == 2: gnd3[c] = maxi(gnd3[c], int(minf(k * 2, 1) * 255))
+const PIERS := [["미러 호 낚시터", 740, -3480, 0], ["레이크사이드 부두", -400, -4000, 0], ["이글 호 부두", -2950, -2960, 0], ["소금 호 부두", 2900, -5700, 0], ["그레이슨 낚시 부두", 620, -6960, 1], ["솔트 하버 낚시 부두", 4080, -200, 1], ["이글 포인트 부두", -3480, 300, 1], ["콜드 하버 부두", -2900, -6500, 1], ["코랄 비치 낚시 부두", -180, 1310, 1]]
+static func _make_piers() -> void:
+	for s in PIERS:
+		var o := Vector2(s[1], s[2]); var best := Vector2.ZERO; var bd := 1e9; var wet := land(o.x, o.y) < 0
+		for a in 64:
+			var u := Vector2.from_angle(a * TAU / 64)
+			for r in range(0, 360, 2):
+				var p := o + u * r; if (land(p.x, p.y) < 0) == wet: continue
+				if r < bd: bd = r; best = p
+				break
+		if bd > 900: continue
+		var g := Vector2.ZERO # 물 쪽
+		for a in 24: var u := Vector2.from_angle(a * TAU / 24); for r: float in [8.0, 16.0, 26.0]: g -= u * clampf(land(best.x + u.x * r, best.y + u.y * r), -4, 4)
+		g = g.normalized(); var b := best
+		while land(b.x, b.y) < 1.0 and b.distance_to(best) < 40: b -= g
+		var L := best.distance_to(b) + 20.0; var w := Way.new(); w.k = "pier"; w.hw = 1.5; var y := maxf(1.15, minf(land(b.x, b.y), 1.6)); w.p = PackedVector2Array([b, b + g * L]); w.h = PackedFloat32Array([y, y]); w.s = PackedFloat32Array([0, L])
+		_cell(cells, 21.0, w.p[0], w.p[1], 4.0, [w, 0]); piers.append({name = s[0], a = b, d = g, L = L, y = y, sea = s[3] > 0, w = w})
+
+static func _lake(l: Array) -> PackedVector2Array:
+	var o := PackedVector2Array(); for i in range(0, l[1].size(), 2): o.append(Vector2(l[1][i], l[1][i + 1]))
+	return o
 static func place_name(x: float, z: float, y := -999.0) -> String:
-	if y > -900: var w := on_way(x, z, y); if not w.is_empty() and w.y > land(x, z) + 2.5: return "루프 고속도로" if w.w.k in ["hw", "ramp"] else "다리"
+	var w := on_way(x, z, y) if y > -900 else {}
+	if w and w.w.k == "pier": return "낚시 부두"
+	if w and w.y > land(x, z) + 2.5: return "루프 고속도로" if w.w.k in ["hw", "ramp"] else "다리"
 	var k := prk[_p(x, z)]
-	if k == 255: return "바다"
+	if k == 255:
+		for l in lakes: if Geometry2D.is_point_in_polygon(Vector2(x, z), _lake(l)): return l[0]
+		return "바다"
 	if k == 20: return "오픈시티 공항"
 	if stad.size() and Vector2(x - stad[0], z - stad[1]).length() < stad[2]: return "타이드 스타디움"
 	return parks[k - 1][0] if k else places[plc[_p(x, z)]][0]

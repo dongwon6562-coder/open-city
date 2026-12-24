@@ -19,7 +19,12 @@ static func all() -> Array:
 		{id = "bar6", k = "bar", name = "웨스트게이트 탭룸", near = Vector2(-860, -160)}, {id = "bar7", k = "bar", name = "린던 라운지", near = Vector2(860, -440)}, {id = "bar8", k = "bar", name = "힐사이드 펍", near = Vector2(-90, -940), kinds = ["row"]}, {id = "bar9", k = "bar", name = "캐너리 하우스", near = Vector2(1080, 200), kinds = ["row"]},
 		{id = "lobby0", k = "lobby", name = "하버 타워 로비", near = Vector2(60, 440), kinds = ["tower"]}, {id = "lobby1", k = "lobby", name = "미드타운 센터", near = Vector2(-100, -160), kinds = ["tower"]}, {id = "lobby2", k = "lobby", name = "린던 비즈니스 센터", near = Vector2(900, -500), kinds = ["mid"]}, {id = "lobby3", k = "lobby", name = "웨스트게이트 플라자", near = Vector2(-980, -260), kinds = ["mid"]},
 		{id = "clinic0", k = "clinic", name = "시티 병원", near = Vector2(230, 60)}, {id = "cops0", k = "cops", name = "다운타운 경찰서", near = Vector2(-40, 400)},
-	])
+	] + _village())
+static func _village() -> Array:
+	var o := []; var V := Shops.VILLAGE
+	for q in [["포트 그레이슨점", 620, -6720], ["윌로 크로싱점", 1540, -3260], ["파인 갭점", -1520, -3160], ["솔트 하버점", 3890, -220], ["더스티 플랫점", 2740, -4920], ["실버 크릭점", -3510, -2590], ["이글 포인트점", -3260, 270], ["헤이필드점", 2990, -1780], ["콜드 하버점", -2860, -6350], ["레이크사이드점", -640, -4100]]: o.append({id = "mart%d" % (6 + o.size()), k = "mart", name = "웨이브 마트 " + q[0], near = Vector2(q[1], q[2]), kinds = V})
+	return o + [{id = "bar10", k = "bar", name = "그레이슨 선원 술집", near = Vector2(680, -6680), kinds = V}, {id = "bar11", k = "bar", name = "레드록 살룬", near = Vector2(2800, -4980), kinds = V}, {id = "bar12", k = "bar", name = "블랙손 로지", near = Vector2(-1500, -3090), kinds = V}, {id = "bar13", k = "bar", name = "헤이필드 헛간", near = Vector2(2920, -1720), kinds = V},
+		{id = "clinic1", k = "clinic", name = "그레이슨 의원", near = Vector2(500, -6720), kinds = V}, {id = "cops1", k = "cops", name = "그레이슨 보안관 사무소", near = Vector2(740, -6740), kinds = V}]
 
 const HOURS := {bar = [12.0, 28.0], wear = [8.0, 22.0], gun = [8.0, 22.0], lobby = [6.0, 24.0]} ## 문 여는 시간. 없으면 온종일
 var game; var list := []; var doors := []; var guests := []; var _live := 0.0; var cur = null; var shut := {}; var cash_p := 0.0; var safe_p := 0.0; var alarm := -1.0; var cam_ok := true; var code := false; var wire := false; var robbing := false; var took := 0; var inside_t := 0.0; var raid := 0.0; var act := ""; var act_p := 0.0; var clerk: People.Person = null; var mood := 0.0; var far := 0.0; var _light: Array[OmniLight3D] = []

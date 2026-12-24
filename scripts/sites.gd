@@ -16,6 +16,11 @@ func build() -> void:
 		if World.chunk_of(s[0], s[1]) != b.ck or n == "plaza": continue
 		b.begin(s[0], s[1], s[2], s[3], hash(n) & 0xffff); call("_" + n.rstrip("0123456789")); b.end()
 
+	for i in World.spots.size():
+		var L: Array = World.lay(i); var v: Vector2 = L[0]; if World.chunk_of(v.x, v.y) != b.ck: continue
+		b.begin(v.x, v.y, L[1], World.land(v.x, v.y) + .15, hash(World.spots[i][0]) & 0xffff); Rural.build(self, World.spots[i][0]); b.end()
+	if not b.lite: for p in World.piers: if World.chunk_of(p.a.x, p.a.y) == b.ck: b.begin(p.a.x, p.a.y, atan2(p.d.x, p.d.y), p.y + .15, 77); Rural.pier(self, p); b.end()
+
 # ---------- 도구 ----------
 func big(px: float, pz: float) -> Geo: return b._b("far" if b.lite else "plain", px, pz)
 func bigbox(px: float, y: float, pz: float, w: float, h: float, d: float, c: Color) -> void: big(px, pz).box(px, y, pz, w, h, d, c)

@@ -425,7 +425,7 @@ func spawn_road(type: String, mode: String, mn: float, mx: float, kinds := ["st"
 		if g.is_empty(): return null
 		var e: World.Edge = g.e; var dr := 1.0 if e.one or randf() < .5 else -1.0; var lane: float = [2.7, 6.1][randi() % 2]; var s: float = g.s; var l := lane_at(e, dr, s if dr > 0 else e.len - s, lane if e.k == "hw" else e.lane()); var p: Vector2 = l[0]; var d: Vector2 = l[1]
 		var dist := p.distance_to(Vector2(game.px, game.pz))
-		if dist < mn or (dist < 130 and game.on_screen(p.x, p.y)): continue
+		if dist < mn or (dist < (260 if World.out(p.x, p.y) else 130) and game.on_screen(p.x, p.y)): continue
 		var y := e.y_at(s); var free := true
 		for o in list:
 			if absf(o.x - p.x) < 9 and absf(o.z - p.y) < 9 and absf(o.y - y) < 4: free = false; break
@@ -437,12 +437,13 @@ func manage(dt: float) -> void:
 	_spawn_t -= dt
 	if _spawn_t > 0: return
 	_spawn_t = .25
+	var wild := World.out(game.px, game.pz) and World.district(game.px, game.pz) == "wild"; var r0 := 130.0 if wild else 60.0 # 시골길은 한산하고 멀리까지 보인다
 	var tr := 0; var cops := 0; var pk := 0; var hw := 0; var at := World.on_way(game.px, game.pz, game.me.y); var up: bool = not at.is_empty() and at.w.k in ["hw", "ramp"]
 	for c in list:
 		var d := Vector2(c.x - game.px, c.z - game.pz).length()
 		if c == game.car or c.mission or (c.own >= 0 and not c.dead and d < 330): continue
 		var seen: bool = game.on_screen(c.x, c.z)
-		if (d > 210 and not seen) or d > 270 or (c.dead and c.burn > 14 and not seen) or (c.mode == "police" and game.stars == 0 and d > 100 and not seen and cops > 1): c.gone = true; continue
+		if (d > (300 if wild else 210) and not seen) or d > (420 if wild else 270) or (c.dead and c.burn > 14 and not seen) or (c.mode == "police" and game.stars == 0 and d > 100 and not seen and cops > 1): c.gone = true; continue
 		if c.mode == "park" and not seen and d > 150: c.gone = true; continue
 		match c.mode:
 			"traffic":
@@ -452,8 +453,8 @@ func manage(dt: float) -> void:
 			"park": pk += 1
 	list = list.filter(func(c): return not c.gone)
 	if hw < (12 if up else 4) * game.traffic_max / 15 and randf() < .7: spawn_road(TRAFFIC[randi() % TRAFFIC.size()], "traffic", 70, 230, ["hw"])
-	if tr < (game.traffic_max if not up else 5):
-		var r := randf(); spawn_road("sedan" if r < .24 else "hatch" if r < .36 else "suv" if r < .54 else "taxi" if r < .8 else "van" if r < .88 else "truck" if r < .96 else "sport", "traffic", 60, 200)
+	if tr < (5 if up else game.traffic_max * .4 if wild else game.traffic_max):
+		var r := randf(); spawn_road("sedan" if r < .24 else "hatch" if r < .36 else "suv" if r < .54 else "taxi" if r < .8 else "van" if r < .88 else "truck" if r < .96 else "sport", "traffic", r0, r0 * 2 + 80)
 	if cops < [1, 1, 2, 3, 4, 6][game.stars] and game.unseen < 3:
 		var nc := spawn_road("police", "police", 70, 170) if not up else spawn_road("police", "police", 60, 200, ["hw"])
 		if nc: _roles += 1; nc.role = _roles

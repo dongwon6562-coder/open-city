@@ -177,7 +177,7 @@ func build(parent: Node3D) -> void:
 	var low := _put(root, Builder.terrain(World.HX, World.HZ, 218, 10, 4.0, true), _mats.ground); low.name = "low" # 아주 먼 땅: 늘 보인다
 	var D := Builder.new(); D.core = true; Deck.build(D); D.commit(); root.add_child(D.root); _deck = D; _join(D); _far_signs(D)
 	var pr := RandomNumberGenerator.new(); pr.seed = 77 # 숨은 물건: 동네마다 길에서 조금 벗어난 자리
-	for k in 20: var pl: Array = World.places[k % World.places.size()]; var a := pr.randf() * TAU; var e := World.near(pl[1] + cos(a) * 130, pl[2] + sin(a) * 130); var f: Vector2 = e.e.dir(e.s); var v: Vector2 = Vector2(e.x, e.z) + Vector2(-f.y, f.x) * (e.e.w + 2.2) * (1 if pr.randf() < .5 else -1); pickups.append({x = v.x, z = v.y, i = k, got = false})
+	for k in 20: var pl: Array = World.places[k % 18]; var a := pr.randf() * TAU; var e := World.near(pl[1] + cos(a) * 130, pl[2] + sin(a) * 130); var f: Vector2 = e.e.dir(e.s); var v: Vector2 = Vector2(e.x, e.z) + Vector2(-f.y, f.x) * (e.e.w + 2.2) * (1 if pr.randf() < .5 else -1); pickups.append({x = v.x, z = v.y, i = k, got = false})
 	_refresh()
 
 var _deck: Builder
@@ -265,11 +265,12 @@ func stream(x: float, z: float, now := false) -> void:
 var spins := []
 func update_spins(dt: float) -> void:
 	for s in spins:
-		if s[1] is String:
+		if s[1] is String and s[1] == "train":
 			s[2] += dt * 2.2; var T := Sites.coaster(); var n := T.size() - 1
 			for q in s[0].get_child_count():
 				var f: float = fposmod(s[2] * (4 + 1.6 * sin(s[2] * .5) * 0) - q * 1.05, n); var i := int(f); var p := T[i].lerp(T[(i + 1) % n], f - i); var d := (T[(i + 1) % n].lerp(T[(i + 2) % n], f - i) - p).normalized(); s[0].get_child(q).transform = Transform3D(Basis.looking_at(-d), p)
 		elif s[1] == "wheel": s[2] += dt * .06; s[0].basis = s[3] * Basis(Vector3.BACK, s[2])
+		elif s[1] == "mill": s[2] += dt * 1.1; s[0].basis = s[3] * Basis(Vector3.BACK, s[2])
 		else: s[2] += dt * .45; s[0].basis = s[3] * Basis(Vector3.UP, s[2])
 
 # ---------- 매 프레임 ----------
@@ -341,6 +342,6 @@ func update_props(dt: float) -> void:
 		p.vt += 5 * dt; p.tilt = minf(1.53, p.tilt + p.vt * dt); p.pos.x += p.vx * dt; p.pos.z += p.vz * dt; p.vx *= 1 - 2 * dt; p.vz *= 1 - 2 * dt; _set_prop(p)
 		if p.tilt >= 1.53 and Vector2(p.vx, p.vz).length() < .3: falling.remove_at(q)
 
-## 지도 그림은 tools/bake.py가 미리 그린다. 한 변이 MAP_OFF * 2 미터
-const MAP_OFF := World.SPAN / 2
+## 도시 지도 그림은 tools/mappic.py가 미리 그린다. 한 변이 MAP_OFF * 2 미터
+const MAP_OFF := 1560.0
 func draw_map() -> Texture2D: return load("res://assets/map.png")

@@ -14,7 +14,7 @@ var stick := Vector2.ZERO; var steer := 0.0; var gas := 0.0; var brake := 0.0; v
 var objective := ""; var speaker := ""; var line := ""; var name_t := 0.0
 var _toast := ""; var _toast_t := 0.0; var _title := ""; var _sub := ""; var _title_t := 0.0; var _title_c := PAPER
 var touches := {} # index -> {role, start, pos}
-var map_tex: Texture2D
+var map_tex: Texture2D; var land_tex: Texture2D ## 도시 지도와 10km 전체 지도
 var menu := false; var shop := false; var fade := 0.0; var confirm := false
 var ins := Vector4(28, 20, 28, 20) # 왼, 위, 오른, 아래
 var _btn := [] # 메뉴 버튼 [Rect2, Callable]
@@ -25,7 +25,7 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	big = load("res://assets/font/BlackHanSans-Regular.ttf"); txt = load("res://assets/font/GothicA1-Bold.ttf")
-	map_tex = City.draw_map()
+	map_tex = City.draw_map(); land_tex = load("res://assets/map_big.png")
 	_vig = GradientTexture2D.new(); _vig.fill = GradientTexture2D.FILL_RADIAL; _vig.fill_from = Vector2(.5, .5); _vig.fill_to = Vector2(1.05, 1.05); _vig.gradient = Gradient.new(); _vig.gradient.offsets = PackedFloat32Array([.45, 1]); _vig.gradient.colors = PackedColorArray([Color(.8, .1, .05, 0), Color(.8, .1, .05, .75)])
 	_side = GradientTexture2D.new(); _side.gradient = Gradient.new(); _side.gradient.colors = PackedColorArray([Color(INK, .85), Color(INK, 0)])
 	_safe(); get_viewport().size_changed.connect(_safe)
@@ -352,10 +352,10 @@ func _minimap() -> void:
 	var c := _map_c(); var R := 84.0; var zoom := .95 if not game.car else maxf(.55, .85 - absf(game.car.speed()) * .008); var yaw: float = game.cam_yaw
 	var tr := func(x: float, z: float) -> Vector2: return (Vector2(x - game.px, z - game.pz).rotated(yaw - PI) * zoom)
 	draw_circle(c, R + 4, INK, true, -1, true)
-	var pts := PackedVector2Array(); var uv := PackedVector2Array(); var full := City.MAP_OFF * 2
+	var pts := PackedVector2Array(); var uv := PackedVector2Array(); var town: bool = maxf(absf(game.px), absf(game.pz)) < City.MAP_OFF - 175; var full := City.MAP_OFF * 2 if town else World.SPAN; var o := Vector2.ONE * -City.MAP_OFF if town else Vector2(World.X0, World.Z0)
 	for i in 40:
-		var v := Vector2.from_angle(TAU * i / 40) * R; pts.append(c + v); var w := (v / zoom).rotated(PI - yaw) + Vector2(game.px, game.pz); uv.append((w + Vector2.ONE * City.MAP_OFF) / full)
-	draw_colored_polygon(pts, Color.WHITE, uv, map_tex)
+		var v := Vector2.from_angle(TAU * i / 40) * R; pts.append(c + v); var w := (v / zoom).rotated(PI - yaw) + Vector2(game.px, game.pz); uv.append((w - o) / full)
+	draw_colored_polygon(pts, Color.WHITE, uv, map_tex if town else land_tex)
 	for i in game.gps.size() - 1:
 		var a: Vector2 = tr.call(game.gps[i].x, game.gps[i].y); var b: Vector2 = tr.call(game.gps[i + 1].x, game.gps[i + 1].y)
 		var q := Geometry2D.segment_intersects_circle(a, b, Vector2.ZERO, R); var q2 := Geometry2D.segment_intersects_circle(b, a, Vector2.ZERO, R)
@@ -430,14 +430,14 @@ func _draw_shop() -> void:
 		for q in [-1, 1]: var br := Rect2(x + w - (148 if q < 0 else 50), by - 32, 48, 48); _box(br, Color(PAPER, .16), 12); var bc := br.get_center(); draw_polyline(PackedVector2Array([bc + Vector2(-6 * q, -10), bc + Vector2(6 * q, 0), bc + Vector2(-6 * q, 10)]), PAPER, 5, true); _btn.append([br, func(): S.page = posmod(S.page + q, pages)])
 
 # ---------- 큰 지도 ----------
-var mr := Rect2(); var mz := 2.6; var mc := Vector2.ZERO; var _pinch := 0.0 ## 화면 자리, 확대, 가운데 (도시 좌표)
+var mr := Rect2(); var mz := 7.0; var mc := Vector2.ZERO; var _pinch := 0.0 ## 화면 자리, 확대, 가운데 (도시 좌표)
 var _areas := []
-func _span() -> float: return City.MAP_OFF * 2 / mz
+func _span() -> float: return World.SPAN / mz
 func map_to(p: Vector2) -> Vector2: return mc + (p - mr.get_center()) / mr.size.x * _span()
 func map_zoom(k: float, at := Vector2.INF) -> void:
 	if at == Vector2.INF: at = mr.get_center()
-	var w := map_to(at); mz = clampf(mz * k, 1.0, 9.0); mc += w - map_to(at); _map_fit()
-func _map_fit() -> void: var l := City.MAP_OFF - _span() / 2; mc = mc.clamp(Vector2(-l, -l), Vector2(l, l))
+	var w := map_to(at); mz = clampf(mz * k, 1.0, 30.0); mc += w - map_to(at); _map_fit()
+func _map_fit() -> void: var l := Vector2.ONE * (World.SPAN - _span()) / 2; mc = mc.clamp(World.MID - l, World.MID + l)
 func map_tap(p: Vector2) -> void: # 눌러서 목적지를 찍는다. 찍은 곳을 다시 누르면 지운다
 	var w := map_to(p); if game.way_pt != null and game.way_pt.distance_to(w) < 26 / mr.size.x * _span(): game.way_pt = null; game.gps = PackedVector2Array(); Sfx.play("tap"); return
 	var best := 24 / mr.size.x * _span(); var at := World.keep(w.x, w.y)
@@ -445,26 +445,33 @@ func map_tap(p: Vector2) -> void: # 눌러서 목적지를 찍는다. 찍은 곳
 	game.way_pt = at; Sfx.play("coin", .6); if game.target == null: game.gps = City.route(game.px, game.pz, at.x, at.y, true, game.me.y); game.gps_far = true
 
 func _map_areas() -> void: # 동네 이름이 놓일 자리: 같은 동네 블록들의 가운데
-	for p in World.places: _areas.append([p[0], Vector2(p[1], p[2]), 20 if p[0] in ["다운타운", "미드타운", "올드 마켓", "메이플 힐", "이스트 피어", "린던", "웨스트게이트", "오크리지", "아이언 베이", "코랄 비치", "코럴 하이츠"] else 5])
+	_areas.append(["오픈시티", Vector2(-50, -150), 30])
+	for q in World.spots: _areas.append([q[0], Vector2(q[1], q[2]), 6])
+	for p in World.places:
+		if p[3] in ["wild", "town"]: _areas.append([p[0], Vector2(p[1], p[2]), 25 if p[3] == "town" else 24])
+		else: _areas.append([p[0], Vector2(p[1], p[2]), 20 if p[0] in ["다운타운", "미드타운", "올드 마켓", "메이플 힐", "이스트 피어", "린던", "웨스트게이트", "오크리지", "아이언 베이", "코랄 비치", "코럴 하이츠"] else 5])
 	for p in World.parks:
 		var c := Vector2.ZERO; var n: int = p[1].size() / 2; for i in n: c += Vector2(p[1][i * 2], p[1][i * 2 + 1]) / n
 		_areas.append([p[0], c, 5])
 
 func _draw_map(r: Rect2) -> void:
 	mr = r; if _areas.is_empty(): _map_areas()
-	var full := City.MAP_OFF * 2; var k := r.size.x / _span(); var tl := mc - Vector2.ONE * _span() / 2; var ts := Vector2(map_tex.get_size()); draw_texture_rect_region(map_tex, r, Rect2((tl + Vector2.ONE * City.MAP_OFF) / full * ts, ts / mz)); draw_rect(r, Color(PAPER, .35), false, 2)
+	var k := r.size.x / _span(); var tl := mc - Vector2.ONE * _span() / 2; var ts := Vector2(land_tex.get_size()); draw_texture_rect_region(land_tex, r, Rect2((tl - Vector2(World.X0, World.Z0)) / World.SPAN * ts, ts / mz))
+	var see := Rect2(tl, Vector2.ONE * _span()).intersection(Rect2(-1500, -1500, 3000, 3000)) # 도시는 더 자세한 그림을 겹친다
+	if mz > 2.6 and see.has_area(): var u := map_tex.get_width() / (City.MAP_OFF * 2); draw_texture_rect_region(map_tex, Rect2(r.position + (see.position - tl) * k, see.size * k), Rect2((see.position + Vector2.ONE * City.MAP_OFF) * u, see.size * u))
+	draw_rect(r, Color(PAPER, .35), false, 2)
 	var at := func(v: Vector2) -> Vector2: return r.position + (v - tl) * k
 	var on := func(v: Vector2) -> bool: return r.grow(-12).has_point(at.call(v))
 	for i in game.gps.size() - 1:
 		var a: Vector2 = at.call(game.gps[i]); var b: Vector2 = at.call(game.gps[i + 1]); var c := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]))
 		for l in c: draw_polyline(l, Color("#a43bd8"), 5, true)
-	var small := mz < 2.0
+	var small := mz < 6.0
 	var put := func(v: Vector2, s: String, c: Color) -> void:
-		if not on.call(v): return
+		if mz < 3.0 or not on.call(v): return
 		if small: _blip(at.call(v), c, 3.5)
 		else: _sign(at.call(v), s, c)
 	for q in Town.garages: put.call(q, "수", Color("#5aa9ff"))
-	for L in Metro.LINES: for i in L.st.size() - 1: # 지하철 노선
+	for L in Metro.LINES: for i in L.st.size() - 1 if mz > 3.0 else 0: # 지하철 노선
 		var a: Vector2 = at.call(Metro.at_stop(L.st[i]).at); var b: Vector2 = at.call(Metro.at_stop(L.st[i + 1]).at)
 		for l in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])): draw_dashed_line(l[0], l[1], Color(L.col, .75), 3, 9)
 	for q in game.rooms.list: put.call(q.at, Rooms.MARK[q.k][0], Color(Rooms.MARK[q.k][1]))
@@ -474,13 +481,13 @@ func _draw_map(r: Rect2) -> void:
 	for i in game.sights.list.size():
 		var e: Array = game.sights.list[i]; if on.call(e[1]): var p: Vector2 = at.call(e[1]); var h := 5.0 if small else 9.0; draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h - 2), p + Vector2(h + 2, 0), p + Vector2(0, h + 2), p + Vector2(-h - 2, 0)]), INK); draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h), p + Vector2(h, 0), p + Vector2(0, h), p + Vector2(-h, 0)]), SUNC if game.sights.seen(i) else Color(PAPER, .75))
 	if not small: for p in City.pickups: if not p.got and on.call(Vector2(p.x, p.z)): _blip(at.call(Vector2(p.x, p.z)), Color("#ff7a3a"), 3)
-	for e in _areas: if (e[2] >= 14 or mz > 1.7) and on.call(e[1]): _t(big, at.call(e[1]), e[0], 17 if small else 21, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	for e in _areas: if (e[2] >= 24 if mz < 3.0 else e[2] < 30 and (e[2] >= 14 or mz > 5.0)) and (e[2] != 24 or mz > 1.5) and on.call(e[1]): _t(big, at.call(e[1]), e[0], 15 if mz < 3.0 else 17 if small else 21, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.active < 0 and game.mi < game.missions.size(): _blip(at.call(game.missions[game.mi].at), SUNC, 10)
 	if game.target != null and on.call(game.target): _blip(at.call(game.target), TEAL, 10)
 	if game.way_pt != null and on.call(game.way_pt): var p: Vector2 = at.call(game.way_pt); draw_line(p, p + Vector2(0, -26), INK, 6); draw_line(p, p + Vector2(0, -26), PAPER, 3); _blip(p + Vector2(0, -30), Color("#d86bff"), 9)
 	var me := Vector2(game.px, game.pz)
 	if on.call(me): var c: Vector2 = at.call(me); var f := Vector2(sin(game.me.yaw), cos(game.me.yaw)); var sd := f.orthogonal(); draw_colored_polygon(PackedVector2Array([c + f * 17, c - f * 12 + sd * 12, c - f * 5, c - f * 12 - sd * 12]), INK); draw_colored_polygon(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
-	for e in [["+", 0, func(): map_zoom(1.6)], ["-", 1, func(): map_zoom(1 / 1.6)], ["o", 2, func(): mc = Vector2(game.px, game.pz); mz = maxf(mz, 2.6); _map_fit()]]:
+	for e in [["+", 0, func(): map_zoom(1.6)], ["-", 1, func(): map_zoom(1 / 1.6)], ["o", 2, func(): mc = Vector2(game.px, game.pz); mz = maxf(mz, 7.0); _map_fit()]]:
 		var br := Rect2(r.end.x - 58, r.end.y - 176 + e[1] * 58, 50, 50); _box(br, Color(INK, .8), 12); var c := br.get_center(); _btn.append([br, e[2]])
 		if e[0] == "o": draw_arc(c, 10, 0, TAU, 24, PAPER, 3, true); draw_circle(c, 4, PAPER)
 		else:
