@@ -13,7 +13,10 @@ R, S, N = M.R, M.S, M.N; T0 = time.time(); rnd = random.Random(11)
 def log(*a): print("%5.1fs" % (time.time() - T0), *a, flush=True)
 dist = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
 HWH = 8.6; HWD = {"main": 8.5, "old": 5.5, "sub": 6.0, "st": 7.0, "bridge": 8.5, "hw": HWH, "ramp": 3.5}
-M.STAD = (-1010, 1185, 100) # 경기장 자리
+M.STAD = (-1025, 1180, 84) # 경기장 자리
+# 볼거리와 시설: 이름 -> [x, z, 방향, 평평하게 다질 반지름, 높이(0이면 평균)]
+SITE = {"stad": (-1025, 1180, .35, 82, 5), "pond": (-60, -440, 0, 30, 0), "wheel": (352, 1206, .3, 34, 3.2), "carousel": (402, 1230, 0, 22, 3.2), "coaster": (480, 1272, 0, 62, 3.2), "college": (1285, 104, .12, 66, 0), "light": (672, 1308, 0, 10, 0),
+ "term": (1085, 760, 0, 0, 0), "runway": (1400, 770, 0, 0, 0), "tower": (1140, 610, 0, 0, 0), "hangar": (1190, 930, .5, 0, 0), "crane0": (518, 556, 0, 14, 0), "crane1": (504, 640, 0, 14, 0), "crane2": (-722, 930, 0, 14, 0)}
 M.NOGO |= (np.hypot(M.X - M.STAD[0], M.Z - M.STAD[1]) < M.STAD[2])
 
 # ---------- 도로망 ----------
@@ -256,6 +259,13 @@ def heights(g):
     pts = np.concatenate(pts); hs = np.concatenate(hs); wd = np.concatenate(wd); d, i = cKDTree(pts).query(np.c_[M.X.ravel(), M.Z.ravel()], distance_upper_bound=16); i = np.where(np.isfinite(d), i, 0); m = (d < wd[i] + 4).reshape(N, N); H = np.where(m & M.isl, np.minimum(H, hs[i].reshape(N, N) - .12), H); M.H2 = H
     return H
 
+def flatten(g):
+    for n, (x, z, _, q, h) in SITE.items():
+        if not q: continue
+        d = np.hypot(M.X - x, M.Z - z); m = d < q; h = h or float(np.median(M.H2[m & M.isl])); k = 1 - np.clip((d - q) / max(8, q * .5), 0, 1); k = k * k * (3 - 2 * k); M.H2 = np.where(M.isl | m, M.H2 * (1 - k) + h * k, M.H2); M.isl = M.isl | m; SITE[n] = (x, z, _, q, h)
+    # 물가를 부드럽게: 5m 칸의 계단이 보이지 않게 문지른다
+    inn = nd.distance_transform_edt(M.isl) * S; out = nd.distance_transform_edt(~M.isl) * S; c = np.concatenate([np.array(e["c"]) for e in g.e.values() if e["k"] not in ("hw", "ramp")]); near = cKDTree(c).query(np.c_[M.X.ravel(), M.Z.ravel()])[0].reshape(N, N); M.H2 = np.where(M.isl, M.H2, np.minimum(-.25, -out * .12)); hb = nd.gaussian_filter(M.H2, 2.2); k = np.clip((30 - np.where(M.isl, inn, out)) / 12, 0, 1) * np.clip((near - 13) / 10, 0, 1); M.H2 = M.H2 * (1 - k) + hb * k
+
 def hwid(e):
     if e["k"] != "st": return HWD[e["k"]]
     c = e["c"][len(e["c"]) // 2]; k = M.D[M.at(M.dist, *c)][8]; return HWD["old"] if k == "old" else HWD["sub"] if k == "sub" else HWD["st"]
@@ -265,7 +275,7 @@ LOT = { # 앞 폭 최소, 최대, 깊이, 도로에서 떨어진 거리, 옆 간
  "tower": (22, 31, 27, .4, 0), "old": (9, 14, 12.5, .2, 0), "row": (7.5, 7.5, 12, 2.6, 0), "mid": (15, 20, 19, .3, 0), "fact": (22, 38, 28, 5, 7), "sub": (16.4, 16.4, 11, 7, .6), "beach": (11, 16, 13, .6, 1.2)}
 def lots(g):
     land = [e for e in g.e.values() if e["k"] not in ("hw", "ramp")]; road = [LineString(e["c"]).buffer(hwid(e) + 3.3) for e in land]; up = [LineString(e["c"]).buffer(12.5 if e["k"] == "hw" else 7) for e in g.e.values() if e["k"] in ("hw", "ramp")]
-    lines = [LineString(e["c"]) for e in land]; blocks = list(polygonize(unary_union(lines))); tr = STRtree(road); th = STRtree(up); edge = M.ALL.buffer(-13); out = []; bl = []; nogo = M.nogo.buffer(4).union(Point(M.STAD[:2]).buffer(M.STAD[2] + 6))
+    lines = [LineString(e["c"]) for e in land]; blocks = list(polygonize(unary_union(lines))); tr = STRtree(road); th = STRtree(up); edge = M.ALL.buffer(-13); out = []; bl = []; nogo = M.nogo.buffer(4).union(unary_union([Point(q[0], q[1]).buffer(max(q[3], 22)) for q in SITE.values()])).union(Point(M.STAD[:2]).buffer(M.STAD[2] + 6))
     for bi, b in enumerate(blocks):
         cut = [road[j] for j in tr.query(b)] + [up[j] for j in th.query(b)]; q = b.difference(unary_union(cut)).intersection(edge).difference(nogo).buffer(-1.5).buffer(1.5)
         for poly in getattr(q, "geoms", [q]):
@@ -316,7 +326,7 @@ def surfaces(g, bl):
     walk = np.clip(np.where(kd == 3, 2.6, 4.4) - sd2 + .5, 0, 1); core = ras([p for p, k in bl if k in urb]); W[..., 0] = np.maximum(walk, core)
     sand = bil((M.who["spit"] | (M.who["west"] & (M.Z > 400) & (M.Z < 760)) | (M.who["mid"] & (M.X < -330) & (M.Z > -260) & (M.Z < 120))).astype(float), x.ravel(), z.ravel()).reshape(n2, n2); dl2 = bil(M.dl, x.ravel(), z.ravel()).reshape(n2, n2)
     W[..., 1] = np.clip(sand * 1.0 * np.clip((52 - dl2) / 14, 0, 1), 0, 1) * (1 - W[..., 0]); W[..., 2] = np.maximum(ras([p for p, k in bl if k == "fact"]) * (sd2 > 4), ras([M.AIR.intersection(M.ALL.buffer(-14)).intersection(Polygon([(960, 610), (1290, 500), (1290, 760), (1010, 940)]))])) * (1 - W[..., 0])
-    W[..., 3] = ras([p for k, p in M.PARKS.items() if k not in ("놀이공원", "하버 파크", "묘지 공원")]); fun = ras([M.PARKS["놀이공원"]]); W[..., 0] = np.maximum(W[..., 0], fun); W = nd.gaussian_filter(W, (.6, .6, 0)); log("바닥 종류")
+    W[..., 3] = ras([p for k, p in M.PARKS.items() if k not in ("놀이공원", "하버 파크", "시티 칼리지")]); fun = ras([M.PARKS["놀이공원"]]); W[..., 0] = np.maximum(W[..., 0], fun); W = nd.gaussian_filter(W, (.6, .6, 0)); log("바닥 종류")
     return sdf, (W * 255).clip(0, 255).astype("u1")
 
 def setbacks(g):
@@ -334,7 +344,7 @@ def setbacks(g):
 
 if __name__ == "__main__":
     g, hw, city = build(); log("도로", len(g.p), len(g.e)); inter = interchanges(g, hw); names = add_highway(g, inter); log("나들목", len(names), "도로", len(g.p), len(g.e))
-    heights(g); blocks, bl, L = lots(g); log("블록", len(blocks), "건물 자리", len(L)); sdf, W = surfaces(g, bl); sb = setbacks(g)
+    heights(g); flatten(g); blocks, bl, L = lots(g); log("블록", len(blocks), "건물 자리", len(L)); sdf, W = surfaces(g, bl); sb = setbacks(g)
     # 이어진 덩어리 확인
     par = {n: n for n in g.p}
     def f(a):
@@ -354,7 +364,7 @@ if __name__ == "__main__":
     pk[M.raster(M.AIR)] = 20; pk[~M.isl] = 255; w("park.bin", pk[::2, ::2]); dry = (M.H2 > 1.1)[::2, ::2]; iz, ix = nd.distance_transform_edt(~dry, return_distances=False, return_indices=True); w("dry.bin", np.stack([ix, iz], -1).astype("<u2"))
     ni = {k: i for i, k in enumerate(g.p)}; E = []
     for i, e in g.e.items(): E.append(dict(a=ni[e["a"]], b=ni[e["b"]], k=e["k"], w=hwid(e), one=e["one"], sa=round(sb[(i, e["a"])], 1), sb=round(sb[(i, e["b"])], 1), p=[round(v, 2) for c in e["c"] for v in c], h=[round(v, 2) for v in e["h"]]))
-    json.dump(dict(nodes=[[round(v, 2) for v in p] for p in g.p.values()], edges=E, lots=L, blocks=[[k, [round(v, 1) for c in p.simplify(.5).exterior.coords[:-1] for v in c]] for p, k in bl], places=[[d[0], d[1], d[2], d[8]] for d in M.D], parks=[[k, [round(v) for c in p.intersection(M.ALL).exterior.coords[:-1] for v in c]] for k, p in M.PARKS.items()], exits=[[round(x[2][0], 1), round(x[2][1], 1)] for x in names], stad=M.STAD), open("assets/world/world.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(dict(nodes=[[round(v, 2) for v in p] for p in g.p.values()], edges=E, lots=L, blocks=[[k, [round(v, 1) for c in p.simplify(.5).exterior.coords[:-1] for v in c]] for p, k in bl], places=[[d[0], d[1], d[2], d[8]] for d in M.D], parks=[[k, [round(v) for c in p.intersection(M.ALL).exterior.coords[:-1] for v in c]] for k, p in M.PARKS.items()], exits=[[round(x[2][0], 1), round(x[2][1], 1)] for x in names], stad=M.STAD, sites={k: [v[0], v[1], v[2], round(v[4] or 3.2, 2)] for k, v in SITE.items()}), open("assets/world/world.json", "w"), ensure_ascii=False, separators=(",", ":"))
     log("저장", {f: os.path.getsize("assets/world/" + f) // 1024 for f in os.listdir("assets/world") if not f.endswith(".import")}); L_ = {}
     for e in E: L_[e["k"]] = L_.get(e["k"], 0) + 1
     log(L_, "종류별 건물", {k: sum(1 for q in L if q[5] == k) for k in LOT})

@@ -1,18 +1,17 @@
 extends Node
 ## 도시: 조각 불러오기, 충돌, 바닥 높이, 신호, 재질. 땅과 길이 어디 있는지는 world.gd, 모양 만들기는 builder.gd와 sites.gd
 
-const N := 8          ## 처음 섬의 한 변 블록 수
-const P := 84.0       ## 블록 간격
-const HR := 8.0       ## 도로 반폭
-const HALF := N * P / 2
-const LIMIT := HALF + 60
 const CELL := 21.0
 const NEAR := 230.0; const KEEP := 330.0; const FAR := 1150.0 ## 자세한 모양을 부르는 거리, 지우는 거리, 간단한 모양을 부르는 거리
+const CH := World.CH
 
-class Col:
-	var y0 := -5.0
-	var x0 := 0.0; var x1 := 0.0; var z0 := 0.0; var z1 := 0.0; var h := 0.0
-	var r := 0.0; var cx := 0.0; var cz := 0.0; var off := false; var prop: Prop = null
+class Col: ## 네모(돌아가 있을 수 있다)나 원
+	var y0 := -5.0; var h := 0.0 ## 아래와 위의 절대 높이
+	var x0 := 0.0; var x1 := 0.0; var z0 := 0.0; var z1 := 0.0 ## 감싸는 네모
+	var r := 0.0; var cx := 0.0; var cz := 0.0; var hx := 0.0; var hz := 0.0; var co := 1.0; var si := 0.0; var off := false; var prop: Prop = null
+	static func rect(x: float, z: float, w: float, d: float, yaw: float, lo: float, hi: float) -> Col:
+		var k := Col.new(); k.cx = x; k.cz = z; k.hx = w / 2; k.hz = d / 2; k.co = cos(yaw); k.si = sin(yaw); k.y0 = lo; k.h = hi
+		var ex := absf(k.co) * k.hx + absf(k.si) * k.hz; var ez := absf(k.si) * k.hx + absf(k.co) * k.hz; k.x0 = x - ex; k.x1 = x + ex; k.z0 = z - ez; k.z1 = z + ez; return k
 
 class Prop:
 	var pos := Vector3.ZERO; var yaw := 0.0; var idx := 0; var mms: Array[MultiMesh] = []
@@ -23,20 +22,16 @@ var ramps := []; var park_spots := []; var pickups := []; var falling: Array[Pro
 var lamp_props := []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var vents: Array[Vector3] = [] ## 가로등, 지하철 입구, 수레 자리, 김이 나는 맨홀. 지금 불러온 조각들의 것
 var signal_t := 0.0
 var root: Node3D; var shared := {}
-var core: Builder; var live := {} ## 조각 번호 -> {full, lite, job, want}
+var live := {} ## 조각 번호 -> {full, lite, job, want}
 var _mats := {}; var _night := []
 var _pool_mat: StandardMaterial3D; var _bulb_mat: StandardMaterial3D; var _bulb_mat2: StandardMaterial3D; var _sig_mats: Array[StandardMaterial3D] = []
 var water_mat: StandardMaterial3D; var hill_mat: StandardMaterial3D ## 강 건너 도시
 var _far_mat: StandardMaterial3D ## 그 도시의 밤 불빛
-var _core_far: MeshInstance3D; var _sky_ring: Node3D; var _sea: Node3D; var _t := 0.0; var _way_col := Col.new(); var _far_sh: ShaderMaterial; var _screen: ShaderMaterial; var ver := 0 ## 조각이 바뀔 때마다 1씩 는다
-
-func road(k: int) -> float: return World.road(k)
+var _sky_ring: Node3D; var _sea: Node3D; var _t := 0.0; var _way_col := Col.new(); var _far_sh: ShaderMaterial; var _screen: ShaderMaterial; var ver := 0 ## 조각이 바뀔 때마다 1씩 는다
 
 # ---------- 도로 ----------
-func node_ok(a: int, b: int) -> bool: return World.node_ok(a, b)
-func place_name(x: float, z: float, y := 0.0) -> String: return World.place_name(x, z, y)
-func edge_at(x: float, z: float) -> Dictionary: return World.edge_at(x, z)
-func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 := 0.0) -> PackedVector2Array: return World.route(x0, z0, x1, z1, fast, y0)
+func place_name(x: float, z: float, y := -999.0) -> String: return World.place_name(x, z, y)
+func route(x0: float, z0: float, x1: float, z1: float, fast := false, y0 := -999.0) -> PackedVector2Array: return World.route(x0, z0, x1, z1, fast, y0)
 
 ## 지나온 지점을 길에서 지운다. 다음 지점이 건물에 가려 있으면 먼저 도로로 돌아간다
 func trim(path: PackedVector2Array, x: float, z: float) -> PackedVector2Array:
@@ -47,7 +42,7 @@ func trim(path: PackedVector2Array, x: float, z: float) -> PackedVector2Array:
 		else: break
 	return path
 
-## 신호: 축 0 = z방향 도로, 1 = x방향 도로
+## 신호: axis는 그 길의 차례(World.Edge.pa, pb)
 func green(axis: int) -> bool: return fmod(signal_t, 12.0) < 10.0 and (1 if fmod(signal_t, 24.0) > 12.0 else 0) == axis
 
 # ---------- 충돌 ----------
@@ -57,12 +52,6 @@ func _add_col(k: Col) -> void:
 			var v := Vector2i(a, b)
 			if grid.has(v): grid[v].append(k)
 			else: grid[v] = [k]
-
-func box_col(x: float, z: float, w: float, d: float, h: float) -> void:
-	var k := Col.new(); k.x0 = x - w / 2; k.x1 = x + w / 2; k.z0 = z - d / 2; k.z1 = z + d / 2; k.h = h; _add_col(k)
-
-func circle_col(x: float, z: float, r: float, h: float, prop: Prop = null) -> void:
-	var k := Col.new(); k.x0 = x - r; k.x1 = x + r; k.z0 = z - r; k.z1 = z + r; k.h = h; k.r = r; k.cx = x; k.cz = z; k.prop = prop; _add_col(k)
 
 ## 원을 막는 물체들: [법선x, 법선z, 깊이, Col]
 func hits(x: float, z: float, r: float, y: float) -> Array:
@@ -77,15 +66,13 @@ func hits(x: float, z: float, r: float, y: float) -> Array:
 					var dx := x - k.cx; var dz := z - k.cz; var m := r + k.r; var d2 := dx * dx + dz * dz
 					if d2 < m * m: var d := sqrt(d2) + .0001; out.append([dx / d, dz / d, m - d, k])
 				else:
-					var px := clampf(x, k.x0, k.x1); var pz := clampf(z, k.z0, k.z1); var dx := x - px; var dz := z - pz; var d2 := dx * dx + dz * dz
+					var ax := x - k.cx; var az := z - k.cz; var lx := ax * k.co - az * k.si; var lz := ax * k.si + az * k.co; var dx := lx - clampf(lx, -k.hx, k.hx); var dz := lz - clampf(lz, -k.hz, k.hz); var d2 := dx * dx + dz * dz
 					if d2 >= r * r: continue
-					if d2 > 1e-6: var d := sqrt(d2); out.append([dx / d, dz / d, r - d, k])
-					else:
-						var l := x - k.x0; var q := k.x1 - x; var t := z - k.z0; var w := k.z1 - z; var m := minf(minf(l, q), minf(t, w))
-						if m == l: out.append([-1.0, 0.0, l + r, k])
-						elif m == q: out.append([1.0, 0.0, q + r, k])
-						elif m == t: out.append([0.0, -1.0, t + r, k])
-						else: out.append([0.0, 1.0, w + r, k])
+					var nx := 0.0; var nz := 0.0; var dep := 0.0
+					if d2 > 1e-6: var d := sqrt(d2); nx = dx / d; nz = dz / d; dep = r - d
+					elif k.hx - absf(lx) < k.hz - absf(lz): nx = 1.0 if lx > 0 else -1.0; dep = k.hx - absf(lx) + r
+					else: nz = 1.0 if lz > 0 else -1.0; dep = k.hz - absf(lz) + r
+					out.append([nx * k.co + nz * k.si, -nx * k.si + nz * k.co, dep, k])
 	World.rails(x, z, r, y, out, _way_col)
 	return out
 
@@ -93,33 +80,38 @@ func solid_at(x: float, z: float, y: float, deck := true) -> bool:
 	var list = grid.get(Vector2i(floori(x / CELL), floori(z / CELL)))
 	if list != null:
 		for k: Col in list:
-			if k.r == 0 and y < k.h and y > k.y0 and x > k.x0 and x < k.x1 and z > k.z0 and z < k.z1: return true
+			if k.r > 0 or y >= k.h or y <= k.y0 or x < k.x0 or x > k.x1 or z < k.z0 or z > k.z1: continue
+			var ax := x - k.cx; var az := z - k.cz
+			if absf(ax * k.co - az * k.si) < k.hx and absf(ax * k.si + az * k.co) < k.hz: return true
 	if not deck: return false
 	var w := World.on_way(x, z, y)
-	return not w.is_empty() and w.y > 1.5 and y < w.y and y > w.y - 1.2
+	return not w.is_empty() and w.y > World.land(x, z) + 1.5 and y < w.y and y > w.y - 1.2
 
-func blocked(x0: float, z0: float, x1: float, z1: float, y := 1.5) -> bool:
-	var m := ceili(Vector2(x1 - x0, z1 - z0).length() / 3)
+## 두 자리 사이가 건물이나 언덕에 가렸나. h는 눈높이, ya와 yb는 두 자리의 발밑 높이(모르면 땅)
+func blocked(x0: float, z0: float, x1: float, z1: float, h := 1.5, ya := -999.0, yb := -999.0) -> bool:
+	var m := ceili(Vector2(x1 - x0, z1 - z0).length() / 3); if ya < -900: ya = World.land(x0, z0)
+	if yb < -900: yb = World.land(x1, z1)
 	for q in range(1, m):
-		if solid_at(lerpf(x0, x1, float(q) / m), lerpf(z0, z1, float(q) / m), y, false): return true
+		var f := float(q) / m; var x := lerpf(x0, x1, f); var z := lerpf(z0, z1, f); var y := lerpf(ya, yb, f) + h
+		if y < World.land(x, z) - .2 or solid_at(x, z, y, false): return true
 	return false
 
 ## 발밑의 높이. y는 지금 높이로, 다리나 고속도로 위인지 아래인지 가린다
-func ground(x: float, z: float, y := .5) -> float:
+func ground(x: float, z: float, y := -999.0) -> float:
+	if y < -900: y = World.land(x, z)
 	for r in ramps:
 		var dx: float = x - r.x; var dz: float = z - r.z
-		if absf(dx) > 9 or absf(dz) > 9: continue
+		if absf(dx) > 9 or absf(dz) > 9 or y > r.y + 6 or y < r.y - 3: continue
 		var a: float = dx * r.dx + dz * r.dz; var b := absf(-dx * r.dz + dz * r.dx)
-		if b < r.w / 2 and absf(a) < r.l / 2: return .05 + (a / r.l + .5) * r.h
+		if b < r.w / 2 and absf(a) < r.l / 2: return maxf(World.land(x, z), r.y + (a / r.l + .5) * r.h)
 	var w := World.on_way(x, z, y); var l := World.land(x, z)
 	return l if w.is_empty() else maxf(l, w.y)
 
 ## 이 자리에 서 있어도 되나. 물 위라면 가까운 땅을 돌려준다
 func keep(x: float, z: float, y: float) -> Vector2:
-	var v := Vector2(x, z)
-	if y > .9: return v
-	var q := World.keep(x, z)
-	return v if q == v or not World.on_way(x, z, y).is_empty() else q
+	var L := World.LIM; var v := Vector2(clampf(x, -L, L), clampf(z, -L, L)); var l := World.land(v.x, v.y)
+	if l > .35 or y > maxf(l, World.SEA) + 1.3 or not World.on_way(v.x, v.y, y).is_empty(): return v
+	return World.keep(v.x, v.y)
 
 # ---------- 만들기 ----------
 func tex(s: String) -> Texture2D: return load("res://assets/tex/%s.png" % s)
@@ -146,9 +138,12 @@ func build(parent: Node3D) -> void:
 	_mats.pave = Geo.mat({albedo_texture = tex("pave"), normal_enabled = true, normal_texture = tex("pave_n"), roughness_texture = tex("pave_r"), roughness_texture_channel = 1, roughness = 1.0, metallic_specular = .25})
 	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .55, metallic_specular = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
-	_mats.mark = Geo.mat()
+	_mats.mark = ShaderMaterial.new(); _mats.mark.shader = load("res://scripts/mark.gdshader")
 	_mats.prop = Geo.mat({roughness = .75, metallic_specular = .3}); _mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _mats.rail = Geo.mat({albedo_texture = tex("rail"), transparency = 2, alpha_scissor_threshold = .35, cull_mode = 2, roughness = .7}); _mats.road = Geo.mat({albedo_texture = tex("road"), transparency = 2, alpha_scissor_threshold = .4, roughness = .5});
 	_mats.asphalt = Geo.mat({albedo_texture = tex("asphalt"), normal_enabled = true, normal_texture = tex("asphalt_n"), normal_scale = .8, roughness_texture = tex("asphalt_r"), roughness_texture_channel = 1, uv1_scale = Vector3(86, 86, 1), roughness = 1.0, metallic_specular = .4}); _mats.deck = _mats.asphalt.duplicate(); _mats.deck.uv1_scale = Vector3.ONE
+	var gm := ShaderMaterial.new(); gm.shader = load("res://scripts/ground.gdshader"); _mats.ground = gm
+	for k in [["asph", "asphalt"], ["asph_n", "asphalt_n"], ["pave", "pave"], ["pave_n", "pave_n"], ["grass", "grass"], ["grass_n", "grass_n"], ["conc", "conc"]]: gm.set_shader_parameter(k[0], tex(k[1]))
+	gm.set_shader_parameter("sdf", ImageTexture.create_from_image(Image.create_from_data(World.SN, World.SN, false, Image.FORMAT_RH, World.sdfd))); gm.set_shader_parameter("gnd", ImageTexture.create_from_image(Image.create_from_data(World.GN, World.GN, false, Image.FORMAT_RGBA8, World.gnd)))
 	_mats.sand = Geo.mat({albedo_texture = tex("conc"), uv1_triplanar = true, uv1_world_triplanar = true, uv1_scale = Vector3.ONE * .16})
 	var wi := Image.create(4, 1, false, Image.FORMAT_RGB8); var we := Image.create(4, 1, false, Image.FORMAT_RGB8); for q in 4: wi.set_pixel(q, 0, Color("#33434c") if q < 2 else Color("#c9b88a")); we.set_pixel(q, 0, Color.BLACK if q < 2 else Color("#ffcf86")) # 왼쪽은 꺼진 창, 오른쪽은 켜진 창
 	_lit("win", {albedo_texture = ImageTexture.create_from_image(wi), emission_texture = ImageTexture.create_from_image(we), roughness = .25, metallic_specular = .7, texture_filter = 0}, 1.6, .05)
@@ -159,36 +154,31 @@ func build(parent: Node3D) -> void:
 	var nt := NoiseTexture2D.new(); nt.width = 256; nt.height = 256; nt.seamless = true; nt.as_normal_map = true; nt.bump_strength = 3; nt.generate_mipmaps = true
 	var fn := FastNoiseLite.new(); fn.frequency = .02; nt.noise = fn
 	water_mat.normal_enabled = true; water_mat.normal_texture = nt; water_mat.normal_scale = .5; water_mat.uv1_scale = Vector3(130, 130, 1)
-	_sea = _put(root, null, water_mat); var wp := PlaneMesh.new(); wp.size = Vector2(3200, 3200); _sea.mesh = wp; _sea.position.y = -.4; water_mat.uv1_scale = Vector3(160, 160, 1)
+	_sea = _put(root, null, water_mat); var wp := PlaneMesh.new(); wp.size = Vector2(9000, 9000); _sea.mesh = wp; _sea.position.y = -.4; water_mat.uv1_scale = Vector3(450, 450, 1)
 	_sky_ring = Node3D.new(); root.add_child(_sky_ring)
 	var g := Geo.new()
 	var fr := RandomNumberGenerator.new(); fr.seed = 5; var lg := Geo.new()
-	for k in 210: # 멀리 보이는 도시의 윤곽. 플레이어를 따라다녀서 늘 멀리 있다
-		var a := k / 210.0 * TAU + fr.randf() * .02; var rr := 1130 + fr.randf() * 120; var tall := pow(maxf(0, sin(a * 2.5 + 1.0)), 3) + .5 * pow(maxf(0, sin(a * 4.0 + 4.0)), 4); var h := 14 + fr.randf() * 26 + tall * (40 + fr.randf() * 150); var w := 9 + fr.randf() * 15
+	for k in 210: # 지도 너머로 보이는 도시의 윤곽
+		var a := k / 210.0 * TAU + fr.randf() * .02; var rr := 2450 + fr.randf() * 260; var tall := pow(maxf(0, sin(a * 2.5 + 1.0)), 3) + .5 * pow(maxf(0, sin(a * 4.0 + 4.0)), 4); var h := 26 + fr.randf() * 50 + tall * (70 + fr.randf() * 260); var w := 20 + fr.randf() * 34
 		var o := Vector3(cos(a) * rr, -5, sin(a) * rr); var tg := Vector3(-sin(a), 0, cos(a)); var nn := -Vector3(cos(a), 0, sin(a)); var sh := Color.WHITE.darkened(fr.randf() * .12)
-		g.quad(o + Vector3.UP * h / 2, tg * w, Vector3.UP * h / 2, nn, sh); if h > 95: g.quad(o + Vector3.UP * (h + 7), tg * w * .55, Vector3.UP * 7, nn, sh); g.quad(o + Vector3.UP * (h + 24), tg * .7, Vector3.UP * 10, nn, sh)
-		for q in int(h / 7): var s := fr.randf_range(-.85, .85) * w; lg.quad(o + tg * s + nn * 3 + Vector3.UP * (9 + fr.randf() * (h - 9)), tg * 1.1, Vector3.UP * 1.0, nn, Color(["#ffd98f", "#ffe7bb", "#cfe6ff"][fr.randi() % 3]))
+		g.quad(o + Vector3.UP * h / 2, tg * w, Vector3.UP * h / 2, nn, sh); if h > 170: g.quad(o + Vector3.UP * (h + 7), tg * w * .55, Vector3.UP * 7, nn, sh); g.quad(o + Vector3.UP * (h + 24), tg * .7, Vector3.UP * 10, nn, sh)
+		for q in int(h / 7): var s := fr.randf_range(-.85, .85) * w; lg.quad(o + tg * s + nn * 3 + Vector3.UP * (9 + fr.randf() * (h - 9)), tg * 2.2, Vector3.UP * 1.9, nn, Color(["#ffd98f", "#ffe7bb", "#cfe6ff"][fr.randi() % 3]))
 	_far_mat = Geo.mat({shading_mode = 0, blend_mode = 1, transparency = 1, disable_fog = true, albedo_color = Color.BLACK}); _put(_sky_ring, lg.mesh(), _far_mat)
 	hill_mat = StandardMaterial3D.new(); hill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hill_mat.disable_fog = true
 	_put(_sky_ring, g.mesh(), hill_mat)
 	shared = Builder.make_shared()
-	var asp := PlaneMesh.new(); asp.size = Vector2.ONE * (HALF + HR) * 2; var cr := Node3D.new(); _put(cr, asp, _mats.asphalt)
-	core = Builder.make_core(cr); var O := HALF + HR; var S := LIMIT + 14 - O
-	for r in [[0, O + S / 2, O * 2 + S * 2, S, "#cdb386"], [0, -O - S / 2, O * 2 + S * 2, S, "#73904f"], [-O - S / 2, 0, S, O * 2, "#cdb386"], [O + S / 2, 0, S, O * 2, "#84827b"]]:
-		core._b("grass" if r[1] < -HALF else "plain", r[0], r[1]).flat(r[0], .13, r[1], r[2], r[3], Color(r[4]), 7); core.far.flat(r[0], .13, r[1], r[2], r[3], Color(r[4]))
-	for s in [-1, 1]:
-		core._b("pave", 0, s * O).box(0, 0, s * (O + 3), O * 2 + 12, .16, 6, Color.WHITE, 4, 4); core._b("pave", s * O, 0).box(s * (O + 3), 0, 0, 6, .16, O * 2, Color.WHITE, 4, 4)
-	core.commit(); root.add_child(cr)
-	core.far.flat(0, 0, 0, O * 2, O * 2, Color("#5b5d5f")); for a in N: for b in N: core.far.flat(road(a) + 42, .15, road(b) + 42, 84 if World.merged(a, b) >= 0 else 68, 84 if World.merged(a, b) >= 0 else 68, Color("#79a052") if World.merged(a, b) >= 0 else Color("#8d8b85"))
-	_core_far = _put(root, core.far.mesh(), _far_sh); _core_far.visible = false
-	var D := Builder.new(); D.core = true; Deck.build(D); D.commit(); root.add_child(D.root); _join(D); _far_signs(D)
-	_join(core); _refresh()
+	var low := _put(root, Builder.terrain(-World.OUT, -World.OUT, 130, 6, 3.0, true), _mats.ground); low.name = "low" # 아주 먼 땅: 늘 보인다
+	var D := Builder.new(); D.core = true; Deck.build(D); D.commit(); root.add_child(D.root); _deck = D; _join(D); _far_signs(D)
+	var pr := RandomNumberGenerator.new(); pr.seed = 77 # 숨은 물건: 동네마다 길에서 조금 벗어난 자리
+	for k in 20: var pl: Array = World.places[k % World.places.size()]; var a := pr.randf() * TAU; var e := World.near(pl[1] + cos(a) * 130, pl[2] + sin(a) * 130); var f: Vector2 = e.e.dir(e.s); var v: Vector2 = Vector2(e.x, e.z) + Vector2(-f.y, f.x) * (e.e.w + 2.2) * (1 if pr.randf() < .5 else -1); pickups.append({x = v.x, z = v.y, i = k, got = false})
+	_refresh()
 
+var _deck: Builder
 ## 고속도로 표지판 글씨
 func _far_signs(D: Builder) -> void:
 	var font: Font = load("res://assets/font/BlackHanSans-Regular.ttf")
 	for e in D.signs:
-		var j: Array = World.JCT[e[2]]; var l := Label3D.new(); l.text = "EXIT %d  ↗\n%s" % [e[2] + 1, ["Oakridge", "Brickyard", "Iron Bay", "Linden", "Skyline", "City Airport", "Northpoint", "Coral Beach"][e[2]]]; l.font = font; l.font_size = 64; l.pixel_size = .0125; l.line_spacing = -8; l.position = e[0]; l.rotation.y = e[1]; l.visibility_range_end = 220; l.outline_size = 0; D.root.add_child(l)
+		var l := Label3D.new(); l.text = "EXIT %d  ↗\n%s" % [e[2] + 1, e[3]]; l.font = font; l.font_size = 64; l.pixel_size = .0125; l.line_spacing = -8; l.position = e[0]; l.rotation.y = e[1]; l.visibility_range_end = 220; l.outline_size = 0; D.root.add_child(l)
 
 func _join(b: Builder) -> void:
 	for v in b.grid:
@@ -210,7 +200,7 @@ func _part(b: Builder) -> void:
 
 ## 지금 불러온 조각들의 물건 목록을 다시 모은다
 func _refresh() -> void:
-	ver += 1; ramps = core.ramps.duplicate(); park_spots = core.park_spots.duplicate(); lamp_props = core.lamp_props.duplicate(); subs = core.subs.duplicate(); carts = core.carts.duplicate(); vents = core.vents.duplicate(); spins = []
+	ver += 1; ramps = []; park_spots = []; lamp_props = []; subs = []; carts = []; vents = []; spins = []
 	for k in live:
 		var b: Builder = live[k].full
 		if b: ramps += b.ramps; park_spots += b.park_spots; lamp_props += b.lamp_props; subs += b.subs; carts += b.carts; vents += b.vents; spins += b.spins
@@ -223,12 +213,10 @@ func _place(e: Dictionary, b: Builder) -> void:
 		if e.lite: e.lite.root.visible = false
 
 func _gap(k: Vector2i, x: float, z: float) -> float:
-	var a := road(k.x * 2); var c := road(k.y * 2); return maxf(maxf(a - x, x - a - P * 2), maxf(c - z, z - c - P * 2))
+	var a := k.x * CH - World.R; var c := k.y * CH - World.R; return maxf(maxf(a - x, x - a - CH), maxf(c - z, z - c - CH))
 
 ## 가까운 조각은 자세히, 먼 조각은 간단히 불러오고 아주 먼 것은 지운다. now면 발밑 조각이 올 때까지 기다린다
 func stream(x: float, z: float, now := false) -> void:
-	_sky_ring.position = Vector3(x, 0, z); _sea.position = Vector3(snappedf(x, 20), -.4, snappedf(z, 20))
-	var cd := maxf(absf(x), absf(z)) - LIMIT; core.root.visible = cd < 560; _core_far.visible = not core.root.visible
 	var changed := false; var busy := 0
 	for k in live.keys():
 		var e: Dictionary = live[k]; var d := _gap(k, x, z)
@@ -242,7 +230,7 @@ func stream(x: float, z: float, now := false) -> void:
 			if e.lite: e.lite.root.queue_free()
 			live.erase(k)
 	if now: # 순간 이동한 자리는 바로 만든다. 다른 스레드를 기다리면 서로 멈춘다
-		for a in range(floori((x - 40 + HALF) / P / 2), floori((x + 40 + HALF) / P / 2) + 1): for b in range(floori((z - 40 + HALF) / P / 2), floori((z + 40 + HALF) / P / 2) + 1):
+		for a in range(floori((x - 40 + World.R) / CH), floori((x + 40 + World.R) / CH) + 1): for b in range(floori((z - 40 + World.R) / CH), floori((z + 40 + World.R) / CH) + 1):
 			var k := Vector2i(a, b)
 			if not World.has_land(k) or (live.has(k) and live[k].full): continue
 			if not live.has(k): live[k] = {full = null, lite = null, job = -1, out = [null]}
@@ -251,7 +239,7 @@ func stream(x: float, z: float, now := false) -> void:
 	_t -= 1
 	if _t > 0: return
 	_t = 6
-	var cx := floori((x + HALF) / P / 2); var cz := floori((z + HALF) / P / 2); var R := ceili(FAR / P / 2); var todo := []
+	var cx := floori((x + World.R) / CH); var cz := floori((z + World.R) / CH); var R := ceili(FAR / CH); var todo := []
 	for a in range(cx - R, cx + R + 1): for b in range(cz - R, cz + R + 1):
 		var k := Vector2i(a, b)
 		if not World.has_land(k): continue
@@ -274,7 +262,8 @@ func update_spins(dt: float) -> void:
 			s[2] += dt * 2.2; var T := Sites.coaster(); var n := T.size() - 1
 			for q in s[0].get_child_count():
 				var f: float = fposmod(s[2] * (4 + 1.6 * sin(s[2] * .5) * 0) - q * 1.05, n); var i := int(f); var p := T[i].lerp(T[(i + 1) % n], f - i); var d := (T[(i + 1) % n].lerp(T[(i + 2) % n], f - i) - p).normalized(); s[0].get_child(q).transform = Transform3D(Basis.looking_at(-d), p)
-		else: s[0].rotate(s[1], s[2] * dt)
+		elif s[1] == "wheel": s[2] += dt * .06; s[0].basis = s[3] * Basis(Vector3.BACK, s[2])
+		else: s[2] += dt * .45; s[0].basis = s[3] * Basis(Vector3.UP, s[2])
 
 # ---------- 매 프레임 ----------
 func set_night(k: float) -> void:
@@ -290,8 +279,8 @@ var _wet := -1.0
 func set_wet(w: float) -> void:
 	if absf(w - _wet) < .01: return
 	_wet = w
-	var a: StandardMaterial3D = _mats.asphalt if _mats.has("asphalt") else null
-	for e in [[_mats.pave, 1.0, .36], [a, 1.0, .2], [_mats.get("deck"), 1.0, .2]]:
+	_mats.ground.set_shader_parameter("wet", w)
+	for e in [[_mats.pave, 1.0, .36], [_mats.deck, 1.0, .2]]:
 		var m: StandardMaterial3D = e[0]
 		if m: m.roughness = lerpf(e[1], e[2], w); m.metallic_specular = lerpf(.25, .75, w); m.albedo_color = Color.WHITE.lerp(Color(.6, .62, .66), w)
 
@@ -328,23 +317,6 @@ func update_props(dt: float) -> void:
 		p.vt += 5 * dt; p.tilt = minf(1.53, p.tilt + p.vt * dt); p.pos.x += p.vx * dt; p.pos.z += p.vz * dt; p.vx *= 1 - 2 * dt; p.vz *= 1 - 2 * dt; _set_prop(p)
 		if p.tilt >= 1.53 and Vector2(p.vx, p.vz).length() < .3: falling.remove_at(q)
 
-## 지도: 1px = 1.25m. (좌표 + MAP_OFF) * MAP_K
+## 지도 그림은 tools/bake.py가 미리 그린다. 한 변이 MAP_OFF * 2 미터
 const MAP_OFF := World.EDGE + 60
-const MAP_K := .8
-func draw_map() -> ImageTexture:
-	var s := int(MAP_OFF * 2 * MAP_K); var im := Image.create(s, s, true, Image.FORMAT_RGBA8); im.fill(Color("#2d6f80"))
-	var r := func(x0: float, z0: float, x1: float, z1: float, c: String): im.fill_rect(Rect2i(roundi((x0 + MAP_OFF) * MAP_K), roundi((z0 + MAP_OFF) * MAP_K), roundi((x1 - x0) * MAP_K), roundi((z1 - z0) * MAP_K)), Color(c))
-	var col := {down = "#5d7480", mid = "#7d8478", old = "#a8765c", apt = "#7f9667", port = "#8a8478", park = "#5f8a4a", green = "#5f8a4a", sub = "#8fa36e", yard = "#7b7d78", plaza = "#8a6f96", fact = "#8f7a6a", civic = "#8d9a62", stad = "#6f86a0", air = "#a5a8a6", fun = "#c98a5c"}
-	for k in World.REGIONS.size():
-		var g: Array = World.REGIONS[k].r; var c: float = World.REGIONS[k].c + 6; var x0 := road(g[0]); var z0 := road(g[1]); var x1 := road(g[2]); var z1 := road(g[3])
-		r.call(x0 - c, z0 - c, x1 + c, z1 + c, ["#cdb98c", "#6d8a55", "#9a988f", "#6d8a55", "#d9c294"][k]); if k == 0: r.call(x0 - c, z0 - c, x1 + c, z0 - 8, "#6d8a55")
-		r.call(x0 - 9, z0 - 9, x1 + 9, z1 + 9, "#dfe3e2")
-		for a in range(g[0], g[2]): for b in range(g[1], g[3]):
-			var B := World.block(a, b); if a == B[0] and b == B[1]: r.call(road(B[0]) + 7, road(B[1]) + 7, road(B[2]) - 7, road(B[3]) - 7, col[World.district(a, b)])
-	r.call(road(18) - 35, road(9) + 26, road(18) + 7, road(19) - 26, "#5b5f62")
-	for w in World.ways.list:
-		var c := Color("#f2b84a") if w.k != "span" else Color("#dfe3e2"); var hw := 9.0 if w.k == "hw" else (3.0 if w.k == "ramp" else 8.0)
-		for q in range(0, int(w.length()), 2):
-			var v: Vector2 = w.at(q)[0]; im.fill_rect(Rect2i(roundi((v.x - hw + MAP_OFF) * MAP_K), roundi((v.y - hw + MAP_OFF) * MAP_K), int(hw * 2 * MAP_K), int(hw * 2 * MAP_K)), c)
-	for e in [[Vector2(38, 36), 17], [Vector2(road(-5), road(0)), 17], [Vector2(road(-10), road(-10)), 17]]: for a in range(-17, 18): var h := sqrt(289.0 - a * a); r.call(e[0].x - h, e[0].y + a, e[0].x + h, e[0].y + a + 1.3, "#2d6f80")
-	im.generate_mipmaps(); return ImageTexture.create_from_image(im)
+func draw_map() -> Texture2D: return load("res://assets/map.png")

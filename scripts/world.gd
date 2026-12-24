@@ -29,14 +29,14 @@ class Way:
 
 static var hgt := PackedFloat32Array(); static var sdfd := PackedByteArray(); static var gnd := PackedByteArray(); static var plc := PackedByteArray(); static var prk := PackedByteArray(); static var drys := PackedByteArray()
 static var nodes := PackedVector2Array(); static var adj := []; static var sig := PackedByteArray(); static var edges: Array[Edge] = []; static var ways: Array[Way] = []; static var cells := {}; static var ecell := {}; static var echunk := {}
-static var lots := []; static var lchunk := {}; static var places := []; static var parks := []; static var exits := []; static var stad := []; static var blocks := []
+static var lots := []; static var lchunk := {}; static var places := []; static var parks := []; static var exits := []; static var stad := []; static var sites := {}; static var blocks := []
 static var ready := _load()
 
 static func _bin(f: String, n: int) -> PackedByteArray: return FileAccess.get_file_as_bytes("res://assets/world/" + f).decompress(n, FileAccess.COMPRESSION_DEFLATE)
 
 static func _load() -> bool:
 	hgt = _bin("height.bin", HN * HN * 4).to_float32_array(); sdfd = _bin("sdf.bin", SN * SN * 2); gnd = _bin("ground.bin", GN * GN * 4); plc = _bin("place.bin", PN * PN); prk = _bin("park.bin", PN * PN); drys = _bin("dry.bin", PN * PN * 4)
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/world.json")); lots = d.lots; places = d.places; parks = d.parks; exits = d.exits; stad = d.stad; blocks = d.blocks
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/world.json")); lots = d.lots; places = d.places; parks = d.parks; exits = d.exits; stad = d.stad; sites = d.sites; blocks = d.blocks
 	for v in d.nodes: nodes.append(Vector2(v[0], v[1])); adj.append([])
 	for q in d.edges:
 		var e := Edge.new(); e.i = edges.size(); e.a = int(q.a); e.b = int(q.b); e.k = q.k; e.w = q.w; e.one = q.one > 0; e.sa = q.sa; e.sb = q.sb
@@ -83,6 +83,16 @@ static func _phase(n: int) -> void:
 
 # ---------- 땅 ----------
 static func chunk_of(x: float, z: float) -> Vector2i: return Vector2i(floori((x + R) / CH), floori((z + R) / CH))
+
+static var _dryc := {}
+## 이 조각에 물 위로 나온 땅이 있나
+static func has_land(k: Vector2i) -> bool:
+	if not _dryc.has(k):
+		var i0 := roundi((k.x * CH - R + OUT) / HS); var j0 := roundi((k.y * CH - R + OUT) / HS); var ok := false
+		if i0 >= 0 and j0 >= 0 and i0 < HN - 1 and j0 < HN - 1:
+			for j in range(j0, mini(j0 + 31, HN)): for i in range(i0, mini(i0 + 31, HN)): if hgt[j * HN + i] > -.7: ok = true; break
+		_dryc[k] = ok
+	return _dryc[k]
 
 ## 땅의 높이. 그리는 땅과 똑같은 삼각형으로 잇는다
 static func land(x: float, z: float) -> float:

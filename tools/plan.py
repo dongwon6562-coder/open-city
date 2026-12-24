@@ -107,7 +107,7 @@ PARKS = {
  "리지 숲": Polygon(curve([(1310,-700),(1700,-760),(1700,-330),(1440,-330),(1300,-470)], True)),
  "등대 섬": land["isle"], "밀러 언덕": Polygon(curve([(-1700,80),(-1400,100),(-1300,230),(-1360,400),(-1700,440)], True)),
  "놀이공원": Polygon(curve([(330,1168),(450,1198),(560,1246),(545,1318),(410,1288),(300,1252)], True)),
- "묘지 공원": Polygon(curve([(1180,20),(1330,0),(1390,110),(1320,220),(1190,190)], True)),
+ "시티 칼리지": Polygon(curve([(1180,20),(1330,0),(1390,110),(1320,220),(1190,190)], True)),
 }
 PARKS = {k: v if k in ("놀이공원", "등대 섬") else Polygon(rough(np.array(v.exterior.coords), 55)).buffer(0) for k, v in PARKS.items()}
 nogo = unary_union(list(PARKS.values()) + [AIR]); NOGO = raster(nogo)
