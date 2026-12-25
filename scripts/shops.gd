@@ -2,7 +2,7 @@ class_name Shops
 extends Node3D
 ## 가게, 내 집, 옷장, 차고. 화면은 hud.gd가 items()를 받아 그린다.
 
-const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], bar = ["술", "#ff9a5a"], job = ["일", "#ffe14d"], tune = ["정", "#5aa9ff"], boat = ["배", "#4fd6c0"], mine = ["내 차", "#ffc22e"], gem = ["보", "#8fd0ff"]}
+const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], bar = ["술", "#ff9a5a"], job = ["일", "#ffe14d"], tune = ["정", "#5aa9ff"], boat = ["배", "#4fd6c0"], mine = ["내 차", "#ffc22e"], gem = ["보", "#8fd0ff"], cafe = ["커", "#d8a878"], barber = ["머", "#ff9ac0"]}
 static func all() -> Array:
 	return Town.seat([
 		{id = "wear0", k = "wear", name = "웨이브 의류점", near = Vector2(60, 300)},
@@ -40,7 +40,8 @@ static func all() -> Array:
 	])
 const VILLAGE := ["old", "mid", "row", "sub"]
 
-const TABS := {top = "상의", legs = "하의", shoes = "신발", hat = "모자", eye = "안경", hair = "머리"}
+const TABS := {top = "상의", legs = "하의", shoes = "신발", hat = "모자", eye = "안경", hair = "머리색"}
+const BARBER := {cut = "머리 모양", hair = "머리색", beard = "수염"} ## 이발소의 칸
 const WEAR := {
 	top = [["주황 후드와 배낭", 0, {top = "#d9822b", kit = true}], ["검은 후드와 배낭", 90, {top = "#2b2e35", kit = true, kitc = "#5a6270"}], ["흰 티셔츠", 40, {top = "#f0efe9", bare = true}], ["초록 셔츠", 90, {top = "#2f8f7d", bare = true, jacket = true, inner = "#efece4"}], ["빨간 운동복", 120, {top = "#b8322c"}], ["야구 점퍼", 160, {top = "#24406e", jacket = true, inner = "#e8e4da"}], ["가죽 재킷", 240, {top = "#1d1a1b", jacket = true, inner = "#d8d4c8"}], ["흰 정장", 900, {top = "#ece7dc", jacket = true, inner = "#1c1e23"}], ["검은 정장", 700, {top = "#1a1d24", jacket = true, inner = "#f4f2ec"}]],
 	legs = [["짙은 청바지", 0, "#26303c"], ["파란 청바지", 50, "#3b5e8c"], ["베이지 바지", 60, "#a08a68"], ["회색 운동복", 40, "#7c8086"], ["검은 정장 바지", 200, "#15171c"], ["흰 바지", 220, "#ece7dc"]],
@@ -48,6 +49,8 @@ const WEAR := {
 	hat = [["없음", 0, ["", "#ffffff"]], ["검은 야구모자", 40, ["ball", "#23262c"]], ["빨간 야구모자", 40, ["ball", "#b8322c"]], ["회색 비니", 45, ["beanie", "#7c8086"]], ["남색 비니", 45, ["beanie", "#24406e"]]],
 	eye = [["없음", 0, false], ["선글라스", 80, true]],
 	hair = [["검은 짧은 머리", 0, ["#17140f", false]], ["갈색 짧은 머리", 60, ["#5a3b22", false]], ["금발 짧은 머리", 90, ["#d9b25a", false]], ["은색 짧은 머리", 90, ["#c9ccd0", false]], ["검은 긴 머리", 80, ["#17140f", true]], ["붉은 긴 머리", 120, ["#8a2f22", true]]],
+	cut = [["단정하게", 0, "hair"], ["옆 가르마", 40, "part"], ["아주 짧게", 25, "buzz"], ["곱슬곱슬", 55, "curl"]],
+	beard = [["짧은 수염", 0, .22], ["말끔한 면도", 15, 0.0], ["거뭇한 수염", 25, .5], ["덥수룩한 수염", 45, .9]],
 }
 const CARS := [["hatch", 1800], ["van", 2500], ["truck", 2800], ["sedan", 3200], ["suv", 4200], ["sport", 12000]]
 const BIKES := [["scooter", 700], ["cruiser", 5200], ["moto", 8800]]
@@ -69,7 +72,7 @@ const PAINTS := ["#f1f1ee", "#c3c7ca", "#7c8389", "#3a3f46", "#101214", "#d3221f
 const STRC := ["#e6e6e4", "#101114", "#b81c1a", "#d29a2c", "#1c4aa8", "#e2641a", "#1f7a3c", "#a8abb0"]
 
 var game; var places := []; var cur := {}; var tab := ""; var page := 0; var show := {}; var note := ""
-var got := {}; var look := {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0}; var homes := {}; var garage := []; var max_hp := 100.0
+var got := {}; var look := {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0, cut = 0, beard = 0}; var homes := {}; var garage := []; var max_hp := 100.0
 var _view: Cars.Car = null; var last_car := -1
 
 func setup(g) -> void:
@@ -90,10 +93,10 @@ func near() -> Dictionary:
 func wear(o := {}) -> void:
 	var me: People.Person = game.me; var k := look.duplicate(); k.merge(o, true)
 	var t: Dictionary = WEAR.top[k.top][2]; me.top = Color(t.top); me.kit = t.get("kit", false); me.kitc = Color(t.get("kitc", "#ffffff")); me.jacket = t.get("jacket", false); me.inner = Color(t.get("inner", "#ffffff")); me.bare = t.get("bare", false)
-	me.legs = Color(WEAR.legs[k.legs][2]); me.shoes = Color(WEAR.shoes[k.shoes][2]); me.hat = WEAR.hat[k.hat][2][0]; me.hatc = Color(WEAR.hat[k.hat][2][1]); me.shades = WEAR.eye[k.eye][2]; me.hair = Color(WEAR.hair[k.hair][2][0]); me.long = WEAR.hair[k.hair][2][1]
+	me.legs = Color(WEAR.legs[k.legs][2]); me.shoes = Color(WEAR.shoes[k.shoes][2]); me.hat = WEAR.hat[k.hat][2][0]; me.hatc = Color(WEAR.hat[k.hat][2][1]); me.shades = WEAR.eye[k.eye][2]; me.hair = Color(WEAR.hair[k.hair][2][0]); me.long = WEAR.hair[k.hair][2][1]; var st: String = WEAR.cut[k.cut][2]; me.style = {hair = "hairl", part = "bob", buzz = "bun"}.get(st, st) if me.long else st; me.beard = 0.0 if me.long else WEAR.beard[k.beard][2]
 
 ## 가게가 나를 기억해서 깎아 주거나 더 받는다
-func cost(n: int) -> int: return n if n <= 0 or cur.get("k", "") not in ["food", "wear", "gun", "bar"] or tab == "own" else maxi(1, roundi(n * game.folk.cut()))
+func cost(n: int) -> int: return n if n <= 0 or cur.get("k", "") not in ["food", "wear", "gun", "bar", "cafe"] or tab == "own" else maxi(1, roundi(n * game.folk.cut()))
 func pay(n: int) -> bool:
 	n = cost(n)
 	if game.cash < n: note = "돈이 $%s 모자라요" % game.hud.won(n - game.cash); Sfx.play("fail", .5, 1.6); return false
@@ -150,7 +153,8 @@ func tabs() -> Array:
 	return o
 func _tabs() -> Array:
 	match cur.get("k", ""):
-		"wear": return TABS.keys().map(func(k): return [k, TABS[k]])
+		"wear": return TABS.keys().filter(func(k): return k != "hair").map(func(k): return [k, TABS[k]])
+		"barber": return BARBER.keys().map(func(k): return [k, BARBER[k]])
 		"cars": return [["cars", "자동차"], ["bikes", "오토바이"]]
 		"boat": return [["buy", "배"], ["fish", "낚시"], ["mine", "내 배"]]
 		"mine": return []
@@ -172,7 +176,7 @@ func set_tab(k: String) -> void:
 func items() -> Array:
 	var o := []; if tab == "own": return game.estate.items(cur)
 	match cur.k:
-		"wear": return _wear_items(false)
+		"wear", "barber": return _wear_items(false)
 		"home":
 			if not homes.has(cur.id): return [{n = "%s 사기" % cur.name, d = "잠자기, 차고, 옷장을 쓸 수 있어요", p = cur.price, f = _buy_home}]
 			if tab == "rest":
@@ -190,6 +194,8 @@ func items() -> Array:
 		"bar":
 			for e in [["생맥주", "체력 +15. 많이 마시면 앞이 흔들려요", 6, 15, 1.0], ["위스키 한 잔", "체력 +10. 금방 취해요", 12, 10, 2.0], ["감자튀김", "체력 +35", 8, 35, -.5], ["얼음물", "술이 조금 깨요", 0, 0, -1.5]]: o.append({n = e[0], d = e[1], p = e[2], f = _drink.bind(e[2], e[3], e[4])})
 			o.append({n = "모두에게 한 잔씩", d = "여기 있는 사람들이 좋아해요", p = 60, f = _round})
+		"cafe":
+			for e in [["드립 커피", "체력 +10. 술이 조금 깨요", 3, 10, -1.0], ["라테와 크루아상", "체력 +45", 9, 45, -1.0], ["당근 케이크", "체력 +60", 12, 60, 0.0]]: o.append({n = e[0], d = e[1], p = e[2], f = _sip.bind(e[2], e[3], e[4])})
 		"food":
 			for e in [["핫도그", "체력 +40", 4, 40], ["더블 치즈버거 세트", "체력을 가득 채워요", 9, 999]]: o.append({n = e[0], d = e[1], p = e[2], f = _eat.bind(e[2], e[3])})
 			o.append({n = "비타민 주스 한 첩", d = "최대 체력 +10 (지금 %d, 최대 200)" % int(max_hp), p = 250, on = max_hp >= 200, f = _tonic})
@@ -208,7 +214,7 @@ func _wear_items(mine: bool) -> Array:
 	for i in WEAR[t].size():
 		var e: Array = WEAR[t][i]; var has: bool = got.has(t + str(i))
 		if mine and not has: continue
-		o.append({n = e[0], d = "입고 있어요" if look[t] == i else "가지고 있어요" if has else "한 번 더 누르면 사요" if show.get(t, -1) == i else "눌러서 입어 보기", p = -1 if has else e[1], on = look[t] == i, sel = show.get(t, -1) == i, f = _pick_wear.bind(t, i)})
+		o.append({n = e[0], d = "입고 있어요" if look[t] == i else ("가지고 있어요" if cur.k != "barber" else "해 본 머리예요. 그냥 해 줘요") if has else "한 번 더 누르면 사요" if show.get(t, -1) == i else "눌러서 입어 보기" if cur.k != "barber" else "눌러서 미리 보기", p = -1 if has else e[1], on = look[t] == i, sel = show.get(t, -1) == i, f = _pick_wear.bind(t, i)})
 	return o
 
 func _pick_wear(t: String, i: int) -> void:
@@ -235,6 +241,9 @@ func _eat(p: int, h: int) -> void:
 func _drink(p: int, h: int, k: float) -> void:
 	if game.tipsy > 5 and k > 0: note = "바텐더: 오늘은 그만 마셔요"; return
 	if pay(p): game.health = minf(max_hp, game.health + h); game.tipsy = maxf(0, game.tipsy + k); note = "캬!" if k > 0 else ""
+func _sip(p: int, h: int, k: float) -> void:
+	if game.health >= max_hp - 1 and game.tipsy <= 0: note = "배가 불러요. 체력이 이미 가득해요"
+	elif pay(p): game.health = minf(max_hp, game.health + h); game.tipsy = maxf(0, game.tipsy + k); note = "따뜻해서 좋네요"
 func _round() -> void:
 	if not pay(60): return
 	note = "다들 잔을 들었어요!"; game.folk.deed(cur.at, "treat", 4.0)
@@ -423,7 +432,7 @@ func unpack(d: Dictionary) -> void:
 	for w in f.ammo: f.ammo[w] = int(d.get("ammo", {}).get(w, 0)); f.mag[w] = int(d.get("mag", {}).get(w, 0))
 	f.armor = float(d.get("armor", 0)); f.weapon = d.get("weapon", "fist") if f.owned.has(d.get("weapon", "fist")) else "fist"; wear()
 func wipe() -> void:
-	game.estate.wipe(); got = {}; look = {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0}; homes = {}; garage = []; max_hp = 100; last_car = -1; game.jobs.rec = {}; game.pick = false; game.law.rep = 0; game.law.known = {}
+	game.estate.wipe(); got = {}; look = {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0, cut = 0, beard = 0}; homes = {}; garage = []; max_hp = 100; last_car = -1; game.jobs.rec = {}; game.pick = false; game.law.rep = 0; game.law.known = {}
 	for t in WEAR: got[t + "0"] = true
 	var f: Fight = game.fight; f.owned = {fist = true}; f.weapon = "fist"; f.ammo = {pistol = 0, shotgun = 0}; f.mag = {pistol = 0, shotgun = 0}; f.armor = 0
 	for c in game.cars.list: c.own = -1

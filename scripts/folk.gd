@@ -54,7 +54,7 @@ func setup(g) -> void:
 func _live(j0: int, j1: int, s0: int, rg: RandomNumberGenerator) -> void:
 	var bars := []; var subs := []; var from := souls.size()
 	for j in range(s0, spots.size()):
-		if spots[j].k in ["bar", "food", "park"]: bars.append(SPOT + j)
+		if spots[j].k in ["bar", "food", "cafe", "park"]: bars.append(SPOT + j)
 		if spots[j].k == "sub": subs.append(SPOT + j)
 	var big := range(World.nlots).filter(func(j): return World.lots[j][5] in ["tower", "mid", "fact"])
 	for j in range(j0, j1):
@@ -119,7 +119,7 @@ func _staff(rg: RandomNumberGenerator, s0: int, from: int) -> void:
 		if l.size() < 2: l = here.filter(func(s): return not _clerks.has(s.id) and not s.old).slice((j - s0) * 7, (j - s0) * 7 + 2)
 		var two := []
 		for q in 2:
-			var s: Soul = l[rg.randi() % l.size()]; l.erase(s); s.work = SPOT + j; s.job = {mart = "마트 점원", gem = "보석상", bar = "바텐더", food = "요리사", wear = "옷 가게 점원", gun = "총포상", lobby = "안내 직원", clinic = "간호사", cops = "민원 담당"}.get(d.k, "점원")
+			var s: Soul = l[rg.randi() % l.size()]; l.erase(s); s.work = SPOT + j; s.job = {mart = "마트 점원", gem = "보석상", bar = "바텐더", food = "요리사", wear = "옷 가게 점원", gun = "총포상", lobby = "안내 직원", clinic = "간호사", cops = "민원 담당", cafe = "바리스타", wash = "빨래방 주인", barber = "이발사", gym = "트레이너", church = "목사", books = "사서", arcade = "오락실 직원", hotel = "호텔 직원", museum = "학예사"}.get(d.k, "점원")
 			s.legs = []; _leg(s, 7.0 if q == 0 else 18.2, s.home, s.work, "work"); _leg(s, 18.8 if q == 0 else 31.0, s.work, s.home, "home"); two.append(s.id); _clerks[s.id] = j
 		d.staff = two
 func clerk_of(d: Dictionary) -> int: return d.staff[0 if game.hour >= 7.5 and game.hour < 18.6 else 1]
@@ -189,7 +189,7 @@ func errand() -> bool:
 		var c: Array = World.lchunk.get(World.chunk_of(v.x, v.y) + Vector2i(randi_range(-1, 1), randi_range(-1, 1)), []); if c.is_empty(): continue
 		var to: int = s.hang if s.hang >= 0 and randf() < .3 else c[randi() % c.size()]; var l := at(to).distance_to(v); if l < 35 or l > 260: continue
 		var y := World.land(v.x, v.y); if y < .6 or City.hits(v.x, v.y, .3, y + .5).size(): continue
-		var p := body(id, "ped", v); out[id] = p; p.why = "shop" if to < SPOT else {bar = "bar", food = "food"}.get(spots[to - SPOT].k, "stroll"); p.dest = to; if not game.people.send(p, at(to)): p.gone = true
+		var p := body(id, "ped", v); out[id] = p; p.why = "shop" if to < SPOT else {bar = "bar", food = "food", cafe = "food"}.get(spots[to - SPOT].k, "stroll"); p.dest = to; if not game.people.send(p, at(to)): p.gone = true
 		return true
 	for _q in 12: # 근처에 나올 사람이 없으면, 밖에서 들어오던 주민을 길 위에 세운다
 		var id := _near[randi() % _near.size()]; if out.has(id) or _clerks.has(id) or away.get(id, -1.0) > game.clock: continue
@@ -245,7 +245,7 @@ func feel(p: People.Person, d: float, why := "") -> void:
 var hood := {} ## 동네 이름 -> {l 평판 -100~100, ev 소문난 일 [[까닭, 때]…]}
 const NAME := ["원수", "요주의 인물", "낯선 사람", "반가운 이웃", "동네 영웅"]
 const TALK := {shot = "여기서 총을 쐈다면서요? 무서워서 못 살겠어요.", fight = "사람을 때렸다는 얘기 들었어요.", rob = "강도 짓을 했다는 소문이 있던데요.", run = "차로 사람을 쳤다면서요?", car = "남의 차를 훔쳤다는 얘기가 돌아요.", cop = "경찰을 때렸다는 게 정말이에요?",
-	guard = "가게에 든 강도를 막아 줬다면서요!", bag = "가방 도둑을 잡아 줬다는 분이죠?", help = "쓰러진 사람을 일으켜 줬다면서요. 좋은 분이네요.", ball = "농구장에서 봤어요. 잘하던데요!", treat = "술집에서 한 잔씩 돌렸다면서요?", own = "이 동네에 가게를 열었다면서요? 잘되길 빌게요.", sorry = "잘못을 물어 줬다면서요. 다시 봤어요."}
+	guard = "가게에 든 강도를 막아 줬다면서요!", bag = "가방 도둑을 잡아 줬다는 분이죠?", help = "쓰러진 사람을 일으켜 줬다면서요. 좋은 분이네요.", ball = "농구장에서 봤어요. 잘하던데요!", treat = "술집에서 한 잔씩 돌렸다면서요?", own = "이 동네에 가게를 열었다면서요? 잘되길 빌게요.", sorry = "잘못을 물어 줬다면서요. 다시 봤어요.", gift = "교회에 헌금하셨다면서요. 고마운 분이네요."}
 ## 동네에 소문이 날 만한 일
 func deed(at_: Vector2, why: String, k: float) -> void:
 	var n := World.district_name(at_.x, at_.y); if n == "" or absf(k) < .05: return

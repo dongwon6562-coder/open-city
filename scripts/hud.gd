@@ -469,10 +469,14 @@ func _button(r: Rect2, s: String, f: Callable, on := false) -> void:
 
 func _draw_title() -> void:
 	var s := sz(); var x := ins.x + 50
+	if game.ready_k < 1: draw_rect(Rect2(Vector2.ZERO, s), Color("#141a22"))
 	draw_texture_rect(_side, Rect2(0, 0, s.x * .62, s.y), false)
 	_t(big, Vector2(x, s.y * .45), "open-city", 150, SUNC, 0, -1, false)
 	_t(txt, Vector2(x + 6, s.y * .45 + 74), "밤에도 잠들지 않는 항구 도시를 마음대로 누벼라", 27, PAPER, 0, -1, false)
-	var r := Rect2(x, s.y * .62, 280, 76); _box(r, RED, 16); _t(big, Vector2(r.get_center().x, r.get_center().y + 13), "이어하기" if game.cash > 0 else "시작하기", 36, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false); _btn.append([r.grow(20), game.start])
+	var r := Rect2(x, s.y * .62, 280, 76)
+	if game.ready_k < 1: # 그래픽을 준비하는 동안. 다 되면 시작 버튼으로 바뀐다
+		_t(txt, Vector2(x + 6, r.position.y + 26), "도시를 준비하는 중  %d%%" % int(game.ready_k * 100), 24, PAPER, 0, -1, false); _box(Rect2(x + 4, r.position.y + 44, 280, 12), Color(PAPER, .18), 6); _box(Rect2(x + 4, r.position.y + 44, maxf(12, 280 * game.ready_k), 12), SUNC, 6); return
+	_box(r, RED, 16); _t(big, Vector2(r.get_center().x, r.get_center().y + 13), "이어하기" if game.cash > 0 else "시작하기", 36, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false); _btn.append([r.grow(20), game.start])
 
 func _draw_shop() -> void:
 	var s := sz(); var S: Shops = game.shops; var x := s.x * .47; var w := s.x - ins.z - x; var y := ins.y

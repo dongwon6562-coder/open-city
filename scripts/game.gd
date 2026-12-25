@@ -63,7 +63,7 @@ func _ready() -> void:
 	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
 	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self)
-	load_save(); set_quality(quality); _set_env(); _spawn_npc()
+	load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false)
 
 # ---------- 저장 ----------
 func save() -> void:
@@ -321,21 +321,38 @@ func next_fm() -> void:
 
 # ---------- 플레이어 ----------
 ## 연기, 총알 자국, 빗방울처럼 나중에야 나오는 것을 첫 화면에서 보이지 않을 만큼 작게 그려 둔다. 처음 나오는 순간에 준비하면 화면이 멈칫한다
+## 한 번에 다 하면 그래픽 처리가 1초 넘게 밀리므로, 준비 화면 뒤에서 도시를 가리고 몇 개씩 나눠 그린 다음 도시를 보여 준다
+const WARM_L := 1 << 19; const WARM_N := 8 ## 준비용 층, 한 화면에 그리는 가짓수
+var _list := []; var ready_k := 0.0 ## 준비된 정도 0~1. 1이 되어야 시작 버튼이 나온다
 func _warm_up() -> void:
 	if _warm == null:
-		_warm = Node3D.new(); cam.add_child(_warm); _warm.position = Vector3(0, 0, -2); _warm.scale = Vector3.ONE * .001
-		var seen := {}
+		_warm = Node3D.new(); cam.add_child(_warm); _warm.position = Vector3(0, 0, -2); _warm.scale = Vector3.ONE * .001; Geo.made.append_array(Deco.warm())
+		var seen := {}; _list = []
 		for e in Geo.made:
 			var k := [e[0].get_rid(), e[1]]; if e[0].get_surface_count() == 0 or seen.has(k): continue
-			seen[k] = true; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = e[1]; mm.mesh = e[0]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D())
-			if e[1]: mm.set_instance_color(0, Color.WHITE)
-			var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.cast_shadow = 1 if e[2] else 0; _warm.add_child(i)
-		_warm_n = 48
-	_warm_n -= 1; lit = [3, 2, 1, 0][_warm_n / 12]; if _warm_n % 12 == 11: _lamp_t = 0.0
+			seen[k] = true; var i: GeometryInstance3D
+			if e[1] == null: i = MeshInstance3D.new(); i.mesh = e[0]
+			else:
+				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = e[1]; mm.mesh = e[0]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D()); if e[1]: mm.set_instance_color(0, Color.WHITE)
+				i = MultiMeshInstance3D.new(); i.multimesh = mm
+			i.cast_shadow = 1 if e[2] else 0; i.layers = WARM_L; _list.append(i)
+		_warm_n = 0
 	# 불빛 없음 → 전조등과 가로등 → 총구 불빛 → 둘 다. 불빛 수마다 셰이더가 따로다
-	if _warm_n <= 0: _warm.queue_free(); _warm = null; Geo.made = null; lit = 0
+	var per := ceili(_list.size() / float(WARM_N)); var step := _warm_n / per; lit = mini(step, 3); if _warm_n % per == 0: _lamp_t = 0.0
+	for i in _list.size(): # 차례가 된 것만 장면에 넣는다. 넣기만 해도 준비가 시작되기 때문이다
+		var on: bool = step < 4 and i / WARM_N == _warm_n % per; if on and not _list[i].is_inside_tree(): _warm.add_child(_list[i])
+		_list[i].visible = on
+	_warm_n += 1; ready_k = minf(.99, _warm_n / float(per * 4 + 12))
+	if step >= 4: _show(true) # 이제 도시를 그린다. 열두 화면이면 자리가 잡힌다
+	if _warm_n >= per * 4 + 12: _warm.queue_free(); _warm = null; _list = []; Geo.made = null; lit = 0; ready_k = 1.0
 
-func start() -> void: hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요")
+## 도시를 그릴지, 준비용 모양만 그릴지
+var _hide := []
+func _show(on: bool) -> void:
+	cam.cull_mask = 0xFFFFF if on else WARM_L; sun.shadow_caster_mask = 0xFFFFFFFF if on else WARM_L
+	if on: for c in _hide: if is_instance_valid(c): c.visible = true
+	_hide = [] if on else get_children().filter(func(c): return c is Node3D and c.visible and c != cam and not c is Light3D); for c in _hide: c.visible = false # 숨긴 것은 준비도 미뤄진다
+func start() -> void: _show(true); hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요")
 
 func nearest_car() -> Cars.Car:
 	var best: Cars.Car = null; var bd := 4.2

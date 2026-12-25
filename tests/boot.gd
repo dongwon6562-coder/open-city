@@ -16,7 +16,7 @@ func _go() -> void:
 		await process_frame
 		var now := Time.get_ticks_usec(); var dt := (now - tl) / 1e6; tl = now; n += 1
 		if geo.made == null and warm == 0: warm = n; printerr("준비 끝: %d번째 화면, %.1f초" % [n, (Time.get_ticks_msec() - begin) / 1000.0])
-		if not played and Time.get_ticks_msec() - begin > 9000: played = true; g.start()
+		if not played and Time.get_ticks_msec() - begin > 5000 and (g.ready_k >= 1 or Time.get_ticks_msec() - begin > 12000): played = true; printerr("시작 누름 %.1f초" % ((Time.get_ticks_msec() - begin) / 1000.0)); g.start()
 		if dt > .12:
 			bad += 1; slow += dt; var k := KEYS.map(func(q): return int(Performance.get_monitor(q))); printerr("  %d번째 %.2f초 (때 %.1f) 파이프라인 %s 불빛 %d 조각 %d" % [n, dt, (Time.get_ticks_msec() - begin) / 1000.0, str(range(4).map(func(i): return k[i] - was[i])), g.lit, root.get_node("City").live.size()]); was = k
 	printerr("부팅 %s: 화면 %d장, 0.12초 넘은 것 %d번 모두 %.1f초" % [how, n, bad, slow]); quit()
