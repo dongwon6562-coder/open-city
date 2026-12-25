@@ -115,6 +115,9 @@ func _run() -> void:
 	for e in [["wild0", Vector2(-2300, -2200), 0.0, 15.0], ["wild1", Vector2(2700, -1900), 0.0, 15.0], ["wild2", Vector2(-2500, -5200), 1.2, 15.0], ["wild3", Vector2(3000, -5300), 1.0, 17.3], ["home0", Vector2(1080, -950), 0.0, 15.0], ["home1", Vector2(1080, -950), -.6, 21.0]]:
 		if not e[0] in want: continue
 		var a := side(e[1]); g.weather.set_kind("clear", true); g.hour = e[3]; g._set_env(); g.respawn(a[0]); g.cam_yaw = a[1] + e[2]; g.cam_free = 99; g.hud.visible = false; g.me.hidden = true; await frames(60); await shot(e[0])
+	if want.has("court"): # 밤 농구장과 헬리콥터
+		var c: Dictionary = load("res://scripts/world.gd").courts[1]; g.hour = 21.5; g._set_env(); g.respawn(Vector2(c.at.x - 6 * cos(c.yaw), c.at.y + 6 * sin(c.yaw))); g.cam_yaw = c.yaw - PI / 2; g.cam_free = 99; g.hud.visible = false; await frames(60)
+		g.stars = 3; g.heat = 3.5; g.seen = true; g.chase._spawn(); await frames(5); g.chase.at = Vector3(g.px, g.me.y + 22, g.pz) + Vector3(sin(g.cam_yaw), 0, cos(g.cam_yaw)) * 36; g.chase.vel = Vector3.ZERO; g.chase.see = true; await frames(4); await shot("court"); g.clear_stars(); g.chase.clear(); want.erase("court")
 	for k in ["camp", "glade", "orchard", "pasture", "farm"]: # 길가 자리
 		if not k in want: continue
 		for c in W.side: for e in W.side[c]:
