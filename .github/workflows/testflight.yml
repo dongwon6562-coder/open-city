@@ -84,16 +84,16 @@ jobs:
           </dict></plist>
           X
           xcodebuild -exportArchive -archivePath app.xcarchive -exportOptionsPlist opts.plist -exportPath out -allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-  # macos-26 자리가 안 나서 취소되면 다른 Mac으로 이어서 신청한다
-  upload15:
+  # 빈 Mac이 없어 배정에 실패하면(결과는 failure로 온다) 다른 Mac으로 이어서 신청한다. arm64가 모자랄 때가 많아 Intel을 먼저 쓴다
+  uploadintel:
     needs: [export, upload]
-    if: ${{ always() && needs.export.result == 'success' && needs.upload.result == 'cancelled' }}
+    if: ${{ always() && needs.export.result == 'success' && needs.upload.result != 'success' }}
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps: *build
+  upload15:
+    needs: [export, upload, uploadintel]
+    if: ${{ always() && needs.export.result == 'success' && needs.upload.result != 'success' && needs.uploadintel.result != 'success' }}
     runs-on: macos-15
     timeout-minutes: 30
-    steps: *build
-  uploadintel:
-    needs: [export, upload, upload15]
-    if: ${{ always() && needs.export.result == 'success' && needs.upload15.result == 'cancelled' }}
-    runs-on: macos-26-intel
-    timeout-minutes: 40
     steps: *build
