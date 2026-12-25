@@ -309,7 +309,7 @@ const LN := 56; const LS := .7
 var _lawn: MultiMesh; var _lawn_mesh: Mesh; var _lawn_at := {}
 func update_lawn(cam: Vector3) -> void:
 	if not _lawn: _lawn = Geo.multi(root, _lawn_mesh, 0, true, false); _lawn.use_custom_data = true; _lawn.instance_count = LN * LN; _lawn_at = {}
-	var cx := floori(cam.x / LS); var cz := floori(cam.z / LS); var n := 0
+	var cx := floori(cam.x / LS); var cz := floori(cam.z / LS); var n := 0; var wait_ := false
 	if _lawn_at.get("c") == Vector2i(cx, cz): return
 	_lawn.custom_aabb = AABB(Vector3(cam.x - 24, cam.y - 60, cam.z - 24), Vector3(48, 120, 48))
 	for i in range(cx - LN / 2, cx + LN / 2): for j in range(cz - LN / 2, cz + LN / 2):
@@ -318,10 +318,11 @@ func update_lawn(cam: Vector3) -> void:
 		if n > 420: return # 나머지는 다음 화면에서
 		n += 1; _lawn_at[q] = k; var h := hash(k); var x := (i + (h & 255) / 255.0) * LS; var z := (j + (h >> 8 & 255) / 255.0) * LS; var y := World.land(x, z); var s := .55 + (h >> 16 & 255) / 380.0
 		var g := Builder.growth(x, z, y, h);
-		var lb = live.get(World.chunk_of(x, z)); if lb and lb.full and lb.full.bare.has(Vector2i(roundi(x), roundi(z))): g = []
+		var lb = live.get(World.chunk_of(x, z)); if lb and not lb.full: wait_ = true; _lawn_at.erase(q); g = [] # 조각이 다 지어진 뒤에 심는다
+		elif lb and lb.full.bare.has(Vector2i(roundi(x), roundi(z))): g = []
 		if g.is_empty() or World.sdf(x, z) < 1.2 or solid_at(x, z, y + .3, false) or not World.on_way(x, z, y + 3).is_empty(): s = 0.0001; g = [0, 1.0, 1.0, Color.WHITE]
 		_lawn.set_instance_transform(q, Transform3D(Basis(Vector3.UP, h % 628 / 100.0).scaled(Vector3(s * g[1], s * g[2], s * g[1])), Vector3(x, y, z))); _lawn.set_instance_color(q, g[3]); _lawn.set_instance_custom_data(q, Color(g[0] / 8.0, 0, 0, 0))
-	_lawn_at["c"] = Vector2i(cx, cz)
+	if not wait_: _lawn_at["c"] = Vector2i(cx, cz)
 
 ## 맨홀에서 오르는 김. 가까운 세 곳만 그린다
 var _steam: MultiMesh

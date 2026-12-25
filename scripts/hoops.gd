@@ -32,10 +32,10 @@ func setup(g) -> void:
 		var c: Dictionary = World.courts[i]; var T := Transform3D(Basis(Vector3.UP, c.yaw), Vector3(c.at.x, c.y, c.at.y)); var add := func(m: Mesh, far: float, sh := false) -> MeshInstance3D:
 			var n := MeshInstance3D.new(); n.mesh = m; n.transform = T; n.visibility_range_end = far; n.cast_shadow = 1 if sh else 0; add_child(n); return n
 		var f: MeshInstance3D = add.call(floor_, 420.0); var tn: Array = TINT[i % TINT.size()]; for q in 2: f.set_instance_shader_parameter(["paint", "key"][q], Color(tn[q]))
-		add.call(gear, 260.0, true); add.call(wire, 130.0); add.call(hd, 260.0); var two := []
+		add.call(gear, 260.0, true); (add.call(wire, 130.0) as MeshInstance3D).layers = 2; add.call(hd, 260.0); var two := []
 		for s: float in [-1.0, 1.0]: var n: MeshInstance3D = add.call(net, 60.0); n.position += T.basis * Vector3(s * RIM, UP, 0); two.append(n)
 		_nets.append(two)
-	for i in 2: var l := OmniLight3D.new(); l.omni_range = 17; l.light_color = Color("#ffe6b8"); l.light_energy = 0; l.visible = false; add_child(l); _lamps.append(l)
+	for i in 2: var l := OmniLight3D.new(); l.omni_range = 20; l.light_color = Color("#ffe6b8"); l.light_energy = 0; l.light_cull_mask = 0xFFFFD; l.visible = false; add_child(l); _lamps.append(l)
 	_ring = g.make_marker(Color("#ffb03a")); _ring.visible = false
 
 # ---------- 모양 ----------
@@ -320,7 +320,7 @@ func tick(dt: float) -> void:
 		if i != ct:
 			if ct >= 0: _close()
 			if i >= 0: _open(i)
-		var lit: bool = ct >= 0 and (game.hour > 18.5 or game.hour < 6); _glow.emission_energy_multiplier = 2.4 if game.hour > 18.5 or game.hour < 6 else 0.0; for l in _lamps: l.visible = lit; l.light_energy = 2.2
+		var lit: bool = ct >= 0 and (game.hour > 18.5 or game.hour < 6); _glow.emission_energy_multiplier = 2.4 if game.hour > 18.5 or game.hour < 6 else 0.0; for l in _lamps: l.visible = lit; l.light_energy = 6.0
 		if ct >= 0:
 			_regular()
 			if npc and mode == "" and (npc.gone or npc.kind != "npc" or npc.down > 0 or npc.flee > 0 or game.stars > 0): var b := theirs; balls.erase(b); b.node.queue_free(); if npc.kind == "npc": _free(npc); npc.flee = 6; npc.fx = game.px; npc.fz = game.pz

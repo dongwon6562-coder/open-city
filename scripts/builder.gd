@@ -396,7 +396,7 @@ func _wild(x0: float, z0: float) -> void:
 		if World.chunk_of(q.at.x, q.at.y) == ck: begin(q.at.x, q.at.y, q.yaw, q.y); Hoops.solid(self); end()
 	for q in 2600:
 		var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; var h := hash(Vector2(x, z)); var y := World.land(x, z); var g := growth(x, z, y, h)
-		if g.is_empty() or bare.has(Vector2i(roundi(x), roundi(z))) or World.sdf(x, z) < 3.5 or World.wild(x, z, 1) > 25 and q % 3: continue
+		if g.is_empty() or bare.has(Vector2i(roundi(x), roundi(z))) or World.sdf(x, z) < 3.5 or World.wild(x, z, 1) > 25 and q % 3 or not World.out(x, z) and World.soil(x, z, 3) < 120: continue # 깎은 잔디밭은 발밑의 촘촘한 풀(City.update_lawn)만 심는다
 		var wood := World.soil(x, z, 3) > 120; var u := rg.randf(); if u > .5 and World.district(x, z) == "sub": continue
 		if not World.on_way(x, z, y + 3).is_empty(): continue
 		var s := .8 + rg.randf() * .7; var kind := 0; if u < (.10 if wood else .0): kind = 1
@@ -463,7 +463,7 @@ func _crops(x0: float, z0: float) -> void:
 static func growth(x: float, z: float, y: float, h: int) -> Array:
 	if y < 2.0 or y > 300 or World.soil(x, z, 0) > 30 or World.soil(x, z, 1) > 60 or World.soil(x, z, 2) > 40: return []
 	var r := (h >> 5) & 63; var c := Color(["#eef2dc", "#f6f2d8", "#e2ead0", "#fbf4da"][r & 3])
-	if not World.out(x, z): return [(1 if r & 12 == 0 else 4 if r == 18 else 0) if World.soil(x, z, 3) < 120 or r < 20 else 5, .36, .42, Color("#dcec9c").darkened((r & 3) * .04)]
+	if not World.out(x, z): return [r & 1, 1.05, .30, Color(1.0, 1.08, .74) * (1.0 - (r & 3) * .04)] if World.soil(x, z, 3) < 120 else [1 if r < 20 else 5, .36, .42, Color("#dcec9c").darkened((r & 3) * .04)]
 	var f := World.wild(x, z, 1)
 	if f > 25:
 		var k := int(f / 45.0 - .1); if k == 3 or World.wild(x, z, 2) > 40: return []
