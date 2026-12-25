@@ -1,6 +1,6 @@
 # open-city
 
-항구 도시를 달리는 iPhone용 3D 오픈월드 게임. Godot 4.8로 만들었고 3D 모양과 텍스처는 전부 코드로 만들고, 소리는 저작권이 풀린 녹음을 다듬어 쓴다(출처 `assets/snd/CREDITS.txt`).
+항구 도시를 달리는 iPhone용 3D 오픈월드 게임. Godot 4.8로 만들었고 3D 모양과 텍스처는 코드로 만들고(사람은 공개 인체 모델이 바탕), 소리는 저작권이 풀린 녹음을 다듬어 쓴다(출처 `assets/snd/CREDITS.txt`).
 
 - `scripts/city.gd` 도시와 충돌, 길 찾기 / `cars.gd` 자동차, 교통, 경찰 / `people.gd` 사람 / `missions.gd` 미션 자리(지금은 비어 있음) / `game.gd` 진행, 카메라, 수배 / `hud.gd` 화면과 터치 / `sfx.gd` 소리 / `fight.gd` 싸움과 무기 / `shops.gd` 가게, 집, 차고 / `jobs.gd` 부업 / `weather.gd` 날씨 / `law.gd` 신고, 인상착의, 추적, 평판, 소문, 장물 / `rooms.gd` 걸어 들어가는 가게와 강도
 - 넓은 도시: `world.gd` 구운 지도(땅 높이, 도로망, 건물 자리)를 읽고 길을 찾는다 / `town.gd` 가게와 수리점 자리 / `builder.gd` 조각 하나를 만드는 일(다른 스레드) / `sites.gd` 새 동네 건물 / `deck.gd` 고속도로와 다리 / `sights.gd` 볼거리, 과속 카메라, 놀이기구
@@ -26,4 +26,5 @@
 - 소리: `python3 tools/sounds.py 녹음폴더 [guns cars engine body world]` → `assets/snd`. 재생은 `scripts/sfx.gd`(방향, 거리, 울림). `tests/sound.gd`로 게임이 내는 소리를 wav로 녹음해 확인한다.
 - 그늘 지도: 건물이나 길이 바뀌면 `godot --headless --path . -s tools/shade.gd -- /tmp/cols.json` 뒤에 `python3 tools/shade.py /tmp/cols.json` → `assets/world/shade.bin`. 빛과 반사 계산은 `scripts/shade.gdshaderinc`에 모여 있고 벽, 땅, 차, 나무 셰이더가 함께 쓴다.
 - 자동차: 차체 모양은 `scripts/carbody.gd`, 유리와 문틈과 등은 `scripts/car.gdshader`. 나뭇잎과 풀 무늬는 `python3 tools/leaves.py`.
-- 그래픽 만들기: `node tools/bake.mjs` 뒤에 `python3 tools/materials.py`(재질), `python3 tools/body.py` 뒤에 `godot --headless --path . -s tools/body_res.gd`(사람 몸)
+- 그래픽 만들기: `node tools/bake.mjs` 뒤에 `python3 tools/materials.py`(재질)
+- 사람: 바탕은 MakeHuman의 CC0 자료(출처 `assets/people/CREDITS.txt`). 자료 묶음을 `$MH` 폴더에 풀고 `python3 tools/people/bake.py mesh cloth skin hair` → `godot --headless --path . -s tools/people/pack.gd` → `--import`. 얼굴과 옷 목록은 `tools/people/cast.py`, 고르는 규칙은 `scripts/figure.gd`, 살과 옷의 빛은 `scripts/person.gdshaderinc`. 거리의 사람 찍기: `tests/shots.gd -- 폴더 crowd`, 무게 재기: `load`.

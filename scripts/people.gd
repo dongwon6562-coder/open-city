@@ -16,6 +16,7 @@ class Person:
 	var fem := false; var style := "hair"; var shape := Vector4.ZERO; var beard := 0.0; var iris := 0.0; var cheer := 0.0; var mood := Vector4.ZERO; var gaze := Vector2.ZERO; var blink := randf() * 4; var hd := Vector2.ZERO # 얼굴
 	var sv := 0.0; var yaw0 := 0.0; var bank := 0.0 # 동작
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
+	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
 	var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
 	var id := -1; var why := ""; var dest := -1; var plan := []; var goal := {}; var seen := 0.0; var tries := 0; var base := Rooms.FLOOR; var sit := 0.0; var way := []; var cut := Vector4.ZERO; var skirt := Color.WHITE; var carry := ""; var carryc := Color.WHITE; var bag := 0 ## 1 가방을 뺏긴 사람, 2 가방을 든 도둑
@@ -27,12 +28,11 @@ class Person:
 var list: Array[Person] = []
 var game
 var _m := {}
-var _bind := []
-var _body := []; var _bm := {} ## 이어진 몸: 뼈대로 움직이는 그물 하나가 한 사람
+var _tick := 0
+var _body := [] ## 한 사람 = 뼈대 하나 + 얼굴, 윗옷, 아래옷, 머리카락 그물
 var _blob: MultiMesh ## 발밑 그늘
 var _t := 0.0
 const CAP := 48
-const HIP := .92
 const TOPS := ["#c9543c", "#2f6f7d", "#e4d6b8", "#39434d", "#8a9a5b", "#d99a3a", "#6b4a68", "#f0efe9", "#44638a", "#b7776a"]
 const LEGS := ["#2b3440", "#4a4f57", "#3b5270", "#6d5b48", "#1f2226", "#8b8778"]
 const SKIN := ["#e8bd98", "#dcae86", "#c99468", "#f0cbaa", "#a87550", "#8a5c40", "#6e4834"]
@@ -47,8 +47,6 @@ func setup(g) -> void:
 	# 주인공의 후드와 배낭
 	var kit := Geo.new(); var bag := Color("#2c3b45"); var strap := Color("#1c262d")
 	kit.body([[.02, .115, .05, 0, -.17], [.06, .13, .066, 0, -.175], [.3, .125, .066, 0, -.172], [.4, .1, .045, 0, -.15]], bag, 3, 14, 2); kit.body([[.06, .095, .03, 0, -.235], [.21, .09, .028, 0, -.235]], bag.lightened(.1), 3.4, 12); kit.box(0, .2, -.262, .16, .01, .012, Color("#e8b04a"))
-	for sd in [-1, 1]:
-		kit.body([[.08, .02, .012, sd * .115, .108], [.28, .02, .012, sd * .105, .125], [.42, .02, .014, sd * .1, .108], [.49, .02, .03, sd * .1, .03], [.47, .02, .02, sd * .1, -.1]], strap, 3, 8, 2); kit.box(sd * .025, .4, .124, .006, .09, .006, Color("#efe7d8"))
 	var ball := Geo.new(); ball.body([[.17, .092, .112], [.21, .093, .114], [.255, .08, .098], [.285, .04, .05]], w, 2.1, 16, 2); ball.body([[.17, .075, .065, 0, .125], [.182, .076, .066, 0, .118]], d1, 2.2, 14)
 	var beanie := Geo.new(); beanie.body([[.15, .093, .113], [.2, .095, .115]], d1, 2.1, 16); beanie.body([[.2, .091, .111], [.25, .085, .102], [.295, .05, .06], [.31, .015, .02]], w, 2.1, 16, 2)
 	var shades := Geo.new(); for sd in [-1, 1]: shades.body([[.118, .02, .006, sd * .033, .102], [.137, .027, .007, sd * .034, .103], [.155, .026, .006, sd * .034, .102]], Color("#0c0e11"), 3, 12); shades.box(sd * .076, .143, .05, .005, .008, .1, Color("#0c0e11"))
@@ -71,29 +69,20 @@ func setup(g) -> void:
 	var tote := Geo.new(); tote.body([[-.5, .055, .13], [-.46, .065, .15], [-.22, .05, .16], [-.2, .046, .155]], w, 3.2, 14, 2); for s in [-1, 1]: for z in [-1, 1]: tote.box(s * .035, -.21, z * .07, .008, .2, .018, d1)
 	for s in [-1, 1]: tote.box(s * .035, -.02, 0, .008, .012, .15, d1)
 	var paper := Geo.new(); paper.box(0, -.42, 0, .14, .3, .26, w); paper.box(0, -.119, 0, .13, .002, .25, w.darkened(.6)); for s in [-1, 1]: paper.box(s * .06, -.12, -.05, .006, .1, .006, d1); paper.box(s * .06, -.12, .05, .006, .1, .006, d1); paper.box(s * .06, -.024, 0, .006, .006, .1, d1); paper.box(s * .0705, -.33, 0, .001, .1, .12, w.darkened(.35))
-	var skirt := Geo.new(); skirt.body([[-.4, .215, .185], [-.36, .211, .181], [-.2, .195, .162], [-.05, .176, .134], [.02, .15, .112], [.05, .13, .095]], w, 2.1, 26, 3)
-	for q in skirt.p.size(): var sa := atan2(skirt.p[q].x, skirt.p[q].z); var sk3 := (.05 - skirt.p[q].y) / .45; var fl := 1.0 + sin(sa * 11.0) * .045 * maxf(0, sk3); skirt.p[q].x *= fl; skirt.p[q].z *= fl; skirt.c[q] = Color.WHITE * (1.0 + sin(sa * 11.0) * .12 * maxf(0, sk3)); skirt.c[q].a = 1
-	var both := Geo.mat({roughness = .88, metallic_specular = .25, cull_mode = 2}); _m["skirt"] = Geo.multi(self, skirt.mesh(both), CAP, true, true)
+
 	for e in [["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]]:
 		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["shades", "pistol"])
-	var hs0 := ShaderMaterial.new(); hs0.shader = load("res://scripts/hair.gdshader")
-	for k in ["hair", "hairl", "part", "buzz", "curl", "bun", "bob"]: _m[k] = Geo.multi(self, load("res://assets/body/%s.res" % k).duplicate(), CAP, true, false); _m[k].mesh.surface_set_material(0, hs0)
-	var bs := ShaderMaterial.new(); bs.shader = load("res://scripts/body.gdshader"); bs.set_shader_parameter("weave", City.tex("weave"))
-	for k in ["hood", "tee", "coat"]: var me: ArrayMesh = load("res://assets/body/%s.res" % k); me.surface_set_material(0, bs); _bm[k] = me
-	var open := .25; _bind = [Vector3(0, HIP, 0), Vector3(0, .99, 0), Vector3(0, 1.568, .002)]
-	for i in 3: _bind[i] = Transform3D(Basis.IDENTITY, _bind[i]).affine_inverse()
-	for sd in [-1.0, 1.0]: for y in [.89, .47]: _bind.append(Transform3D(Basis.IDENTITY, Vector3(sd * .085, y, 0)).affine_inverse())
-	for sd in [-1.0, 1.0]:
-		var at := Transform3D(Basis(Vector3.BACK, sd * open), Vector3(sd * .186, 1.41, -.004)); _bind.append(at.affine_inverse()); _bind.append((at * Transform3D(Basis.IDENTITY, Vector3(0, -.27, 0))).affine_inverse())
-	for sd in [-1.0, 1.0]: _bind.append(Transform3D(Basis.IDENTITY, Vector3(sd * .085, .08, 0)).affine_inverse())
+	Figure.boot()
 	for i in CAP:
-		var mi := MeshInstance3D.new(); mi.visible = false; mi.custom_aabb = AABB(Vector3(-1.2, -.3, -1.2), Vector3(2.4, 2.6, 2.4)); add_child(mi); var sk2 := RenderingServer.skeleton_create(); RenderingServer.skeleton_allocate_data(sk2, 13); mi.mesh = _bm.hood; RenderingServer.instance_attach_skeleton(mi.get_instance(), sk2); _body.append({mi = mi, sk = sk2, k = "hood"})
+		var sk2 := RenderingServer.skeleton_create(); RenderingServer.skeleton_allocate_data(sk2, Figure.N); var mis: Array[MeshInstance3D] = []
+		for k in 4: var mi := MeshInstance3D.new(); mi.visible = false; mi.custom_aabb = AABB(Vector3(-1.2, -.3, -1.2), Vector3(2.4, 2.6, 2.4)); add_child(mi); mis.append(mi)
+		_body.append({mis = mis, sk = sk2, names = ["", "", "", ""], lod = -1})
 	_blob = Geo.multi(self, sh.mesh(Geo.mat({shading_mode = 0, albedo_texture = City.tex("glow"), transparency = 1, render_priority = -1})), CAP, false, false)
 
 func make(kind: String, x: float, z: float, y := -999.0) -> Person:
 	var p := Person.new(); p.kind = kind; p.x = x; p.z = z; p.y = City.ground(x, z, y); p.yaw = randf() * TAU; p.phase = randf() * 6
 	p.top = Color(TOPS[randi() % TOPS.size()]); p.legs = Color(LEGS[randi() % LEGS.size()]); p.skin = Color(SKIN[randi() % SKIN.size()]); p.hair = Color(HAIR[randi() % HAIR.size()])
-	p.long = randf() < .48; p.size = randf_range(.9, .98) if p.long else randf_range(.95, 1.05); p.style = ["hairl", "bob", "bun", "curl", "hairl"].pick_random() if p.long else ["hair", "part", "buzz", "curl", "hair"].pick_random()
+	p.long = randf() < .48; p.size = randf_range(.94, 1.02) if p.long else randf_range(.95, 1.05); p.style = ["hairl", "bob", "bun", "curl", "hairl"].pick_random() if p.long else ["hair", "part", "buzz", "curl", "hair"].pick_random()
 	p.shape = Vector4(randf_range(-1, 1), randf_range(-.8, 1), randf_range(-1, 1), 0); p.beard = 0.0 if p.long else [0.0, .12, .3, .3, .85].pick_random(); p.iris = randf_range(.6, 1) if p.skin.v > .85 and randf() < .45 else randf() * .15; p.cheer = randf_range(-.3, .5)
 	if p.skin.v < .7: p.hair = Color(HAIR[[0, 1, 2, 3, 5].pick_random()]) # 피부색에 어울리는 머리색
 	if p.style == "curl" and randf() < .7: p.skin = Color(SKIN.slice(4).pick_random()); p.hair = Color(HAIR[randi() % 2]); p.iris = 0
@@ -165,7 +154,8 @@ func _arrive(p: Person) -> void: p.gone = true
 
 ## 주민의 나이와 일에 맞는 차림. 씨앗이 정해져 있어 늘 같다
 func dress(p: Person, s: Folk.Soul) -> void:
-	p.long = s.fem; p.size = randf_range(.9, .98) if s.fem else randf_range(.95, 1.05); p.style = ["hairl", "bob", "bun", "curl", "hairl"].pick_random() if s.fem else ["hair", "part", "buzz", "curl", "hair"].pick_random()
+	p.seed = randf(); p.old = s.old; p.job = "suit" if s.job in Folk.SUIT else "hard" if s.job in Folk.HARD else ""
+	p.long = s.fem; p.size = randf_range(.94, 1.02) if s.fem else randf_range(.95, 1.05); p.style = ["hairl", "bob", "bun", "curl", "hairl"].pick_random() if s.fem else ["hair", "part", "buzz", "curl", "hair"].pick_random()
 	if s.fem: p.beard = 0.0
 	if p.style == "curl" and p.skin.v > .75: p.hair = Color(HAIR[4 + randi() % 4])
 	if s.old: p.hair = Color(["#b9b6b0", "#d8d5cd", "#8d8d8d"].pick_random()); p.walk = randf_range(.95, 1.2); p.style = "bob" if s.fem else ["part", "buzz", "hair"].pick_random()
@@ -346,7 +336,6 @@ func _put(k: String, t: Transform3D, c := Color.WHITE) -> void:
 	if i >= m.instance_count: return
 	m.set_instance_transform(i, t); m.set_instance_color(i, c); _n[k] = i + 1
 
-const L1 := .42; const L2 := .39 ## 허벅지와 정강이 길이
 
 static func _rot(a: Vector3, r: float) -> Basis: return Basis(a, r)
 
@@ -360,7 +349,7 @@ static func gait(u: float, run: float, stride: float) -> Vector3:
 	return Vector3(lerpf(-half, half, e) + sin(w * PI) * .03, lift * (1 - w) + sin(pow(w, .75) * PI) * lerpf(.055, .3, run), lerpf(push, -.34 * (1 - run * .75), smoothstep(0.0, .7, w)) + sin(w * PI) * .35 * run)
 
 ## 엉덩이에서 발목까지 두 마디로 닿기: [허벅지, 정강이]
-static func leg(hip: Vector3, foot: Vector3, turn: Basis) -> Array:
+static func leg(hip: Vector3, foot: Vector3, turn: Basis, L1: float, L2: float) -> Array:
 	var d := turn.inverse() * (foot - hip); var D := clampf(d.length(), .25, L1 + L2 - .003); var roll := atan2(d.x, -d.y); var th := atan2(d.z, Vector2(d.x, d.y).length())
 	var al := acos(clampf((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1)); var kn := PI - acos(clampf((L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2), -1, 1))
 	var T := Transform3D(turn * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, -(th + al)), hip); return [T, T * Transform3D(Basis(Vector3.RIGHT, kn), Vector3(0, -L1, 0))]
@@ -372,7 +361,7 @@ func _mood(p: Person, tm: float) -> Vector4:
 	if p.hands > 0 or p.flee > 0: return Vector4(-.25, .45 + .25 * sin(tm * 7 + p.phase0), -.45, 1)
 	if p.at > 0 and p.stance > 0: return Vector4(.25, .5, -.6, -1)
 	if p.stance > 0 or p.aim or p.guard or p.grudge > 0 or (p.kind == "cop" and game.stars > 0): return Vector4(.18, .06, -.45, -1)
-	var m := Vector4(0, 0, p.cheer, .08 * sin(tm * .7 + p.phase0))
+	var m := Vector4(0, 0, p.cheer + .12, .12 + .08 * sin(tm * .7 + p.phase0))
 	if p.hello > 0: m = Vector4(.12, .15, 1, .5)
 	if p.say_t > 0 or p.call > 0: m.y = absf(sin(tm * 9.1 + p.phase0)) * absf(sin(tm * 5.3 + p.phase0 * 2)) * .75; m.w += .35 * sin(tm * 2.7)
 	return m
@@ -380,8 +369,22 @@ func _mood(p: Person, tm: float) -> Vector4:
 func draw() -> void:
 	var n := 0; var dt := get_process_delta_time(); var tm := Time.get_ticks_msec() * .001; var eye: Vector3 = game.cam.global_position if game.cam else Vector3.ZERO
 	for k in _m: _n[k] = 0
+	Figure.pump(); _tick += 1; var planes: Array[Plane] = game.cam.get_frustum() if game.cam else [] as Array[Plane]
 	for p in list:
 		if p.hidden or n >= CAP: continue
+		var mid := Vector3(p.x, p.y + 1, p.z)
+		if mid.distance_squared_to(eye) > 150: # 화면 밖 먼 사람은 건너뛴다
+			var out0 := false
+			for pl in planes: if pl.distance_to(mid) > 1.6: out0 = true; break
+			if out0: p.sv = p.speed; p.yaw0 = p.yaw; continue
+		if p.slot < 0 or _body[p.slot].get("own") != p:
+			p.slot = -1
+			for i in CAP: if _body[i].get("own") == null: p.slot = i; _body[i].own = p; break
+			if p.slot < 0: continue
+		var R: Figure.Rig = Figure.rigs["f" if p.long else "m"]; var B: Dictionary = _body[p.slot]; var rest_on: bool = B.lod == 2 and B.get("t", 0) == _tick - 1 and (_tick + p.slot) % 2 == 0; B.t = _tick
+		var key := [p.kind, p.long, p.jacket, p.bare, p.kit, p.cut.z > 0, p.cut.w > 0, p.style, p.cap, p.hat, p.job, p.old, p.skin.v, p.seed, p.face, p.mane]
+		if p.worn != key: p.worn = key; p.outfit = Figure.look(p)
+		var lift: float = Figure.info.rigs.lift[(p.outfit[2] as String).replace("_bot_", "_")]; var HIP := R.hip + lift; var ank := R.ank + lift
 		var still := p.stag > 0 or p.down > 0; p.sv = lerpf(p.sv, 0.0 if still else p.speed, 1 - exp(-11.0 * dt)); if absf(p.sv - p.speed) > 7: p.sv = p.speed
 		var run := clampf((p.sv - 1.7) / 3.0, 0, 1); var mv := clampf(p.sv / 1.1, 0, 1); var u := p.phase / TAU; var walk := mv * (1 - run); var jog := mv * run; var t0 := tm + p.phase0
 		var dy := angle_difference(p.yaw0, p.yaw); p.yaw0 = p.yaw; p.bank = lerpf(p.bank, clampf(-dy / maxf(dt, .004) * p.sv * .012, -.24, .24), minf(1, 8 * dt))
@@ -411,56 +414,63 @@ func draw() -> void:
 		var pyaw := -c1 * (.1 * walk + .16 * jog) + twist * .45; var proll := s1 * .045 * walk + s1 * .03 * jog + sway * .06 + p.bank * .4
 		var H := Transform3D(Basis(Vector3.UP, pyaw) * Basis(Vector3.BACK, proll) * Basis(Vector3.RIGHT, .1 * jog), Vector3(hx, hy, hz)); var breath := sin(t0 * 1.9) * .006 * (1 + 1.5 * jog)
 		var lean := .2 * jog + .035 * walk + (-.42 * ext if kick else .2 * ext - .08 * pull) - .42 * hurt + (.16 if p.guard else .1 if ready and not p.aim else 0.0) + .03 * c2 * walk
-		var t2 := Transform3D(Basis(Vector3.UP, c1 * (.13 * walk + .24 * jog) + twist) * Basis(Vector3.BACK, -s1 * .03 * walk + p.bank * .8 - sway * .05) * Basis(Vector3.RIGHT, lean), H * Vector3(0, .07 + breath * (1 - mv), 0))
-		var fem := 1.0 if p.fem else 0.0; if p.fem: t2.basis = t2.basis * Basis.from_scale(Vector3(.93, 1, .95))
-		var B: Dictionary = _body[n]; var kn2 := "coat" if p.jacket else "tee" if p.bare else "hood"; var mi: MeshInstance3D = B.mi; mi.visible = true; mi.transform = base
-		if B.k != kn2: B.k = kn2; mi.mesh = _bm[kn2]; RenderingServer.instance_attach_skeleton(mi.get_instance(), B.sk)
-		for e in [["top", p.top], ["legs", p.legs], ["skin", p.skin], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair], ["shape", p.shape + Vector4(0, 0, 0, fem)], ["cut", p.cut if not sat else Vector4(p.cut.x, p.cut.y, p.cut.z, 0)]]: if B.get(e[0]) != e[1]: B[e[0]] = e[1]; mi.set_instance_shader_parameter(e[0], e[1])
-		var bone := func(i: int, t: Transform3D) -> void: RenderingServer.skeleton_bone_set_transform(B.sk, i, t * _bind[i])
-		bone.call(0, H); bone.call(1, t2)
+		var t2 := Transform3D(Basis(Vector3.UP, c1 * (.13 * walk + .24 * jog) + twist) * Basis(Vector3.BACK, -s1 * .03 * walk + p.bank * .8 - sway * .05) * Basis(Vector3.RIGHT, lean), H * R.waist)
+		var wq := H.basis.get_rotation_quaternion().slerp(t2.basis.get_rotation_quaternion(), .5); var wt := Transform3D(Basis(wq), t2.origin); t2.origin = wt * R.chest + Vector3(0, breath * (1 - mv), 0)
+		# 가까울수록 고운 그물을 쓴다
+		var dist: float = eye.distance_to(base.origin) * (game.cam.fov / 65.0 if game.cam else 1.0); var lod := 0 if dist < (6.5 if B.lod == 0 else 5.5) else 1 if dist < (21.0 if B.lod == 1 else 19.0) else 2
+		lod = 0 if p.kind == "player" and dist < 12 else maxi(lod, Figure.least)
+		if B.lod != lod or B.names != p.outfit:
+			B.lod = lod; B.names = p.outfit
+			for k in 4:
+				var mi: MeshInstance3D = B.mis[k]; mi.visible = p.outfit[k] != ""
+				if mi.visible: mi.mesh = Figure.mesh(p.outfit[k], lod); if k < 3: RenderingServer.instance_attach_skeleton(mi.get_instance(), B.sk)
+		for k in 3: B.mis[k].transform = base
+		for e in [["top", p.top], ["legs", p.skirt if p.cut.w > 0 and p.long else p.legs], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair], ["body", Vector4(Figure.info.faces[(p.outfit[0] as String).substr(5)].skin, p.cut.x, p.cut.y, 0)], ["look", Vector4(p.beard, p.iris, 0.0 if p.old else 1.0 if p.outfit[3] == "" else .75, 0)]]:
+			if B.get(e[0]) != e[1]: B[e[0]] = e[1]; for k in 4: B.mis[k].set_instance_shader_parameter(e[0], e[1])
+		var bone := func(i: int, t: Transform3D) -> void: if not rest_on: RenderingServer.skeleton_bone_set_transform(B.sk, i, t * R.inv[i])
+		bone.call(0, H); bone.call(1, t2); bone.call(13, wt)
 		# 머리: 앞을 보되 가까운 사람을 쳐다본다
 		var near := eye.distance_squared_to(base.origin) < 600; var want := Vector2(sin(t0 * .43) * .3 * idle, sin(t0 * .31) * .06)
 		if near and p.kind != "player" and p.down <= 0:
 			var to := Vector2(game.px - p.x, game.pz - p.z); var l := to.length(); var ay := angle_difference(p.yaw, atan2(to.x, to.y))
 			if l < (9.0 if p.hello > 0 or p.say_t > 0 or p.stance > 0 or p.hands > 0 or p.kind != "ped" else 3.6) and absf(ay) < 1.9 and l > .2: want = Vector2(clampf(ay, -1.05, 1.05), .1 * p.hands)
 		if ready: want = Vector2.ZERO
-		p.hd = p.hd.lerp(want, minf(1, 5 * dt)); var hw := t2 * Vector3(0, .556, .002); var recoil := -.5 * hurt
+		p.hd = p.hd.lerp(want, minf(1, 5 * dt)); var hw := t2 * R.neck; var recoil := -.5 * hurt
 		var hd := Transform3D(Basis(Vector3.UP, p.hd.x + p.bank * -.5) * Basis(Vector3.RIGHT, -p.hd.y + recoil + .05 * jog + (.12 if ready else 0.0)), hw)
 		if p.down > 0: hd.basis = t2.basis.orthonormalized() * Basis(Vector3.UP, .35 * p.fall)
-		bone.call(2, hd)
+		var nk := Transform3D(Basis(t2.basis.get_rotation_quaternion().slerp(hd.basis.get_rotation_quaternion(), .5)), hw); hd.origin = nk * R.head; bone.call(14, nk); bone.call(2, hd)
 		if near or B.get("who") != p:
 			B.who = p; p.blink -= dt; if p.blink < -.16: p.blink = randf_range(1.6, 5.0); p.gaze = Vector2(randf_range(-.8, .8), randf_range(-.4, .3)) if randf() < .6 else Vector2.ZERO
 			var m := _mood(p, tm); p.mood = p.mood.lerp(m, 1 - exp(-13.0 * dt)); var md := p.mood; if p.blink < 0: md.x = maxf(md.x, sin(-p.blink / .16 * PI))
 			var g2 := (want - p.hd) * 2.0 + p.gaze * idle; var qh := hd.basis.get_rotation_quaternion()
-			mi.set_instance_shader_parameter("mood", md); mi.set_instance_shader_parameter("look", Vector4(clampf(g2.x, -1, 1), clampf(g2.y, -1, 1), p.beard, p.iris)); mi.set_instance_shader_parameter("headq", Vector4(qh.x, qh.y, qh.z, qh.w))
-		var bh := base * hd; var bt := base * t2
+			B.mis[0].set_instance_shader_parameter("mood", md); B.mis[0].set_instance_shader_parameter("headq", Vector4(qh.x, qh.y, qh.z, qh.w))
+			B.g2 = Vector2(clampf(g2.x, -1, 1), clampf(g2.y, -1, 1))
+		var g3: Vector2 = B.get("g2", Vector2.ZERO); for q in 2: bone.call(25 + q, hd * Transform3D(Basis(Vector3.UP, g3.x * .42) * Basis(Vector3.RIGHT, -g3.y * .3), R.eye[q]))
+		var bh := base * hd * Transform3D(Basis(), R.hat); var bt := base * t2 * Transform3D(Basis(), R.gear); B.mis[3].transform = base * hd
 		if p.kit: _put("kit", bt, p.kitc)
 		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(p.x, floor_of(p) + .035, p.z)))
-		var hs := p.style; if p.cap or p.hat != "": hs = "buzz" if not p.fem else "bob" if hs == "bob" else "hairl"
-		if hs != "": _put(hs, bh, p.hair)
 		if p.cap: _put("cap", bh, Color("#1d2f4d"))
 		if p.hat != "": _put(p.hat, bh, p.hatc)
 		if p.shades: _put("shades", bh)
-		if p.cut.w > 0 and not sat: var sw := 1 + .3 * mv * absf(c1); _put("skirt", base * H * Transform3D(Basis.from_scale(Vector3(1 + p.cut.x * .12, 1, sw * (1 + p.cut.x * .16))), Vector3.ZERO), p.skirt)
 		for q in 2:
-			var sd := 1.0 if q else -1.0; var g := gait(u + (.0 if q else .5), run, clampf(p.sv / lerpf(1.4, 5.0, run), .75, 1.25)); var hip := H * Vector3(sd * .085, -.03, 0)
+			var sd := 1.0 if q else -1.0; var g := gait(u + (.0 if q else .5), run, clampf(p.sv / lerpf(1.4, 5.0, run), .75, 1.25)); var hip := H * R.legat[q]
 			# 가만히 섰을 때, 싸울 때의 발자리
 			var rest := Vector3(sd * (.1 + .012 * sway * sd), 0, -.02 + sd * .025); var ry := sd * .16
 			if sat: rest = Vector3(sd * .11, maxf(0, p.sit - .5), .4); ry = sd * .1
 			if plant: rest = Vector3(sd * .13, 0, .19 if q == 0 else -.2); ry = .1 if q == 0 else .65
 			if hurt > 0: rest.z -= (.25 if q else .02) * hurt
 			if mvn in ["cross", "bat1", "bat2", "foe_bat"] and q == 1: rest.y = .05 * ext; ry = lerpf(.65, .0, ext)
-			var at := Vector3(lerpf(rest.x, sd * lerpf(.07, .045, run), mv), .08 + lerpf(rest.y, g.y, mv), lerpf(rest.z, g.x, mv)); var fp := lerpf(rest.y * 7, g.z, mv); ry = lerpf(ry, sd * .08, mv)
+			var at := Vector3(lerpf(rest.x, sd * lerpf(.07, .045, run), mv), ank + lerpf(rest.y, g.y, mv), lerpf(rest.z, g.x, mv)); var fp := lerpf(rest.y * 7, g.z, mv); ry = lerpf(ry, sd * .08, mv)
 			var th: Transform3D; var sh: Transform3D; var ft: Transform3D
 			var fk := p.down > 0 or p.air or (kick and q == 1)
 			if fk:
 				var a := -.12 if q else -.32; var kn := .25 if q else .55; var out0 := sd * .12 * p.fall
 				if p.air and p.down <= 0: a = -.95 if q else .15; kn = 1.35 if q else .75
 				if kick and q == 1: a = lerpf(-1.25 * pull, -1.62, ext); kn = 1.9 * pull * (1 - ext) + .08
-				th = Transform3D(H.basis * Basis(Vector3.BACK, out0) * Basis(Vector3.RIGHT, a), hip); sh = th * Transform3D(Basis(Vector3.RIGHT, kn), Vector3(0, -L1, 0)); ft = sh * Transform3D(Basis(Vector3.RIGHT, -.35 if kick and q == 1 else .3), Vector3(0, -L2, 0))
+				th = Transform3D(H.basis * Basis(Vector3.BACK, out0) * Basis(Vector3.RIGHT, a), hip); sh = th * Transform3D(Basis(Vector3.RIGHT, kn), Vector3(0, -R.l1[q], 0)); ft = sh * Transform3D(Basis(Vector3.RIGHT, -.35 if kick and q == 1 else .3), Vector3(0, -R.l2[q], 0))
 			else:
-				var ik := leg(hip, at, Basis(Vector3.UP, pyaw * .5 + ry * .5)); th = ik[0]; sh = ik[1]; ft = Transform3D(Basis(Vector3.UP, ry) * Basis(Vector3.RIGHT, fp), sh * Vector3(0, -L2, 0))
-			bone.call(3 + q * 2, th); bone.call(4 + q * 2, sh); bone.call(11 + q, ft)
+				var ik := leg(hip, at, Basis(Vector3.UP, pyaw * .5 + ry * .5), R.l1[q], R.l2[q]); th = ik[0]; sh = ik[1]; ft = Transform3D(Basis(Vector3.UP, ry) * Basis(Vector3.RIGHT, fp), sh * Vector3(0, -R.l2[q], 0))
+			bone.call(3 + q * 2, th); bone.call(4 + q * 2, sh); bone.call(11 + q, ft); bone.call(23 + q, ft * Transform3D(Basis(Vector3.RIGHT, -clampf(fp, 0, .7) if not fk else 0.0), R.toe[q]))
 			# 팔: 반대쪽 다리와 함께 흔들리고, 앞으로 올 때 팔꿈치가 더 굽는다
 			var fw := c1 * -sd; var aa := -fw * (.36 * walk + .8 * jog) + .06 * walk + .12 * jog - .03 * sway; var el := -.16 - .2 * idle - (.12 + .2 * maxf(0, fw)) * walk - (1.35 + .3 * fw) * jog; var out := sd * (.13 - .06 * jog + 1.1 * p.fall) + sway * .02; var tw := -sd * .25 * jog
 			if sat: aa = -.62; el = -.75; out = -sd * .02
@@ -479,13 +489,21 @@ func draw() -> void:
 			elif p.hello > 0 and q == 0: aa = -2.45; el = -.6 + sin(tm * 9) * .35; out = .42
 			elif p.say_t > 0 and mv < .3 and not plant and p.stag <= 0 and p.down <= 0 and p.kind != "cop": aa = -.35 - .22 * maxf(0, sin(t0 * 2.1 + q * 1.7)); el = -1.05 - .4 * sin(t0 * 2.9 + q * 2.2); out = sd * .1; tw = sd * .3 # 말할 때 손짓
 			if p.kind == "cop" and p.sv < 1 and p.down <= 0 and p.stag <= 0 and not p.aim and not ready: aa = .22 if q == 0 else -1.32; el = -.95 if q == 0 else -.25; out = sd * (.3 if q == 0 else .02) # 한 손은 허리띠, 한 손은 멈추라는 손짓
-			var ar := t2 * Transform3D(Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, aa) * Basis(Vector3.UP, tw), Vector3(sd * .186, .42, -.004)); var fo := ar * Transform3D(Basis(Vector3.RIGHT, el), Vector3(0, -.27, 0))
-			bone.call(7 + q * 2, ar); bone.call(8 + q * 2, fo); if p.rod and q == 0: p.grip = base * fo * Transform3D(Basis(), Vector3(0, -.27, 0))
+			var ab := t2.basis * Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, aa) * Basis(Vector3.UP, tw); var high := smoothstep(-.1, 1.0, -(t2.basis.y.dot(ab.y))) # 팔을 들면 어깨도 따라 올라간다
+			var cv := t2 * Transform3D(Basis(Vector3.BACK, sd * .38 * high), R.clav[q]); var ar := Transform3D(ab, cv * R.arm[q]); var fo := ar * Transform3D(Basis(Vector3.RIGHT, el), Vector3(0, -R.up[q], 0))
+			var hn := fo * Transform3D(Basis(Vector3.BACK, sd * -.06), Vector3(0, -R.fore[q], 0)); var carry := q == 1 and p.carry != "" or p.bag == 2 and q == 1 or q == 0 and (p.weapon != "fist" or p.umb or p.rod)
+			var fist := 1.0 if ready or mvn != "" or p.guard or carry or p.aim else .75 * jog; if p.hands > 0 or p.wave or (p.hello > 0 and q == 0): fist = -.2
+			var c0 := lerpf(.45, 1.35, fist) if fist >= 0 else .05; var c3 := lerpf(.55, 1.6, fist) if fist >= 0 else .08; var f1 := hn * Transform3D(Basis(R.kax[q], sd * c0), R.k1[q])
+			bone.call(15 + q, cv); bone.call(17 + q, hn); bone.call(19 + q, f1); bone.call(21 + q, f1 * Transform3D(Basis(R.kax[q], sd * c3), R.k2[q]))
+			bone.call(7 + q * 2, ar); bone.call(8 + q * 2, fo); fo = fo * Transform3D(Basis(), Vector3(0, .27 - R.fore[q], 0)); if p.rod and q == 0: p.grip = base * fo * Transform3D(Basis(), Vector3(0, -.27, 0))
 			if q == 1 and p.sv < 3 or p.bag == 2 and q == 1: # 손에 든 가방은 똑바로 늘어진다
 				var cr := "tote" if p.bag == 2 else p.carry
 				if cr != "" and p.down <= 0 and p.stag <= 0 and p.hands <= 0 and not sat and p.kind in ["ped", "thief"]: _put(cr, Transform3D(base.basis * Basis(Vector3.RIGHT, c1 * .22 * mv), base * fo * Vector3(0, -.32, 0)), p.carryc if p.bag != 2 else Color("#b8322c"))
 			if q == 0 and p.weapon != "fist" and _m.has(p.weapon) and not p.wave: _put(p.weapon, base * fo)
 		n += 1
-	for i in range(n, CAP): _body[i].mi.visible = false
+	for b in _body:
+		if b.get("t", 0) != _tick and b.lod != -1:
+			b.lod = -1; b.own = null
+			for mi in b.mis: mi.visible = false
 	_blob.visible_instance_count = n
 	for k in _m: _m[k].visible_instance_count = _n[k]

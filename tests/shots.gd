@@ -47,6 +47,28 @@ func _run() -> void:
 		var gem: bool = "gem" in want; g.hour = 14.0; g._set_env(); g.fight.give("pistol", 30); g.fight.weapon = "pistol"; var p = g.rooms.list[3 if gem else 0]; g.respawn(p.at); await frames(3); g.rooms.enter(p); g.cam_yaw += -.45; g.cam_free = 99; await frames(8); await shot("gem" if gem else "mart")
 		var q: Vector2 = g.rooms.w(p, 1.6, 4.4) if not gem else g.rooms.w(p, 1.6, 3.2); g.me.x = q.x; g.me.z = q.y; g.px = q.x; g.pz = q.y; g.cam_yaw = atan2(p.clerk.x - q.x, p.clerk.y - q.y); g.rooms.threat(g.rooms.clerk); await frames(8); g.rooms.act = "till"; await shot("carz"); if OS.get_name() == "macOS": await frames(150); print("실내 안정된 뒤 fps ", Engine.get_frames_per_second())
 		quit(); return
+	if "load" in want: # 사람 48명이 모인 거리의 무게: 있을 때와 없을 때 한 장에 걸리는 시간
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; var a := side(Vector2(-230, 280)); g.weather.set_kind("clear", true); g.hour = 15.0; g._set_env(); g.respawn(a[0]); g.cam_yaw = a[1]; g.cam_free = 99; await frames(90); g.set_physics_process(false); var f := Vector2(sin(a[1]), cos(a[1])); var r := Vector2(-f.y, f.x); var o: Vector2 = a[0]; seed(5)
+		g.people.list.assign([g.me]); g.people.set_process(false); g.ped_max = 0; var F = load("res://scripts/figure.gd")
+		for k in 24: var v: Vector2 = o + f * (1.5 + k * .75) + r * [-1.2, .6, -.3, 1.2][k % 4]; var p = g.people.make("npc", v.x, v.y); g.people.dress(p, g.folk.souls[k * 31])
+		var crowd: Array = g.people.list.duplicate()
+		for v in ["혼자", "24명", "24명 단순", "24명 그림자 없이", "24명 숨김", "24명 멈춤", "24명 다시", "혼자 다시"]:
+			g.people.list.assign([g.me] if v.begins_with("혼자") else crowd); F.least = 2 if v == "24명 단순" else 0
+			for z in 40: g.people.draw(); await process_frame
+			for b in g.people._body: for mi in b.mis: mi.cast_shadow = 0 if v == "24명 그림자 없이" else 1; mi.layers = 0 if v == "24명 숨김" else 1
+			var cpu := 0; var t0 := Time.get_ticks_usec(); for z in 200: var c0 := Time.get_ticks_usec(); g.people.draw() if v != "24명 멈춤" else null; cpu += Time.get_ticks_usec() - c0; await process_frame
+			print("무게 ", v, " 한 장 ", snappedf((Time.get_ticks_usec() - t0) / 200000.0, .01), "ms 계산 ", snappedf(cpu / 200000.0, .01), "ms 사람 ", g.people.list.size(), " 삼각형 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " 드로콜 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+			if v == "24명": want.append("load24"); await shot("load24")
+		quit(); return
+	if "crowd" in want: # 사람 보기: 거리의 사람들, 주인공 뒤, 가까운 얼굴들 (crowd0~2)
+		var a := side(Vector2(-230, 280)); g.weather.set_kind("clear", true); g.hour = 15.0; g._set_env(); g.respawn(a[0]); g.hud.visible = false; await frames(6); g.set_physics_process(false); g.set_process(false); g.people.set_process(false); g.people.list.assign([g.me]); var f := Vector2(sin(a[1]), cos(a[1])); var r := Vector2(-f.y, f.x); var o: Vector2 = a[0]; seed(int(OS.get_environment("SEED")))
+		for k in 14: var v: Vector2 = o + f * (2.6 + k * 1.15) + r * [-1.0, .5, -.2, 1.0][k % 4]; var p = g.people.make("ped", v.x, v.y); var ss = g.folk.souls.filter(func(q): return q.fem == (k % 2 == 1))[k * 37]; g.people.dress(p, ss); p.yaw = a[1] + (PI if k % 3 else 0.0) + randf_range(-.4, .4); p.speed = 1.3 if k % 4 else 0.0; p.phase = k * 1.7; p.say_t = 9.0 if k % 4 == 0 else 0.0; p.blink = 9
+		g.me.yaw = a[1]; var h: float = City().ground(o.x, o.y); var q := 0
+		for e in [[-3.6, .7, 1.9, 6.0, 0.0, 1.1, 55.0], [1.2, .2, 1.65, 6.0, 0.0, 1.35, 40.0], [2.2, -1.9, 1.6, -1.0, .6, 1.2, 40.0]]:
+			if OS.has_environment("VIEW") and int(OS.get_environment("VIEW")) != q: q += 1; continue
+			var c: Vector2 = o + f * e[0] + r * e[1]; var t: Vector2 = o + f * e[3] + r * e[4]; g.cam.fov = e[6]; g.cam.position = Vector3(c.x, h + e[2], c.y); g.cam.look_at(Vector3(t.x, h + e[5], t.y)); for z in 6: g.people.draw(); OS.delay_msec(60)
+			want.append("crowd%d" % q); await shot(want[-1]); q += 1
+		quit(); return
 	if "talk" in want:
 		g.hour = 16.0; g._set_env(); g.respawn(side(Vector2(-230, 280))[0]); g.people.list.assign([g.me]); g.cam_yaw = side(Vector2(-230, 280))[1]; g.cam_free = 99
 		var a = g.people.make("ped", g.px + 3, g.pz + .4); var b = g.people.make("ped", g.px + 6, g.pz - 1.2); await frames(3); g.law.greet(a); b.call = 6.0; b.callk = .5; b.calltag = "fight"; g.law.learn(); g.law.post("shot"); await frames(8); await shot("talk"); g.respawn(g.rooms.list[0].at + Vector2(0, 2)); g.cam_yaw = PI; g._set_stars(2); g.last_seen = Vector2(g.px, g.pz + 20); await frames(20); await shot("carz"); quit(); return

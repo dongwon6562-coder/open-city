@@ -569,6 +569,7 @@ func _job_end(why: String) -> void:
 	job = {}; target = null; timer = -1; hud.objective = ""; hud.toast(why)
 
 # ---------- 매 프레임 ----------
+var _seen := -1 ## 사람은 화면 한 장에 한 번만 그린다(느릴 때 같은 일을 여러 번 하지 않게)
 func _physics_process(dt: float) -> void:
 	City.at = 0; City.stream(px, pz); City.at = 1; City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.at = 2; City.update_lawn(cam_pos); City.at = 3; City.update_props(dt)
 	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
@@ -592,7 +593,8 @@ func _physics_process(dt: float) -> void:
 			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 	hurt_t -= dt
 	if hurt_t < 0 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)
-	City.at = 14; _camera(dt); _tick_fx(dt); City.at = 15; cars.draw(night); City.at = 16; people.draw(); _marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
+	City.at = 14; _camera(dt); _tick_fx(dt); City.at = 15; cars.draw(night); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw()
+	_marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
 
 func _world(dt: float) -> void:
 	if car and car.dead and car.burn > 4.5: # 폭발

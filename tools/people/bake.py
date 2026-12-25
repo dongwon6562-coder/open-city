@@ -1,0 +1,254 @@
+"""실사 사람 굽기: MakeHuman(CC0) 몸과 옷 → 게임 뼈대에 맞춘 부품(머리, 윗옷, 아래옷, 머리카락)과 텍스처 묶음.
+python3 tools/people/bake.py [mesh] [tex]  → 그다음 godot -s tools/people/pack.gd"""
+import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from mh import *
+from PIL import Image, ImageFilter
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+import meshoptimizer as mo
+OUT=os.environ.get('MHOUT','/tmp/mh/bake')+'/'; HERE=os.path.dirname(os.path.abspath(__file__)); DST=HERE+'/../../assets/people/'
+os.makedirs(OUT,exist_ok=True); os.makedirs(DST,exist_ok=True); C=A+'clothes/'; g1=lambda p:glob.glob(X+p)[0]
+SKIN,TOP,LEGS,SHOES,INNER,ASIS,EYE,TEETH,HAIR,BROW=range(10)
+ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+# ---------- 뼈 ----------
+SD='rl' # 0 = x가 음수인 쪽
+BONES={'Root':0,'pelvis':0,'spine_01':13,'spine_03':1,'neck_01':14,'head':2}
+for q,s in enumerate(SD):
+    BONES|={f'thigh_{s}':3+q*2,f'calf_{s}':4+q*2,f'upperarm_{s}':7+q*2,f'lowerarm_{s}':8+q*2,f'foot_{s}':11+q,f'clavicle_{s}':15+q,f'hand_{s}':17+q,f'ball_{s}':23+q}
+    for f in ('index','middle','ring','pinky'): BONES|={f'{f}_01_{s}':19+q,f'{f}_02_{s}':21+q,f'{f}_03_{s}':21+q}
+    for k in (1,2,3): BONES[f'thumb_0{k}_{s}']=17+q
+NB=27; WT=np.zeros((len(BV),NB)); _w=json.load(open(D+'rigs/standard/weights.game_engine.json')); _w=_w.get('weights',_w)
+for b,l in _w.items():
+    i=np.array([x[0] for x in l],int); w=np.array([x[1] for x in l],float)
+    if b=='spine_02': WT[i,13]+=w*.5; WT[i,1]+=w*.5
+    else: WT[i,BONES[b]]+=w
+_miss=np.where(WT.sum(1)<1e-4)[0]; _ok=np.where(WT.sum(1)>=1e-4)[0]; WT[_miss]=WT[_ok[cKDTree(BV[_ok]).query(BV[_miss])[1]]]; WT/=WT.sum(1,keepdims=True)
+_j={}
+for q,g in zip(BF,BG):
+    if g.startswith('joint'): _j.setdefault(g,set()).update(c[0] for c in q)
+_rig=json.load(open(D+'rigs/standard/rig.game_engine.json')); _rig=_rig.get('bones',_rig)
+def jt(V,b,e='head'):
+    r=_rig[b][e]
+    return V[list(_j[r['cube_name']])].mean(0) if 'cube_name' in r else V[r['vertex_indices']].mean(0)
+def rotd(d): # (0,-1,0)을 d로 보내는 가장 작은 회전
+    d=d/np.linalg.norm(d); a=np.array([0,-1.,0]); v=np.cross(a,d); c=a@d; K=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]); return np.eye(3)+K+K@K/(1+c)
+def rig(V):
+    """몸 V(m, 발바닥 0)의 관절 자리와 기준 자세"""
+    R={}; h=(jt(V,'thigh_l')+jt(V,'thigh_r'))/2; P=h+[0,.03,0]; B=np.zeros((NB,3,4))
+    def put(i,M,o): B[i,:,:3]=M; B[i,:,3]=o
+    I=np.eye(3); put(0,I,P); s1=jt(V,'spine_01'); s2=jt(V,'spine_02'); nk=jt(V,'neck_01'); hd=jt(V,'head'); put(13,I,s1); put(1,I,s2); put(14,I,nk); put(2,I,hd)
+    R|=dict(hip=P[1],waist=(s1-P),chest=(s2-s1),neck=nk-s2,head=hd-nk)
+    for q,s in enumerate(SD):
+        a,b,c,t=[jt(V,x+s) for x in('thigh_','calf_','foot_','ball_')]; M=rotd(b-a); put(3+q*2,M,a); M2=M@rotd(M.T@(c-b)); put(4+q*2,M2,b)
+        fy=np.arctan2(t[0]-c[0],t[2]-c[2]); F=np.array([[np.cos(fy),0,np.sin(fy)],[0,1,0],[-np.sin(fy),0,np.cos(fy)]]); put(11+q,F,c); put(23+q,F,t)
+        cl,u,l,w=[jt(V,x+s) for x in('clavicle_','upperarm_','lowerarm_','hand_')]; put(15+q,I,cl); M=rotd(l-u); put(7+q*2,M,u); M2=M@rotd(M.T@(w-l)); put(8+q*2,M2,l); put(17+q,M2,w)
+        k=[jt(V,f'{f}_01_{s}') for f in('index','pinky','middle')]; k2=[jt(V,f'{f}_02_{s}') for f in('index','pinky','middle')]
+        ax=(k[1]-k[0])/np.linalg.norm(k[1]-k[0]); put(19+q,M2,(k[0]+k[1]+k[2]*2)/4); put(21+q,M2,(k2[0]+k2[1]+k2[2]*2)/4)
+        ey=np.array([V[i] for g,f in zip(BG,BF) if g==f'helper-{s}-eye' for i,_ in f]).mean(0); put(25+q,I,ey)
+        R|={f'hip{q}':a-P,f'knee{q}':np.linalg.norm(b-a),f'shin{q}':np.linalg.norm(c-b),f'toe{q}':F.T@(t-c),f'clav{q}':cl-s2,f'arm{q}':u-cl,f'upper{q}':np.linalg.norm(l-u),f'fore{q}':np.linalg.norm(w-l),f'k1{q}':M2.T@(B[19+q,:,3]-w),f'k2{q}':M2.T@(B[21+q,:,3]-B[19+q,:,3]),f'kax{q}':M2.T@ax,f'eye{q}':ey-hd}
+    R['ank']=(jt(V,'foot_l')[1]+jt(V,'foot_r')[1])/2
+    return R,B
+# ---------- 몸과 얼굴 ----------
+def ground(V): i=[c[0] for q,g in zip(BF,BG) if g=='body' for c in q]; V=V-[0,V[i][:,1].min(),0]; return V*.1
+BODY={'m':dict(sex=1,race=(.55,.25,.2),muscle=.62,weight=.5,height=.56,ideal=.7),'f':dict(sex=0,race=(.55,.25,.2),muscle=.5,weight=.46,height=.6,ideal=.75)}
+FAT={'m':dict(weight=.88,muscle=.5),'f':dict(weight=.88,muscle=.45)}
+S={}
+def al(V,ref): return V+(jt(ref,'head')-jt(V,'head')) # 머리 관절을 맞춤
+for s in 'mf':
+    V=ground(shape(**BODY[s])); z=jt(V,'thigh_l')[2]; V=V-[0,0,z]; H=ground(shape(**(BODY[s]|FAT[s]))); H=H-[0,0,jt(H,'thigh_l')[2]]
+    R,B=rig(V); N=normals(V,BF); S[s]=dict(V=V,R=R,B=B,N=N,H=H)
+# 얼굴: 이름 → (성별, 인종, 나이, 근육, 무게, 세부, 피부 층)
+E_='expression/units/caucasian/'
+EXPR={'blink':{E_+'eye-left-closure':1,E_+'eye-right-closure':1},'jaw':{E_+'mouth-open':.8,E_+'mouth-parling':.25},'smile':{E_+'mouth-corner-puller':.75,E_+'eye-left-slit':.25,E_+'eye-right-slit':.25},'brow':{E_+'eyebrows-left-up':.8,E_+'eyebrows-right-up':.8,E_+'eyebrows-left-inner-up':.3,E_+'eyebrows-right-inner-up':.3}}
+def delta(d):
+    O=np.zeros_like(BV)
+    for n,w in d.items(): i,x=tgt(n); O[i]+=x*w*.1
+    return O
+DX={k:delta(v) for k,v in EXPR.items()}
+exec(open(HERE+'/cast.py').read()) # SKINS, FACES, TOPS, BOTTOMS, HAIRS
+# ---------- 부품 만들기 ----------
+class Part:
+    def __init__(s): s.P=[];s.N=[];s.U=[];s.L=[];s.W=[];s.C=[];s.I=[];s.n=0
+    def add(s,V,N,T,F,W,cus,layer,slot,uvf=None):
+        m={};a=[];b=[];I=[]
+        for q in F:
+            k=[]
+            for c in q:
+                if c not in m: m[c]=len(m); a.append(c[0]); b.append(c[1])
+                k.append(m[c])
+            for x in range(1,len(k)-1): I+=[k[0],k[x+1],k[x]]
+        if not a: return
+        a=np.array(a); U=np.array([(T[i][0],1-T[i][1]) for i in b]) if len(T) else np.zeros((len(a),2)); U=uvf(U) if uvf else U
+        s.P.append(V[a]);s.N.append(N[a]);s.U.append(U);s.L.append(np.tile([layer,slot],(len(a),1)));s.W.append(W[a]);s.C.append(cus[a]);s.I.append(np.array(I)+s.n);s.n+=len(a)
+    def done(s,name,surf,lods,meta):
+        P=np.concatenate(s.P);N=np.concatenate(s.N);U=np.concatenate(s.U);L=np.concatenate(s.L);W=np.concatenate(s.W);C=np.concatenate(s.C);I=np.concatenate(s.I).astype('u4')
+        o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); w/=w.sum(1,keepdims=True)
+        for k,(ratio,err) in enumerate(lods):
+            J=I
+            if ratio<1:
+                J=np.zeros_like(I); n=mo.simplify(J,I,P.astype('f4'),target_index_count=int(len(I)*ratio)//3*3,target_error=err,options=0); J=J[:n]
+            u,inv=np.unique(J,return_inverse=True); f=f'{name}_{surf}_{k}'
+            np.concatenate([P[u],N[u],U[u],L[u],C[u],w[u]],1).astype('<f4').tofile(OUT+f+'.v'); o[u].astype('<i4').tofile(OUT+f+'.b'); inv.astype('<i4').tofile(OUT+f+'.i')
+            meta.append(dict(f=f,name=name,surf=surf,lod=k,n=len(u),tris=len(J)//3,nc=C.shape[1]))
+def comps(n,f):
+    a=[q[0][0] for q in f for c in q[1:]]; b=[c[0] for q in f for c in q[1:]]; return connected_components(coo_matrix((np.ones(len(a)),(a,b)),shape=(n,n)),False)[1]
+def skw(src,M): return np.stack([np.tensordot(w,M[i],1) for i,w in src])
+LAY={} # 옷감 층: 이름 → (번호, 그림 경로, 자를 자리, 방식)
+def lay(key,path,box,mode='lum'):
+    if key not in LAY: LAY[key]=[len(LAY),path,box,mode]
+    return LAY[key]
+def garment(part,s,spec,off=0,cut=None):
+    """옷 한 벌에서 덩어리 몇 개를 골라 넣기. spec=(폴더, {덩어리번호들:(부위, 층이름, 방식)})"""
+    path,groups=spec; V=S[s]['V']; v,t,f,src,dele=fit(path,V*10); v=v*.1; h=fit(path,S[s]['H']*10)[0]*.1; k=comps(len(v),f); N=normals(v,f); W=skw(src,WT)
+    if off: v=v+N*off*(ss(.86,.98,v[:,1])[:,None] if off<0 else 1)
+    fat=((h-v)*N).sum(1); cus=np.c_[fat,v]
+    for ids,(slot,key,mode) in groups.items():
+        F=[q for q in f if (ids==() or k[q[0][0]] in ids) and (cut is None or np.mean([v[c[0]][1] for c in q])>cut)]
+        u=np.array([t[c[1]] for q in F for c in q]); u=np.c_[u[:,0],1-u[:,1]]; bx=(u.min(0)-.004,u.max(0)+.004); L=lay(key,path if os.path.isdir(path) else os.path.dirname(path),bx,mode)
+        part.add(v-N*.008 if key.startswith('sock') else v,N,t,F,W,cus,L[0],slot,lambda U,b=L[2]:(U-b[0])/(b[1]-b[0]))
+    return set(dele)
+def grid(p,P,W,layer,slot,flip=False,closed=False):
+    """점 격자 P[a][b]를 천 조각으로 넣기"""
+    A_,B_=P.shape[:2]; V=P.reshape(-1,3); T=np.array([(b/(B_-1)*.5+.2,a/(A_-1)*.5+.2) for a in range(A_) for b in range(B_)]); F=[]
+    for a in range(A_-1):
+        for b in range(B_-1): q=[a*B_+b,a*B_+b+1,(a+1)*B_+b+1,(a+1)*B_+b]; F.append([(i,i) for i in (q[::-1] if flip else q)])
+    N=normals(V,F)
+    if closed: N=N.reshape(A_,B_,3); N[:,0]=N[:,-1]=(N[:,0]+N[:,-1]); N=N.reshape(-1,3); N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
+    p.add(V,N,T,F,W(V),np.c_[np.zeros(len(V)),V],layer,slot)
+def hoodie(p,s):
+    """주인공: 뒤로 늘어진 모자, 앞주머니, 끈, 배낭 끈"""
+    from scipy.interpolate import LinearNDInterpolator
+    G=np.concatenate(p.P); GN=np.concatenate(p.N); GW=np.concatenate(p.W); tr=cKDTree(G); W=lambda V:GW[tr.query(V)[1]]; pl=lay('plain','plain',(np.zeros(2),np.ones(2)),'plain')[0]; nk=S[s]['B'][14,:,3]; ch=np.zeros((1,NB)); ch[0,1]=1; WC=lambda V:np.repeat(ch,len(V),0)
+    th=np.linspace(.32,2*np.pi-.32,41); ph=np.linspace(0,2*np.pi,19); P=np.zeros((41,19,3))
+    for i,t in enumerate(th):
+        w=(1-np.cos(t))/2; h=.02+.075*w**1.6; k=.016+.026*w; fold=1+.10*np.sin(t*7)*w; c=nk+np.array([np.sin(t)*(.078+.028*w),-.028+.028*w-h*.55*w,np.cos(t)*.078-.012*w+.012]); o=np.array([np.sin(t),0,np.cos(t)])
+        for j,a in enumerate(ph): sag=-.35*np.sin(a)*w; P[i,j]=c+o*k*fold*(np.cos(a)+sag+.35)+np.array([0,h*np.sin(a),0])
+    for e in(0,-1): P[e]=P[e].mean(0)+(P[e]-P[e].mean(0))*.25
+    grid(p,P,WC,pl,TOP,True,True)
+    fr=GN[:,2]>.15; Z=LinearNDInterpolator(G[fr][:,:2],G[fr][:,2]); y0=S[s]['B'][13,1,3]
+    u=np.linspace(-1,1,17); v=np.linspace(0,1,9); Q=np.array([[(a*(.135-.05*max(0,b-.35)/.65),y0-.045+.17*b,0) for a in u] for b in v]); Q[...,2]=np.nan_to_num(Z(Q[...,0],Q[...,1]),nan=.1)+.011; Q[0,:,2]-=.012; Q[-1,:,2]-=.012; Q[:,0,2]-=.007; Q[:,-1,2]-=.007; grid(p,Q,W,pl,TOP)
+    for sd in(-1,1):
+        L=np.array([[(sd*(.022+.004*b)+x*.0035,nk[1]-.045-.13*b-.01*(sd>0)*b,0) for x in(-1,0,1)] for b in np.linspace(0,1,12)]); L[...,2]=np.nan_to_num(Z(L[...,0],L[...,1]),nan=.1)+np.array([.004,.009,.004]); grid(p,L[::-1],W,pl,INNER)
+        x0=sd*.105; m=np.abs(G[:,0]-x0)<.022; cy=nk[1]-.16; yz=G[m][:,1:]-[cy,0]; an=np.arctan2(yz[:,0],yz[:,1]); r=np.hypot(*yz.T); aa=np.linspace(-.95,np.pi+.5,34); rr=np.array([np.max(r[np.abs(an-a)<.16]) if (np.abs(an-a)<.16).any() else np.nan for a in np.where(aa>np.pi,aa-2*np.pi,aa)]); ok=~np.isnan(rr); rr=np.interp(aa,aa[ok],rr[ok]); rr=np.convolve(np.pad(rr,2,'edge'),np.ones(5)/5,'valid')
+        St=np.array([[(x0+x*.019,cy+np.sin(a)*(q+.012-.01*(abs(x)==1)),np.cos(a)*(q+.012-.01*(abs(x)==1))) for x in(-1,-.85,.85,1)] for a,q in zip(aa,rr)]); grid(p,St,W,lay('strap','strap',(np.zeros(2),np.ones(2)),'rgb')[0],ASIS)
+HB=[] # 머리와 몸이 갈리는 선: 목 관절 높이
+def zone(s):
+    V=S[s]['V']; nk=S[s]['B'][14,:,3]; w=WT; hd=w[:,2]+w[:,14]; return hd
+def main_mesh():
+    meta=[]; rigs={}
+    for s in 'mf':
+        V,N,H=S[s]['V'],S[s]['N'],S[s]['H']; fat=((H-V)*N).sum(1); cus=np.c_[fat,V]; hd=zone(s); low=WT[:,[0,3,4,5,6,11,12,23,24]].sum(1)
+        body=[q for q,g in zip(BF,BG) if g=='body']; isH=lambda q:np.mean([hd[c[0]] for c in q])>.5; isL=lambda q:np.mean([low[c[0]] for c in q])>.5
+        HF=[q for q in body if isH(q)]; LF=[q for q in body if not isH(q) and isL(q)]; TF=[q for q in body if not isH(q) and not isL(q)]
+        seam=set(c[0] for q in HF for c in q)&set(c[0] for q in TF for c in q)
+        for nm,(sex,parts,hide) in TOPS.items():
+            if s not in sex: continue
+            p=Part(); de=set()
+            for g in parts: de|=garment(p,s,g,OFF.get(nm,.003))
+            if nm=='hood': hoodie(p,s)
+            de|=set(np.where(hide(V,WT,S[s]))[0]) if hide else set()
+            p.add(V,N,BT,[q for q in TF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); p.done(f'{s}_top_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta)
+        for nm,(sex,parts,cut,hide) in BOTTOMS.items():
+            if s not in sex: continue
+            p=Part(); de=set()
+            for i,g in enumerate(parts): de|=garment(p,s,g,-.007 if i==0 else 0,cut if i==0 else None)
+            if cut: de={i for i in de if V[i][1]>cut+.03 or V[i][1]<.12}
+            de|=set(np.where(hide(V,WT,S[s]))[0]) if hide else set()
+            p.add(V,N,BT,[q for q in LF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); lift=-min(x[:,1].min() for x in p.P); p.done(f'{s}_bot_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta); rigs.setdefault('lift',{})[f'{s}_{nm}']=float(lift)
+        # 머리카락이 닿는 자리(두피)와 수염 자리
+        R=S[s]['R']; B=S[s]['B']; ho=B[2,:,3]; hv=np.array(sorted(set(c[0] for q in HF for c in q)))
+        tr=cKDTree(fit(A+'hair/short02',V*10)[0]*.1); d,_=tr.query(V); up=ss(ho[1]+.02,ho[1]+.07,V[:,1]); scalp=(1-ss(.008,.02,d))*up; scalp*=(1-ss(.055,.075,V[:,2]-ho[2])*(1-ss(ho[1]+.135,ho[1]+.155,V[:,1])))
+        scalp=np.maximum(scalp,ss(ho[1]+.165,ho[1]+.18,V[:,1]))
+        bt=cKDTree(fit(X+'bodyparts05/'+[os.path.relpath(p,X+'bodyparts05') for p in glob.glob(X+'bodyparts05/**/*sigmund*.mhclo',recursive=True)][0],V*10)[0]*.1); beard=1-ss(.002,.034,bt.query(V)[0])
+        ab=(1-ss(.012,.045,d))*up; lo=ss(jt(V,'neck_01')[1]+.005,jt(V,'neck_01')[1]+.085,V[:,1]); mask=(lo*(1-ab))[:,None]
+        for nm,fc in FACES.items():
+            if fc['s']!=s: continue
+            FV=ground(shape(**(BODY[s]|dict(race=fc['race'],old=fc.get('old',0),weight=fc.get('weight',BODY[s]['weight']))),detail=fc.get('d',{}))); FV=al(FV,V); W2=V+(FV-V)*mask
+            helper=np.ones(len(V),bool); helper[[c[0] for q in body for c in q]]=False # 눈, 이빨 같은 도움 점은 얼굴을 그대로 따라감
+            W2[helper]=(V+(FV-V)*np.where(lo>.5,1,0)[:,None])[helper]; NN=normals(W2,BF); sm=np.array(list(seam)); NN[sm]=N[sm]
+            Dd=[DX[k]*mask for k in('blink','jaw','smile','brow')]
+            for i,k in enumerate(DX): Dd[i][helper]=DX[k][helper]
+            ex=lambda src,off:np.concatenate([np.c_[skw(src,Dd[i]),o] for i,o in enumerate(off)],1)
+            def cu(D4,o): return np.concatenate([np.c_[D4[i],o[i]] for i in range(4)],1)
+            p=Part(); lip=np.zeros(len(V)); p.add(W2,NN,BT,HF,WT,cu(Dd,[fat,scalp,beard,lip]),SKINS[fc['skin']][0],SKIN)
+            def small(folder,slot,key,mode,bone=None,keep=None):
+                v,t,f,src,_=fit(folder,W2*10); v=v*.1
+                if bone: f=[q for q in f if not(np.mean([t[c[1]][0] for c in q])>.86 and np.mean([t[c[1]][1] for c in q])<.14)] # 투명한 각막은 뺀다
+                if keep is not None: f=[q for q in f if keep(np.mean([v[c[0]] for c in q],0))]
+                dl=[]
+                for i,k in enumerate(DX): dl.append(fit(folder,(W2+Dd[i])*10)[0]*.1-v)
+                z=np.zeros(len(v)); W=np.zeros((len(v),NB)); W[:,2]=1
+                if bone: W[:]=0; W[np.arange(len(v)),np.where(v[:,0]<0,25,26)]=1; dl=[x*0 for x in dl]
+                return v,normals(v,f),t,f,W,cu(dl,[z,z,z,z])
+            bx=(np.zeros(2),np.ones(2)); r=small(A+'eyes/high-poly',EYE,'eye','rgb',True); L=lay('eye',A+'eyes/materials/brown_eye.png',bx,'rgb'); lay('eyeb',A+'eyes/materials/blue_eye.png',bx,'rgb'); p.add(*r[:4],r[4],r[5],L[0],EYE)
+            r=small(A+'teeth/teeth_base',TEETH,'teeth','rgb',keep=lambda c:c[2]>S[s]['B'][2,2,3]+.045); L=lay('teeth',A+'teeth/teeth_base',bx,'rgb'); p.add(*r[:4],r[4],r[5],L[0],TEETH)
+            p.done(f'face_{nm}','a',((1,0),(.3,.02),(.06,.1)),meta)
+            q=Part(); r=small(A+'eyebrows/'+fc.get('brow','eyebrow001'),BROW,'',''); q.add(*r[:4],r[4],r[5],HL(fc.get('brow','eyebrow001')),BROW); r=small(A+'eyelashes/eyelashes02',BROW,'',''); q.add(*r[:4],r[4],r[5],HL('eyelashes02'),HAIR); q.done(f'face_{nm}','h',((1,0),(.4,.02)),meta)
+        for nm,(sex,path,k,_) in HAIRS.items():
+            if s not in sex: continue
+            v,t,f,src,_=fit(path,V*10); v=v*.1; N2=normals(v,f); ctr=ho+[0,.09,.0]; o=v-ctr; o/=np.linalg.norm(o,axis=1,keepdims=True); N2=np.where((N2*o).sum(1,keepdims=True)<0,-N2,N2); N2=N2*.45+o*.55; N2/=np.linalg.norm(N2,axis=1,keepdims=True)
+            p=Part(); W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta)
+        rigs[s]=dict(R={k:(float(v) if np.ndim(v)==0 else [float(x) for x in v]) for k,v in R.items()},B=B.round(6).tolist()); print(s,{k:np.round(v,3).tolist() for k,v in R.items()})
+    json.dump(dict(meta=meta,rigs=rigs,layers={k:v[0] for k,v in LAY.items()},faces={k:dict(s=f['s'],skin=SKINS[f['skin']][0],tone=f['tone'],old=f.get('old',0),race=f['race']) for k,f in FACES.items()}),open(OUT+'meta.json','w'))
+    json.dump({k:[v[0],v[1],[list(map(float,b)) for b in v[2]],v[3]] for k,v in LAY.items()},open(OUT+'lay.json','w'))
+    for m in meta: print(m['f'],m['n'],m['tris'])
+HK=[]
+def HL(k):
+    if k not in HK: HK.append(k); json.dump(HK,open(OUT+'hk.json','w'))
+    return HK.index(k)
+if __name__=='__main__':
+    if len(sys.argv)<2 or 'mesh' in sys.argv: main_mesh()
+# ---------- 그림 묶음 ----------
+def pic(p):
+    if os.path.isfile(p): return p
+    q=[x for x in glob.glob(p+'/*.png')+glob.glob(p+'/*.jpg') if not re.search('(?i)norm|nrm|_ao|bump|spec|rough|height|alpha',os.path.basename(x))]; return (q+[None])[0]
+def crop(im,b,size):
+    w,h=im.size; W,H=size; x0,y0,x1,y1=b[0][0]*w,b[0][1]*h,b[1][0]*w,b[1][1]*h; n=max(1,round((x1-x0)/W),round((y1-y0)/H))
+    return im.transform((W*n,H*n),Image.AFFINE,((x1-x0)/(W*n),0,x0,0,(y1-y0)/(H*n),y0),Image.BICUBIC).resize(size,Image.BOX) if n>1 else im.transform(size,Image.AFFINE,((x1-x0)/W,0,x0,0,(y1-y0)/H,y0),Image.BICUBIC)
+def lum(a): return a[...,:3]@np.array([.3,.59,.11])
+def cloth():
+    LY=json.load(open(OUT+'lay.json')); n=len(LY); Z=768; NC=6; sheet=Image.new('RGB',(Z*NC,Z*-(-n//NC)))
+    for k,(i,p,b,mode) in LY.items():
+        if mode=='plain' or k=='strap':
+            r=np.random.default_rng(3); h=np.asarray(Image.fromarray((r.random((Z,Z))*255).astype('u1')).filter(ImageFilter.GaussianBlur(1.6))).astype('f4')/255; h=(h-h.mean())/h.std(); nx=.5+np.gradient(h,axis=1)*.16; ny=.5+np.gradient(h,axis=0)*.16; a=np.stack([nx,ny,.5+h*.012],-1) if mode=='plain' else np.stack([.17+h*.015,.2+h*.015,.23+h*.015],-1)
+            sheet.paste(Image.fromarray((a.clip(0,1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC))); continue
+        d=pic(p); im=Image.open(d).convert('RGB') if d else Image.new('RGB',(Z,Z),(128,)*3); a=np.asarray(crop(im,b,(Z,Z))).astype('f4')/255
+        if mode=='rgb': sheet.paste(Image.fromarray((a*255).astype('u1')),(Z*(i%NC),Z*(i//NC))); continue
+        fo=p if os.path.isdir(p) else os.path.dirname(p); nf=[x for x in glob.glob(fo+'/*.png') if re.search('(?i)norm|nrm',os.path.basename(x))]; ao=[x for x in glob.glob(fo+'/*_ao*.png')]
+        L=lum(a); m=np.median(L[L>.02]) if (L>.02).any() else .5
+        if mode=='ao': L=np.full_like(L,.5)
+        else: L=np.clip(L/m,0,2)*.5
+        if ao: L=L*(.35+.65*np.asarray(crop(Image.open(ao[0]).convert('L'),b,(Z,Z))).astype('f4')/255)
+        if nf: q=np.asarray(crop(Image.open(nf[0]).convert('RGB'),b,(Z,Z))).astype('f4')/255; nx,ny=q[...,0],q[...,1]
+        else:
+            h=np.asarray(Image.fromarray((np.clip(L,0,1)*255).astype('u1')).filter(ImageFilter.GaussianBlur(1.2))).astype('f4')/255; gx=np.gradient(h,axis=1); gy=np.gradient(h,axis=0); nx=np.clip(.5-gx*4,0,1); ny=np.clip(.5+gy*4,0,1)
+        sheet.paste(Image.fromarray((np.stack([nx,ny,np.clip(L,0,1)],-1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC))); print(k,i,mode,bool(nf),bool(ao))
+    sheet.save(DST+'cloth.webp',quality=90,method=2); print('옷감',n)
+HX=(.6345,.18,.9995,.8675) # 피부 그림에서 머리 자리
+def skins():
+    n=len(SKINS); w,h=768,1408; f=Image.new('RGB',(w*n,h)); bw,bh=512,672; bd=Image.new('RGB',(bw*n,bh)); mean=[]
+    y,x=np.mgrid[0:bh,0:bw]; u=x/bw*.76; v=y/bh
+    k=np.maximum(ss(.12,.17,u)*(1-ss(.60,.65,u))*ss(.13,.19,v)*(1-ss(.47,.5,v)),np.clip(ss(.1,.16,u)*(1-ss(.6,.66,u))*ss(.44,.47,v)*(1-ss(.6,.66,v)),0,1))[...,None] # 옷 밑 살은 색만 남기고 지운다
+    from PIL import ImageDraw # 몸이 쓰지 않는 자리와 골반 아래도 지운다
+    um=Image.new('L',(bw,bh)); dr=ImageDraw.Draw(um)
+    for q,g in zip(BF,BG):
+        if g=='body': dr.polygon([(BT[b][0]/.76*bw,(1-BT[b][1])*bh) for a,b in q],fill=255)
+    um=np.asarray(um.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.5))).astype('f4')/255; hip=ss(.22,.27,u)*(1-ss(.50,.55,u))*ss(.58,.62,v)*(1-ss(.70,.76,v))
+    k=np.maximum(k,np.maximum(1-um,hip)[...,None])
+    for nm,(i,p) in SKINS.items():
+        im=Image.open(pic(p)).convert('RGB'); f.paste(crop(im,((HX[0],HX[1]),(HX[2],HX[3])),(w,h)),(w*i,0)); a=np.asarray(crop(im,((0,0),(.76,1)),(bw,bh))).astype('f4')
+        t=a[int(.72*bh):int(.8*bh),int(.2*bw):int(.28*bw)].reshape(-1,3).mean(0); s2=a[int(.16*bh):int(.2*bh),int(.42*bw):int(.55*bw)].reshape(-1,3).mean(0); flat=s2+(t-s2)*ss(.2,.62,v)[...,None]
+        bd.paste(Image.fromarray((a*(1-k)+flat*k).clip(0,255).astype('u1')),(bw*i,0)); q=a[int(.16*bh):int(.2*bh),int(.42*bw):int(.55*bw)].reshape(-1,3).mean(0); mean.append([round(float(c)/255,3) for c in q])
+    f.save(DST+'face.webp',quality=90,method=2); bd.save(DST+'skin.webp',quality=88,method=2); json.dump(mean,open(OUT+'skin.json','w')); print('피부',n,mean)
+def hair():
+    HK=json.load(open(OUT+'hk.json')); Z=1024; NC=5; sh=Image.new('RGBA',(Z*NC,Z*-(-len(HK)//NC)))
+    for i,k in enumerate(HK):
+        p=HAIRS[k][1] if k in HAIRS else (A+'eyelashes/'+k if 'lash' in k else A+'eyebrows/'+k); im=Image.open(pic(p)).convert('RGBA').resize((Z,Z),Image.BOX if 1 else 0); a=np.asarray(im).astype('f4')/255; L=lum(a); al=a[...,3]; m=np.average(L,weights=al+1e-6)
+        blur=lambda q:np.asarray(Image.fromarray((np.clip(q,0,1)*255).astype('u1')).filter(ImageFilter.GaussianBlur(6))).astype('f4')/255
+        big=lambda q:np.asarray(Image.fromarray((np.clip(q,0,1)*255).astype('u1')).resize((128,128),Image.BOX).filter(ImageFilter.GaussianBlur(9)).resize((Z,Z),Image.BILINEAR)).astype('f4')/255; lo=big(L*al)/np.maximum(big(al),.03); L=np.where(al>.05,L*(m/np.maximum(lo,.02))**.75,L); m=np.average(L,weights=al+1e-6) # 넓은 얼룩은 고르게
+        L=np.where(al>.05,np.clip(L/max(m,.02)*.5,0,1),np.clip(blur(L/max(m,.02)*.5*al)/np.maximum(blur(al),.02),0,1)); sh.paste(Image.fromarray((np.stack([L,L,L,al],-1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC)))
+    sh.save(DST+'hair.webp',quality=88,method=2,exact=True); print('머리',HK)
+if __name__=='__main__':
+    for k,f in (('cloth',cloth),('skin',skins),('hair',hair)):
+        if k in sys.argv: f()

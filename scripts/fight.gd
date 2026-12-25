@@ -201,7 +201,7 @@ func spawn(at: Vector2, n: int, o := {}) -> Array:
 			if City.hits(x, z, .5, City.ground(x, z) + .6).is_empty() and World.land(x, z) > .5 and not City.blocked(at.x, at.y, x, z, 1.0): break
 		var p: People.Person = game.people.make("foe", x, z); p.top = Color(["#25272d", "#33363e", "#3a2a2c"][i % 3]); p.jacket = true; p.inner = Color("#b02a2e"); p.legs = Color("#1c1e23"); p.long = i % 4 == 3; p.hp = o.get("hp", 48.0); p.maxhp = p.hp
 		var ws: Array = o.get("w", ["fist"]); p.weapon = ws[i % ws.size()]; p.skill = o.get("skill", 1.0); p.wait = o.get("wait", false); p.yaw = atan2(game.px - x, game.pz - z)
-		if o.has("boss") and i == 0: p.boss = true; p.hp = o.boss; p.maxhp = p.hp; p.top = Color("#e6e1d6"); p.legs = Color("#e6e1d6"); p.inner = Color("#7a1c22"); p.size = 1.12; p.hair = Color("#b9b9b9"); p.long = false; p.shades = true; p.skill = 1.5
+		if o.has("boss") and i == 0: p.boss = true; p.job = "suit"; p.hp = o.boss; p.maxhp = p.hp; p.top = Color("#e6e1d6"); p.legs = Color("#e6e1d6"); p.inner = Color("#7a1c22"); p.size = 1.12; p.hair = Color("#b9b9b9"); p.long = false; p.shades = true; p.skill = 1.5
 		out.append(p)
 	return out
 

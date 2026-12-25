@@ -139,7 +139,7 @@ func enter(p: Dictionary) -> void:
 	Sfx.play("shopdoor", .8); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
 
 func _uniform(c: People.Person, k: String) -> void:
-	c.hat = ""; c.shades = false; c.jacket = k in ["gem", "lobby"]; c.bare = not c.jacket; c.top = Color({mart = "#2f8f7d", gem = "#1f2430", bar = "#1d1e22", food = "#ece8dd", wear = "#33363c", gun = "#5a6440", lobby = "#2a3444", clinic = "#6fa9b8", cops = "#3f6f9f"}[k]); if k == "cops": c.cap = true
+	c.hat = ""; c.shades = false; c.jacket = k in ["gem", "lobby"]; c.job = "suit" if c.jacket else ""; c.bare = not c.jacket; c.top = Color({mart = "#2f8f7d", gem = "#1f2430", bar = "#1d1e22", food = "#ece8dd", wear = "#33363c", gun = "#5a6440", lobby = "#2a3444", clinic = "#6fa9b8", cops = "#3f6f9f"}[k]); if k == "cops": c.cap = true
 
 ## 손님이 오가게 한다: 가끔 한 명이 나가고, 새 손님이 들어와 빈자리에 앉는다
 func _flow(dt: float) -> void:

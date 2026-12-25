@@ -1,0 +1,29 @@
+extends SceneTree
+## tools/people/bake.py가 구운 숫자를 assets/people/*.res 그물과 people.json으로: MHOUT=/tmp/mh/bake godot --headless --path . -s tools/people/pack.gd
+func _init() -> void:
+	var src := OS.get_environment("MHOUT") if OS.has_environment("MHOUT") else "/tmp/mh/bake"; src += "/"; var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src + "meta.json")); var by := {}; var tot := 0
+	for q in m.meta: by.get_or_add([q.name, int(q.lod)], []).append(q)
+	var size := {}
+	for k in by:
+		var me := ArrayMesh.new()
+		for q in by[k]:
+			var n := int(q.n); var nc := int(q.nc); var f := FileAccess.get_file_as_bytes(src + q.f + ".v").to_float32_array(); var b := FileAccess.get_file_as_bytes(src + q.f + ".b").to_int32_array(); var st := 14 + nc; var a := []; a.resize(Mesh.ARRAY_MAX); var hair := nc == 1
+			var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var C := PackedColorArray(); var W := PackedFloat32Array(); var cu := [PackedByteArray(), PackedByteArray(), PackedByteArray(), PackedByteArray()]
+			for i in n:
+				var o := i * st; P.append(Vector3(f[o], f[o + 1], f[o + 2])); N.append(Vector3(f[o + 3], f[o + 4], f[o + 5]).normalized()); U.append(Vector2(f[o + 6], f[o + 7])); if hair: U2.append(Vector2(f[o + 8], 0)); continue
+				C.append(Color8(int(f[o + 8]), int(f[o + 9]), 0)); for j in 4: W.append(f[o + 10 + nc + j])
+				if nc == 4:
+					var z: PackedByteArray = cu[0]; var e := z.size(); z.resize(e + 8); for j in 4: z.encode_half(e + j * 2, f[o + 10 + j])
+				else:
+					for g in 4:
+						for j in 4: var v := f[o + 10 + g * 4 + j]; cu[g].append(clampi(roundi(v / (.04 if j < 3 else .05 if g == 0 else 1.0) * 127), -127, 127) & 255)
+			a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = FileAccess.get_file_as_bytes(src + q.f + ".i").to_int32_array(); var fl := 0
+			if hair: a[Mesh.ARRAY_TEX_UV2] = U2; fl = Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
+			else:
+				a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_BONES] = b; a[Mesh.ARRAY_WEIGHTS] = W; a[Mesh.ARRAY_CUSTOM0] = cu[0]
+				if nc == 4: fl = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+				else: for g in 4: a[Mesh.ARRAY_CUSTOM0 + g] = cu[g]; fl |= Mesh.ARRAY_CUSTOM_RGBA8_SNORM << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + g * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl)
+		var to := "res://assets/people/%s_%d.res" % k; ResourceSaver.save(me, to, ResourceSaver.FLAG_COMPRESS); var z := FileAccess.get_file_as_bytes(to).size(); tot += z; size[k[1]] = size.get(k[1], 0) + z
+	var out := {rigs = m.rigs, faces = m.faces, layers = m.layers, tone = JSON.parse_string(FileAccess.get_file_as_string(src + "skin.json"))}; var w := FileAccess.open("res://assets/people/people.json", FileAccess.WRITE); w.store_string(JSON.stringify(out)); w.close()
+	print("그물 ", by.size(), "개 ", tot / 1048576.0, "MB ", size); quit()

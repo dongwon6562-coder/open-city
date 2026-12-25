@@ -1,22 +1,42 @@
 extends SceneTree
-## 도시 없이 사람만 빨리 찍는다: godot --path . -s tests/people.gd -- 폴더 장면 (heads, close, walk, run, fight, idle)
+## 도시 없이 사람만 빨리 찍는다: godot --path . -s tests/people.gd -- 폴더 장면,장면… [씨앗] (heads, close, walk, run, fight, idle)
 class Fake extends Node3D:
 	var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0
 func _initialize() -> void: run.call_deferred()
 func run() -> void:
 	var a := OS.get_cmdline_user_args(); var g := Fake.new(); root.add_child(g); var pp = load("res://scripts/people.gd").new(); g.add_child(pp); pp.setup(g)
 	var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color("#9db4c8"); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color("#a9bccf"); e.environment.ambient_light_energy = .55; e.environment.tonemap_mode = Environment.TONE_MAPPER_ACES; g.add_child(e)
-	var l := DirectionalLight3D.new(); l.rotation = Vector3(-.75, .6, 0); l.light_energy = 1.5; l.light_color = Color("#fff0dc"); l.shadow_enabled = true; l.directional_shadow_max_distance = 12; g.add_child(l)
+	var l := DirectionalLight3D.new(); l.rotation = Vector3(-.75, .6, 0); l.light_energy = 1.05; l.light_color = Color("#fff0dc"); l.shadow_enabled = true; l.directional_shadow_max_distance = 12; g.add_child(l)
 	var f := MeshInstance3D.new(); f.mesh = PlaneMesh.new(); f.mesh.size = Vector2(40, 40); g.add_child(f); f.position.y = root.get_node("City").ground(0, 0); var y0 := f.position.y
-	g.cam = Camera3D.new(); g.add_child(g.cam); var w := a[1]; seed(int(a[2]) if a.size() > 2 else 7); var n := 8; var gap := .95
-	if w in ["heads", "close"]: n = 6 if w == "heads" else 3; gap = .42 if w == "heads" else .3
+	g.cam = Camera3D.new(); g.add_child(g.cam)
+	for w in a[1].split(","): await shot(w, a, g, pp, y0)
+	quit()
+func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
+	pp.list.clear(); seed(int(a[2]) if a.size() > 2 else 7); var n := 8; var gap := .95
+	if w in ["heads", "close"]: n = 6 if w == "heads" else 3; gap = .42 if w == "heads" else .36
+	if w in ["full", "jobs", "props", "props2"]: n = 6; gap = .72
+	var cast: Array = {men = ["hero", "m0", "m1", "m2", "m3", "m4"], men2 = ["m5", "m6", "m7", "m8", "m9", "hero"], women = ["f0", "f1", "f2", "f3", "f4", "f8"], women2 = ["f5", "f6", "f7", "f0", "f1", "f2"]}.get(w, []); var manes := {hm = ["short01", "short02", "short03", "short04", "afro", "short01"], hf = ["bob01", "bob02", "long01", "pony", "braid", "bun"], hf2 = ["waves", "curlbob", "afro", "bun", "bob02", "waves"]}; if manes.has(w): cast = ["hero", "m0", "m2", "m9", "m3", "m5"] if w == "hm" else ["f0", "f1", "f2", "f4", "f8", "f3"]
+	if cast.size(): n = 6; gap = .3
 	for k in n:
 		var p = pp.make("player" if k == 0 else "ped", (k - (n - 1) * .5) * gap, 0); p.y = y0; p.yaw = 0; p.speed = 0; p.yaw0 = 0; p.phase = TAU * k / n
+		if cast.size():
+			p.kind = "npc"; p.long = cast[k][0] == "f"; p.face = cast[k]; p.kit = false; if manes.has(w): p.mane = manes[w][k]
+			p.size = 1.0 if not p.long else 1.07; p.old = k == 3 and w == "men2" or k == 2 and w == "women2"; p.yaw = [.25, -.3][k % 2]; p.cheer = .1; p.hair = Color("#2a201b") if k != 1 else Color("#6b4a30"); if p.old: p.hair = Color("#b9b6b0")
 		match w:
 			"heads", "close": p.yaw = [.0, .35, -.3, .2, -.15, .5][k]; p.y = y0 - p.size * 1.7 + 1.7; p.hello = 1.0 if k == 1 and w == "heads" else 0.0; p.cheer = 1.0 if k == 1 else p.cheer; p.flee = 2.0 if k == 2 else 0.0; p.stance = 2.0 if k == 3 else 0.0; p.say_t = 2.0 if k == 4 else 0.0; p.kit = false
+			"full", "jobs": p.yaw = [.25, -.35, .1, -.2, .4, -.1][k]; if w == "jobs": pp.dress(p, load("res://scripts/folk.gd").Soul.new() if false else _soul(k))
 			"walk": p.speed = 1.4; p.yaw = PI / 2
 			"run": p.speed = 5.2; p.yaw = PI / 2
 			"idle": p.yaw = .3 * (k - 4); p.say_t = 2.0 if k in [2, 3] else 0.0; p.hands = 2.0 if k == 5 else 0.0; if k == 7: p.kind = "cop"; p.cap = true
+			"props", "props2": # 모자, 안경, 우산, 전화, 앉기, 쓰러짐
+				p.kind = "ped" if k else "player"; p.size = 1.0; p.long = k % 2 == 1; p.yaw = [.3, -.4, .5, -.3, .4, .2][k] + (PI if w == "props2" else 0.0)
+				match k:
+					0: p.hat = "ball"; p.hatc = Color("#8c2f28")
+					1: p.hat = "beanie"; p.hatc = Color("#33506e"); p.shades = true
+					2: p.cap = true; p.shades = true; p.weapon = "shotgun"
+					3: p.umb = true; p.umbc = Color("#9c3a34"); p.carry = "tote"; p.carryc = Color("#c9b48c")
+					4: p.call = 5.0; p.carry = "case"; p.carryc = Color("#3a2618")
+					5: p.sit = .5
 			"wear": # 몸집, 무늬, 치마, 반바지, 가방
 				p.kind = "ped"; p.kit = false; p.yaw = [.3, -.4, .9, PI / 2, 0, -.6, PI / 2, .5][k]; p.speed = 1.3 if k in [2, 3, 6] else 0.0; p.phase = k * 1.1; p.jacket = k == 4; p.bare = k in [0, 5, 7]; p.cut = Vector4([1.2, -1, 0, 0, .8, 0, .3, .6][k], [3, 1, 0, 0, 0, 4, 2, 5][k], [0, .62, .62, .62, 0, .47, 0, .47][k], [0, 1, 1, 1, 0, 0, 0, 0][k]); p.skirt = Color(["#23262c", "#6b3a42", "#c9b48c", "#38506e"][k % 4]); p.carry = ["", "tote", "", "paper", "case", "", "case", ""][k]; p.carryc = Color(["#c9b48c", "#6b4a30"][k % 2]); if k in [1, 2, 3]: p.long = true; p.style = "hairl"
 			"fight":
@@ -27,9 +47,15 @@ func run() -> void:
 				if k == 7: p.stag = .35; p.stance = 0
 	var C: Camera3D = g.cam
 	if w in ["heads", "close"]: C.position = Vector3(0, y0 + 1.72, 1.6 if w == "close" else 3.0); C.fov = 14 if w == "close" else 24; C.look_at(Vector3(0, y0 + 1.67, 0))
+	elif cast.size(): C.position = Vector3(0, y0 + 1.66, 2.6); C.fov = 13; C.look_at(Vector3(0, y0 + 1.62, 0))
+	elif w in ["full", "jobs", "props", "props2"]: C.position = Vector3(0, y0 + 1.2, 4.6); C.fov = 28; C.look_at(Vector3(0, y0 + .9, 0))
 	else: C.position = Vector3(0, y0 + 1.3, 9); C.fov = 25; C.look_at(Vector3(0, y0 + .95, 0))
-	for q in 45:
+	for q in 25:
 		for p in pp.list: p.blink = 3; p.yaw0 = p.yaw
-		pp.draw(); await process_frame
+		pp.draw(); if q > 21: await process_frame
+		else: OS.delay_msec(25)
 	for q in 3: await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(a[0] + "/p_" + w + ".png"); quit()
+	root.get_texture().get_image().save_png(a[0] + "/p_" + w + ".png")
+
+func _soul(k: int):
+	var S = load("res://scripts/folk.gd"); var o = S.Soul.new(); o.fem = k % 2 == 1; o.old = k == 5; o.job = [S.SUIT[0], S.SUIT[1], S.HARD[0], "간호사", "요리사", ""][k]; return o
