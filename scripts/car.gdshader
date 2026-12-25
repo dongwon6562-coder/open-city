@@ -32,19 +32,19 @@ void fragment() {
 	if (!FRONT_FACING && (k == 0 || k == 1 || k == 7)) { c = y > dim.w + .1 ? vec3(.15, .145, .135) : vec3(.022); rg = .9; rf = 0.0; ao = y > dim.w + .1 ? .55 : .35; n = -n; }
 	else if (k == 0) {
 		c = paint * .62;
-		if (kind > 6.5) { float door = step(abs(z + .16), 1.04) * step(.25, y); c = mix(vec3(.010, .011, .014), vec3(.80), max(door, step(1.30, y)) ); if (abs(on.x) > .6) c = mix(c, vec3(.012, .02, .06), word(vec2(sign(op.x) * -(z - .30) / .86 * 1.0 + .5, .5 - (y - .66) / .19), vec4(0.0, 128.0, 640.0, 128.0))); }
+		if (kind > 6.5) { float door = step(abs(z + .16), 1.04) * step(.25, y); c = mix(vec3(.003, .003, .004), vec3(.80), max(door, step(1.30, y)) ); if (abs(on.x) > .6) c = mix(c, vec3(.012, .02, .06), word(vec2(sign(op.x) * -(z - .30) / .86 * 1.0 + .5, .5 - (y - .66) / .19), vec4(0.0, 128.0, 640.0, 128.0))); }
 		else if (kind > 5.5 && abs(on.x) > .55) {
 			vec2 g = vec2(z, y - .735) / .042; float w = max(fwidth(g.y), .001), band = smoothstep(1.0 + w, 1.0 - w, abs(g.y)) * step(-1.9, z) * step(z, 1.05); vec2 f = floor(g); c = mix(c, mix(vec3(.012), vec3(.85), mix(mod(f.x + f.y, 2.0), .5, clamp(w * 2.0 - .4, 0.0, 1.0))), band);
 			c = mix(c, vec3(.012), word(vec2(sign(op.x) * -(z - .42) / .56 + .5, .5 - (y - .53) / .19), vec4(640.0, 128.0, 384.0, 128.0)));
 		}
 		flake = .30 * step(.002, abs(paint.r - paint.g) + abs(paint.b - paint.g) + step(paint.r, .4));
 	}
-	else if (k == 1 && kind > 7.5) { c = vec3(.028); rf = .05; rg = .4; }
+	else if (k == 1 && kind > 7.5) { float r = length(op.yz); c = mix(vec3(.05), vec3(.42), step(r, .062)); rf = .05; rg = .35; }
 	else if (k == 2 && kind > 7.5) { float r = length(op.yz); rg = .3; c *= .55 + .1 * sin(r * 900.0); } // 브레이크 원판
 	else if (k == 3) { float r = length(op.yz) / .335; c *= 1.0 + .7 * smoothstep(.012, .0, abs(r - .80)) + .5 * step(.97, r); }
 	else if (k == 4) glow = vec3(1.0, .95, .86) * lit * (.25 + 5.0 * night_k);
 	else if (k == 5) glow = vec3(1.0, .02, .012) * (.015 + lit * (.02 + .10 * night_k) + brk * .25);
-	else if (k == 7) { float px = fwidth(op.x) + fwidth(op.y) + fwidth(op.z); c = mix(paint * .45, c, clamp(.0045 / px, 0.0, 1.0)); rf = .03; } // 멀어서 틈이 점보다 가늘면 옅게
+	else if (k == 7) { float px = fwidth(op.x) + fwidth(op.y) + fwidth(op.z); c = mix(paint * .45, c, clamp(.003 / px, 0.0, 1.0)); rf = .03; } // 멀어서 틈이 점보다 가늘면 옅게
 	else if (k == 8) {
 		float e = z > 0.0 ? 0.0 : 1.0; vec2 u = vec2(op.x * (e > .5 ? -1.0 : 1.0) / .305 + .5, .5 - (y - mix(plate.x, plate.y, e)) / .155);
 		c = mix(vec3(.74, .73, .68), vec3(.05, .13, .30), max(step(u.y, .17), step(.93, u.y))); vec2 g = vec2((u.x - .06) / .88 * 7.0, (u.y - .22) / .66); float i = floor(g.x), h = fract(sin((st.y * 63.0 + i * 7.13 + kind * 3.1) * 12.9898) * 43758.5453); float d = i < 2.5 ? 10.0 + floor(h * 22.0) : floor(h * 10.0);
@@ -72,8 +72,10 @@ void fragment() {
 	}
 	float dirt = smoothstep(.55, .12, y) * step(kind, 7.5) * .30 * step(float(k), .5); c = mix(c, vec3(.075, .068, .058), dirt * vn(op * 4.0)); // 아래쪽에 묻은 먼지
 	float nv = clamp(dot(n, v), 0.0, 1.0), f = (rf + (1.0 - rf) * pow(1.0 - nv, 5.0) * .9 * smoothstep(.0, .02, rf)) * (1.0 - dirt) * mix(.35, 1.0, smoothstep(.2, .7, ao)); vec3 r = reflect(-v, n);
+	if (k == 0) c = pow(c, vec3(1.12)); // 도장은 색이 깊다
 	vec3 env = env_at(r, wp, open, k == 0 ? .9 + 1.3 * night_k : k == 2 || k == 4 ? 1.0 : 2.8), soft = flake > 0.0 || met > 0.0 ? env_at(normalize(r + n * .6), wp, open, 3.6) : vec3(0.0);
+	if (k == 0) env = env * env * 1.25 / (env + .30) + env * .25; // 비친 모습의 밝고 어두운 차이를 살린다
 	ALBEDO = c * (1.0 - f) * (1.0 - met * .75) * (1.0 - flake * .5); EMISSION = glow + (env * f + c * soft * flake * 1.1 + c * mix(env, soft, k == 20 ? .6 : .15) * met * .85) * mix(.4, 1.0, ao);
-	ROUGHNESS = mix(rg, .7, br); SPECULAR = k == 0 || k == 2 || k == 20 ? .5 : .22; METALLIC = met * .5; AO = ao * mix(.45, 1.0, open); AO_LIGHT_AFFECT = .35;
+	ROUGHNESS = mix(rg, .7, br); SPECULAR = k == 0 ? .30 : k == 2 || k == 20 ? .5 : .22; METALLIC = met * .5; AO = ao * mix(.40, 1.0, open) * (k == 0 ? .75 : 1.0); AO_LIGHT_AFFECT = .35;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 }
