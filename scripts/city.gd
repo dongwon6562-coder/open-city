@@ -126,7 +126,11 @@ func _sm(sh: String, o: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://scripts/%s.gdshader" % sh)
 	for k in o: m.set_shader_parameter(k, o[k])
 	return m
+func arr(s: String) -> TextureLayered: return load("res://assets/tex/%s.webp" % s)
+## tools/street.py의 WALLS와 같은 순서: 사진 한 장의 미터와 평균 색
+const WALLM := [Vector4(1.4, 0.250, 0.123, 0.076), Vector4(3, 0.124, 0.068, 0.045), Vector4(4, 0.262, 0.179, 0.119), Vector4(1, 0.109, 0.067, 0.055), Vector4(1.9, 0.045, 0.028, 0.023), Vector4(3, 0.359, 0.278, 0.168), Vector4(3, 0.255, 0.228, 0.156), Vector4(3, 0.322, 0.249, 0.179)]
 func _wall(k: String, o: Dictionary) -> void:
+	o.walls = arr("walls"); o.walls_n = arr("walls_n"); o.rooms = arr("rooms"); o.wall_m = WALLM
 	o.tex = tex(k); o.tex_n = tex(k + "_n"); o.tex_r = tex(k + "_r"); o.tex_em = tex(k + "_em"); _mats[k] = _sm("wall", o)
 func _solid(k: String, o: Dictionary) -> ShaderMaterial: o.tex = tex(k); return _sm("solid", o)
 
@@ -135,8 +139,8 @@ func build(parent: Node3D) -> void:
 	for k in live: if live[k].job >= 0: WorkerThreadPool.wait_for_task_completion(live[k].job)
 	live.clear(); grid.clear(); pickups.clear(); _night.clear(); falling.clear(); _sig_mats.clear(); _way_col.h = 99
 	RenderingServer.global_shader_parameter_set("shade_map", World.shade_tex); RenderingServer.global_shader_parameter_set("street_map", tex("street"))
-	for e in [["glass", 1.5, .75, .85], ["office", 1.5, .5, .5], ["brick", 1.5, .5, .45], ["deco", 1.5, .5, .5]]: _wall(e[0], {spec = e[2], shine = e[3], lit = e[1], glass_tint = Vector3(.62, .84, .95) if e[0] == "glass" else Vector3.ONE})
-	_wall("shop", {spec = .5, shine = .5, lit = 1.1, em_min = .1, cells = Vector2(8, 1), room = Vector3(5, 3.7, 6), store = 1.0})
+	for e in [["glass", 1.5, .75, .85], ["office", 1.5, .5, .5], ["brick", 1.5, .5, .45], ["deco", 1.5, .5, .5]]: _wall(e[0], {spec = e[2], shine = e[3], lit = e[1], glass_tint = Vector3(.62, .84, .95) if e[0] == "glass" else Vector3.ONE, reveal = .06 if e[0] == "glass" else .2})
+	_mats.shop = _sm("store", {shops = arr("shops"), shops_n = arr("shops_n"), rooms = arr("rooms")})
 	_lit("sign", {albedo_texture = tex("sign"), emission_texture = tex("sign")}, 1.5, .12)
 	_mats.plain = _solid("conc", {scale = .3})
 	_mats.awning = Geo.mat({albedo_texture = tex("awning"), cull_mode = 2})

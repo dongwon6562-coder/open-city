@@ -476,6 +476,14 @@ func _roofgear(x: float, z: float, w: float, d: float, y: float, h: float, pc: C
 	pb.box(x - w * .1, y, z - d * .1, .07, 3.6, .07, Color("#8a9294")); pb.box(x - w * .1, y + 3.0, z - d * .1, 1.1, .05, .05, Color("#8a9294")); pb.box(x - w * .1, y + 3.3, z - d * .1, .7, .05, .05, Color("#8a9294"))
 
 ## 벽돌은 재질에 이미 붉은색이 있어서 칠은 옅게 한다
+## 어떤 사진 벽을 입힐지(city.gd WALLM의 번호)를 칠의 투명도 자리에 적는다. 같은 건물은 늘 같은 벽
+func _clad(t: Color, style: String) -> Color:
+	var q := hash(Vector3i(int(F.origin.x), int(F.origin.z), 7)) % 100; var m := 6
+	match style:
+		"brick": m = 0 if q < 30 else 1 if q < 46 else 2 if q < 62 else 3 if q < 86 else 4
+		"deco": m = 5 if q < 62 else 7 if q < 80 else 2
+		"office": m = 6 if q < 55 else 5 if q < 80 else 7
+	return Color(t.r, t.g, t.b, (200 + m) / 255.0)
 func _soft(tint: String, style: String) -> Color:
 	var c := Color(tint); return c.lerp(Color(c.v, c.v, c.v), .55) if style == "brick" else c
 
@@ -487,7 +495,7 @@ func _bld2(x: float, z: float, w: float, d: float, h: float, style: String, tint
 	var t := _soft(tint, style); var sh := 3.7 if shop else 0.0; var y := .15 + h
 	# 창이 반쪽에서 잘리지 않게 벽 길이를 창 폭(3m)에 맞춰 늘인다
 	var uo := (_rng.randi() % 8) / 8.0; var vo := (_rng.randi() % 8) / 8.0; var st := _b(style, x, z); var k := st.p.size()
-	st.box(x, .15 + sh, z, w, h - sh, d, t, 24, 26, uo, vo, false)
+	st.box(x, .15 + sh, z, w, h - sh, d, _clad(t, style), 24, 26, uo, vo, false)
 	for f in 4:
 		var l := d if f > 1 else w; var fit := maxf(1, roundf(l / 3)) / 8.0
 		for q in [1, 2]: st.u[k + f * 4 + q].x = uo + fit
@@ -532,7 +540,7 @@ func _escape(x: float, z: float, w: float, d: float, h: float, side: int, y0: fl
 
 ## 갈색 돌계단 주택 한 채. side는 길을 보는 쪽(0 남, 2 북)
 func _brown(x: float, z: float, w: float, d: float, h: float, side: int, tint: Color) -> void:
-	var nn: Vector3 = NN[side]; var st := _b("brick", x, z); var k := st.p.size(); st.box(x, .15, z, w, h, d, tint, 24, 26, (_dr.randi() % 8) / 8.0, (_dr.randi() % 8) / 8.0, false)
+	var nn: Vector3 = NN[side]; var st := _b("brick", x, z); var k := st.p.size(); st.box(x, .15, z, w, h, d, _clad(tint, "brick"), 24, 26, (_dr.randi() % 8) / 8.0, (_dr.randi() % 8) / 8.0, false)
 	for f in 4: var l := d if f > 1 else w; var u: float = st.u[k + f * 4].x + maxf(1, roundf(l / 2.7)) / 8.0; st.u[k + f * 4 + 1].x = u; st.u[k + f * 4 + 2].x = u
 	if lite: far_box("brick", x, z, w, d, .15, h, tint)
 	if lite: return
@@ -559,7 +567,7 @@ func _old_h() -> float: _oh = 3.7 + 3.25 * (2 + _rng.randi() % 4); return _oh
 
 ## 높은 건물의 한 단
 func _tier(x: float, z: float, w: float, d: float, y0: float, y1: float, style: String, tint: String) -> void:
-	var t := _soft(tint, style); var st := _b(style, x, z); var k := st.p.size(); st.box(x, y0, z, w, y1 - y0, d, t, 24, 26, (_rng.randi() % 8) / 8.0, 0, false); 
+	var t := _soft(tint, style); var st := _b(style, x, z); var k := st.p.size(); st.box(x, y0, z, w, y1 - y0, d, _clad(t, style), 24, 26, (_rng.randi() % 8) / 8.0, 0, false); 
 	for f in 4: var fit := maxf(1, roundf((d if f > 1 else w) / 3)) / 8.0; for q in [1, 2]: st.u[k + f * 4 + q].x = st.u[k + f * 4].x + fit
 	if lite: far_box(style, x, z, w, d, y0, y1 - y0, t)
 	if lite: return

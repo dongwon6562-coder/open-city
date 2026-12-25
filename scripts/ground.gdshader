@@ -55,8 +55,8 @@ void fragment() {
 	// 차도와 연석
 	float aa = clamp(dist * .004, .02, 1.5); float road = smoothstep(aa, -aa, d);
 	if (d < 1.6 + aa) {
-		vec3 a = texture(asph, p / 8.0).rgb; float la = dot(a, vec3(.33)); a = mix(vec3(la), a, .35) * vec3(1.0, 1.01, 1.03); a = mix(a, vec3(.085), .30) * 1.5 + .012; // 회색 아스팔트
-		float seam = texture(asph, p / 1.7).g; a *= .82 + .55 * seam; // 자갈 알갱이
+		vec3 a = texture(asph, p / 8.0).rgb * 1.5; // 사진 아스팔트. 넓은 얼룩을 얹어 되풀이를 숨긴다
+		a *= .72 + .56 * clamp(texture(asph, vec2(p.y, p.x) / 37.0).g / .075, .3, 1.7) * .5;
 		float patch_ = smoothstep(.60, .64, big + mid * .25); a *= mix(1.0, .86, patch_) * (.93 + .12 * v);
 		float lane = abs(fract((-d - .2) / 3.4) - .5) * 3.4; float wear = smoothstep(.42, .12, abs(lane - .82)); a *= 1.0 - .13 * wear * step(d, -.6); a *= 1.0 - .20 * smoothstep(.45, .0, lane) * step(d, -1.2) * (.4 + .6 * mid); // 바퀴가 지나 매끈해진 자국과 가운데 기름때
 		a = mix(a, a * .66, smoothstep(-.8, -.15, d)); // 배수로의 때
