@@ -1,100 +1,74 @@
 shader_type spatial;
 render_mode cull_disabled;
-// 자동차. 도장에는 하늘과 거리가 비치고, body = 1이면 유리, 문틈, 등, 그릴을 차체 위의 자리로 가려 그린다
-uniform float base = .05;  // 정면에서도 비치는 양
-uniform float rough = .22;
-uniform float body = 0.0;
-uniform vec4 cz = vec4(-1.8, -.9, .1, 1.1);   // 뒷유리 아래, 위, 앞유리 위, 아래의 z
+// 자동차의 불투명한 면. UV.x = 재질 번호(tools/cars/body.py), UV.y = 둘레가 트인 정도(미리 구움)
+// COLOR.rgb = 차 색, COLOR.a = (상태 + 차 번호) / 4. 상태 0 꺼짐, 1 켜짐, 2 켜고 멈추는 중, 3 탄 차
+uniform float kind = 0.0; // 0 세단 1 스포츠 2 해치 3 밴 4 SUV 5 픽업 6 택시 7 순찰차 8 바퀴
 uniform vec4 dim = vec4(.97, 2.5, 1.45, .93); // 반폭, 반길이, 높이, 창 아래 선
-uniform vec4 frm = vec4(.83, .95, .2, -.1);    // 보닛, 트렁크, 바닥 높이, 가운데 기둥 z
-uniform float kind = 0.0; // 0 세단 1 스포츠 2 해치 3 밴 4 SUV 5 픽업 6 택시 7 순찰차
-uniform float box = 0.0;
+uniform vec2 scr = vec2(.37, .95); // 계기판 가운데
+uniform vec2 plate = vec2(.4, .65);
+uniform sampler2D marks : filter_linear_mipmap_anisotropic, repeat_disable;
 #include "crush.gdshaderinc"
 #include "shade.gdshaderinc"
-varying vec3 wp; varying vec3 op; varying vec3 on; varying vec3 od; varying float dm;
-void vertex() { vec3 q = VERTEX, m = NORMAL; op = q; on = m; dm = hurt_at(q, INSTANCE_CUSTOM); crush(q, m, INSTANCE_CUSTOM); VERTEX = q; NORMAL = m; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; od = transpose(mat3(MODEL_MATRIX)) * (wp - CAMERA_POSITION_WORLD); }
-float smax(float a, float b, float k) { float h = clamp(.5 + .5 * (a - b) / k, 0.0, 1.0); return mix(b, a, h) + k * h * (1.0 - h); }
-float rbox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - r; }
-float cov(float d, float w) { return smoothstep(w, -w, d); } // 거리로 칠하는 양
-// 창 너머 차 안: 좌석, 운전자, 반대편 창
-vec3 cabin(vec3 o, vec3 d, float open, float who, vec3 world_dir) {
-	float w = dim.x * .84, y1 = dim.z - .05, belt = dim.w; vec3 s = vec3(abs(d.x) < .001 ? .001 : d.x, abs(d.y) < .001 ? .001 : d.y, abs(d.z) < .001 ? .001 : d.z);
-	float z0 = cz.x + .1, z1 = cz.w - .05; float tx = ((s.x > 0.0 ? w : -w) - o.x) / s.x, ty = ((s.y > 0.0 ? y1 : belt - .5) - o.y) / s.y, tz = ((s.z > 0.0 ? z1 : z0) - o.z) / s.z;
-	tx = max(tx, .02); ty = max(ty, .02); tz = max(tz, .02); float t = min(tx, min(ty, tz)); vec3 h = o + s * t; float amb = (.25 + .75 * open) * (1.0 - night_k * .85); vec3 c = vec3(.030, .030, .032) * amb;
-	if (t < ty && h.y > belt + .03 && h.y < y1 - .05 && !(t == tx && abs(h.z - frm.w) < .06)) c = env_at(world_dir, wp, open, 2.5) * .42; // 반대편 창으로 트인 곳
-	float f1 = min(cz.z - .55, frm.w + .1), f2 = max(cz.x + .75, f1 - 1.0); float bt = 1e3;
-	for (int i = 0; i < 2; i++) {
-		if (i == 1 && (kind == 1.0 || kind == 3.0 || kind == 5.0)) break;
-		float z = i == 0 ? f1 : f2; float k = (z - o.z) / s.z; if (k < .02 || k > t || k > bt) continue; vec3 p = o + s * k; float ax = abs(p.x) - dim.x * .39;
-		float seat = i == 0 ? min(rbox(vec2(ax, p.y - belt + .22), vec2(.25, .34), .1), rbox(vec2(ax, p.y - belt - .19), vec2(.13, .09), .05)) : min(rbox(vec2(p.x, p.y - belt + .25), vec2(w - .06, .32), .08), rbox(vec2(ax, p.y - belt - .12), vec2(.13, .07), .05));
-		if (seat < 0.0) { c = mix(vec3(.075, .068, .062), vec3(.03), smoothstep(-.02, -.05, seat) * .4) * amb; bt = k; }
-	}
-	if (who > .5) { float k = (f1 + .2 - o.z) / s.z; vec3 p = o + s * k; vec2 q = vec2(p.x - dim.x * .39, p.y - belt); // 운전자
-		if (k > .02 && k < min(t, bt)) { float hd = length((q - vec2(0.0, .17)) / vec2(.085, .115)) - 1.0; float bd = rbox(q + vec2(0.0, .22), vec2(.22, .24), .12);
-			if (hd < 0.0) { c = mix(vec3(.05, .035, .025), vec3(.38, .24, .17), step(q.y, .2) * step(0.0, s.z * -1.0) + .0) * amb; } else if (bd < 0.0) c = mix(vec3(.10, .12, .17), vec3(.20, .16, .13), fract(who * 7.3)) * amb; } }
-	return c;
+varying vec3 wp; varying vec3 op; varying vec3 on; varying float dm; varying flat float mid; varying flat vec2 st;
+void vertex() {
+	vec3 q = VERTEX, m = NORMAL; op = q; on = m; mid = floor(UV.x + .5); dm = 0.0; st = vec2(0.0);
+	if (kind < 7.5) { dm = hurt_at(q, INSTANCE_CUSTOM); crush(q, m, INSTANCE_CUSTOM); float a = min(COLOR.a, .999) * 4.0; st = vec2(floor(a), fract(a)); }
+	VERTEX = q; NORMAL = m; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
+//                     칠          검은 부속     크롬        고무          전조등 알    후미등 바탕        유리(멀리)   틈            번호판       그릴          등 속        방향등           바닥          시트              화면          후진등      덮개(멀리)  낮등      후미등 줄       붉은 덮개(멀리)  휠            천장
+const vec3 COL[22] = {vec3(1.0), vec3(.008), vec3(.62), vec3(.009), vec3(.75), vec3(.075, .003, .003), vec3(.012), vec3(.004), vec3(.72), vec3(.010), vec3(.05), vec3(.55, .16, .01), vec3(.012), vec3(.024, .022, .020), vec3(.008), vec3(.6), vec3(.22), vec3(.75), vec3(.30, .008, .006), vec3(.24, .008, .006), vec3(.36, .37, .385), vec3(.3)};
+const float RGH[22] = {.13, .52, .10, .85, .08, .25, .05, .9, .45, .6, .22, .2, .95, .8, .15, .2, .06, .2, .2, .08, .26, .9};
+const float RFL[22] = {.055, .035, .0, .012, .0, .05, .07, .0, .04, .02, .05, .05, .0, .010, .05, .05, .06, .05, .05, .06, .0, .0};
+float word(vec2 u, vec4 r) { vec2 a = step(vec2(0.0), u) * step(u, vec2(1.0)); return textureGrad(marks, (r.xy + clamp(u, 0.0, 1.0) * r.zw) / vec2(1024.0, 256.0), dFdx(u) * r.zw / vec2(1024.0, 256.0), dFdy(u) * r.zw / vec2(1024.0, 256.0)).r * a.x * a.y; }
 void fragment() {
-	vec3 paint = pow(COLOR.rgb, vec3(2.2)), c = paint, glow = vec3(0.0); vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), v = normalize(CAMERA_POSITION_WORLD - wp);
-	float on_ = COLOR.a < .99 ? 1.0 : 0.0; // 사람이 탄 차만 불을 켠다
-	float gl = 0.0, tr = 0.0, rg = rough, bs = base, met = 0.0; float ax = abs(op.x), y = op.y, z = op.z, px = max(fwidth(op.x) + fwidth(op.y) + fwidth(op.z), .0008) * .6; vec3 no = normalize(on); float open = sky_vis(wp, vec3(0.0));
-	if (!FRONT_FACING) { c = vec3(.012); bs = 0.0; }
-	else if (body > .5) {
-		float W = dim.x, L = dim.y, H = dim.z, belt = dim.w, cab = clamp((y - belt) / (H - belt), 0.0, 1.0);
-		if (kind == 7.0) c = mix(vec3(.012, .013, .016), vec3(.80), max(step(belt, y), step(abs(z + .05), 1.02) * step(frm.z + .1, y)) * step(abs(no.y), .97)); // 순찰차 옆문과 지붕
-		// 창: 네 방향의 선으로 둘러싼 자리, 모서리는 둥글게
-		float za = mix(cz.w, cz.z, cab) - .15, zc = mix(cz.x, cz.y, cab) + .16; float sd = smax(smax(z - za, zc - z, .10), smax(belt + .045 - y, y - (H - .105), .05), .09);
-		if (kind == 5.0) sd = max(sd, cz.y + .1 - z); if (kind == 3.0) sd = max(sd, frm.w - .02 - z);
-		float side = step(.45, abs(no.x)) * step(ax, W) ; float pil = kind == 5.0 ? 1.0 : abs(z - frm.w) - .032; float win = max(sd, -pil);
-		float rx = mix(W * .87, W * mix(.70, .80, box), cab) - .085; float fd = smax(smax(ax - rx, z - (cz.w + .02), .08), smax(cz.z + .045 - z, belt + .03 - y, .05), .05); float front = step(.12, no.z) * step(abs(no.x), .7);
-		float bd = smax(smax(ax - rx, z - (cz.y - .05), .08), smax(cz.x + .035 - z, belt + .05 - y, .05), .05); if (box > .4 || kind == 2.0) bd = smax(ax - rx, smax(belt + .06 - y, y - (H - .14), .05), .07); float back = step(.12, -no.z) * step(abs(no.x), .7) * step(z, cz.y + .02); if (kind == 5.0) back = step(.5, -no.z) * step(-.6, z);
-		float ws = mix(1.0, min(win, 1.0), side), wf = mix(1.0, fd, front), wb = mix(1.0, bd, back); float g = min(ws, min(wf, wb));
-		float rim = cov(min(mix(1.0, sd, side), min(wf, wb)) - .022, px); // 창틀 고무
-		c = mix(c, vec3(.012), rim); tr = max(tr, rim); gl = cov(g, px);
-		// 문틈, 보닛, 트렁크 선
-		float ls = 1.0; float lowd = frm.z + .12;
-		float dside = step(.55, abs(no.x)) * step(y, belt + .02) * step(lowd, y); float zf = cz.w - .16 - (belt - y) * .12; float zr = (kind == 0.0 || kind == 6.0 || kind == 7.0 || kind == 2.0 || kind == 4.0) ? cz.x + .42 + max(0.0, .75 - y) * .5 : frm.w;
-		if (kind == 5.0) { ls = min(abs(z - zf), abs(z - (cz.y + .08))); } else if (kind == 3.0) { ls = min(min(abs(z - zf), abs(z - frm.w + .06)), abs(z + .95)); } else ls = min(min(abs(z - zf), abs(z - frm.w)), abs(z - zr));
-		ls = min(ls, z < zf && z > zr ? abs(y - lowd - .004) : 1.0); ls = mix(1.0, ls, dside);
-		float hl = step(.5, no.y) * step(cz.w + .08, z) * step(z, L - .12); ls = min(ls, mix(1.0, min(abs(ax - W * .80), abs(z - cz.w - .10)), hl));
-		if (box < .4 && kind != 2.0) { float tl = step(z, cz.x - .06) * step(.55, no.y); ls = min(ls, mix(1.0, min(abs(ax - W * .78), abs(z - cz.x + .09)), tl)); }
-		if (no.z < -.6) ls = min(ls, kind == 5.0 || box > .4 || kind == 2.0 ? (y > .52 ? abs(ax - W * .82) : 1.0) : abs(y - .55)); if (no.z < -.6 && (box > .4 || kind == 2.0)) ls = min(ls, abs(y - .52));
-		float gap = cov(ls - .0055, max(px, .002)) * min(1.0, .016 / px); c = mix(c, vec3(.008), gap * .9 * (1.0 - gl)); bs *= 1.0 - gap;
-		// 손잡이
-		if (abs(no.x) > .6) { float hz = min(abs(z - (frm.w + .20)), (kind == 1.0 || kind == 3.0 || kind == 5.0) ? 9.0 : abs(z - (zr + .20))); float hd = rbox(vec2(hz, y - belt + .13), vec2(.085, .014), .012); float cup = cov(hd - .012, px); c = mix(c, c * .35, cup); c = mix(c, mix(paint * .9, vec3(.45), box * .0 + step(5.5, kind) * step(kind, 6.5)), cov(hd, px)); }
-		// 아래 몰딩과 범퍼
-		float skirt = cov(y - frm.z - (kind == 4.0 ? .16 : kind == 5.0 ? .10 : .055), px); float lip = 0.0;
-		if (kind == 4.0) { float a = length(vec2(abs(z) - L * .62, y - .33 * 1.14)); lip = cov(a - .385 * 1.14 - .055, px) * step(y, .92); }
-		float trim = max(skirt, lip); c = mix(c, vec3(.022), trim); tr = max(tr, trim);
-		// 앞 얼굴
-		if (z > L - .62) {
-			float hood = frm.x, hy = hood - (box > .4 ? .30 : .235), fz = step(.35, no.z); float hw = box > .4 ? .17 : kind == 1.0 ? .21 : .20;
-			vec2 hq = vec2(ax - W * (box > .4 ? .74 : .70), y - hy - (box > .4 ? 0.0 : (ax - W * .6) * .16)); float hh = kind == 1.0 ? .036 : box > .4 ? .10 : kind == 2.0 ? .068 : .052; float lamp = rbox(hq, vec2(W * hw + (box > .4 ? 0.0 : .05), hh), box > .4 ? .03 : hh * .75);
-			float gw = W * (box > .4 ? .50 : kind == 1.0 ? .42 : .40), gy = box > .4 ? hy - .0 : hood - .40, gh = box > .4 ? .12 : kind == 1.0 ? .03 : .075; float grill = rbox(vec2(ax, y - gy), vec2(gw, gh), .03); float low = rbox(vec2(ax, y - frm.z - .15), vec2(W * .62, .065), .04);
-			float hole = max(cov(grill, px), cov(low, px)) * fz; float slat = smoothstep(.30, .45, abs(fract((box > .4 ? y * 14.0 : y * 26.0)) - .5)); float mesh_ = smoothstep(.25, .45, max(abs(fract(op.x * 22.0) - .5), abs(fract(y * 22.0) - .5)));
-			c = mix(c, vec3(.006) + vec3(.05) * (grill < 0.0 ? slat : mesh_) * smoothstep(.02, .006, px), hole); tr = max(tr, hole); float chrome = cov(abs(grill) - .011, px) * fz * step(.5, box + step(kind, .5) + step(5.5, kind) * step(kind, 6.5)); c = mix(c, vec3(.55), chrome); met = max(met, chrome);
-			float hc = cov(lamp, px); vec2 b1 = hq - vec2(-W * hw * .42, 0.0), b2 = hq - vec2(W * hw * .30, 0.0); float r1 = length(b1), r2 = length(b2), R = min(hh * .74, .05); float bulb = max(smoothstep(R, R * .55, r1), smoothstep(R, R * .55, r2)); float ring = max(smoothstep(.01, .0, abs(r1 - R)), smoothstep(.01, .0, abs(r2 - R)));
-			float drl = cov(abs(lamp + .010) - .004, max(px, .002)) * step(hq.y, .0); vec3 lc = mix(vec3(.02, .022, .025), vec3(.35), ring) + vec3(.10) * bulb; c = mix(c, lc, hc); tr *= 1.0 - hc; gl *= 1.0 - hc; bs = mix(bs, .10, hc);
-			glow += hc * (dm > .45 ? .03 : 1.0) * (vec3(1.0, .95, .84) * bulb * (.06 + on_ * (.3 + 3.2 * night_k)) + vec3(.95, .97, 1.0) * drl * on_ * (.9 + 1.2 * night_k)); glow += (1.0 - hc) * cov(rbox(vec2(ax - W * .80, y - frm.z - .20), vec2(.045, .012), .01), px) * vec3(.9, .35, .04) * mix(.12, .5, on_);
+	int k = int(mid + .5); vec3 paint = pow(COLOR.rgb, vec3(2.2)), c = COL[k], glow = vec3(0.0), n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), v = normalize(CAMERA_POSITION_WORLD - wp);
+	float rg = RGH[k], rf = RFL[k], met = (k == 2 || k == 4 || k == 20) ? 1.0 : 0.0, ao = UV.y, lit = st.x > .5 && st.x < 2.5 && dm < .45 ? 1.0 : 0.0, brk = st.x > 1.5 && st.x < 2.5 && dm < .45 ? 1.0 : 0.0, flake = 0.0; float open = sky_vis(wp, vec3(0.0)); bool burnt = st.x > 2.5 && st.x < 3.5;
+	float y = op.y, z = op.z;
+	if (!FRONT_FACING && (k == 0 || k == 1 || k == 7)) { c = y > dim.w + .1 ? vec3(.15, .145, .135) : vec3(.022); rg = .9; rf = 0.0; ao = y > dim.w + .1 ? .55 : .35; n = -n; }
+	else if (k == 0) {
+		c = paint * .62;
+		if (kind > 6.5) { float door = step(abs(z + .16), 1.04) * step(.25, y); c = mix(vec3(.010, .011, .014), vec3(.80), max(door, step(1.30, y)) ); if (abs(on.x) > .6) c = mix(c, vec3(.012, .02, .06), word(vec2(sign(op.x) * -(z - .30) / .86 * 1.0 + .5, .5 - (y - .66) / .19), vec4(0.0, 128.0, 640.0, 128.0))); }
+		else if (kind > 5.5 && abs(on.x) > .55) {
+			vec2 g = vec2(z, y - .735) / .042; float w = max(fwidth(g.y), .001), band = smoothstep(1.0 + w, 1.0 - w, abs(g.y)) * step(-1.9, z) * step(z, 1.05); vec2 f = floor(g); c = mix(c, mix(vec3(.012), vec3(.85), mix(mod(f.x + f.y, 2.0), .5, clamp(w * 2.0 - .4, 0.0, 1.0))), band);
+			c = mix(c, vec3(.012), word(vec2(sign(op.x) * -(z - .42) / .56 + .5, .5 - (y - .53) / .19), vec4(640.0, 128.0, 384.0, 128.0)));
 		}
-		// 뒤 얼굴
-		if (z < -L + .6 && gl < .5) {
-			float ty = frm.y - (box > .4 || kind == 2.0 ? .16 : .19); vec2 q = vec2(ax - W * (kind == 1.0 ? .60 : .72), y - ty); vec2 hb = box > .4 || kind == 2.0 ? vec2(.10, .17) : vec2(W * .24, kind == 1.0 ? .030 : .052); if (box > .4 || kind == 2.0) q.x = ax - W * .86;
-			float lamp = rbox(q, hb, .028); if (kind < 2.0 || kind == 6.0) lamp = min(lamp, max(abs(y - ty) - .012, ax - W * .5)); float hc = cov(lamp, px); float cell = smoothstep(.015, .0, abs(lamp + .016)); c = mix(c, vec3(.10, .004, .004), hc); bs = mix(bs, .09, hc); tr *= 1.0 - hc; gap = 0.0;
-			glow += hc * (dm > .45 ? .05 : 1.0) * vec3(1.0, .03, .015) * mix(.03, 1.0 - .75 * night_k, open) * (.16 + .55 * cell * (.3 + .7 * on_)) + hc * vec3(1.0, .03, .015) * on_ * night_k * (.35 + 1.5 * cell); float w2 = cov(rbox(q + vec2(hb.x * .55, 0.0), hb * vec2(.22, .5), .01), px); c = mix(c, vec3(.4), w2 * hc);
-			float low = cov(y - frm.z - .17, px) * step(.3, -no.z); c = mix(c, vec3(.02), low); tr = max(tr, low);
-		}
+		flake = .30 * step(.002, abs(paint.r - paint.g) + abs(paint.b - paint.g) + step(paint.r, .4));
 	}
-	if (tr > 0.0) { bs = mix(bs, .03, tr); rg = mix(rg, .5, tr); }
-	float br = 0.0;
-	if (dm > .02) {
-		float a = vn(op * 7.0), b = vn(op * 23.0);
-		if (gl > .5) { float k = min(abs(vn(op * 5.0) - .5), abs(vn(op * 9.0 + 40.0) - .5)); br = smoothstep(.3, .5, dm) * max(smoothstep(.05, .0, k), .25 * dm); } // 거미줄처럼 금이 간 유리
-		else { float st = vn(vec3(op.x * 9.0, y * 60.0, z * 5.0)); br = smoothstep(.7, .8, a * .35 + b * .25 + st * .28 + dm * .22) * smoothstep(.05, .4, dm); c = mix(c * (1.0 - .25 * dm), vec3(.16, .155, .15), br * .8); bs *= 1.0 - .7 * smoothstep(.05, .7, dm); } // 긁히고 벗겨진 도장
+	else if (k == 1 && kind > 7.5) { c = vec3(.028); rf = .05; rg = .4; }
+	else if (k == 2 && kind > 7.5) { float r = length(op.yz); rg = .3; c *= .55 + .1 * sin(r * 900.0); } // 브레이크 원판
+	else if (k == 3) { float r = length(op.yz) / .335; c *= 1.0 + .7 * smoothstep(.012, .0, abs(r - .80)) + .5 * step(.97, r); }
+	else if (k == 4) glow = vec3(1.0, .95, .86) * lit * (.25 + 5.0 * night_k);
+	else if (k == 5) glow = vec3(1.0, .02, .012) * (.015 + lit * (.02 + .10 * night_k) + brk * .25);
+	else if (k == 7) { float px = fwidth(op.x) + fwidth(op.y) + fwidth(op.z); c = mix(paint * .45, c, clamp(.0045 / px, 0.0, 1.0)); rf = .03; } // 멀어서 틈이 점보다 가늘면 옅게
+	else if (k == 8) {
+		float e = z > 0.0 ? 0.0 : 1.0; vec2 u = vec2(op.x * (e > .5 ? -1.0 : 1.0) / .305 + .5, .5 - (y - mix(plate.x, plate.y, e)) / .155);
+		c = mix(vec3(.74, .73, .68), vec3(.05, .13, .30), max(step(u.y, .17), step(.93, u.y))); vec2 g = vec2((u.x - .06) / .88 * 7.0, (u.y - .22) / .66); float i = floor(g.x), h = fract(sin((st.y * 63.0 + i * 7.13 + kind * 3.1) * 12.9898) * 43758.5453); float d = i < 2.5 ? 10.0 + floor(h * 22.0) : floor(h * 10.0);
+		if (i >= 0.0 && i < 7.0) c = mix(c, vec3(.02, .035, .09), word(vec2(fract(g.x), g.y), vec4(mod(d, 16.0) * 64.0, floor(d / 16.0) * 64.0, 64.0, 64.0)));
 	}
-	float f = bs + (1.0 - bs) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0) * .85 * step(.001, bs) * (1.0 - tr * .7); vec3 env = env_at(reflect(-v, n), wp, open, mix(gl > .5 ? 1.6 : 2.3, 3.5, tr)); env = mix(env, vec3(dot(env, vec3(.3, .6, .1))), .25 * (1.0 - gl));
-	if (gl > .01) { float who = COLOR.a < .99 ? COLOR.a + .5 : 0.0; vec3 in_ = cabin(op, normalize(od), open, who, -v) * vec3(.80, .92, .90); in_ = mix(in_, vec3(.6, .65, .67) * (.3 + .7 * open) * (1.0 - night_k * .8), br); float fg = min(.05 + pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0) * .9, .85) * (1.0 - br * .7); glow = mix(glow, in_ * (1.0 - fg) + env * fg, gl); c *= 1.0 - gl; f *= 1.0 - gl; rg = mix(rg, .05, gl); }
-	ALBEDO = c * (1.0 - f); EMISSION = glow + env * mix(vec3(1.0), vec3(.8), met) * mix(f, .75, met);
-	ROUGHNESS = mix(rg, .7, br * (1.0 - gl)); SPECULAR = .5; AO = mix(.25, 1.0, open) * mix(.55, 1.0, smoothstep(.1, .75, y)); AO_LIGHT_AFFECT = .1;
+	else if (k == 9) { float a = (kind > 3.5 && kind < 5.5) ? abs(fract(y * 17.0) - .5) * 2.0 : max(abs(fract((op.x + y) * 24.0) - .5), abs(fract((op.x - y) * 24.0) - .5)) * 2.0; float w = fwidth(y) * 60.0; c = mix(vec3(.004), vec3(.045), mix(smoothstep(.60, .80, a), .3, clamp(w, 0.0, 1.0))); }
+	else if (k == 11) glow = vec3(1.0, .32, .02) * lit * .10;
+	else if (k == 14) { // 계기판의 두 바늘 시계와 가운데 화면의 지도
+		float on1 = step(.5, st.x) * step(st.x, 2.5), w = fwidth(op.x) + fwidth(op.y); vec3 e = vec3(.004, .010, .016);
+		if (op.x > .16) { vec2 g = vec2(abs(op.x - scr.x) - .078, op.y - scr.y); float r = length(g), a = atan(g.x * sign(op.x - scr.x), g.y); e += vec3(.5, .55, .6) * smoothstep(w, .0, abs(r - .036) - .0008) + vec3(.6, .65, .7) * smoothstep(.5, .7, abs(fract(a * 3.2) - .5) * 2.0) * step(.028, r) * step(r, .033) + vec3(1.0, .12, .05) * smoothstep(w, .0, abs(g.x - g.y * .6) - .0008) * step(r, .030) * step(0.0, g.y); }
+		else { vec2 g = op.xy * 1.0; float a = abs(fract(g.x * 16.0 + g.y * 5.0) - .5), b2 = abs(fract(g.y * 19.0 - g.x * 3.0) - .5); e = mix(vec3(.02, .035, .045), vec3(.16, .19, .21), max(smoothstep(.07, .03, a), smoothstep(.09, .04, b2))); e = mix(e, vec3(.05, .35, .9), smoothstep(.05, .02, abs(g.x * 8.0 + .25 + .5 * smoothstep(-.02, .02, g.y - scr.y - .02)))); }
+		glow = e * on1 * (.35 + .25 * night_k);
+	}
+	else if (k == 16) { glow = vec3(1.0, .95, .86) * lit * (.18 + 2.6 * night_k); }
+	else if (k == 17) {
+		if (kind > 5.5 && kind < 6.5 && y > dim.z + .02) { c = vec3(.8, .55, .12); float t = word(vec2(op.x * sign(on.z) / .46 + .5, .5 - (y - dim.z - .078) / .10), vec4(640.0, 128.0, 384.0, 128.0)) * step(.6, abs(on.z)); c = mix(c, vec3(.02), t); glow = vec3(1.0, .62, .16) * (1.0 - t) * step(.5, st.x) * step(st.x, 2.5) * (.12 + 1.3 * night_k); }
+		else glow = vec3(.93, .97, 1.0) * lit * (1.3 + 1.6 * night_k);
+	}
+	else if (k == 18) glow = vec3(1.0, .035, .02) * (lit * (.35 + 1.1 * night_k) + brk * 2.6);
+	else if (k == 19) glow = vec3(1.0, .03, .015) * (.02 + lit * (.05 + .55 * night_k) + brk * 1.2);
+	if (burnt) { float a = vn(op * 5.0); c = mix(vec3(.012), vec3(.075, .045, .03), a * step(k == 0 ? 0.0 : 1.0, .5)); glow = vec3(0.0); rf = 0.0; rg = .95; met = 0.0; flake = 0.0; }
+	glow *= mix(3.6, 1.0, night_k); float br = 0.0;
+	if (dm > .02 && k == 0 && FRONT_FACING) { // 긁히고 벗겨진 도장
+		float a = vn(op * 7.0), b = vn(op * 23.0), s = vn(vec3(op.x * 9.0, y * 60.0, z * 5.0)); br = smoothstep(.7, .8, a * .35 + b * .25 + s * .28 + dm * .22) * smoothstep(.05, .4, dm); c = mix(c * (1.0 - .25 * dm), vec3(.16, .155, .15), br * .8); rf *= 1.0 - .7 * smoothstep(.05, .7, dm); flake *= 1.0 - dm;
+	}
+	float dirt = smoothstep(.55, .12, y) * step(kind, 7.5) * .30 * step(float(k), .5); c = mix(c, vec3(.075, .068, .058), dirt * vn(op * 4.0)); // 아래쪽에 묻은 먼지
+	float nv = clamp(dot(n, v), 0.0, 1.0), f = (rf + (1.0 - rf) * pow(1.0 - nv, 5.0) * .9 * smoothstep(.0, .02, rf)) * (1.0 - dirt) * mix(.35, 1.0, smoothstep(.2, .7, ao)); vec3 r = reflect(-v, n);
+	vec3 env = env_at(r, wp, open, k == 0 ? .9 + 1.3 * night_k : k == 2 || k == 4 ? 1.0 : 2.8), soft = flake > 0.0 || met > 0.0 ? env_at(normalize(r + n * .6), wp, open, 3.6) : vec3(0.0);
+	ALBEDO = c * (1.0 - f) * (1.0 - met * .75) * (1.0 - flake * .5); EMISSION = glow + (env * f + c * soft * flake * 1.1 + c * mix(env, soft, k == 20 ? .6 : .15) * met * .85) * mix(.4, 1.0, ao);
+	ROUGHNESS = mix(rg, .7, br); SPECULAR = k == 0 || k == 2 || k == 20 ? .5 : .22; METALLIC = met * .5; AO = ao * mix(.45, 1.0, open); AO_LIGHT_AFFECT = .35;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 }
