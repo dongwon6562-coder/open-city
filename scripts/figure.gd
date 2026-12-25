@@ -51,7 +51,7 @@ static func mesh(name: String, lod: int) -> ArrayMesh:
 
 const MEN := ["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9"]
 const WOMEN := ["f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8"]
-const HAIR := {hair = ["short02", "short01"], part = ["short03", "short01"], buzz = [""], curl = ["afro"], hairl = ["long01", "waves", "pony", "braid", "curlbob"], bob = ["curlbob", "curlbob", "bob02"], bun = ["bun"]}
+const HAIR := {hair = ["short02", "short01"], part = ["side", "short04"], buzz = [""], curl = ["afro"], hairl = ["long01", "waves", "pony", "braid", "curlbob"], bob = ["curlbob", "bangs", "blunt"], bun = ["bun"]}
 
 ## 피부색(밝기 단계)과 나이에 맞는 얼굴. 같은 사람은 늘 같은 얼굴
 static func face(p) -> String:
@@ -76,7 +76,7 @@ static func look(p) -> Array:
 	var h: String = p.style
 	if p.cap or p.hat != "": h = "bob" if h == "bob" and p.long else "hairl" if p.long else "buzz"
 	var hs: Array = HAIR.get(h, [""]); var hn: String = hs[int(r * 313) % hs.size()]
-	if (p.cap or p.hat != "") and p.long: hn = "pony" if h == "hairl" else "bob02"
+	if (p.cap or p.hat != "") and p.long: hn = "pony" if h == "hairl" else "blunt"
 	if p.kind == "player" and h == "hair": hn = "short01"
 	if p.mane != "": hn = p.mane
 	return ["face_" + face(p), s + "_top_" + a, s + "_bot_" + b, s + "_hair_" + hn if hn != "" else ""]

@@ -7,16 +7,16 @@ func _init() -> void:
 	for k in by:
 		var me := ArrayMesh.new()
 		for q in by[k]:
-			var n := int(q.n); var nc := int(q.nc); var f := FileAccess.get_file_as_bytes(src + q.f + ".v").to_float32_array(); var b := FileAccess.get_file_as_bytes(src + q.f + ".b").to_int32_array(); var st := 14 + nc; var a := []; a.resize(Mesh.ARRAY_MAX); var hair := nc == 1
+			var n := int(q.n); var nc := int(q.nc); var f := FileAccess.get_file_as_bytes(src + q.f + ".v").to_float32_array(); var b := FileAccess.get_file_as_bytes(src + q.f + ".b").to_int32_array(); var st := 15 + nc; var a := []; a.resize(Mesh.ARRAY_MAX); var hair := nc == 1
 			var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var C := PackedColorArray(); var W := PackedFloat32Array(); var cu := [PackedByteArray(), PackedByteArray(), PackedByteArray(), PackedByteArray()]
 			for i in n:
-				var o := i * st; P.append(Vector3(f[o], f[o + 1], f[o + 2])); N.append(Vector3(f[o + 3], f[o + 4], f[o + 5]).normalized()); U.append(Vector2(f[o + 6], f[o + 7])); if hair: U2.append(Vector2(f[o + 8], 0)); continue
-				C.append(Color8(int(f[o + 8]), int(f[o + 9]), 0)); for j in 4: W.append(f[o + 10 + nc + j])
+				var o := i * st; P.append(Vector3(f[o], f[o + 1], f[o + 2])); N.append(Vector3(f[o + 3], f[o + 4], f[o + 5]).normalized()); U.append(Vector2(f[o + 6], f[o + 7])); if hair: U2.append(Vector2(f[o + 8], f[o + 10])); continue
+				C.append(Color8(int(f[o + 8]), int(f[o + 9]), roundi(f[o + 10] * 255))); for j in 4: W.append(f[o + 11 + nc + j])
 				if nc == 4:
-					var z: PackedByteArray = cu[0]; var e := z.size(); z.resize(e + 8); for j in 4: z.encode_half(e + j * 2, f[o + 10 + j])
+					var z: PackedByteArray = cu[0]; var e := z.size(); z.resize(e + 8); for j in 4: z.encode_half(e + j * 2, f[o + 11 + j])
 				else:
 					for g in 4:
-						for j in 4: var v := f[o + 10 + g * 4 + j]; cu[g].append(clampi(roundi(v / (.04 if j < 3 else .05 if g == 0 else 1.0) * 127), -127, 127) & 255)
+						for j in 4: var v := f[o + 11 + g * 4 + j]; cu[g].append(clampi(roundi(v / (.04 if j < 3 else .05 if g == 0 else 1.0) * 127), -127, 127) & 255)
 			a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = FileAccess.get_file_as_bytes(src + q.f + ".i").to_int32_array(); var fl := 0
 			if hair: a[Mesh.ARRAY_TEX_UV2] = U2; fl = Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 			else:

@@ -14,9 +14,10 @@ instance uniform vec4 headq : instance_index(8) = vec4(0.0, 0.0, 0.0, 1.0);
 varying flat vec2 lay;
 varying vec3 at; // 옷: 기본 자세의 자리 / 얼굴: 두피, 수염
 varying flat float flesh_;
+varying float occ; // 구석의 그늘 (구워 둔 것)
 vec3 turn(vec3 v, vec4 q) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void vertex() {
-	lay = floor(COLOR.xy * 255.0 + .5); float w = body.y > 0.0 ? body.y : body.y * .4;
+	lay = floor(COLOR.xy * 255.0 + .5); occ = COLOR.z; float w = body.y > 0.0 ? body.y : body.y * .4;
 #ifdef FACE
 	vec3 d = CUSTOM0.xyz * mood.x + CUSTOM1.xyz * mood.y + CUSTOM2.xyz * mood.z + CUSTOM3.xyz * mood.w;
 	VERTEX += turn(d * .04, headq) + NORMAL * CUSTOM0.w * .05 * w; at = vec3(CUSTOM1.w, CUSTOM2.w, 0.0);
@@ -49,7 +50,7 @@ void fragment() {
 		c = mix(c, hc, clamp(stub * (.55 + .7 * gr * fine), 0.0, .9)); c = mix(c, hairc.rgb * .8 + c * .06, clamp(at.x * look.z * (.75 + .3 * gr * fine), 0.0, .96)); rough = mix(rough, .8, max(at.x * look.z, stub));
 #endif
 	} else if (slot == 6) {
-		c = mix(texture(cloth_t, vec3(UV, lay.x)).rgb, texture(cloth_t, vec3(UV, lay.x + 1.0)).rgb, step(.5, look.y)); c *= c * vec3(.85, .9, .92); c = mix(c, c * vec3(.75, 1.05, .95), step(look.y, .5)); rough = .08; spec = .5; // 눈
+		c = mix(texture(cloth_t, vec3(UV, lay.x)).rgb, texture(cloth_t, vec3(UV, lay.x + 1.0)).rgb, step(.5, look.y)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, look.y > .5 ? .55 : .9); c *= c * vec3(.85, .88, .88); c = mix(c, c * vec3(.75, 1.05, .95), step(look.y, .5)); rough = .08; spec = .5; // 눈
 	} else if (slot == 7) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c * .55; rough = .35; spec = .4; }
 	else if (slot == 5) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c; }
 	else {
@@ -67,8 +68,12 @@ void fragment() {
 		k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, .8) * .82; c = k * t.b * t.b * 4.0; vec2 g = (t.rg * 2.0 - 1.0); N = bend(N, VERTEX, UV, vec2(-g.x, g.y) * 1.1);
 		if (slot == 3) { rough = .5; spec = .4; } else { float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.5); c += c * rim * .35; }
 	}
+	float o = clamp(occ * 1.12, 0.0, 1.0);
+	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.92, .83, .77), smoothstep(.4, .75, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.45, .72, .8)); } // 살: 그늘진 곳은 붉은 기가 남는다
+	else if (slot == 6) { vec3 r = reflect(-VIEW, N); c = c * o * 1.15 + smoothstep(.95, .975, dot(r, normalize(vec3(.32, .5, .8)))) * .4 * smoothstep(.25, .5, occ); }
+	else c *= mix(.6, 1.0, o);
 	if (!FRONT_FACING) { N = -N; c *= .5; }
-	ALBEDO = c; NORMAL = N; ROUGHNESS = rough; SPECULAR = spec;
+	ALBEDO = c; NORMAL = N; ROUGHNESS = rough; SPECULAR = spec * o; AO = o * o; AO_LIGHT_AFFECT = .25;
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); vec3 a = vec3(ATTENUATION); vec3 d = vec3(clamp(nl, 0.0, 1.0));

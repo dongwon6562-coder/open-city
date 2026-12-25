@@ -12,10 +12,11 @@ func run() -> void:
 	for w in a[1].split(","): await shot(w, a, g, pp, y0)
 	quit()
 func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
+	if w in ["steps", "stand"]: await steps(w, a, g, pp, y0); return
 	pp.list.clear(); seed(int(a[2]) if a.size() > 2 else 7); var n := 8; var gap := .95
 	if w in ["heads", "close"]: n = 6 if w == "heads" else 3; gap = .42 if w == "heads" else .36
 	if w in ["full", "jobs", "props", "props2"]: n = 6; gap = .72
-	var cast: Array = {men = ["hero", "m0", "m1", "m2", "m3", "m4"], men2 = ["m5", "m6", "m7", "m8", "m9", "hero"], women = ["f0", "f1", "f2", "f3", "f4", "f8"], women2 = ["f5", "f6", "f7", "f0", "f1", "f2"]}.get(w, []); var manes := {hm = ["short01", "short02", "short03", "short04", "afro", "short01"], hf = ["bob01", "bob02", "long01", "pony", "braid", "bun"], hf2 = ["waves", "curlbob", "afro", "bun", "bob02", "waves"]}; if manes.has(w): cast = ["hero", "m0", "m2", "m9", "m3", "m5"] if w == "hm" else ["f0", "f1", "f2", "f4", "f8", "f3"]
+	var cast: Array = {men = ["hero", "m0", "m1", "m2", "m3", "m4"], men2 = ["m5", "m6", "m7", "m8", "m9", "hero"], women = ["f0", "f1", "f2", "f3", "f4", "f8"], women2 = ["f5", "f6", "f7", "f0", "f1", "f2"]}.get(w, []); var manes := {hm = ["short01", "short02", "side", "short04", "afro", "short01"], hf = ["bangs", "blunt", "long01", "pony", "braid", "bun"], hf2 = ["waves", "curlbob", "afro", "bun", "blunt", "waves"]}; if manes.has(w): cast = ["hero", "m0", "m2", "m9", "m3", "m5"] if w == "hm" else ["f0", "f1", "f2", "f4", "f8", "f3"]
 	if cast.size(): n = 6; gap = .3
 	for k in n:
 		var p = pp.make("player" if k == 0 else "ped", (k - (n - 1) * .5) * gap, 0); p.y = y0; p.yaw = 0; p.speed = 0; p.yaw0 = 0; p.phase = TAU * k / n
@@ -56,6 +57,28 @@ func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 		else: OS.delay_msec(25)
 	for q in 3: await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(a[0] + "/p_" + w + ".png")
+
+## 걷다가 멈추고, 돌아서고, 다시 뛰어 나가기 / 서 있는 자세 다섯 가지
+func steps(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
+	pp.list.clear(); seed(4); var C: Camera3D = g.cam; var L := []; pp.step = 1.0 / 30
+	for k in 16: var b := MeshInstance3D.new(); b.mesh = BoxMesh.new(); b.mesh.size = Vector3(.02, .01, 6); b.position = Vector3(k * .5 - 4, y0, 0); g.add_child(b)
+	for k in (1 if w == "steps" else 6):
+		var p = pp.make("npc", -2.0 if w == "steps" else k * .8 - 2, 0); p.y = y0; p.long = k % 2 == 1; p.face = "f0" if p.long else "hero"; p.kit = false; p.yaw = PI / 2 if w == "steps" else [.3, -.3][k % 2]; p.yaw0 = p.yaw; p.jacket = k == 4; p.carry = ""; p.size = 1; L.append(p)
+	C.fov = 25; var s := 0
+	if w == "stand":
+		for q in 45:
+			for k in 6: L[k].still = 9; L[k].phase0 = 0; L[k].seed = (k + .5) / 97; L[k].kind = "ped"
+			pp.draw()
+		C.position = Vector3(0, y0 + 1.2, 7); C.look_at(Vector3(0, y0 + .95, 0)); pp.draw(); for q in 3: await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(a[0] + "/p_stand.png"); pp.step = -1; return
+	var p = L[0]
+	for q in 128:
+		var t := q / 30.0; var sp := 1.4 if t < 1.6 else 0.0 if t < 3.2 else 5.2; var yw := PI / 2 if t < 2.1 else -PI / 2
+		p.speed = sp; pp.pace(p, sp, 1.0 / 30); p.yaw = lerp_angle(p.yaw, yw, 9.0 / 30); p.x += sin(p.yaw) * sp / 30; p.z += cos(p.yaw) * sp / 30; pp.draw()
+		if q % 4 == 0:
+			C.position = Vector3(p.x, y0 + 1.0, p.z + 5); C.look_at(Vector3(p.x, y0 + .95, p.z)); for z in 3: await RenderingServer.frame_post_draw
+			var im := root.get_texture().get_image(); var sz := im.get_size(); im = im.get_region(Rect2i(sz.x / 2 - 150, 0, 300, sz.y)); im.save_png(a[0] + "/s_%02d.png" % s); s += 1
+	pp.step = -1
 
 func _soul(k: int):
 	var S = load("res://scripts/folk.gd"); var o = S.Soul.new(); o.fem = k % 2 == 1; o.old = k == 5; o.job = [S.SUIT[0], S.SUIT[1], S.HARD[0], "간호사", "요리사", ""][k]; return o

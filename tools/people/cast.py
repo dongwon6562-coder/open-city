@@ -4,26 +4,26 @@ SKINS={k:(i,p) for i,(k,p) in enumerate({
  'm_c1':_S+'young_caucasian_male','m_c2':_S+'young_caucasian_male2','m_a':_S+'young_asian_male','m_b':_S+'young_african_male','m_c40':_S+'middleage_caucasian_male','m_b40':_S+'middleage_african_male','m_a40':_S+'middleage_asian_male','m_c70':_S+'old_caucasian_male',
  'f_c1':_S+'young_caucasian_female','f_e':_1+'onlytheghosts_young_eurasian_female','f_a':_S+'young_asian_female','f_b':_S+'young_african_female','f_c40':_S+'middleage_caucasian_female','f_b40':_S+'middleage_african_female','f_i':_1+'cutoff3d_indian_female_skin','f_c70':_S+'old_caucasian_female'}.items())}
 FACES={
- 'hero':dict(s='m',skin='m_a',race=(.4,.6,0),tone=2,weight=.44,d={'chin/chin-width-incr':.25,'nose/nose-point-up':.15,'cheek/l-cheek-bones-incr':.35,'chin/chin-jaw-drop-incr':.1},brow='eyebrow001'),
+ 'hero':dict(s='m',skin='m_a',race=(.4,.6,0),tone=2,weight=.44,d={'chin/chin-width-incr':.25,'nose/nose-point-up':.15,'cheek/l-cheek-bones-incr':.35,'chin/chin-jaw-drop-incr':.1},brow='eyebrow009'),
  'm0':dict(s='m',skin='m_c1',race=(1,0,0),tone=1,d={'head/head-oval':.3,'nose/nose-scale-vert-incr':.2}),
- 'm1':dict(s='m',skin='m_c2',race=(1,0,0),tone=1,d={'head/head-square':.4,'chin/chin-width-incr':.4,'nose/nose-hump-incr':.4},brow='eyebrow001'),
+ 'm1':dict(s='m',skin='m_c2',race=(1,0,0),tone=1,d={'head/head-square':.4,'chin/chin-width-incr':.4,'nose/nose-hump-incr':.4},brow='eyebrow009'),
  'm2':dict(s='m',skin='m_a',race=(0,1,0),tone=2,d={'head/head-round':.3}),
- 'm3':dict(s='m',skin='m_b',race=(0,0,1),tone=4,d={'head/head-oval':.3},brow='eyebrow001'),
+ 'm3':dict(s='m',skin='m_b',race=(0,0,1),tone=4,d={'head/head-oval':.3},brow='eyebrow009'),
  'm4':dict(s='m',skin='m_b',race=(.35,0,.65),tone=4,d={'head/head-rectangular':.4,'nose/nose-scale-horiz-decr':.3}),
- 'm5':dict(s='m',skin='m_c40',race=(1,0,0),tone=1,old=.35,weight=.6,d={'head/head-round':.3,'nose/nose-volume-incr':.3},brow='eyebrow001'),
+ 'm5':dict(s='m',skin='m_c40',race=(1,0,0),tone=1,old=.35,weight=.6,d={'head/head-round':.3,'nose/nose-volume-incr':.3},brow='eyebrow009'),
  'm6':dict(s='m',skin='m_b40',race=(0,0,1),tone=4,old=.35,weight=.58,d={'head/head-square':.3}),
  'm7':dict(s='m',skin='m_a40',race=(.1,.9,0),tone=2,old=.35,d={'head/head-rectangular':.3}),
  'm8':dict(s='m',skin='m_c70',race=(1,0,0),tone=1,old=.8,d={'nose/nose-scale-vert-incr':.3}),
- 'm9':dict(s='m',skin='m_c40',race=(.5,.1,.4),tone=3,old=.2,d={'head/head-diamond':.3,'nose/nose-hump-incr':.5},brow='eyebrow001'),
- 'f0':dict(s='f',skin='f_c1',race=(1,0,0),tone=1,d={'head/head-oval':.5,'mouth/mouth-upperlip-volume-incr':.3},brow='eyebrow003'),
- 'f1':dict(s='f',skin='f_e',race=(.5,.5,0),tone=1,d={'cheek/l-cheek-bones-incr':.3},brow='eyebrow003'),
- 'f2':dict(s='f',skin='f_a',race=(0,1,0),tone=2,d={'head/head-oval':.3},brow='eyebrow003'),
- 'f3':dict(s='f',skin='f_b',race=(0,0,1),tone=4,d={'head/head-oval':.3},brow='eyebrow003'),
- 'f4':dict(s='f',skin='f_i',race=(.6,.3,.1),tone=3,d={'nose/nose-scale-vert-incr':.2},brow='eyebrow003'),
- 'f5':dict(s='f',skin='f_c40',race=(1,0,0),tone=1,old=.35,weight=.56,d={'head/head-square':.2},brow='eyebrow003'),
- 'f6':dict(s='f',skin='f_b40',race=(0,0,1),tone=4,old=.35,weight=.58,d={'head/head-round':.3},brow='eyebrow003'),
- 'f7':dict(s='f',skin='f_c70',race=(1,0,0),tone=1,old=.8,d={},brow='eyebrow003'),
- 'f8':dict(s='f',skin='f_c1',race=(.8,0,.2),tone=1,d={'head/head-diamond':.4,'nose/nose-point-up':.3,'mouth/mouth-lowerlip-volume-incr':.4},brow='eyebrow003')}
+ 'm9':dict(s='m',skin='m_c40',race=(.5,.1,.4),tone=3,old=.2,d={'head/head-diamond':.3,'nose/nose-hump-incr':.5},brow='eyebrow009'),
+ 'f0':dict(s='f',skin='f_c1',race=(1,0,0),tone=1,d={'head/head-oval':.5,'mouth/mouth-upperlip-volume-incr':.3},brow='eyebrow010'),
+ 'f1':dict(s='f',skin='f_e',race=(.5,.5,0),tone=1,d={'cheek/l-cheek-bones-incr':.3},brow='eyebrow010'),
+ 'f2':dict(s='f',skin='f_a',race=(0,1,0),tone=2,d={'head/head-oval':.3},brow='eyebrow010'),
+ 'f3':dict(s='f',skin='f_b',race=(0,0,1),tone=4,d={'head/head-oval':.3},brow='eyebrow010'),
+ 'f4':dict(s='f',skin='f_i',race=(.6,.3,.1),tone=3,d={'nose/nose-scale-vert-incr':.2},brow='eyebrow010'),
+ 'f5':dict(s='f',skin='f_c40',race=(1,0,0),tone=1,old=.35,weight=.56,d={'head/head-square':.2},brow='eyebrow010'),
+ 'f6':dict(s='f',skin='f_b40',race=(0,0,1),tone=4,old=.35,weight=.58,d={'head/head-round':.3},brow='eyebrow010'),
+ 'f7':dict(s='f',skin='f_c70',race=(1,0,0),tone=1,old=.8,d={},brow='eyebrow010'),
+ 'f8':dict(s='f',skin='f_c1',race=(.8,0,.2),tone=1,d={'head/head-diamond':.4,'nose/nose-point-up':.3,'mouth/mouth-lowerlip-volume-incr':.4},brow='eyebrow010')}
 def _arm(n): # 소매 밑 살: 몸통과 팔 위쪽 n만큼(2 = 손목까지) 숨김
     def f(V,W,S):
         t=W[:,[1,13,15,16,0]].sum(1); B=S['B']; h=t>.5
@@ -65,6 +65,6 @@ BOTTOMS={
  'fsuit':('f',[(_fs,{(12,):(LEGS,'fsuitp','lum')}),_fl],None,None)}
 _h=A+'hair/'; _x=X+'hair01/hair/'
 HAIRS={ # 이름: (성별, 폴더, 0, 0)
- 'short02':('m',_h+'short02',0,0),'short01':('m',_h+'short01',0,0),'short04':('m',_h+'short04',0,0),'short03':('m',_h+'short03',0,0),'afro':('mf',_h+'afro01',0,0),
- 'bob01':('f',_h+'bob01',0,0),'bob02':('f',_h+'bob02',0,0),'long01':('f',_h+'long01',0,0),'pony':('f',_h+'ponytail01',0,0),'braid':('f',_h+'braid01',0,0),
+ 'short02':('m',_h+'short02',0,0),'short01':('m',_h+'short01',0,0),'short04':('m',_h+'short04',0,0),'side':('m',g1('hair01/hair/*culturalibre_hair_02'),0,0),'afro':('mf',_h+'afro01',0,0),
+ 'bangs':('f',g1('hair01/hair/*blunt_bob_with_bangs'),0,0),'blunt':('f',g1('hair01/hair/toigo_blunt_bob'),0,0),'long01':('f',_h+'long01',0,0),'pony':('f',_h+'ponytail01',0,0),'braid':('f',_h+'braid01',0,0),
  'bun':('f',g1('hair01/hair/*hair_bun*'),0,0),'waves':('f',g1('hair01/hair/*culturalibre_hair_01'),0,0),'curlbob':('f',g1('hair01/hair/*curled_under_bob'),0,0)}

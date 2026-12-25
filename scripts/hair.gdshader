@@ -4,6 +4,8 @@ render_mode cull_disabled;
 uniform sampler2DArray hair_t : filter_linear_mipmap_anisotropic, repeat_disable;
 #include "res://scripts/strand.gdshaderinc"
 instance uniform vec4 hairc : source_color, instance_index(5) = vec4(.1, .08, .07, 1.0);
+instance uniform vec4 sway : instance_index(6) = vec4(0.0); // 머리카락 끝이 쏠리는 쪽(머리 기준), 끝의 높이
 varying flat float layer;
-void vertex() { layer = UV2.x; }
-void fragment() { strand(texture(hair_t, vec3(UV, layer)), hairc.rgb, UV, FRONT_FACING, FRAGCOORD.xy, ALBEDO, ALPHA); ALPHA_SCISSOR_THRESHOLD = .5; ROUGHNESS = .9; SPECULAR = .1; if (!FRONT_FACING) NORMAL = -NORMAL; }
+varying float occ;
+void vertex() { layer = floor(UV2.x + .5); occ = UV2.y; float w = smoothstep(.06, -.28, VERTEX.y); VERTEX += sway.xyz * w * w; }
+void fragment() { vec4 t = texture(hair_t, vec3(UV, layer)); sa = vec2(t.r * 2.0, occ); strand(t, hairc.rgb, occ, UV, FRONT_FACING, FRAGCOORD.xy, ALBEDO, ALPHA); ALPHA_SCISSOR_THRESHOLD = .5; ROUGHNESS = .9; SPECULAR = .1; AO = occ; if (!FRONT_FACING) NORMAL = -NORMAL; }

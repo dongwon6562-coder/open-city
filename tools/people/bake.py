@@ -65,8 +65,20 @@ def delta(d):
     O=np.zeros_like(BV)
     for n,w in d.items(): i,x=tgt(n); O[i]+=x*w*.1
     return O
+REST={E_+f'eyebrows-{q}-inner-up':.45 for q in('left','right')}|{E_+'mouth-corner-puller':.1} # 가만히 있을 때 화나 보이지 않게
+BR=A+'eyebrows/'
 DX={k:delta(v) for k,v in EXPR.items()}
 exec(open(HERE+'/cast.py').read()) # SKINS, FACES, TOPS, BOTTOMS, HAIRS
+# ---------- 구석의 그늘 ----------
+def shade(P,N,G,far=.3,n=128):
+    """점 P에서 사방으로 빛줄기를 쏘아 주변 덩어리 G=[(점, 세모꼴)…]에 얼마나 가려지는지: 1 = 트임, 0 = 막힘"""
+    from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
+    sc=rs.EmbreeScene()
+    for v,i in G: TriangleMesh(sc,np.ascontiguousarray(v[i.reshape(-1,3)],dtype='f4'))
+    k=np.arange(n)+.5; r=np.sqrt(k/n); a=k*2.399963; d=np.stack([r*np.cos(a),r*np.sin(a),np.sqrt(1-r*r)],1); N=N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
+    x=np.cross(N,np.where(np.abs(N[:,:1])>.8,[[0,1.,0]],[[1.,0,0]])); x/=np.linalg.norm(x,axis=1,keepdims=True); y=np.cross(N,x); D=(d[None,:,:1]*x[:,None]+d[None,:,1:2]*y[:,None]+d[None,:,2:]*N[:,None]).reshape(-1,3); O=np.repeat(P+N*.0025,n,0)
+    t=sc.run(O.astype('f4'),D.astype('f4'),query='DISTANCE').reshape(len(P),n); return 1-(np.clip(1-t/far,0,1)**1.5).mean(1)
+def flat(V,F): return V,np.array([(q[0][0],q[x][0],q[x+1][0]) for q in F for x in range(1,len(q)-1)])
 # ---------- 부품 만들기 ----------
 class Part:
     def __init__(s): s.P=[];s.N=[];s.U=[];s.L=[];s.W=[];s.C=[];s.I=[];s.n=0
@@ -81,13 +93,17 @@ class Part:
         if not a: return
         a=np.array(a); U=np.array([(T[i][0],1-T[i][1]) for i in b]) if len(T) else np.zeros((len(a),2)); U=uvf(U) if uvf else U
         s.P.append(V[a]);s.N.append(N[a]);s.U.append(U);s.L.append(np.tile([layer,slot],(len(a),1)));s.W.append(W[a]);s.C.append(cus[a]);s.I.append(np.array(I)+s.n);s.n+=len(a)
-    def done(s,name,surf,lods,meta):
-        P=np.concatenate(s.P);N=np.concatenate(s.N);U=np.concatenate(s.U);L=np.concatenate(s.L);W=np.concatenate(s.W);C=np.concatenate(s.C);I=np.concatenate(s.I).astype('u4')
+    def done(s,name,surf,lods,meta,near=(),extra=None):
+        nb=s.n; ni=sum(map(len,s.I))
+        if extra and extra.n:
+            for a,b in zip((s.P,s.N,s.U,s.L,s.W,s.C),(extra.P,extra.N,extra.U,extra.L,extra.W,extra.C)): a+=b
+            s.I+=[i+nb for i in extra.I]
+        P=np.concatenate(s.P);N=np.concatenate(s.N);U=np.concatenate(s.U);L=np.concatenate(s.L);W=np.concatenate(s.W);C=np.concatenate(s.C);I=np.concatenate(s.I).astype('u4'); own=[(P,I[:ni].astype(int))]; ao=np.ones(len(P)) if surf=='h' and not near else shade(P,N,own+list(near),*((.12,) if surf=='h' else ())); ao[nb:]=np.maximum(ao[nb:],.72) if extra else ao[nb:]; L=np.c_[L,ao]
         o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); w/=w.sum(1,keepdims=True)
         for k,(ratio,err) in enumerate(lods):
-            J=I
+            J=I if k==0 else I[:ni]
             if ratio<1:
-                J=np.zeros_like(I); n=mo.simplify(J,I,P.astype('f4'),target_index_count=int(len(I)*ratio)//3*3,target_error=err,options=0); J=J[:n]
+                J=np.zeros_like(I[:ni]); n=mo.simplify(J,I[:ni],P.astype('f4'),target_index_count=int(ni*ratio)//3*3,target_error=err,options=0); J=J[:n]
             u,inv=np.unique(J,return_inverse=True); f=f'{name}_{surf}_{k}'
             np.concatenate([P[u],N[u],U[u],L[u],C[u],w[u]],1).astype('<f4').tofile(OUT+f+'.v'); o[u].astype('<i4').tofile(OUT+f+'.b'); inv.astype('<i4').tofile(OUT+f+'.i')
             meta.append(dict(f=f,name=name,surf=surf,lod=k,n=len(u),tris=len(J)//3,nc=C.shape[1]))
@@ -132,6 +148,26 @@ def hoodie(p,s):
         L=np.array([[(sd*(.022+.004*b)+x*.0035,nk[1]-.045-.13*b-.01*(sd>0)*b,0) for x in(-1,0,1)] for b in np.linspace(0,1,12)]); L[...,2]=np.nan_to_num(Z(L[...,0],L[...,1]),nan=.1)+np.array([.004,.009,.004]); grid(p,L[::-1],W,pl,INNER)
         x0=sd*.105; m=np.abs(G[:,0]-x0)<.022; cy=nk[1]-.16; yz=G[m][:,1:]-[cy,0]; an=np.arctan2(yz[:,0],yz[:,1]); r=np.hypot(*yz.T); aa=np.linspace(-.95,np.pi+.5,34); rr=np.array([np.max(r[np.abs(an-a)<.16]) if (np.abs(an-a)<.16).any() else np.nan for a in np.where(aa>np.pi,aa-2*np.pi,aa)]); ok=~np.isnan(rr); rr=np.interp(aa,aa[ok],rr[ok]); rr=np.convolve(np.pad(rr,2,'edge'),np.ones(5)/5,'valid')
         St=np.array([[(x0+x*.019,cy+np.sin(a)*(q+.012-.01*(abs(x)==1)),np.cos(a)*(q+.012-.01*(abs(x)==1))) for x in(-1,-.85,.85,1)] for a,q in zip(aa,rr)]); grid(p,St,W,lay('strap','strap',(np.zeros(2),np.ones(2)),'rgb')[0],ASIS)
+def wisps(nm,v,n,f):
+    """잔머리: 머리 겉에 살짝 뜬 가는 가닥 조각"""
+    r=np.random.default_rng(sum(map(ord,nm))); p=Part(); Q=[]
+    def card(o,d,m,ln,wd,lift): # 뿌리 자리, 결 방향, 바깥 방향, 길이, 폭, 끝이 뜨는 높이
+        sd=np.cross(d,m); sd/=np.linalg.norm(sd)+1e-9; b=r.normal(0,.12); c=[]
+        for k in range(4):
+            t=k/3; q=o+(d*t+sd*b*t*t)*ln+m*(lift*t**1.6-.0012)
+            c.append([q-sd*wd/2,q+sd*wd/2])
+        Q.append((np.array(c),m))
+    A=np.array([[v[c[0]] for c in (q if len(q)==4 else [*q,q[-1]])] for q in f]); M=np.array([n[[c[0] for c in q]].mean(0) for q in f]); M/=np.linalg.norm(M,axis=1,keepdims=True); mid=A.mean(1); ar=np.linalg.norm(np.cross(A[:,2]-A[:,0],A[:,3]-A[:,1]),axis=1)
+    op=shade(mid,M,[flat(v,f)],.06,32); w=ar*(op>.75)*(mid[:,1]>-.12); curl=nm=='afro'
+    for i in r.choice(len(f),260 if curl else 170,p=w/w.sum()):
+        u=r.random(2); o=(A[i,0]*(1-u[0])+A[i,1]*u[0])*(1-u[1])+(A[i,3]*(1-u[0])+A[i,2]*u[0])*u[1]; m=M[i]; g=np.array([0,-1.,0])+r.normal(0,.9 if curl else .28,3)+[0,0,-.5*(o[1]>.1)]; d=g-m*(g@m); d/=np.linalg.norm(d)+1e-9; card(o,d,m,r.uniform(.02,.035) if curl else r.uniform(.035,.07),r.uniform(.012,.02),r.uniform(.006,.014) if curl else r.uniform(.002,.007))
+    vv=[];nn=[];tt=[];ff=[]
+    for c,m in Q:
+        b=len(vv); k=r.integers(8); x=(k+np.array([.04,.96]))/8
+        for j in range(4):
+            for e in(0,1): vv.append(c[j,e]); nn.append(m); tt.append((x[e],1-(.02+.96*j/3)))
+        ff+=[[(i,i) for i in (b+j*2,b+j*2+1,b+j*2+3,b+j*2+2)] for j in range(3)]
+    W=np.zeros((len(vv),NB)); W[:,2]=1; p.add(np.array(vv),np.array(nn),np.array(tt),ff,W,np.zeros((len(vv),1)),HL('wisp'),HAIR); return p
 HB=[] # 머리와 몸이 갈리는 선: 목 관절 높이
 def zone(s):
     V=S[s]['V']; nk=S[s]['B'][14,:,3]; w=WT; hd=w[:,2]+w[:,14]; return hd
@@ -142,29 +178,33 @@ def main_mesh():
         body=[q for q,g in zip(BF,BG) if g=='body']; isH=lambda q:np.mean([hd[c[0]] for c in q])>.5; isL=lambda q:np.mean([low[c[0]] for c in q])>.5
         HF=[q for q in body if isH(q)]; LF=[q for q in body if not isH(q) and isL(q)]; TF=[q for q in body if not isH(q) and not isL(q)]
         seam=set(c[0] for q in HF for c in q)&set(c[0] for q in TF for c in q)
+        BO=flat(V,body)
         for nm,(sex,parts,hide) in TOPS.items():
             if s not in sex: continue
             p=Part(); de=set()
             for g in parts: de|=garment(p,s,g,OFF.get(nm,.003))
             if nm=='hood': hoodie(p,s)
             de|=set(np.where(hide(V,WT,S[s]))[0]) if hide else set()
-            p.add(V,N,BT,[q for q in TF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); p.done(f'{s}_top_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta)
+            p.add(V,N,BT,[q for q in TF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); p.done(f'{s}_top_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta,[BO])
         for nm,(sex,parts,cut,hide) in BOTTOMS.items():
             if s not in sex: continue
             p=Part(); de=set()
             for i,g in enumerate(parts): de|=garment(p,s,g,-.007 if i==0 else 0,cut if i==0 else None)
             if cut: de={i for i in de if V[i][1]>cut+.03 or V[i][1]<.12}
             de|=set(np.where(hide(V,WT,S[s]))[0]) if hide else set()
-            p.add(V,N,BT,[q for q in LF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); lift=-min(x[:,1].min() for x in p.P); p.done(f'{s}_bot_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta); rigs.setdefault('lift',{})[f'{s}_{nm}']=float(lift)
+            p.add(V,N,BT,[q for q in LF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); lift=-min(x[:,1].min() for x in p.P); p.done(f'{s}_bot_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta,[BO]); rigs.setdefault('lift',{})[f'{s}_{nm}']=float(lift)
         # 머리카락이 닿는 자리(두피)와 수염 자리
         R=S[s]['R']; B=S[s]['B']; ho=B[2,:,3]; hv=np.array(sorted(set(c[0] for q in HF for c in q)))
         tr=cKDTree(fit(A+'hair/short02',V*10)[0]*.1); d,_=tr.query(V); up=ss(ho[1]+.02,ho[1]+.07,V[:,1]); scalp=(1-ss(.008,.02,d))*up; scalp*=(1-ss(.055,.075,V[:,2]-ho[2])*(1-ss(ho[1]+.135,ho[1]+.155,V[:,1])))
         scalp=np.maximum(scalp,ss(ho[1]+.165,ho[1]+.18,V[:,1]))
+        scalp=np.maximum(scalp,ss(ho[1]+.015,ho[1]+.045,V[:,1])*(1-ss(-.035,-.01,V[:,2]-ho[2]))) # 뒤통수는 머리카락 사이로 살이 비치지 않게
         bt=cKDTree(fit(X+'bodyparts05/'+[os.path.relpath(p,X+'bodyparts05') for p in glob.glob(X+'bodyparts05/**/*sigmund*.mhclo',recursive=True)][0],V*10)[0]*.1); beard=1-ss(.002,.034,bt.query(V)[0])
-        ab=(1-ss(.012,.045,d))*up; lo=ss(jt(V,'neck_01')[1]+.005,jt(V,'neck_01')[1]+.085,V[:,1]); mask=(lo*(1-ab))[:,None]
+        for nm,(sex,path,_a,_b) in HAIRS.items(): # 어느 머리를 얹어도 이마 선이 뜨거나 묻히지 않게
+            if s in sex and nm not in('bangs','braid'): d=np.minimum(d,cKDTree(fit(path,V*10)[0]*.1).query(V)[0]+.004)
+        ab=(1-ss(.010,.035,d))*up; lo=ss(jt(V,'neck_01')[1]+.005,jt(V,'neck_01')[1]+.085,V[:,1]); mask=(lo*(1-ab))[:,None]
         for nm,fc in FACES.items():
             if fc['s']!=s: continue
-            FV=ground(shape(**(BODY[s]|dict(race=fc['race'],old=fc.get('old',0),weight=fc.get('weight',BODY[s]['weight']))),detail=fc.get('d',{}))); FV=al(FV,V); W2=V+(FV-V)*mask
+            FV=ground(shape(**(BODY[s]|dict(race=fc['race'],old=fc.get('old',0),weight=fc.get('weight',BODY[s]['weight']))),detail={k:w*(1.8 if s=='f' and 'brow' in k else 1) for k,w in REST.items()}|fc.get('d',{}))); FV=al(FV,V); W2=V+(FV-V)*mask
             helper=np.ones(len(V),bool); helper[[c[0] for q in body for c in q]]=False # 눈, 이빨 같은 도움 점은 얼굴을 그대로 따라감
             W2[helper]=(V+(FV-V)*np.where(lo>.5,1,0)[:,None])[helper]; NN=normals(W2,BF); sm=np.array(list(seam)); NN[sm]=N[sm]
             Dd=[DX[k]*mask for k in('blink','jaw','smile','brow')]
@@ -183,12 +223,12 @@ def main_mesh():
                 return v,normals(v,f),t,f,W,cu(dl,[z,z,z,z])
             bx=(np.zeros(2),np.ones(2)); r=small(A+'eyes/high-poly',EYE,'eye','rgb',True); L=lay('eye',A+'eyes/materials/brown_eye.png',bx,'rgb'); lay('eyeb',A+'eyes/materials/blue_eye.png',bx,'rgb'); p.add(*r[:4],r[4],r[5],L[0],EYE)
             r=small(A+'teeth/teeth_base',TEETH,'teeth','rgb',keep=lambda c:c[2]>S[s]['B'][2,2,3]+.045); L=lay('teeth',A+'teeth/teeth_base',bx,'rgb'); p.add(*r[:4],r[4],r[5],L[0],TEETH)
-            p.done(f'face_{nm}','a',((1,0),(.3,.02),(.06,.1)),meta)
-            q=Part(); r=small(A+'eyebrows/'+fc.get('brow','eyebrow001'),BROW,'',''); q.add(*r[:4],r[4],r[5],HL(fc.get('brow','eyebrow001')),BROW); r=small(A+'eyelashes/eyelashes02',BROW,'',''); q.add(*r[:4],r[4],r[5],HL('eyelashes02'),HAIR); q.done(f'face_{nm}','h',((1,0),(.4,.02)),meta)
+            p.done(f'face_{nm}','a',((1,0),(.3,.02),(.06,.1)),meta,[flat(V,TF)])
+            q=Part(); r=small(BR+fc.get('brow','eyebrow001'),BROW,'',''); q.add(*r[:4],r[4],r[5],HL(fc.get('brow','eyebrow001')),BROW); r=small(A+'eyelashes/eyelashes02',BROW,'',''); q.add(*r[:4],r[4],r[5],HL('eyelashes02'),HAIR); q.done(f'face_{nm}','h',((1,0),(.4,.02)),meta)
         for nm,(sex,path,k,_) in HAIRS.items():
             if s not in sex: continue
             v,t,f,src,_=fit(path,V*10); v=v*.1; N2=normals(v,f); ctr=ho+[0,.09,.0]; o=v-ctr; o/=np.linalg.norm(o,axis=1,keepdims=True); N2=np.where((N2*o).sum(1,keepdims=True)<0,-N2,N2); N2=N2*.45+o*.55; N2/=np.linalg.norm(N2,axis=1,keepdims=True)
-            p=Part(); W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta)
+            p=Part(); W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta,[flat(V-ho,HF)],wisps(nm,v-ho,N2,f))
         rigs[s]=dict(R={k:(float(v) if np.ndim(v)==0 else [float(x) for x in v]) for k,v in R.items()},B=B.round(6).tolist()); print(s,{k:np.round(v,3).tolist() for k,v in R.items()})
     json.dump(dict(meta=meta,rigs=rigs,layers={k:v[0] for k,v in LAY.items()},faces={k:dict(s=f['s'],skin=SKINS[f['skin']][0],tone=f['tone'],old=f.get('old',0),race=f['race']) for k,f in FACES.items()}),open(OUT+'meta.json','w'))
     json.dump({k:[v[0],v[1],[list(map(float,b)) for b in v[2]],v[3]] for k,v in LAY.items()},open(OUT+'lay.json','w'))
@@ -244,7 +284,15 @@ def skins():
 def hair():
     HK=json.load(open(OUT+'hk.json')); Z=1024; NC=5; sh=Image.new('RGBA',(Z*NC,Z*-(-len(HK)//NC)))
     for i,k in enumerate(HK):
-        p=HAIRS[k][1] if k in HAIRS else (A+'eyelashes/'+k if 'lash' in k else A+'eyebrows/'+k); im=Image.open(pic(p)).convert('RGBA').resize((Z,Z),Image.BOX if 1 else 0); a=np.asarray(im).astype('f4')/255; L=lum(a); al=a[...,3]; m=np.average(L,weights=al+1e-6)
+        if k=='wisp': # 잔머리 조각 여덟 가지: 뿌리(위)에서 끝(아래)으로 가늘어지는 가닥
+            from PIL import ImageDraw
+            r=np.random.default_rng(5); a=Image.new('L',(Z*2,Z*2)); g=Image.new('L',(Z*2,Z*2),110); da,dg=ImageDraw.Draw(a),ImageDraw.Draw(g)
+            for q in range(8):
+                for _ in range(15):
+                    x=r.uniform(.2,.8); e=x+r.normal(0,.16); b=r.normal(0,.1); ln=r.uniform(.5,1); l=int(r.uniform(105,175)); y=np.linspace(0,ln,28); X=((q+np.clip(x+(e-x)*y+b*np.sin(y*3.1),.05,.95))/8*Z*2)
+                    for j in range(27): wd=max(2,round(6.5*(1-j/27)*min(1,.35+j/7))); s_=[(X[j],y[j]*Z*2),(X[j+1],y[j+1]*Z*2)]; da.line(s_,fill=255,width=wd); dg.line(s_,fill=l,width=wd+6)
+            g=g.resize((Z,Z),Image.BOX); a=a.resize((Z,Z),Image.BOX); sh.paste(Image.merge('RGBA',(g,g,g,a)),(Z*(i%NC),Z*(i//NC))); continue
+        p=HAIRS[k][1] if k in HAIRS else (A+'eyelashes/'+k if 'lash' in k else BR+k); im=Image.open(pic(p)).convert('RGBA').resize((Z,Z),Image.BOX if 1 else 0); a=np.asarray(im).astype('f4')/255; L=lum(a); al=a[...,3]; m=np.average(L,weights=al+1e-6)
         blur=lambda q:np.asarray(Image.fromarray((np.clip(q,0,1)*255).astype('u1')).filter(ImageFilter.GaussianBlur(6))).astype('f4')/255
         big=lambda q:np.asarray(Image.fromarray((np.clip(q,0,1)*255).astype('u1')).resize((128,128),Image.BOX).filter(ImageFilter.GaussianBlur(9)).resize((Z,Z),Image.BILINEAR)).astype('f4')/255; lo=big(L*al)/np.maximum(big(al),.03); L=np.where(al>.05,L*(m/np.maximum(lo,.02))**.75,L); m=np.average(L,weights=al+1e-6) # 넓은 얼룩은 고르게
         L=np.where(al>.05,np.clip(L/max(m,.02)*.5,0,1),np.clip(blur(L/max(m,.02)*.5*al)/np.maximum(blur(al),.02),0,1)); sh.paste(Image.fromarray((np.stack([L,L,L,al],-1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC)))
