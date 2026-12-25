@@ -5,7 +5,7 @@ uniform sampler2D sdf : filter_linear, repeat_disable;
 uniform sampler2D gnd : filter_linear, repeat_disable;
 uniform sampler2D asph : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D asph_n : filter_linear_mipmap;
 uniform sampler2D pave : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D pave_n : filter_linear_mipmap;
-uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D grass_n : filter_linear_mipmap;
+uniform sampler2DArray land : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray land_n : filter_linear_mipmap, repeat_enable; // 0 풀밭 1 마른 흙풀 2 낙엽 3 흙 4 바위 5 붉은 절벽 6 자갈흙 7 바위 비탈
 uniform sampler2D conc : source_color, filter_linear_mipmap_anisotropic;
 #include "shade.gdshaderinc"
 uniform sampler2D sdf2 : filter_linear, repeat_disable; uniform sampler2D gnd2 : filter_linear, repeat_disable; uniform sampler2D gnd3 : filter_linear, repeat_disable; // 도시 바깥 10km: 길 거리(4m), 바닥(5m), 시골 바닥(붉은 땅, 밭, 흙길, 밭 방향)
@@ -24,6 +24,8 @@ vec3 street_at(vec3 o, vec3 r) {
 	vec3 face = mix(sky_hor * mix(vec3(.16, .13, .11), vec3(.22), h21(vec2(floor(al / 20.0), 1.0))), vec3(.012, .013, .02), night_k) + built * hit * night_k * fade * (lamp * shop * .8 + vec3(1.0, .76, .45) * win * .22);
 	return mix(sky, face, wall);
 }
+// 땅 재질 한 겹: rgb 색, a 높이. far 1에 가까우면 여섯 배로 넓게 편 사진
+vec4 lay(float k, vec2 p, float m, float far) { vec4 a = vec4(texture(land, vec3(p / m, k)).rgb, texture(land_n, vec3(p / m, k)).b); if (far > .01) { vec2 q = vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8) / (m * 7.0); a.rgb = mix(a.rgb, textureLod(land, vec3(p / m, k), 7.0).rgb * .35 + texture(land, vec3(q, k)).rgb * .65, far * .85); } return a; }
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
 void fragment() {
 	vec2 p = wp.xz; vec2 us = (p / 2.0 + 750.5) / 1501.0; float d = texture(sdf, us).r; vec4 g = texture(gnd, (p / 2.5 + 600.5) / 1201.0);
@@ -31,18 +33,23 @@ void fragment() {
 	if (wild) { us = ((p - vec2(-5000.0, -7800.0)) / 4.0 + .5) / 2501.0; d = texture(sdf2, us).r; g = texture(gnd2, u2); k3 = texture(gnd3, u2); }
 	float dist = length(VERTEX); vec3 n = normalize(wn); float steep = smoothstep(.86, .72, n.y);
 	float big = texture(conc, p * .011).r; float mid = texture(conc, p * .047).g; float v = (big * .6 + mid * .4) * 2.0; // 넓은 얼룩
-	// 풀, 숲, 모래, 바위
-	vec3 gt = texture(grass, p / 6.0).rgb; float flat_ = wild ? smoothstep(25.0, 85.0, dist) * .9 : 0.0; gt = mix(gt, textureLod(grass, p / 6.0, 9.0).rgb, flat_); /* 멀리서는 고른 색: 같은 무늬가 줄지어 보이지 않게 */ vec3 c = gt * mix(vec3(.38, .51, .32), vec3(.52, .58, .36), clamp(v - .55, 0.0, 1.0)) * 1.05; vec3 nm = texture(grass_n, p / 6.0).rgb; float bump = .7;
-	c = mix(c, gt * vec3(.52, .44, .30) * (.7 + .4 * v), g.a * .8);
-	vec3 st = texture(conc, vec2(p.x + p.y, wp.y * 1.6) / 9.0).rgb; vec3 rock = st * mix(vec3(.50, .46, .41), vec3(.36, .33, .30), fract(wp.y * .31 + mid)); if (wild) { vec3 r1 = texture(conc, vec2(p.x * .7 + p.y * .7, wp.y * 1.1) / 23.0).rgb; rock = r1 * mix(vec3(.30, .29, .27), vec3(.17, .17, .165), smoothstep(.3, .7, texture(conc, vec2(p.x - p.y, wp.y * 2.2) / 61.0).g)); } c = mix(c, rock, steep);
+	// 풀, 숲, 모래, 바위: 가까이서는 사진 그대로, 멀리서는 넓게 편 사진으로 바꿔 되풀이를 숨긴다
+	float far1 = smoothstep(14.0, 60.0, dist); float dry_ = smoothstep(.42, .62, big * .7 + mid * .3 + (wild ? .06 : -.06)); vec4 l0 = lay(0.0, p, 3.1, far1); vec4 l1 = lay(1.0, p, 3.6, far1);
+	vec3 gt = l0.rgb * mix(vec3(.66, 1.22, .50), vec3(1.05, 1.36, .62), clamp(v - .5, 0.0, 1.0)); float w1 = clamp((dry_ - .5) * 2.0 + (l1.a - l0.a) * 1.2 - .15, 0.0, 1.0) * (wild ? .75 : .22); vec3 c = mix(gt, l1.rgb * vec3(.78, .76, .62), w1); vec3 nm = texture(land_n, vec3(p / 3.1, 0.0)).rgb; float bump = 1.0;
+	if (g.a > .02) { vec4 l2 = lay(2.0, p, 2.6, far1); float w2 = clamp(g.a * 2.2 - .7 + (l2.a - l0.a) * .8 + (mid - .5) * .6, 0.0, 1.0); c = mix(c, mix(vec3(dot(l2.rgb, vec3(.3, .6, .1))), l2.rgb, .55) * vec3(1.45, 1.35, 1.2), w2 * .9); nm = mix(nm, texture(land_n, vec3(p / 2.6, 2.0)).rgb, w2); }
+	vec2 fu = abs(n.x) > abs(n.z) ? vec2(p.y, -wp.y) : vec2(p.x, -wp.y); float red = k3.r; vec3 rock = vec3(.2);
+	if (steep > .01 || wp.y < 2.2 || n.y < .93) { vec4 r0 = lay(4.0, fu, 7.0, smoothstep(40.0, 160.0, dist)); rock = mix(vec3(dot(r0.rgb, vec3(.33))), r0.rgb, .35) * .95; vec3 rn = texture(land_n, vec3(fu / 7.0, 4.0)).rgb; if (red > .02) { rock = mix(rock, lay(5.0, fu, 11.0, smoothstep(60.0, 200.0, dist)).rgb * 1.15, red); rn = mix(rn, texture(land_n, vec3(fu / 11.0, 5.0)).rgb, red); }
+		if (wild) { float hill = smoothstep(.95, .86, n.y) * (1.0 - red); vec4 l7 = lay(7.0, p, 19.0, 0.0); c = mix(c, l7.rgb * vec3(1.15, 1.1, 1.0), hill * smoothstep(.2, .6, l7.a + hill * .5)); }
+		c = mix(c, rock, steep); nm = mix(nm, rn, steep); }
 	if (wild) { // 붉은 황무지, 줄 맞춘 밭, 산꼭대기의 눈
-		c = mix(c, c * (texture(grass, p / 71.0).g * 1.1 + .45), .55 * smoothstep(20.0, 90.0, dist)) * mix(vec3(1.0), vec3(1.05, 1.0, .9), smoothstep(.45, .7, big)); // 되풀이되는 무늬를 흐트린다
-		float red = k3.r; vec3 sandr = mix(texture(conc, p / 9.0).rgb, textureLod(conc, p / 9.0, 9.0).rgb, flat_); vec3 rc = sandr * mix(vec3(.80, .47, .30), vec3(.72, .54, .38), clamp(v - .5, 0.0, 1.0)) * .62; float band = fract(wp.y * .085 + big * .5); vec3 rk = st * mix(vec3(.62, .30, .20), vec3(.78, .50, .34), smoothstep(.2, .3, band) * smoothstep(.9, .8, band)) * .75;
-		c = mix(c, mix(rc, rk, smoothstep(.93, .80, n.y)), red); bump *= 1.0 - red * .5;
+		if (red > .01) { vec4 l6 = lay(6.0, p, 4.0, far1); vec4 l3 = lay(3.0, p, 3.4, far1); vec3 rc = mix(l6.rgb * vec3(1.05, 1.08, 1.05), l3.rgb * vec3(.55, .54, .52), smoothstep(.35, .7, big + (l3.a - .5) * .3)); c = mix(c, mix(rc, rock, smoothstep(.93, .80, n.y)), red); nm = mix(nm, texture(land_n, vec3(p / 4.0, 6.0)).rgb, red * (1.0 - steep)); }
 		vec2 fq = (p - vec2(-5000.0, -7800.0)) / 5.0; ivec2 f0 = ivec2(floor(fq)); vec2 fw = fract(fq); vec4 fv = vec4(0.0); float fc = 0.0; /* 밭 가장자리가 계단처럼 보이지 않게 둘레 네 칸을 섞는다 */
-		for (int q = 0; q < 4; q++) { ivec2 o_ = ivec2(q & 1, q >> 1); vec4 t_ = texelFetch(gnd3, f0 + o_, 0); fc += step(.15, t_.g) * (o_.x == 1 ? fw.x : 1.0 - fw.x) * (o_.y == 1 ? fw.y : 1.0 - fw.y); if (t_.g > fv.g) { fv = t_; } } float fk = floor(fv.g * 255.0 / 45.0 - .1); float isf = smoothstep(.42, .58, fc);
-		if (isf > 0.0) { float a = fv.a * 3.14159; float row = dot(p, vec2(-sin(a), cos(a))); vec3 crop = fk < 1.5 ? vec3(.52, .40, .15) : fk < 2.5 ? vec3(.17, .27, .08) : fk < 3.5 ? vec3(.24, .16, .10) : fk < 4.5 ? vec3(.12, .22, .06) : vec3(.36, .35, .13); float w_ = fk < 1.5 ? .8 : 1.6; float rr = abs(fract(row / w_) - .5) * 2.0; float ff = clamp(1.6 - dist * .012 * 1.6 / w_, 0.0, 1.0); crop *= mix(.86, mix(.55, 1.12, smoothstep(.2, .75, rr)), ff) * (.72 + .3 * v); c = mix(c, crop * (.7 + .6 * gt.g), .9); }
-		float snow = smoothstep(300.0, 345.0, wp.y + (big - .5) * 70.0) * smoothstep(.55, .75, n.y); c = mix(c, vec3(.86, .89, .94) * (.9 + .12 * v), snow); bump *= 1.0 - snow * .7;
+		for (int q = 0; q < 4; q++) { ivec2 o_ = ivec2(q & 1, q >> 1); vec4 t_ = texelFetch(gnd3, f0 + o_, 0); fc += step(.15, t_.g) * (o_.x == 1 ? fw.x : 1.0 - fw.x) * (o_.y == 1 ? fw.y : 1.0 - fw.y); if (t_.g > fv.g) { fv = t_; } } float fk = floor(fv.g * 255.0 / 45.0 - .1); float isf = smoothstep(.42, .58, fc + (mid - .5) * .3);
+		if (isf > 0.0) { // 흙 이랑 위에 작물. 멀리서는 줄이 뭉개져 고른 색이 된다
+			float a = fv.a * 3.14159; float row = dot(p, vec2(-sin(a), cos(a))) + (mid - .5) * .25; vec3 crop = fk < 1.5 ? vec3(.33, .235, .085) : fk < 2.5 ? vec3(.075, .10, .032) : fk < 3.5 ? vec3(.15, .095, .058) : fk < 4.5 ? vec3(.07, .105, .025) : vec3(.20, .185, .06);
+			float w_ = fk < 1.5 ? .8 : 1.6; float rr = abs(fract(row / w_) - .5) * 2.0; float ff = clamp(1.7 - dist * .03 / w_, 0.0, 1.0); vec4 so = lay(3.0, p, 2.6, far1); vec3 soil = so.rgb * vec3(.27, .29, .30) * (.7 + .6 * so.a); float grow_ = fk > 2.5 && fk < 3.5 ? 0.0 : fk < 1.5 || fk > 4.5 ? .85 : smoothstep(.35, .75, rr);
+			vec3 near_ = mix(soil * mix(.7, 1.1, rr), crop * (.55 + l0.a * .9), grow_); vec3 even = mix(soil, crop, fk > 2.5 && fk < 3.5 ? .3 : .78); c = mix(c, mix(even * (.9 + .1 * rr), near_, ff) * (.62 + .42 * v) * (.8 + .4 * texture(conc, p * .0037).r * 1.4), isf); }
+		float snow = smoothstep(300.0, 345.0, wp.y + (big - .5) * 70.0) * smoothstep(.55, .75, n.y); c = mix(c, vec3(.80, .84, .90) * (.88 + .14 * v), snow); bump *= 1.0 - snow * .7;
 	}
 	float shore = smoothstep(2.1, 1.3, wp.y + (mid - .5) * .8) * (1.0 - g.r); c = mix(c, rock * .8, g.r * smoothstep(1.9, 1.5, wp.y)); g.r *= smoothstep(1.5, 1.9, wp.y);
 	// 위: 도심 물가는 돌

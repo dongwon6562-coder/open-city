@@ -40,50 +40,104 @@ func parasol(px: float, pz: float) -> void:
 	for q in 8: var a := q * TAU / 8; var e := a + TAU / 8; var A := Vector3(px + cos(a) * 1.5, 1.95, pz + sin(a) * 1.5); var B := Vector3(px + cos(e) * 1.5, 1.95, pz + sin(e) * 1.5); var t := Vector3(px, 2.45, pz); g.tri(t, B, A, c if q % 2 else Color("#f4f0e4")); g.tri(t - Vector3(0, .02, 0), A, B, c.darkened(.4))
 	g.box(px + 1.1, .3, pz + .4, .65, .08, 1.9, Color("#f0ece0")); g.box(px + 1.1, .14, pz + .4, .5, .18, 1.5, Color("#8a6a48"))
 
-## 박공지붕. ax면 용마루가 x축을 따라간다
-func gable(px: float, y: float, pz: float, w: float, d: float, h: float, ax: bool, c: Color, wall: Color) -> void:
-	var g := big(px, pz); var o := Vector3(px, y, pz); var a := Vector3(w / 2, 0, 0) if ax else Vector3(0, 0, d / 2); var s := Vector3(0, 0, d / 2) if ax else Vector3(w / 2, 0, 0); var up := Vector3(0, h, 0)
+## 집 재질 번호(home.gdshader): 흰 판자벽, 나무 너와, 지붕 너와, 벽돌, 돌담, 세로 판자, 골함석, 마루
+enum { SIDING, SHAKE, ROOF, BRICK, STONE, BOARD, TIN, DECK }
+func hg(px: float, pz: float) -> Geo: return b._b("far" if b.lite else "home", px, pz)
+func hc(c: Color, k: int) -> Color:
+	if b.lite: return c if k != BRICK and k != STONE else Color("#8a5a4a") if k == BRICK else Color("#857a6c")
+	return Color(c.r, c.g, c.b, (k + .5) / 8.0)
+func hbox(px: float, y: float, pz: float, w: float, h: float, d: float, c: Color, k: int) -> void: hg(px, pz).box(px, y, pz, w, h, d, hc(c, k), 0, 0, 0, 0, k == DECK or h < .6)
+## 박공지붕. ax면 용마루가 x축을 따라간다. w, d는 처마까지의 크기
+func gable(px: float, y: float, pz: float, w: float, d: float, h: float, ax: bool, c: Color, wall: Color, wk := SIDING, rk := ROOF) -> void:
+	var g := hg(px, pz); var o := Vector3(px, y, pz); var a := Vector3(w / 2, 0, 0) if ax else Vector3(0, 0, d / 2); var s := Vector3(0, 0, d / 2) if ax else Vector3(w / 2, 0, 0); var up := Vector3(0, h, 0); var wc := hc(wall, wk); var rc := hc(c, rk); var tk := Vector3(0, .16, 0); var trim := Color("#ebe8df")
 	for e: float in [1.0, -1.0]:
 		var sl := (up - s * e) / 2; var n := sl.cross(a).normalized(); if n.y < 0: n = -n
-		var av := a if a.cross(sl).dot(n) > 0 else -a
-		g.quad(o + s * e / 2 * 1.06 + up / 2, av * 1.05, sl * 1.06, n, c)
-		var p0 := o + a * e - s; var p1 := o + a * e + s; var tp := o + a * e + up
-		if (p1 - p0).cross(tp - p0).dot(a * e) > 0: g.tri(p0, p1, tp, wall)
-		else: g.tri(p1, p0, tp, wall)
+		var av := a if a.cross(sl).dot(n) > 0 else -a; var mid := o + s * e / 2 * 1.06 + up / 2
+		g.quad(mid + tk, av * 1.04, sl * 1.06, n, rc)
+		var ga := a * .955; var p0 := o + ga * e - s * .94; var p1 := o + ga * e + s * .94; var tp := o + ga * e + up
+		if (p1 - p0).cross(tp - p0).dot(a * e) > 0: g.tri(p0, p1, tp, wc)
+		else: g.tri(p1, p0, tp, wc)
+		if b.lite: continue
+		var q := b._b("plain", px, pz); q.quad(mid, -av * 1.04, sl * 1.06, -n, trim.darkened(.25)) # 처마 밑
+		var eo := o + s * e * 1.06 - up * .06 + tk / 2; var ev := av * 1.04; q.quad(eo + s.normalized() * e * .01, ev if ev.cross(Vector3.UP).dot(s * e) > 0 else -ev, tk * .62, s.normalized() * e, trim) # 처마 끝 널
+		var gu := eo + s.normalized() * e * .07; if ax: q.box(gu.x, gu.y - .02, gu.z, w * 1.04, .11, .12, trim.darkened(.06))
+		else: q.box(gu.x, gu.y - .02, gu.z, .12, .11, d * 1.04, trim.darkened(.06))
+		for f: float in [-1, 1]: # 박공 널
+			var nn := a.normalized() * f; var u := sl * 1.06; var c0 := mid + a * 1.04 * f + tk * .35 + nn * .012; var v := Vector3(0, .13, 0); q.quad(c0, u if u.cross(v).dot(nn) > 0 else -u, v, nn, trim)
 
-func window(px: float, y: float, pz: float, n: Vector3, w: float, h: float) -> void:
-	var lit := b._dr.randf() < .45; var u := .75 if lit else .25; var r := Vector3.UP.cross(n)
-	b._b("win", px, pz).quad(Vector3(px, y, pz) + n * .05, r * w / 2, Vector3(0, h / 2, 0), n, Color.WHITE, Vector4(u, .5, u, .5)); var g := b._b("plain", px, pz); var fr := Color("#f2efe6")
-	for s: float in [-1, 1]: g.quad(Vector3(px, y, pz) + n * .07 + r * s * (w / 2 + .05), r * .07, Vector3(0, h / 2 + .1, 0), n, fr)
-	for s: float in [-1, 1]: g.quad(Vector3(px, y, pz) + n * .07 + Vector3.UP * s * (h / 2 + .05), r * (w / 2 + .1), Vector3(0, .07, 0), n, fr)
-	g.quad(Vector3(px, y, pz) + n * .065, r * .03, Vector3(0, h / 2, 0), n, fr)
+const NOGLASS := Color(0, 0, 0)
+## 창: 유리 안에 방이 보인다. shut이면 덧창을 단다
+func window(px: float, y: float, pz: float, n: Vector3, w: float, h: float, shut := NOGLASS) -> void:
+	var r := Vector3.UP.cross(n); var o := Vector3(px, y, pz); b._b("pane", px, pz).quad(o + n * .03, r * w / 2, Vector3(0, h / 2, 0), n, Color(b._dr.randf(), w / 4, h / 4, 1), Vector4(0, 0, 1, 1)); var g := b._b("plain", px, pz); var fr := Color("#f2efe6"); var ax := absf(n.x) > .5
+	for s: float in [-1, 1]: var c := o + n * .05 + r * s * (w / 2 + .05); g.box(c.x, y - h / 2 - .05, c.z, .1 if ax else .11, h + .1, .11 if ax else .1, fr)
+	var t := o + n * .06; g.box(t.x, y + h / 2, t.z, .14 if ax else w + .3, .13, w + .3 if ax else .14, fr); g.box(t.x, y - h / 2 - .1, t.z, .2 if ax else w + .34, .1, w + .34 if ax else .2, fr)
+	if shut != NOGLASS: for s: float in [-1, 1]:
+		var c := o + n * .04 + r * s * (w / 2 + .1 + w * .24); g.box(c.x, y - h / 2, c.z, .06 if ax else w * .44, h, w * .44 if ax else .06, shut)
+		for q in 5: var k := c + n * .035; g.box(k.x, y - h / 2 + .08 + q * h * .19, k.z, .02 if ax else w * .34, h * .12, w * .34 if ax else .02, shut.lightened(.07))
+func door(px: float, y: float, pz: float, c: Color, w := 1.0) -> void: # 앞(+z)을 보는 현관문
+	var g := b._b("plain", px, pz); var fr := Color("#f2efe6"); g.box(px, y, pz + .03, w, 2.1, .06, c); for e: float in [-1, 1]: g.box(px + e * (w / 2 + .07), y, pz + .05, .14, 2.2, .1, fr); 
+	g.box(px, y + 2.1, pz + .05, w + .28, .16, .12, fr); for e: float in [-1, 1]: for q in 2: g.box(px + e * w * .22, y + .18 + q * .62, pz + .065, w * .3, .5, .02, c.lightened(.09))
+	b._b("pane", px, pz).quad(Vector3(px, y + 1.68, pz + .08), Vector3(w * .37, 0, 0), Vector3(0, .24, 0), Vector3.BACK, Color(b._dr.randf(), w * .74 / 4, .12, 1), Vector4(0, 0, 1, 1)); g.box(px + w * .4, y + 1.0, pz + .1, .06, .06, .08, Color("#c9a85a"))
+	b._b("prop", px, pz).box(px + w / 2 + .38, y + 1.75, pz + .1, .14, .26, .16, Color("#2b2c2d"))
+## 집 한 채. y0 = 바닥, h = 벽 높이. 앞은 +z
+func cottage(px: float, y0: float, pz: float, w: float, d: float, h: float, wc: Color, wk: int, rc: Color, rise: float, ax: bool, o := {}) -> void:
+	var fz := pz + d / 2; var sk: int = o.get("rk", ROOF); hbox(px, y0 - 3.0, pz, w + .12, 3.0, d + .12, Color.WHITE, STONE); hbox(px, y0, pz, w, h, d, wc, wk); gable(px, y0 + h, pz, w + .9, d + .9, rise, ax, rc, wc, wk, sk); b.box_col(px, pz, w, d, y0 + h + 1); var two := h > 4.4; var wing: float = o.get("wing", 0.0); var wx := px + wing * (w / 2 - 2.35)
+	if wing != 0.0: hbox(wx, y0 - 3.0, fz + .7, 4.62, 3.0, 1.52, Color.WHITE, STONE); hbox(wx, y0, fz + .7, 4.5, h, 1.4, wc, wk); gable(wx, y0 + h, fz - .6, 5.3, 4.9, rise * .78, false, rc, wc, o.get("gk", wk), sk); b.box_col(wx, fz + .7, 4.5, 1.4, y0 + h)
+	if b.lite: return
+	var tr := Color("#f0ede4"); var g := b._b("plain", px, pz); b._shade(px, pz, w, d, 1.2); b.clear_grass(px, pz + 1, w + .6, d + 2.4); var shut: Color = o.get("shut", NOGLASS)
+	if wk != STONE: for e: float in [-1, 1]:
+		for f: float in [-1, 1]: g.box(px + e * (w / 2 - .04), y0, pz + f * (d / 2 - .04), .2, h, .2, tr)
+		g.box(px, y0 - .06, pz + e * d / 2, w + .1, .2, .08, tr); g.box(px + e * w / 2, y0 - .06, pz, .08, .2, d + .1, tr)
+	var ny := 2 if two else 1; var dx: float = px - wing * 1.4 if wing != 0.0 else px; var fr := fz + (1.4 if wing != 0.0 else 0.0)
+	for f in ny:
+		var y := y0 + 1.55 + f * 2.8
+		if wing != 0.0:
+			window(wx, y, fr, Vector3.BACK, 2.0, 1.45, shut)
+			if f: for e: float in [-1.0, 1.0]: window(dx + e * 1.3 - wing * .6, y, fz, Vector3.BACK, .95, 1.35, shut)
+			else: window(px - wing * (w / 2 - 1.35), y, fz, Vector3.BACK, 1.3, 1.35, shut)
+		else:
+			var n := maxi(1, int(w / 5.2)); for q in n: for e: float in [-1, 1]: window(px + e * (1.9 + q * 2.3), y, fz, Vector3.BACK, 1.05, 1.4, shut)
+			if f: window(px, y, fz, Vector3.BACK, 1.05, 1.4, shut)
+		for e: float in [-1, 1]: for q: float in [-d * .24, d * .2]: if e != o.get("gar", 0.0) or f: window(px + e * w / 2, y, pz + q, Vector3(e, 0, 0), 1.0, 1.35)
+		for e: float in [-.32, .02, .32]: if f or e != .02: window(px + e * w, y, pz - d / 2, Vector3.FORWARD, 1.1, 1.35)
+	if ax == false: window(px, y0 + h + rise * .36, fz + .02, Vector3.BACK, .8, .9)
+	door(dx, y0, fz, o.get("door", Color("#6e2a24")))
+	var pw: float = o.get("pw", 3.6); var pd := 2.0; hbox(dx, y0 - 3.0, fz + pd / 2, pw, 2.94, pd, Color("#a89a86"), DECK); var py := y0 + 2.55; var post := tr # 현관 마루와 지붕
+	var rp := hg(dx, fz); var pc := Vector3(dx, py + .42, fz + pd / 2 + .1); rp.quad(pc, Vector3(pw / 2 + .25, 0, 0), Vector3(0, .32, -pd / 2 - .15), Vector3(0, .95, .28).normalized(), hc(rc, sk)); g.box(dx, py - .08, fz + pd - .06, pw + .1, .2, .16, tr); g.quad(pc - Vector3(0, .06, 0), Vector3(-pw / 2 - .25, 0, 0), Vector3(0, .32, -pd / 2 - .15), Vector3(0, -.95, -.28).normalized(), tr.darkened(.2)); g.box(dx, py + .02, fz + pd + .26, pw + .5, .12, .05, tr)
+	for e: float in [-1, 1]:
+		var bx := dx + e * (pw / 2 - .14); g.box(bx, y0 - .06, fz + pd - .14, .17, 2.6, .17, post); g.box(bx, y0 - .06, fz + pd - .14, .28, .22, .28, post); g.box(bx, py - .22, fz + pd - .14, .28, .14, .28, post)
+		g.box(bx, y0 + .78, fz + pd / 2, .07, .07, pd - .2, post); for q in 7: g.box(bx, y0, fz + .2 + q * .26, .035, .8, .035, post)
+		var rw := pw / 2 - .85; if rw > .3: var rx := dx + e * (pw / 2 - rw / 2 - .1); g.box(rx, y0 + .78, fz + pd - .14, rw, .07, .07, post); for q in int(rw / .2): g.box(rx - rw / 2 + .1 + q * .2, y0, fz + pd - .14, .035, .8, .035, post)
+	var st: int = o.get("steps", 2); for q in st: hbox(dx, y0 - 1.6, fz + pd + .16 + q * .3, 1.5, 1.6 - .06 - (q + 1) * .17, .32, Color("#b4aa9a"), DECK)
+	if o.get("chim", 1.0) != 0.0: var cx: float = px + o.get("chim", 1.0) * (w / 2 - 1.6); var ch := y0 + h + rise + .75; hbox(cx, y0 + h - .2, pz - d * .2, .95, ch - y0 - h, .75, Color.WHITE, BRICK); g.box(cx, ch, pz - d * .2, 1.1, .12, .9, Color("#a8a196")); g.box(cx, ch + .1, pz - d * .2, .3, .28, .3, Color("#7a4a38"))
+	for e: float in [-1, 1]: g.box(px + e * (w / 2 + .1), y0, fz + .12 if wing != e else pz - d / 2 - .1, .08, h, .08, tr) # 홈통
 
 # ---------- 주택 ----------
 func house(j: int, _lw: float, ld: float) -> void:
-	var gar := 1.0 if j % 2 else -1.0; var hx := -gar * 1.6; var hz := 0.0; var s := 1.0; var two := b.R() < .55; var h := 6.0 if two else 3.4; var w := 10.6; var d := minf(ld, 9.6 + b.R() * 1.4); var wc := Color(b.pick(["#e9e2d0", "#cdd6d6", "#d8c7a4", "#b9c4ae", "#e6d3c4", "#a9b7c4", "#f0ece2"])); var rc := Color(b.pick(["#5b4a42", "#4b5054", "#6e4236", "#3f4a4a"])); var ax := b.R() < .6; var n := Vector3(0, 0, s); var road := ld / 2 + 8.0
-	big(0, 0).box(hx, -6, hz, w, 6.16, d, Color("#8d877b"), 0, 0, 0, 0, false); big(0, 0).box(hx + gar * 6.4, -6, hz - .6, 4.0, 6.16, 6.4, Color("#8d877b"), 0, 0, 0, 0, false)
-	bigbox(hx, .15, hz, w, h + .1, d, wc); gable(hx, .2 + h, hz, w + 1.0, d + 1.0, 2.6 if ax else 3.0, ax, rc, wc)
-	bigbox(hx + gar * 6.4, .15, hz - s * .6, 4.0, 2.7, 6.4, wc.darkened(.06)); gable(hx + gar * 6.4, 2.85, hz - s * .6, 4.6, 7.0, 1.1, false, rc, wc)
-	b._trees.append([hx - gar * 6.6, ld / 2 + 2.5 + b._dr.randf() * 2, 0]); if b._dr.randf() < .7: b._trees.append([hx + b._dr.randf_range(-6, 6), -ld / 2 - 4 - b._dr.randf() * 5, b._dr.randi() % 2])
+	var gar := 1.0 if j % 2 else -1.0; var hx := -gar * 1.6; var hz := 0.0; var s := 1.0; var two := b.R() < .55; var h := 5.7 if two else 3.0; var w := 10.6; var d := minf(ld, 9.6 + b.R() * 1.4); var wc := Color(b.pick(["#ece8de", "#d6dad9", "#ddd4bf", "#c2c9ba", "#e6dcd2", "#b9c1c7", "#f0ede6", "#a9acad", "#b08478"])); var rc := Color(b.pick(["#8a7f78", "#7d8488", "#8f6f62", "#74807c"])); var ax := b.R() < .6; var road := ld / 2 + 8.0; var y0 := .62
+	var wk: int = [SIDING, SIDING, SHAKE, SIDING, BRICK][hash(j * 7 + 3) % 5]; var wing := 0.0 if j % 5 == 0 else -gar; if j % 3 == 1 and b.R() < .4: wing = 0.0
+	if wing != 0.0: ax = true
+	var trim: Color = [NOGLASS, Color("#2f4a5c"), Color("#34483c"), Color("#4a2f2c"), Color("#2c2f33")][j % 5]
+	cottage(hx, y0, hz, w, d, h, wc, wk, rc, 2.7 if ax else 3.3, ax, {wing = wing, gar = gar, gk = SHAKE if wk == SIDING and j % 2 else wk, shut = trim if two or j % 2 else NOGLASS, door = Color(["#7a2c24", "#24405a", "#2f5a44", "#3a2c22", "#c08a2e"][j * 3 % 5]), chim = -gar, pw = 5.0 if wing == 0.0 else 3.8})
+	var gx := hx + gar * 7.35; var gz := hz - .6; hbox(gx, -5.6, gz, 4.3, 6.0, 6.5, Color.WHITE, STONE); hbox(gx, .2, gz, 4.2, 2.75, 6.4, wc, wk); gable(gx, 2.95, gz, 4.9, 7.2, 1.35, false, rc, wc, wk)
+	b._trees.append([hx - gar * 6.9, ld / 2 + 2.5 + b._dr.randf() * 2, 0]); if b._dr.randf() < .7: b._trees.append([hx + b._dr.randf_range(-6, 6), -ld / 2 - 4 - b._dr.randf() * 5, b._dr.randi() % 2])
 	if b.lite: return
-	var g := b._b("plain", hx, hz); var fz := hz + s * d / 2; b._shade(hx, hz, w, d, 1.2); b.box_col(hx, hz, w, d, h + 1); b.box_col(hx + gar * 6.4, hz - s * .6, 4.0, 6.4, 3)
-	g.box(hx + gar * 6.4, .2, hz + s * 2.55, 3.2, 2.2, .14, Color("#efece4")); for e in 4: g.box(hx + gar * 6.4, .5 + e * .5, hz + s * 2.63, 3.1, .04, .04, Color("#c4c0b4"))
-	for e in 3: b._b("mark", 0, 0).flat(hx + gar * 6.4, .19, 2.6 + (road - 2.6) * (e + .5) / 3, 3.4, (road - 2.6) / 3, Color("#a9a69c")) # 진입로
-	var dx := hx - gar * 2.6; b._b("prop", dx, fz).box(dx, .35, fz + s * .06, 1.0, 2.1, .1, Color(["#7a2c24", "#24405a", "#2f5a44", "#3a2c22"][b._dr.randi() % 4])); g.box(dx, .15, fz + s * 1.0, 3.4, .22, 2.0, Color("#b7b2a6")) # 현관
-	for e: float in [-1.5, 1.5]: g.box(dx + e, .35, fz + s * 1.8, .16, 2.4, .16, Color("#f4f1e8"))
-	g.box(dx, 2.7, fz + s * 1.0, 3.8, .16, 2.3, rc); for e in 3: b._b("mark", 0, 0).flat(dx, .19, fz + 2 + (road - fz - 2) * (e + .5) / 3, 1.1, (road - fz - 2) / 3, Color("#b7b2a6"))
-	window(hx + gar * 2.2, 1.75, fz, n, 2.2, 1.3)
-	if two: for e: float in [-3.0, 0.0, 3.0]: window(hx + e, 4.6, fz, n, 1.2, 1.3); window(hx + e, 4.6, hz - s * d / 2, -n, 1.2, 1.3)
-	for e: float in [-1, 1]:
-		for f: float in [-2.4, 1.6]:
-			if two: window(hx + e * w / 2, 4.6, hz + f, Vector3(e, 0, 0), 1.2, 1.3)
-			if e != gar: window(hx + e * w / 2, 1.75, hz + f, Vector3(e, 0, 0), 1.2, 1.3)
-		for f: float in [-1, 1]: g.box(hx + e * w / 2, .15, hz + f * d / 2, .26, h, .26, Color("#f2efe6"))
-	for e in int(h / .42): for f: float in [-1, 1]: g.quad(Vector3(hx, .4 + e * .42, hz + f * (d / 2 + .012)), Vector3(f * w / 2, 0, 0), Vector3(0, .018, 0), Vector3(0, 0, f), wc.darkened(.22)); g.quad(Vector3(hx + f * (w / 2 + .012), .4 + e * .42, hz), Vector3(0, 0, -f * d / 2), Vector3(0, .018, 0), Vector3(f, 0, 0), wc.darkened(.22)) # 판자벽 줄
-	window(hx - 2, 1.75, hz - s * d / 2, -n, 1.6, 1.3); g.box(hx - gar * 3.2, h, hz - s * 1.5, .9, 3.4, .9, Color("#8a4f3c"))
-	for e in 5: var r := .38 + b._dr.randf() * .2; b.bush(Vector3(hx + gar * (.6 + e * .9), .4, fz + s * .55), r * 1.2, Color(["#4f6b45", "#5c7549", "#435f42", "#9a6468"][b._dr.randi() % 4]))
+	var g := b._b("plain", hx, hz); var fz := hz + s * d / 2; b.box_col(gx, gz, 4.2, 6.4, 3.2); var gf := gz + 3.2; var dc := Color("#ece9e0") if j % 4 else Color("#7a6250")
+	g.box(gx, .2, gf + .03, 3.1, 2.25, .06, dc); for q in 4: for e in 4: g.box(gx - 1.14 + e * .76, .28 + q * .56, gf + .07, .62, .42, .03, dc.darkened(.05)) # 차고 문
+	for e in 4: b._b("pane", gx, gf).quad(Vector3(gx - 1.14 + e * .76, 2.17, gf + .1), Vector3(.26, 0, 0), Vector3(0, .13, 0), Vector3.BACK, Color(b._dr.randf(), .13, .07, 0), Vector4(0, 0, 1, 1))
+	for e: float in [-1, 1]: g.box(gx + e * 1.65, .2, gf + .06, .2, 2.35, .12, Color("#f0ede4")); g.box(gx + e * 2.06, .2, gf - .02, .18, 2.75, .18, Color("#f0ede4"))
+	g.box(gx, 2.45, gf + .06, 3.5, .2, .14, Color("#f0ede4")); b._b("prop", gx, gf).box(gx + 1.95, 1.9, gf + .1, .14, .24, .16, Color("#2b2c2d"))
+	b.clear_grass(gx, (gf + road) / 2, 3.6, road - gf); b.clear_grass(gx, gz, 4.4, 6.6)
+	for e in 3: b._b("mark", 0, 0).flat(gx, .19, gf + (road - gf) * (e + .5) / 3, 3.4, (road - gf) / 3, Color("#a9a69c")) # 진입로
+	var dx := hx - wing * 1.4 if wing != 0.0 else hx; for e in 3: b.clear_grass(dx, fz + 2.6 + (road - fz - 2.6) * (e + .5) / 3, 1.2, (road - fz - 2.6) / 3); b._b("mark", 0, 0).flat(dx, .19, fz + 2.6 + (road - fz - 2.6) * (e + .5) / 3, 1.2, (road - fz - 2.6) / 3, Color("#b7b2a6"))
+	for e in 9: # 집 둘레 화단
+		var ex := hx - w / 2 + .5 + e * (w - 1.0) / 8.0; if absf(ex - dx) < (2.7 if wing == 0.0 else 2.1): continue
+		var r := .36 + b._dr.randf() * .22; b.bush(Vector3(ex, .15 + r * .8 + b.gy(ex, fz + 1.9), fz + (2.0 if wing != 0.0 and absf(ex - hx - wing * 2.95) < 2.5 else .65)), r * 1.15, Color(["#4f6b45", "#5c7549", "#435f42", "#9a6468", "#8a7aa8"][b._dr.randi() % 5]))
+	var by := -ld / 2 - 3.2; var ty := b.gy(hx, by) # 뒷마당: 탁자와 불판, 그네 또는 창고
+	if j % 3 == 1: var pg := b._b("prop", hx, by); pg.box(hx + 1.0, ty + .82, by, 1.8, .06, .9, Color("#8a6a4c")); for e: float in [-.7, .7]: pg.box(hx + 1.0, ty + .5, by + e, 1.8, .05, .28, Color("#8a6a4c")); pg.box(hx + 1.0 + e, ty + .15, by, .08, .68, .8, Color("#6b523c"))
+	elif j % 3 == 2: var sy := b.gy(hx + gar * 4, by - 1.5); hbox(hx + gar * 4, sy - .8, by - 1.5, 2.4, 3.0, 2.0, Color("#a9886a"), BOARD); gable(hx + gar * 4, sy + 2.2, by - 1.5, 2.9, 2.5, .7, true, rc, Color("#a9886a"), BOARD); g.box(hx + gar * 4, sy + .2, by - .48, .9, 1.8, .06, Color("#e6e0d2")); b.box_col(hx + gar * 4, by - 1.5, 2.4, 2.0, sy + 2.5)
 	var my := road - 1.4; var gm := b.gy(dx + gar * 1.4, my); b._b("prop", hx, z).box(dx + gar * 1.4, .15 + gm, my, .08, 1.0, .08, Color("#6b5a44")); b._b("prop", hx, z).box(dx + gar * 1.4, 1.1 + gm, my, .22, .24, .46, Color("#c23a2e") if j % 3 else Color("#3d4a58")) # 우편함
-	if b._dr.randf() < .55: b.park_spots.append({x = hx + gar * 6.4, z = ld / 2 + 2.6, yaw = 0.0})
+	if b._dr.randf() < .55: b.park_spots.append({x = hx + gar * 7.35, z = ld / 2 + 2.6, yaw = 0.0})
 	if j % 3 == 0: # 뒷마당 판자 울타리
 		var fv := b.w2(0, -ld / 2 - 7)
 		if World.sdf(fv.x, fv.y) > 9: for q in 11: var fx := -7.6 + q * 1.52; b._b("prop", 0, 0).box(fx, .15 + b.gy(fx, -ld / 2 - 7), -ld / 2 - 7, 1.4, 1.5, .06, Color("#a98a62").darkened(b._dr.randf() * .12))

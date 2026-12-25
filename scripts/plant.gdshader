@@ -1,0 +1,20 @@
+shader_type spatial;
+render_mode cull_disabled;
+// 풀, 고사리, 덤불: 실물을 찍은 사진판. INSTANCE_CUSTOM.x = 풀 띠 번호(덤불은 0), COLOR = 자리마다의 색
+#include "shade.gdshaderinc"
+uniform sampler2D tex : source_color, filter_linear_mipmap; uniform float sway = .10; uniform float reach = 0.0; uniform float strip = 0.0; uniform float gain = 1.7;
+varying vec3 wp; varying vec3 root_; varying float sh; varying flat float stp;
+void vertex() {
+	stp = 0.0; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; root_ = MODEL_MATRIX[3].xyz; float ph = root_.x * .35 + root_.z * .27; float gust = .55 + .45 * sin(TIME * .43 + ph * .4); float k = clamp(VERTEX.y * 1.6, 0.0, 1.4); k *= k;
+	vec3 off = (vec3(sin(TIME * 1.5 + ph), 0.0, cos(TIME * 1.2 + ph * 1.3)) + vec3(sin(TIME * 4.1 + w.x * 2.9), 0.0, cos(TIME * 3.7 + w.z * 2.7)) * .35) * sway * k * gust;
+	if (reach > 0.0) VERTEX *= smoothstep(reach, reach * .7, length(root_.xz - CAMERA_POSITION_WORLD.xz));
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * off; wp = w; sh = 1.0; if (strip > .5) { sh = mix(2.0, 1.0, smoothstep(.0, .26, VERTEX.y)); float s = floor(INSTANCE_CUSTOM.x * 8.0 + .5); stp = s; UV += vec2(mod(s, 4.0), floor(s / 4.0)) * .25; }
+}
+void fragment() {
+	vec4 t = texture(tex, UV); vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); float lod = textureQueryLod(tex, UV).y; float a = t.a * (1.0 + clamp(lod, 0.0, 5.0) * .22) * smoothstep(.05, .28, abs(dot(g, normalize(VERTEX))));
+	vec3 c = t.rgb * pow(COLOR.rgb, vec3(2.2)) * gain * sh * mix(.9, 1.15, h21(floor(root_.xz * 3.0))); float open = sky_vis(wp, vec3(0.0));
+	c *= 1.0 - .35 * smoothstep(.55, 1.1, dot(t.rgb, vec3(.33)) * 2.2) - .42 * step(2.5, stp) * step(stp, 3.5); // 흰 이삭이 눈처럼 뜨지 않게
+	ALBEDO = c; BACKLIGHT = c * vec3(.9, 1.0, .45) * .7; ROUGHNESS = .75; SPECULAR = .12; AO = mix(.3, 1.0, open); AO_LIGHT_AFFECT = .1;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize((INV_VIEW_MATRIX * vec4(FRONT_FACING ? NORMAL : -NORMAL, 0.0)).xyz), 0.0)).xyz);
+	ALPHA = a; ALPHA_SCISSOR_THRESHOLD = .42;
+}
