@@ -20,23 +20,21 @@ static func build(S: Sites, n: String) -> void:
 
 ## 땅 위에 놓은 상자. 멀리서도 보여야 하는 큰 것은 far = true
 static func put(S: Sites, x: float, y: float, z: float, w: float, h: float, d: float, c: Color, solid := false, far := false) -> void:
-	var g := S.b.gy(x, z); var G := S.big(x, z) if far else S.b._b("plain", x, z)
-	G.box(x, y + g, z, w, h, d, c); if solid: S.b.box_col(x, z, w, d, g + y + h)
+	var g := S.b.gy(x, z); var wood := not S.b.lite and absf(c.h - .085) < .045 and c.s > .3 and c.s < .62 and c.v < .72; var G := S.hg(x, z) if wood else S.big(x, z) if far else S.b._b("plain", x, z)
+	G.box(x, y + g, z, w, h, d, S.hc(c.lightened(.15), Sites.DECK) if wood else c); if solid: S.b.box_col(x, z, w, d, g + y + h)
 static func pole(S: Sites, x: float, z: float, y0: float, y1: float, r0: float, r1: float, c: Color, far := false) -> void:
 	var g := S.b.gy(x, z); var G := S.big(x, z) if far else S.b._b("plain", x, z); G.body([[y0 + g, r0, r0, x, z], [y1 + g, r1, r1, x, z]], c, 2, 8)
 static func tri_house(S: Sites, x: float, z: float, w: float, d: float, h: float, wall: Color, roof: Color, rise := 2.4) -> void: # 나무집
 	var log_ := wall.get_luminance() < .42; S.cottage(x, S.b.gy(x, z) + .55, z, w, d, minf(h, 5.6) - .2, wall.lightened(.2) if log_ else wall, Sites.BOARD if log_ else Sites.SIDING, roof.lightened(.3), rise, w > d, {pw = minf(3.4, w - 1.5), door = Color("#5b3f2c"), chim = 1.0 if w > 6.5 else 0.0, steps = 3})
 
 static func _table(S: Sites, x: float, z: float) -> void: put(S, x, .7, z, 1.8, .08, .8, PLANK); put(S, x, .1, z, .12, .6, .6, DARK); for s: float in [-.75, .75]: put(S, x, .42, z + s, 1.8, .06, .3, PLANK); put(S, x, .1, z + s, .1, .32, .2, DARK)
-static func _logs(S: Sites, x: float, z: float, L: float, n: int, c := WOOD) -> void: # 쌓아 둔 통나무
-	var g := S.b.gy(x, z); var G := S.big(x, z); var q := n; var y := g + .45
+static func _logs(S: Sites, x: float, z: float, L: float, n: int, _c := WOOD) -> void: # 쌓아 둔 통나무
+	var g := S.b.gy(x, z); var q := n; var y := g
+	if S.b.lite: S.big(x, z).box(x, g, z, n * .8, minf(n * .45, 2.4), L, WOOD); return
 	while q > 0:
-		for i in q:
-			var px := x + (i - (q - 1) / 2.0) * .92; var k := c.darkened(.06 * ((i * 7 + q * 3) % 4))
-			for s in 8: var a0 := s * TAU / 8; var a1 := (s + 1) * TAU / 8; var p0 := Vector3(px + cos(a0) * .45, y + sin(a0) * .45, z); var p1 := Vector3(px + cos(a1) * .45, y + sin(a1) * .45, z); var m := (a0 + a1) / 2; G.quad((p0 + p1) / 2, Vector3(0, 0, -L / 2), (p1 - p0) / 2, Vector3(cos(m), sin(m), 0), k)
-			for e: float in [-1, 1]: G.box(px, y - .3, z + e * L / 2, .6, .6, .06, Color("#d9b98a"))
-		q -= 1; y += .8
-	S.b.box_col(x, z, n * .92, L, g + 2.6)
+		for i in q: S.b.plant(S.b.LOG, x + (i - (q - 1) / 2.0) * .74, y + .02, z, PI / 2 + (PI if (i + q) % 2 else 0.0), L / 3.05, minf(2.6, L / 3.05 * 1.5))
+		q -= 1; y += .62
+	S.b.box_col(x, z, n * .75, L, g + 2.2)
 
 static func pier(S: Sites, p: Dictionary) -> void:
 	var g := S.b._b("plain", 0, 0); var L: float = p.L
@@ -70,9 +68,7 @@ static func _tent(S: Sites, x: float, z: float, c: Color) -> void:
 static func _camp(S: Sites) -> void:
 	for q in 6: var v := Vector2.from_angle(.5 + q * PI / 5.5 + PI) * (11 + q % 2 * 4); _tent(S, v.x, v.y, Color(["#d9783a", "#3f7f8f", "#c9a23a", "#5f8a4f", "#b84f45", "#4f6fa0"][q]))
 	if not S.b.lite:
-		var y := S.b.gy(0, 0); for q in 12: var a := q * TAU / 12; S.b._b("plain", 0, 0).ball(Vector3(cos(a) * 1.05, y + .12, sin(a) * 1.05), Vector3(.26, .2, .24), Color("#7f7b72").darkened(.05 * (q % 3)), 6)
-		for q in 3: var a := q * TAU / 3 + .4; S.b._b("plain", 0, 0).box(cos(a) * .25, y + .1, sin(a) * .25, .8 if q else .16, .16, .16 if q else .8, DARK)
-		for q in 4: var a := q * TAU / 4 + .4; var ax := q % 2 == 0; put(S, cos(a) * 3.1, .05, sin(a) * 3.1, .5 if ax else 2.0, .42, 2.0 if ax else .5, WOOD, true)
+		_ring(S, 0, 0)
 		for s: float in [-1, 1]: _table(S, s * 8, 7)
 	tri_house(S, 0, 15, 7, 5, 2.8, Color("#7d5a3f"), Color("#40594a"), 1.8)
 	put(S, -13, .5, 10, 6.2, 2.4, 2.3, Color("#efe9da"), true, true); put(S, -13, 1.2, 11.16, 6.24, .35, .04, Color("#d9783a")); for s: float in [-1.8, 1.8]: put(S, -13 + s, 0, 10, .7, .6, 2.36, Color("#25282a"))
@@ -194,6 +190,51 @@ static func side(S: Sites, k: String) -> void:
 		"stall": _stall(S)
 		"cabin": tri_house(S, 0, -1, 7.5, 6, 2.8, Color(["#7d5a3f", "#6b4f3a", "#8a6a4c"][r.randi() % 3]), Color(["#40594a", "#5b3f35", "#46545c"][r.randi() % 3]), 2.4); _logs(S, 6.6, -1, 2.4, 3); if not S.b.lite: _table(S, -5.5, 4)
 		"ruin": _ruin(S, r)
+		"camp": _site(S, r)
+		"trail": _trailhead(S)
+		"glade": _glade(S)
+		"orchard": _orchard(S, r)
+		"pasture": _pasture(S, r)
+
+## 통나무를 둘러 앉은 모닥불 자리. 불빛은 outdoors.gd가 붙인다
+static func _ring(S: Sites, x: float, z: float) -> void:
+	if S.b.lite: return
+	var y := S.b.gy(x, z); S.b.clear_grass(x, z, 6, 6); for q in 12: var a := q * TAU / 12; S.b._b("plain", x, z).ball(Vector3(x + cos(a) * .85, y + .1, z + sin(a) * .85), Vector3(.24, .18, .22), Color("#77736a").darkened(.05 * (q % 3)), 6)
+	for q in 4: var a := q * PI / 4; S.b._b("plain", x, z).box(x + cos(a) * .15, y + .06 + q * .05, z + sin(a) * .15, .9 if q % 2 else .14, .13, .14 if q % 2 else .9, Color("#2f2722"))
+	for q in 3: var a := q * TAU / 3 + .5; S.b.plant(S.b.LOG, x + cos(a) * 2.7, y - .05, z + sin(a) * 2.7, -a + PI / 2, .75)
+static func _car_camper(S: Sites, x: float, z: float, c: Color) -> void: # 캠핑 트레일러
+	var g := S.b.gy(x, z); var G := S.big(x, z); var w := Color("#ece9e0"); G.body([[g + .55, 1.02, 2.75, x, z], [g + .75, 1.1, 2.9, x, z], [g + 2.35, 1.1, 2.9, x, z], [g + 2.62, .95, 2.6, x, z]], w, 3.0, 20); G.box(x, g + 1.05, z, 2.22, .22, 5.4, c); S.b.box_col(x, z, 2.2, 5.6, g + 2.6); if S.b.lite: return
+	for s: float in [-1.1, 1.1]:
+		for q: float in [-.45, .45]: for k in 10: var a := k * TAU / 10; var e := (k + 1) * TAU / 10; var o := Vector3(x + s * .97, g + .34, z + q * .8); var p := Vector3(0, cos(a), sin(a)) * .33; var v := Vector3(0, cos(e), sin(e)) * .33; G.tri(o, o + (v if s > 0 else p), o + (p if s > 0 else v), Color("#26282a"))
+	for q: float in [-1.5, 1.4]: S.window(x + 1.1, g + 1.75, z + q, Vector3.RIGHT, 1.1, .6); S.window(x - 1.1, g + 1.75, z + q, Vector3.LEFT, 1.1, .6)
+	G.box(x + 1.12, g + .75, z, .05, 1.7, .75, w.darkened(.08)); G.box(x, g + .45, z + 3.4, .1, .1, 1.3, DARK); G.box(x, g, z + 3.9, .08, .5, .08, STEEL); G.quad(Vector3(x + 2.1, g + 2.25, z), Vector3(0, 0, 1.6), Vector3(1.0, -.14, 0), Vector3(.14, 1, 0).normalized(), c); G.quad(Vector3(x + 2.1, g + 2.24, z), Vector3(0, 0, -1.6), Vector3(1.0, -.14, 0), Vector3(-.14, -1, 0).normalized(), c.darkened(.3)); for q: float in [-1.5, 1.5]: G.box(x + 3.05, g, z + q, .04, 2.12, .04, STEEL)
+static func _site(S: Sites, r: RandomNumberGenerator) -> void: # 야영장
+	_ring(S, 0, 0); var c := ["#c9702f", "#3a7280", "#bf9a3a", "#58804a", "#a94a42"]; var o := r.randi() % 5
+	for q in 3: var a := PI + .55 + q * 1.0; _tent(S, cos(a) * 9.0, sin(a) * 8.5, Color(c[(q + o) % 5]))
+	_car_camper(S, 9.5, -3.5, Color(c[o])); if S.b.lite: return
+	_table(S, 4.5, 3.6); _table(S, -5, 4); put(S, 6.6, 0, 2.0, .5, .45, .35, Color("#2f6f8f")); put(S, 6.6, .45, 2.0, .54, .08, .39, Color("#e8e5dc")); put(S, -10.5, 0, 2.5, .9, 1.1, .9, Color("#4b5b4a"), true)
+	S.b.park_spots.append({x = 7.5, z = 8.5, yaw = .3}); S.b.park_spots.append({x = -3.5, z = 10.0, yaw = -.2})
+static func _rail(S: Sites, a: Vector2, e: Vector2) -> void: # 나무 울타리
+	var n := maxi(1, roundi(a.distance_to(e) / 2.8)); var ax := absf(e.x - a.x) > absf(e.y - a.y)
+	for q in n + 1: var v := a.lerp(e, float(q) / n); put(S, v.x, -.3, v.y, .15, 1.5, .15, WOOD)
+	for q in n: var v := a.lerp(e, (q + .5) / n); for y: float in [.45, .95]: put(S, v.x, y, v.y, 2.85 if ax else .06, .13, .06 if ax else 2.85, PLANK)
+	var m := (a + e) / 2; S.b.box_col(m.x, m.y, maxf(absf(e.x - a.x), .2), maxf(absf(e.y - a.y), .2), S.b.gy(m.x, m.y) + 1.1)
+static func _trailhead(S: Sites) -> void: # 숲길 들머리
+	for x: float in [-3.4, -1.6]: put(S, x, -.4, 1, .16, 2.9, .16, DARK, true)
+	S.gable(-2.5, S.b.gy(-2.5, 1) + 2.4, 1, 2.8, 1.1, .5, true, Color("#8a9a8e"), WOOD, Sites.BOARD); put(S, -2.5, .85, 1, 1.7, 1.2, .08, Color("#3f5a44")); put(S, -2.5, .95, 1.05, 1.5, 1.0, .03, Color("#e6dfc8")); if S.b.lite: return
+	put(S, -2.5, 1.35, 1.07, .9, .45, .02, Color("#7f9a6a")); put(S, -2.75, 1.05, 1.07, .8, .16, .02, Color("#5a5148")); _rail(S, Vector2(-7.5, -1.5), Vector2(-3.6, -1.5)); _rail(S, Vector2(3.0, -1.5), Vector2(7.5, -1.5)); S.bench(4.8, 1.2, Vector2(0, 1)); S.b.park_spots.append({x = 5.5, z = 6.0, yaw = 1.4})
+	var t := Label3D.new(); t.text = "TRAIL"; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 40; t.pixel_size = .006; t.outline_size = 0; t.modulate = Color("#3a332a"); t.transform = S.b.F * Transform3D(Basis(), Vector3(-2.5, S.b.gy(-2.5, 1) + 1.86, 1.09)); t.visibility_range_end = 60; S.b.root.add_child(t)
+static func _glade(S: Sites) -> void: _ring(S, 0, 0); _tent(S, -4.2, -3.6, Color("#58804a")); if not S.b.lite: S.b.plant(S.b.STUMP, 3.6, S.b.gy(3.6, -2.4) - .1, -2.4, .6, .8); put(S, 4.4, 0, 1.8, .4, .5, .28, Color("#9c4a34"))
+static func _orchard(S: Sites, r: RandomNumberGenerator) -> void: # 과수원: 줄 맞춘 나무와 상자
+	for a in 5: for e in 5: if a != 2 or e > 0: S.b._trees.append([-14.0 + a * 7.0, -15.0 + e * 7.0, 2])
+	if S.b.lite: return
+	_rail(S, Vector2(-17.5, 17.5), Vector2(-3, 17.5)); _rail(S, Vector2(3, 17.5), Vector2(17.5, 17.5)); for q in 5: put(S, -1.5 + q % 3 * 1.0, q / 3 * .5, 14 + q / 3 * .1, .8, .48, .55, PLANK, q < 3)
+	for q in 3: for k in 5: S.b._b("plain", 0, 14).ball(Vector3(-1.75 + q * 1.0 + k % 3 * .25, S.b.gy(q - 1.5, 14) + (.5 if q > 1 else 1.02), 13.9 + k / 3 * .25), Vector3(.1, .1, .1), Color("#b8322c") if q % 2 else Color("#9fae3c"), 6)
+static func _pasture(S: Sites, r: RandomNumberGenerator) -> void: # 목초지: 울타리, 물통, 짚더미
+	if S.b.lite: _shed(S); return
+	for s: float in [-1, 1]: _rail(S, Vector2(17 * s, -16), Vector2(17 * s, 16)); _rail(S, Vector2(2.4 * s, 16), Vector2(17 * s, 16))
+	_rail(S, Vector2(-17, -16), Vector2(17, -16)); _shed(S); put(S, 8, 0, 9, 2.4, .6, .9, STEEL, true); put(S, 8, .5, 9, 2.2, .04, .7, Color("#3c5a62")); for q in 6: _bale(S, -12.0 + q % 3 * 2.0, 2.0 + q / 3 * 5 + r.randf() * 2)
+static func _shed(S: Sites) -> void: var y := S.b.gy(8, -11); S.hbox(8, y - 1, -13, 8, 3.6, .2, Color("#a08a72"), Sites.BOARD); S.hbox(4.1, y - 1, -11, .2, 3.6, 4, Color("#a08a72"), Sites.BOARD); S.hbox(11.9, y - 1, -11, .2, 3.6, 4, Color("#a08a72"), Sites.BOARD); S.gable(8, y + 2.6, -11, 8.8, 5.2, 1.1, true, Color("#a5aaac"), Color("#a08a72"), Sites.BOARD, Sites.TIN); S.b.box_col(8, -13, 8, .3, y + 2.6)
 
 static func _barn(S: Sites, x: float, z: float, c: Color) -> void: # 꺾인 지붕의 헛간
 	var g := S.b.gy(x, z); var G := S.hg(x, z); var P0 := S.b._b("far" if S.b.lite else "plain", x, z); var cc := S.hc(c.lightened(.12), Sites.BOARD); var w := 5.0; var d := 7.0; var rf := S.hc(Color("#8b9092"), Sites.TIN); G.box(x, g - 2, z, w * 2, 6, d * 2, cc); S.b.box_col(x, z, w * 2, d * 2, g + 7)
@@ -211,10 +252,13 @@ static func _barn(S: Sites, x: float, z: float, c: Color) -> void: # 꺾인 지�
 	P0.box(x, g + 3.4, z + d + .1, 4.3, .16, .06, wh); P0.box(x, g + 1.65, z + d + .1, 4.1, .14, .06, wh); P0.box(x, g + 5.0, z + d + .06, 1.2, 1.2, .08, DARK)
 static func _silo(S: Sites, x: float, z: float) -> void: var g := S.b.gy(x, z); S.big(x, z).body([[g - 1, 2, 2, x, z], [g + 9, 2, 2, x, z], [g + 10.4, 1.4, 1.4, x, z], [g + 11, .3, .3, x, z]], Color("#c3c8c9"), 2, 14); S.b.circle_col(x, z, 2, g + 10)
 static func _bale(S: Sites, x: float, z: float) -> void: # 둥근 짚더미
-	var o := Vector3(x, S.b.gy(x, z) + .72, z); var G := S.b._b("plain", x, z); var c := Color("#cda855"); S.b.box_col(x, z, 1.5, 1.4, o.y + .7)
-	for q in 10:
-		var a0 := q * TAU / 10; var a1 := (q + 1) * TAU / 10; var p0 := o + Vector3(cos(a0), sin(a0), 0) * .75; var p1 := o + Vector3(cos(a1), sin(a1), 0) * .75; G.quad((p0 + p1) / 2, Vector3(0, 0, -.65), (p1 - p0) / 2, Vector3(cos((a0 + a1) / 2), sin((a0 + a1) / 2), 0), c)
-		var f := Vector3(0, 0, .65); G.tri(o + f, p0 + f, p1 + f, c.lightened(.12)); G.tri(o - f, p1 - f, p0 - f, c.darkened(.1))
+	var o := Vector3(x, S.b.gy(x, z) + .70, z); var G := S.hg(x, z); var c := S.hc(Color("#e8cd8a"), Sites.SHAKE); S.b.box_col(x, z, 1.5, 1.4, o.y + .7); var n := 18
+	for q in n:
+		var a0 := q * TAU / n; var a1 := (q + 1) * TAU / n; var r := .75 + .015 * sin(q * 5.0 + x); var p0 := o + Vector3(cos(a0), sin(a0), 0) * r; var p1 := o + Vector3(cos(a1), sin(a1), 0) * r; G.quad((p0 + p1) / 2, Vector3(0, 0, -.62), (p1 - p0) / 2, Vector3(cos((a0 + a1) / 2), sin((a0 + a1) / 2), 0), c)
+		for s: float in [-1, 1]:
+			var f := Vector3(0, 0, .62 * s); var i0 := o + f * 1.06 + (p0 - o) * .82; var i1 := o + f * 1.06 + (p1 - o) * .82; var k := c.darkened(.12); k.a = c.a
+			if s > 0: G.tri(o + f * 1.06, i0, i1, k); G.tri(i0, p0 + f, p1 + f, c); G.tri(i0, p1 + f, i1, c)
+			else: G.tri(o + f * 1.06, i1, i0, k); G.tri(i0, p1 + f, p0 + f, c); G.tri(i0, i1, p1 + f, c)
 static func _farm(S: Sites, r: RandomNumberGenerator) -> void: # 농가: 집, 헛간, 저장탑, 울타리
 	var m := 1.0 if r.randf() < .5 else -1.0; tri_house(S, -7 * m, 3, 9, 7.5, 4.8, Color(["#ece6d6", "#d8cfae", "#b9c7c4", "#e3d3b8"][r.randi() % 4]), Color(["#59534c", "#7a3f35", "#46545c"][r.randi() % 3]), 3)
 	_barn(S, 9 * m, -6, Color(["#9c3b30", "#8f8a7c", "#8a4a36"][r.randi() % 3])); _silo(S, 1.2 * m, -10); if S.b.lite: return

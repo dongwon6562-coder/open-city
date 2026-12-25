@@ -82,6 +82,11 @@ func _add_col(k: City.Col) -> void:
 			else: grid[v] = [k]
 
 ## h는 지역 좌표의 꼭대기 높이 (지역 좌표 밖에서는 절대 높이)
+## 자리에 놓는 실물 스캔(그루터기, 통나무): _wild가 한꺼번에 묶는다
+const STUMP := 9; const LOG := 10
+var _set := []
+func plant(kind: int, x: float, y: float, z: float, yaw: float, s: float, thick := 0.0) -> void:
+	var o := Vector3(x, y, z); var B := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(s, thick if thick else s, thick if thick else s)); _set.append([kind, Transform3D(F.basis * B, F * o) if _in else Transform3D(B, o)])
 ## 풀이 나지 않는 자리(집, 진입로): 1m 칸
 var bare := {}
 func clear_grass(x: float, z: float, w: float, d: float) -> void:
@@ -377,6 +382,7 @@ func _wild(x0: float, z0: float) -> void:
 		if far_ and ok: for i in World.spots.size(): var s: Array = World.lay(i); if s[0].distance_squared_to(Vector2(x, z)) < World.ROOM[World.spots[i][0]] ** 2 * 1.1: ok = false
 		if ok and far_: for q in near_: if q[0].distance_squared_to(Vector2(x, z)) < World.SIDE[q[2]] ** 2: ok = false
 		if ok and World.on_way(x, z, h + 9).is_empty(): _trees.append([x, z, kind])
+	if World.out(x0 + CH / 2, z0 + CH / 2): _hedges(x0, z0)
 	if lite: return
 	var S: Dictionary = City.shared; var far_ := World.out(x0 + CH / 2, z0 + CH / 2); var cells := {} # Vector3i(칸, 종류): 종류 0 풀 띠, 1 고사리, 2와 3 덤불, 4부터 바위
 	var add := func(kind: int, x: float, y: float, z: float, bs: Basis, c: Color, st: int) -> void:
@@ -400,12 +406,37 @@ func _wild(x0: float, z0: float) -> void:
 		var k: int = 5 if wood and rg.randf() < .25 else 6 if wood and rg.randf() < .3 else ([0, 4][rg.randi() % 2] if red else rg.randi() % 5); var s := pow(rg.randf(), 3.0) * (2.6 if y > 60 or red else 1.2) + .3; if k > 4: s = .7 + rg.randf() * .5
 		var cl := Color("#e8a888") if red else Color.WHITE.darkened(rg.randf() * .2); var up := Vector3.UP.lerp(st, .8 if k != 5 else .2).normalized(); var yw := rg.randf() * TAU; var bx := Vector3(cos(yw), 0, sin(yw)); bx = (bx - up * bx.dot(up)).normalized(); add.call(4 + k, x, y - .08 * s, z, Basis(bx, up, bx.cross(up)).scaled(Vector3(s, s * (.8 + rg.randf() * .4), s)), cl, 0)
 		if s > .75 and k != 6: circle_col(x, z, s * .75, y + s * .75)
+	for e in _set: var o: Vector3 = e[1].origin; add.call(e[0], o.x, o.y, o.z, e[1].basis, Color.WHITE, 0)
 	for k: Vector3i in cells:
 		var l: Array = cells[k]; var tm := Geo.multi(root, [S.tuft, S.fern, S.shrub, S.shrub2, S.r0, S.r1, S.r2, S.r3, S.r4, S.st, S.log][k.z], 0, true, k.z > 1); tm.use_custom_data = true; tm.instance_count = l.size(); var lo := INF; var hi := -INF
 		for q in l.size(): var T: Transform3D = l[q][0]; tm.set_instance_transform(q, T); tm.set_instance_color(q, l[q][1]); tm.set_instance_custom_data(q, Color(l[q][2] / 8.0, 0, 0, 0)); lo = minf(lo, T.origin.y); hi = maxf(hi, T.origin.y)
 		tm.custom_aabb = AABB(Vector3(k.x * 50 - 3, lo - 3, k.y * 50 - 3), Vector3(56, hi - lo + 8, 56)); root.get_child(-1).visibility_range_end = 95.0 if k.z == 0 else 75.0 if k.z == 1 else 130.0 if k.z < 4 else 210.0
 
 	if far_: _crops(x0, z0)
+	_set.clear()
+## 밭 가장자리: 한쪽은 바람막이 나무와 덤불, 나머지는 철사 울타리
+func _hedges(x0: float, z0: float) -> void:
+	var R2 := Rect2(x0, z0, CH, CH); var o := R2.get_center()
+	for f in World.fields:
+		var c := Vector2(f[0], f[1]); if c.distance_to(o) > (f[3] + f[4]) / 2 + 110: continue
+		var U := Vector2(cos(-f[2]), sin(-f[2])); var V := Vector2(-U.y, U.x); var hh := hash(c)
+		for s in 4:
+			var a: Vector2 = c + (U * f[3] / 2 * (1 if s % 2 else -1) if s < 2 else V * f[4] / 2 * (1 if s % 2 else -1)); var d := V if s < 2 else U; var L: float = f[4] if s < 2 else f[3]; var out_ := (a - c).normalized(); a += out_ * 2.6; var wood := s == hh % 4 or s == (hh >> 4) % 4
+			var st := 5.0 if wood else 4.0; var n := int(L / st); var last := Vector3.INF
+			for q in n + 1:
+				var v := a + d * (q * st - L / 2); if not R2.has_point(v): last = Vector3.INF; continue
+				var h := hash(v.round()); var y := World.land(v.x, v.y)
+				if y < 2.2 or World.sdf(v.x, v.y) < 5.5 or World.wild(v.x, v.y, 2) > 40 or World.wild(v.x, v.y, 1) > 25 or not World.on_way(v.x, v.y, y + 9).is_empty(): last = Vector3.INF; continue
+				var ok := true
+				for a2 in range(-1, 2): for b2 in range(-1, 2): for e in World.side.get(ck + Vector2i(a2, b2), []): if e[0].distance_squared_to(v) < World.SIDE[e[2]] ** 2: ok = false
+				if not ok: last = Vector3.INF; continue
+				if wood:
+					var w := v + out_ * ((h & 15) / 6.0 - 1.2); if h % 3 == 0: _trees.append([w.x, w.y, 0 if h % 12 else 1])
+					elif not lite: bush(Vector3(w.x, World.land(w.x, w.y) + .6, w.y), .7 + (h >> 5 & 15) / 28.0, Color("#5c7549"))
+				elif not lite:
+					var p := Vector3(v.x, y, v.y); var g := _b("prop", v.x, v.y); g.box(p.x, y - .3, p.z, .1, 1.55, .1, Color("#7a6852").darkened((h & 7) * .03))
+					if last != Vector3.INF: for t: float in [.45, .8, 1.12]: var m := (p + last) / 2 + Vector3.UP * t; var sd := (p - last) / 2; var nn := Vector3(sd.z, 0, -sd.x).normalized(); g.quad(m, sd, Vector3(0, .009, 0), nn, Color("#9a9a94")); g.quad(m, -sd, Vector3(0, .009, 0), -nn, Color("#9a9a94"))
+					last = p
 ## 밭의 작물: 이랑을 따라 3.6 m씩 심는다. 밀, 푸른 채소, 옥수수
 func _crops(x0: float, z0: float) -> void:
 	var seen := {}; for a in 16: for b in 16: var x := x0 + a * 10.0; var z := z0 + b * 10.0; if World.wild(x, z, 1) > 25: seen[World.wild(x, z, 3)] = true
@@ -705,17 +736,17 @@ func _instances() -> void:
 	var S: Dictionary = City.shared; var cells := {}
 	for t in _trees:
 		if not World.on_way(t[0], t[1], 200.0).is_empty() or not World.on_way(t[0] + 2, t[1] + 2, 200.0).is_empty() or not World.on_way(t[0] - 2, t[1] - 2, 200.0).is_empty(): continue
-		var u := float(posmod(hash(Vector2(t[0], t[1])), 1000)) / 1000; var v: int = t[2] * 2 + int(fmod(u * 37.0, 1.0) < (.55 if t[2] else .3) and (t[2] == 1 or World.sdf(t[0], t[1]) > 6)) # 길가에는 줄기가 곧은 나무만
+		var u := float(posmod(hash(Vector2(t[0], t[1])), 1000)) / 1000; var v: int = 1 if t[2] == 2 else t[2] * 2 + int(fmod(u * 37.0, 1.0) < (.55 if t[2] else .3) and (t[2] == 1 or World.sdf(t[0], t[1]) > 6)) # 길가에는 줄기가 곧은 나무만
 		var k := Vector3i(floori(t[0] / 50), floori(t[1] / 50), v) if not lite else Vector3i(0, 0, v)
 		if not cells.has(k): cells[k] = []
-		cells[k].append([t[0], t[1], u])
+		cells[k].append([t[0], t[1], u if t[2] < 2 else -.45 + u * .1])
 	for k: Vector3i in cells:
 		var list: Array = cells[k]; var ab := box; if not lite: var y := World.land(k.x * 50 + 25, k.y * 50 + 25); ab = AABB(Vector3(k.x * 50 - 6, y - 32, k.y * 50 - 6), Vector3(62, 84, 62))
 		var lo := _grove(S.low[k.z], list.size(), ab, false); var ln: MultiMeshInstance3D = root.get_child(-1); var mm: MultiMesh = null
 		if not lite: ln.visibility_range_begin = NEARTREE; mm = _grove(S.tree[k.z], list.size(), ab, true); root.get_child(-1).visibility_range_end = NEARTREE
 		for q in list.size():
-			var x: float = list[q][0]; var z: float = list[q][1]; var u: float = list[q][2]; var by := World.sdf(x, z) < 6; var u2 := fmod(u * 13.7, 1.0); var s := (.72 + u * .22) if by else (.55 + u * .6 if k.z > 1 else .7 + u * .42)
-			var T := Transform3D(Basis(Vector3.UP, u * 40).scaled(Vector3(s, s * (.92 + u2 * .2), s)), Vector3(x, World.land(x, z) - .12, z)); var L: Array = LEAF[k.z / 2]; var c := Color(L[int(u * 7919) % L.size()]); c.a = .15 + .3 * u2 if k.z > 1 else maxf(0.0, u2 * 1.5 - .5) * .9; lo.set_instance_transform(q, T); lo.set_instance_custom_data(q, c)
+			var x: float = list[q][0]; var z: float = list[q][1]; var u: float = list[q][2]; var by := World.sdf(x, z) < 6; var u2 := fposmod(u * 13.7, 1.0); var s := (.72 + u * .22) if by else (.55 + u * .6 if k.z > 1 else .7 + u * .42)
+			var T := Transform3D(Basis(Vector3.UP, u * 40).scaled(Vector3(s, s * (.92 + u2 * .2), s)), Vector3(x, World.land(x, z) - .12, z)); var L: Array = LEAF[k.z / 2]; var c := Color(L[posmod(int(u * 7919), L.size())]); c.a = .15 + .3 * u2 if k.z > 1 else maxf(0.0, u2 * 1.5 - .5) * .9; lo.set_instance_transform(q, T); lo.set_instance_custom_data(q, c)
 			if lite: continue
 			mm.set_instance_transform(q, T); mm.set_instance_custom_data(q, c); circle_col(x, z, .3 if k.z != 1 else .6, T.origin.y + 5)
 			if World.sdf(x, z) < 4:

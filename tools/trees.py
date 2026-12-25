@@ -7,7 +7,7 @@ from scipy.cluster.vq import kmeans2
 import meshoptimizer as mo
 SRC = os.environ.get('PH', '/tmp/ph') + '/out/'; HERE = os.path.dirname(os.path.abspath(__file__)); DST = HERE + '/../assets/trees/'; os.makedirs(DST, exist_ok=True)
 # 이름: (줄기 재질, 잎 재질, 키 m, 잎 덩어리 수, 침엽수인가, 줄기 세모꼴)
-KIND = {'oak': ('trunk', 'leaves', 9.0, 66, 0, 900), 'elm': ('island_tree_01$', 'leaves', 8.0, 66, 0, 900), 'fira': ('bark|trunk', 'twig', 17.0, 66, 1, 500), 'firb': ('bark|trunk', 'twig', 13.0, 66, 1, 500)}
+KIND = {'oak': ('trunk', 'leaves', 9.0, 66, 0, 460), 'elm': ('island_tree_01$', 'leaves', 8.0, 66, 0, 460), 'fira': ('bark|trunk', 'twig', 17.0, 66, 1, 300), 'firb': ('bark|trunk', 'twig', 13.0, 66, 1, 300)}
 ORDER = list(KIND); TILE = 128; NX = 16; NR = 8 # 잎판 그림 한 종류 = 16 x 8칸 (2048 x 1024)
 VW, VH = 256, 256 # 먼 사진 한 장
 def img(p, mode='RGB'): return np.asarray(Image.open(p).convert(mode).resize((1024, 1024), Image.BOX)).astype('f4') / 255
@@ -22,6 +22,21 @@ def grow(c, a, n=12): # 빈 곳에 둘레 색을 번지게: 축소 그림에서 
     for _ in range(n):
         s = uniform_filter(a, 3, mode='constant'); q = np.stack([uniform_filter(c[..., j] * a, 3, mode='constant') for j in range(c.shape[2])], -1) / np.maximum(s, 1e-5)[..., None]; h = (a < .02) & (s > 1e-4); c[h] = q[h]; a[h] = .021
     c[a < .02] = c[a > .02].mean(0) if (a > .02).any() else .3; return c
+def pole(P, tall):
+    """곧은 침엽수 줄기는 높이마다 가운데와 굵기를 재서 일곱모 기둥으로 새로 세운다(그냥 줄이면 조각난다)"""
+    ys = np.array([0, .012, .03, .07, .16, .28, .42, .56, .70, .84, .95]) * tall; C, R = [], []; c = np.zeros(2); rr = .5
+    for y in ys:
+        q = P[np.abs(P[:, 1] - y) < tall * .012][:, [0, 2]]; near = q[np.linalg.norm(q - c, axis=1) < max(rr * 1.6, .12)]
+        if len(near) > 30:
+            for _ in range(4): c = (np.percentile(near, 10, 0) + np.percentile(near, 90, 0)) / 2
+            rr = min(rr * 1.02, np.median(np.linalg.norm(near - c, axis=1)) * 1.05)
+        C.append(c.copy()); R.append(max(min(rr, .3 if y < .001 else 9), .02))
+    V, N, J = [], [], []; k = 7
+    for y, c, r in zip(ys, C, R):
+        for a in range(k): t = a * 2 * np.pi / k; V.append([c[0] + np.cos(t) * r, y - .05, c[1] + np.sin(t) * r]); N.append([np.cos(t), 0, np.sin(t)])
+    for i in range(len(ys) - 1):
+        for a in range(k): p, q = i * k + a, i * k + (a + 1) % k; J += [[p, p + k, q], [q, p + k, q + k]]
+    print(' 기둥', len(J), np.round(R, 2)); return np.array(V), np.array(N), np.array(J)
 def bake(name):
     tr, lf, tall, K, fir, nt = KIND[name]; z = np.load(SRC + name + '.npz'); mats = json.loads(str(z['mats'])); P, T, L, M, U = z['P'], z['T'], z['L'], z['M'], z['U']; sc = tall / P[:, 1].max(); P = P * sc; r = np.random.default_rng(3)
     base = P[P[:, 1] < tall * .04]; P[:, [0, 2]] -= base[:, [0, 2]].mean(0)
@@ -31,6 +46,7 @@ def bake(name):
     n = mo.simplify(J, I, g.astype('f4'), target_index_count=nt * 3, target_error=.05, options=0); J = J[:n]
     if n > nt * 4: J2 = np.zeros_like(I); n = mo.simplify_sloppy(J2, I, g.astype('f4'), target_index_count=nt * 3, target_error=.1); J = J2[:n]
     u, J = np.unique(J, return_inverse=True); V = g[u]; J = J.reshape(-1, 3); fn = np.cross(V[J[:, 1]] - V[J[:, 0]], V[J[:, 2]] - V[J[:, 0]]); VN = np.zeros_like(V); [np.add.at(VN, J[:, q], fn) for q in range(3)]; VN /= np.maximum(np.linalg.norm(VN, axis=1, keepdims=True), 1e-9); print(' 줄기', len(J))
+    if fir: V, VN, J = pole(P[t].reshape(-1, 3), tall)
     # 모든 겉면에 점을 뿌린다
     A, B, C = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]; cr = np.cross(B - A, C - A); ar = np.linalg.norm(cr, axis=1) / 2; NF = cr / np.maximum(ar * 2, 1e-12)[:, None]; leaf = np.array([bool(re.search(lf, m)) for m, _ in mats])[M]
     want = 14e6 if not fir else 16e6; q = ar / ar.sum() * want; q = np.floor(q + r.random(len(q))).astype(int); q[~leaf] = np.maximum(q[~leaf], 0); f = np.repeat(np.arange(len(T)), q); a, b = r.random((2, len(f))).astype('f4'); h = a + b > 1; a[h] = 1 - a[h]; b[h] = 1 - b[h]; pos = (A[f] + (B - A)[f] * a[:, None] + (C - A)[f] * b[:, None]).astype('f4'); uv = U[L[f, 0]] * (1 - a - b)[:, None] + U[L[f, 1]] * a[:, None] + U[L[f, 2]] * b[:, None]
@@ -68,5 +84,8 @@ def atlas():
     B = [np.load(SRC + k + '_b.npz') for k in ORDER]; f = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('u1'))
     f(np.concatenate([b['sheet'] for b in B])).save(DST + 'cards.webp', quality=90, method=4, exact=True); f(np.concatenate([b['views'] for b in B])).save(DST + 'far.webp', quality=92, method=4, exact=True); f(np.concatenate([b['vn'] for b in B])).save(DST + 'far_n.webp', quality=92, method=4)
     json.dump({k: dict(V=b['V'].round(3).ravel().tolist(), N=b['VN'].round(3).ravel().tolist(), I=b['J'].ravel().tolist(), cards=b['cards'].round(4).tolist(), mid=b['mid'].tolist(), rad=float(b['rad']), W=float(b['W']), H=float(b['H']), fir=int(b['fir'])) for k, b in zip(ORDER, B)}, open(SRC + 'trees.json', 'w'))
+def trunk(name): # 줄기만 다시
+    z = np.load(SRC + name + '.npz'); mats = json.loads(str(z['mats'])); P = z['P'] * (KIND[name][2] / z['P'][:, 1].max()); b = P[P[:, 1] < KIND[name][2] * .04]; P[:, [0, 2]] -= b[:, [0, 2]].mean(0); isT = np.array([bool(re.search(KIND[name][0], m)) and 'dead' not in m for m, _ in mats])
+    B = dict(np.load(SRC + name + '_b.npz')); B['V'], B['VN'], B['J'] = pole(P[z['T'][isT[z['M']]]].reshape(-1, 3), KIND[name][2]); np.savez(SRC + name + '_b.npz', **B)
 if __name__ == '__main__':
-    for k in sys.argv[1:]: atlas() if k == 'atlas' else bake(k)
+    for k in sys.argv[1:]: atlas() if k == 'atlas' else trunk(k[1:]) if k[0] == '-' else bake(k)

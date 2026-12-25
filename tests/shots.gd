@@ -112,6 +112,14 @@ func _run() -> void:
 		var a := side(Vector2(60, 200), 5.0); var c = g.cars.make("sedan", a[0].x, a[0].y, a[1], "park", "#2f5d8a"); var f := Vector2(sin(a[1]), cos(a[1])); g.me.x = c.x; g.me.z = c.z; g.px = c.x; g.pz = c.z; City().stream(c.x, c.z, true); g.me.y = c.y; g.enter_t = -1; g.toggle_car(); g._set_stars(3); c.vx = f.x * 15; c.vz = f.y * 15
 		for k in 2: var p = g.cars.make("police", c.x - f.x * (11 + k * 7), c.z - f.y * (11 + k * 7), a[1], "police"); g.cars.join_lane(p); p.vx = f.x * 15; p.vz = f.y * 15
 		g.cam_yaw = a[1] + PI + .4; g.cam_free = 99; await frames(20); await shot("chase"); await frames(150); print("추격 안정된 뒤 fps ", Engine.get_frames_per_second())
+	for e in [["wild0", Vector2(-2300, -2200), 0.0, 15.0], ["wild1", Vector2(2700, -1900), 0.0, 15.0], ["wild2", Vector2(-2500, -5200), 1.2, 15.0], ["wild3", Vector2(3000, -5300), 1.0, 17.3], ["home0", Vector2(1080, -950), 0.0, 15.0], ["home1", Vector2(1080, -950), -.6, 21.0]]:
+		if not e[0] in want: continue
+		var a := side(e[1]); g.weather.set_kind("clear", true); g.hour = e[3]; g._set_env(); g.respawn(a[0]); g.cam_yaw = a[1] + e[2]; g.cam_free = 99; g.hud.visible = false; g.me.hidden = true; await frames(60); await shot(e[0])
+	for k in ["camp", "glade", "orchard", "pasture", "farm"]: # 길가 자리
+		if not k in want: continue
+		for c in W.side: for e in W.side[c]:
+			if e[2] != k or e[0].x > 0 and k == "camp": continue
+			var f := Vector2(sin(e[1]), cos(e[1])); var v: Vector2 = e[0] + f * 15.0 + Vector2(f.y, -f.x) * 9.0; g.hour = 18.6 if k in ["camp", "glade"] else 15.0; g._set_env(); g.respawn(v); g.cam_yaw = atan2(e[0].x - v.x, e[0].y - v.y); g.cam_free = 99; g.hud.visible = false; g.me.hidden = true; await frames(60); await shot(k); want.erase(k)
 	if has("menu"): g.hud.open_menu(); await frames(4); await shot("menu")
 	quit()
 ## v 가까운 길의 인도 위 자리와 길 방향 [자리, 방향]. inn은 연석 안쪽으로 들어간 거리

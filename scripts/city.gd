@@ -143,7 +143,6 @@ func build(parent: Node3D) -> void:
 	_mats.shop = _sm("store", {shops = arr("shops"), shops_n = arr("shops_n"), rooms = arr("rooms")})
 	_lit("sign", {albedo_texture = tex("sign"), emission_texture = tex("sign")}, 1.5, .12)
 	_mats.plain = _solid("cast", {scale = .25}); _mats.home = _sm("home", {tex = arr("home"), tex_n = arr("home_n")}); _mats.pane = _sm("pane", {rooms = arr("rooms")})
-	_mats.bush = _sm("leaf", {tex = tex("leaf"), sway = .0})
 	_mats.awning = Geo.mat({albedo_texture = tex("awning"), cull_mode = 2})
 	_mats.grass = Geo.mat({albedo_texture = tex("grass"), normal_enabled = true, normal_texture = tex("grass_n"), normal_scale = .7})
 	_mats.roof = _solid("roof", {mapped = 1.0, wetness = 1.0})

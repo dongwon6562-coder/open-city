@@ -4,3 +4,11 @@ https://polyhaven.com (CC0 1.0, 출처 표시 의무 없음. 고마운 마음으
   길과 바닥: asphalt_02, asphalt_04, concrete_floor_worn_001, leafy_grass, sparse_grass
   창 안의 방: comfy_cafe, decor_shop, witsand_woolshop, warm_bar, bush_restaurant, hotel_room, relax_inn_seaview_suite, wooden_lounge, kiara_interior
 창틀, 간판, 가게 앞 모양은 tools/ 의 코드로 그렸다.
+
+도시 밖의 자연과 집 (https://polyhaven.com, CC0 1.0)
+  나무: tree_small_02, island_tree_01, fir_tree_01 / 껍질: bark_brown_02, pine_bark
+  풀과 덤불: grass_medium_01, grass_medium_02, fern_02, dandelion_01, weed_plant_02, shrub_03, shrub_04
+  바위와 통나무: boulder_01, rock_moss_set_01, rock_moss_set_02, namaqualand_boulder_02, tree_stump_01, dead_tree_trunk
+  땅: forrest_ground_01, grass_path_2, forest_leaves_03, leaves_forest_ground, dirt_floor, rock_face_03, cliff_side, gravel_road, aerial_rocks_02
+  집: white_planks_clean, roof_slates_02, grey_roof_01, red_brick, stacked_stone_wall, weathered_plank_siding, corrugated_iron_02, brown_planks_09
+tools/trees.py와 tools/plants.py가 게임에 맞게 줄이고 사진판으로 바꿨다.

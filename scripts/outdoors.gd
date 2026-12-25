@@ -22,6 +22,9 @@ func setup(g) -> void:
 		if camp: f.mesh = fm; f.position = Vector3(v.x, y + .12, v.y); f.visibility_range_end = 260; add_child(f); l.position = Vector3(v.x, y + 1.3, v.y); l.light_color = Color("#ff9a45"); l.omni_range = 15; l.distance_fade_enabled = true; l.distance_fade_begin = 90; add_child(l)
 		else: l.free(); l = null; v = _pool(i)
 		fires.append([v, l, f, camp])
+	for q in World.stops: # 길가 야영장과 숲길 끝
+		if q.k not in ["camp", "glade"]: continue
+		var y := World.land(q.c.x, q.c.y); var l := OmniLight3D.new(); var f := MeshInstance3D.new(); f.mesh = fm; f.position = Vector3(q.c.x, y + .12, q.c.y); f.visibility_range_end = 220; add_child(f); l.position = f.position + Vector3.UP * 1.2; l.light_color = Color("#ff9a45"); l.omni_range = 13; l.distance_fade_enabled = true; l.distance_fade_begin = 80; l.visible = false; add_child(l); fires.append([q.c, l, f, true])
 
 static func _pool(i: int) -> Vector2: var L := World.lay(i); var a: float = L[1]; return L[0] + Vector2(-5 * cos(a) + -2 * sin(a), 5 * sin(a) + -2 * cos(a)) # 큰 탕의 자리
 func _show(on: bool) -> void: _rod.visible = on; _cord.visible = on; _bob.visible = on
@@ -80,7 +83,7 @@ func _rest(camp: bool) -> void:
 
 func tick(dt: float) -> void:
 	var now := Time.get_ticks_msec() * .001
-	for f in fires: if f[3] and f[0].distance_squared_to(Vector2(game.px, game.pz)) < 70000: f[2].scale = Vector3(1, .85 + .2 * sin(now * 11) + .12 * sin(now * 17), 1); f[2].rotation.y = now * .8; f[1].light_energy = 1.6 + .3 * sin(now * 13) + .2 * sin(now * 7.3); f[1].visible = true
+	for f in fires: if f[3] and f[0].distance_squared_to(Vector2(game.px, game.pz)) < 70000: f[2].scale = Vector3(1, .85 + .2 * sin(now * 11) + .12 * sin(now * 17), 1); f[2].rotation.y = now * .8; f[1].light_energy = 1.5 + .3 * sin(now * 13) + .2 * sin(now * 7.3); f[1].visible = true
 	if st == "": return
 	var me := Vector2(game.px, game.pz)
 	if game.car or game.me.down > 0 or game.stars > 0 or me.distance_to(home) > 1.6 or game.state != "play": _end("낚시를 그만뒀어요" if game.state == "play" else ""); return

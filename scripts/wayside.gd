@@ -14,7 +14,7 @@ func setup(g) -> void:
 func _free() -> bool: return game.active < 0 and game.job.is_empty() and not game.jobs.on() and game.stars == 0
 func near() -> Dictionary:
 	var me := Vector2(game.px, game.pz); if game.me.inside or not World.out(me.x, me.y): return {}
-	for s in World.stops: if s.k != "farm" and s.at.distance_squared_to(me) < (90.0 if game.car else 40.0) or s.k == "farm" and s.at.distance_squared_to(me) < 60.0: return s
+	for s in World.stops: if s.k not in ["camp", "glade"] and (s.k != "farm" and s.at.distance_squared_to(me) < (90.0 if game.car else 40.0) or s.k == "farm" and s.at.distance_squared_to(me) < 60.0): return s
 	return {}
 
 ## 지금 버튼을 누르면 할 일
@@ -51,6 +51,16 @@ func _heal(n: float) -> void: game.health = minf(game.shops.max_hp, game.health 
 
 func views() -> int: return World.stops.filter(func(s): return s.k == "view" and game.jobs.rec.has(_id(s))).size()
 func _id(s: Dictionary) -> String: return "view_%d_%d" % [roundi(s.at.x / 10), roundi(s.at.y / 10)]
+## 숲길 끝까지 걸어가면 기록이 남는다
+var _tt := 0.0
+func _trail(dt: float) -> void:
+	_tt -= dt; if _tt > 0 or game.car or game.me.inside: return
+	_tt = 1.0; var me := Vector2(game.px, game.pz); var all := World.stops.filter(func(q): return q.k == "glade")
+	for s in all:
+		var id := "trail_%d_%d" % [roundi(s.at.x / 10), roundi(s.at.y / 10)]; if s.at.distance_squared_to(me) > 80 or game.jobs.rec.has(id): continue
+		game.jobs.best(id, 1.0); var n := 0; for k: String in game.jobs.rec: n += int(k.begins_with("trail_"))
+		game.cash += 150; Sfx.play("win", .8); game.hud.toast("숲길 끝에 도착했어요 %d/%d  +$150" % [n, all.size()]); if n == all.size(): game.cash += 3000; game.hud.passed("숲길 모두 걷기", 3000)
+		game.save(); return
 func _look(s: Dictionary) -> void:
 	scope = 12.0; game.cam_yaw = s.a + PI; game.cam_pitch = .05; var id := _id(s); if game.jobs.rec.has(id): return
 	game.jobs.best(id, 1.0); var all: int = World.stops.filter(func(q): return q.k == "view").size(); var n := views(); game.cash += 100; Sfx.play("win", .8); game.hud.toast("전망 쉼터 %d/%d  +$100" % [n, all]); if n == all: game.cash += 3000; game.hud.passed("전망 쉼터 모두 찾기", 3000)
@@ -94,6 +104,7 @@ func _over(why := "") -> void:
 func _pay(n: int, s: String) -> void: game.cash += n; Sfx.play("coin"); game.law.shame(-2); game.hud.toast("%s  +$%s" % [s, game.hud.won(n)]); game.save()
 
 func tick(dt: float) -> void:
+	_trail(dt)
 	if scope > 0:
 		scope -= dt; if game.hud.stick.length() > .3 or game.car: scope = 0
 	var me := Vector2(game.px, game.pz)
