@@ -36,7 +36,7 @@ void fragment() {
 	c = mix(c, gt * vec3(.52, .44, .30) * (.7 + .4 * v), g.a * .8);
 	vec3 st = texture(conc, vec2(p.x + p.y, wp.y * 1.6) / 9.0).rgb; vec3 rock = st * mix(vec3(.50, .46, .41), vec3(.36, .33, .30), fract(wp.y * .31 + mid)); if (wild) { vec3 r1 = texture(conc, vec2(p.x * .7 + p.y * .7, wp.y * 1.1) / 23.0).rgb; rock = r1 * mix(vec3(.30, .29, .27), vec3(.17, .17, .165), smoothstep(.3, .7, texture(conc, vec2(p.x - p.y, wp.y * 2.2) / 61.0).g)); } c = mix(c, rock, steep);
 	if (wild) { // 붉은 황무지, 줄 맞춘 밭, 산꼭대기의 눈
-		c = mix(c, c * (texture(grass, p / 71.0).g * 1.1 + .45), .55 * smoothstep(20.0, 90.0, dist)) * mix(vec3(1.0), vec3(1.12, 1.02, .84), smoothstep(.45, .7, big)); // 되풀이되는 무늬를 흐트린다
+		c = mix(c, c * (texture(grass, p / 71.0).g * 1.1 + .45), .55 * smoothstep(20.0, 90.0, dist)) * mix(vec3(1.0), vec3(1.05, 1.0, .9), smoothstep(.45, .7, big)); // 되풀이되는 무늬를 흐트린다
 		float red = k3.r; vec3 sandr = mix(texture(conc, p / 9.0).rgb, textureLod(conc, p / 9.0, 9.0).rgb, flat_); vec3 rc = sandr * mix(vec3(.80, .47, .30), vec3(.72, .54, .38), clamp(v - .5, 0.0, 1.0)) * .62; float band = fract(wp.y * .085 + big * .5); vec3 rk = st * mix(vec3(.62, .30, .20), vec3(.78, .50, .34), smoothstep(.2, .3, band) * smoothstep(.9, .8, band)) * .75;
 		c = mix(c, mix(rc, rk, smoothstep(.93, .80, n.y)), red); bump *= 1.0 - red * .5;
 		vec2 fq = (p - vec2(-5000.0, -7800.0)) / 5.0; ivec2 f0 = ivec2(floor(fq)); vec2 fw = fract(fq); vec4 fv = vec4(0.0); float fc = 0.0; /* 밭 가장자리가 계단처럼 보이지 않게 둘레 네 칸을 섞는다 */
@@ -55,7 +55,7 @@ void fragment() {
 	// 차도와 연석
 	float aa = clamp(dist * .004, .02, 1.5); float road = smoothstep(aa, -aa, d);
 	if (d < 1.6 + aa) {
-		vec3 a = texture(asph, p / 8.0).rgb * 1.5; // 사진 아스팔트. 넓은 얼룩을 얹어 되풀이를 숨긴다
+		vec3 a = texture(asph, p / 8.0).rgb * vec3(1.12, 1.13, 1.17); // 사진 아스팔트. 넓은 얼룩을 얹어 되풀이를 숨긴다
 		a *= .72 + .56 * clamp(texture(asph, vec2(p.y, p.x) / 37.0).g / .075, .3, 1.7) * .5;
 		float patch_ = smoothstep(.60, .64, big + mid * .25); a *= mix(1.0, .86, patch_) * (.93 + .12 * v);
 		float lane = abs(fract((-d - .2) / 3.4) - .5) * 3.4; float wear = smoothstep(.42, .12, abs(lane - .82)); a *= 1.0 - .13 * wear * step(d, -.6); a *= 1.0 - .20 * smoothstep(.45, .0, lane) * step(d, -1.2) * (.4 + .6 * mid); // 바퀴가 지나 매끈해진 자국과 가운데 기름때

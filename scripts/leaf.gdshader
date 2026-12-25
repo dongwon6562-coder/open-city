@@ -16,8 +16,8 @@ void vertex() {
 void fragment() {
 	vec4 t = texture(tex, UV); vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); float lod = textureQueryLod(tex, UV).y;
 	float a = t.a * (1.0 + clamp(lod, 0.0, 5.0) * .22); if (grass < .5) a *= smoothstep(.06, .30, abs(dot(g, normalize(VERTEX)))); a = mix(a, 1.0, solid_);
-	vec3 tint = pow(COLOR.rgb, vec3(2.2)); vec3 c = mix(t.rgb, vec3(.12), solid_) * tint; float v = h21(floor(root_.xz * 3.0)); c *= mix(vec3(1.0), vec3(1.12, 1.0, .8), v * .6);
-	float open = sky_vis(wp, vec3(0.0)); ALBEDO = c * (grass > .5 ? 1.5 : 1.75); BACKLIGHT = c * through * 2.8 * (1.0 - solid_); ROUGHNESS = .62; SPECULAR = .18 * (1.0 - solid_); AO = mix(.3, 1.0, open) * mix(.7, 1.0, COLOR.g); AO_LIGHT_AFFECT = .1;
+	vec3 tint = pow(COLOR.rgb, vec3(2.2)); vec3 c = mix(t.rgb, vec3(.12), solid_) * tint; if (grass > .5) { c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .62) * vec3(.95, 1.0, .85); } float v = h21(floor(root_.xz * 3.0)); c *= mix(vec3(1.0), vec3(1.12, 1.0, .8), v * .6);
+	float open = sky_vis(wp, vec3(0.0)); ALBEDO = c * (grass > .5 ? 1.0 : 1.45); BACKLIGHT = c * through * 1.9 * (1.0 - solid_); ROUGHNESS = .62; SPECULAR = .18 * (1.0 - solid_); AO = mix(.3, 1.0, open) * mix(.7, 1.0, COLOR.g); AO_LIGHT_AFFECT = .1;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize((INV_VIEW_MATRIX * vec4(FRONT_FACING ? NORMAL : -NORMAL, 0.0)).xyz), 0.0)).xyz);
 	ALPHA = a; ALPHA_SCISSOR_THRESHOLD = .42;
 }

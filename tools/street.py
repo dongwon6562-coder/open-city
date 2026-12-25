@@ -10,7 +10,7 @@ from materials import fbm, step, mix, normal, cavity, rgb, save, load, ROOT, F
 PH = os.environ.get('PH', '/tmp/st'); T = ROOT + '/assets/tex/'
 # 이름: 사진 한 장이 덮는 미터 (scripts/city.gd의 WALLS와 순서가 같다)
 WALLS = {'red_brick': 1.4, 'brick_wall_001': 3, 'brick_wall_003': 4, 'red_brick_03': 1, 'brick_wall_10': 1.9, 'sandstone_blocks_08': 3, 'concrete_wall_008': 3, 'beige_wall_001': 3}
-ROOMS = ['comfy_cafe', 'decor_shop', 'phone_shop', 'witsand_woolshop', 'warm_bar', 'bush_restaurant', 'hotel_room', 'relax_inn_seaview_suite', 'wooden_lounge', 'kiara_interior', 'newman_cafeteria', 'entrance_hall']
+ROOMS = ['comfy_cafe', 'decor_shop', 'witsand_woolshop', 'warm_bar', 'bush_restaurant', 'hotel_room', 'relax_inn_seaview_suite', 'wooden_lounge', 'kiara_interior'] # 앞 다섯은 가게, 뒤 넷은 집. 순서와 보는 쪽은 room.gdshaderinc와 같다
 
 def pic(k, m, s=1024):
     a = Image.open(glob.glob(f'{PH}/tx/{k}_{m}.*')[0])
@@ -34,8 +34,8 @@ def walls():
 def rooms():
     L = []
     for k in ROOMS:
-        a = Image.open(f'{PH}/in/{k}.jpg').convert('RGB').resize((1024, 512), Image.LANCZOS); b = np.asarray(a).astype(F) / 255; b = b * (.36 / b.mean()) ** .8; L.append(np.clip(b, 0, 1))
-    sheet('rooms', L, 4, 86)
+        a = Image.open(f'{PH}/in/{k}.jpg').convert('RGB').resize((2048, 1024), Image.LANCZOS); b = np.asarray(a).astype(F) / 255; b = b * (.36 / b.mean()) ** .8; b = mix(b.mean(-1, keepdims=True), b, .5 if k == 'warm_bar' else .85); L.append(np.clip(b, 0, 1))
+    sheet('rooms', L, 3, 84)
 
 def bomb(k, S, n, seed, ms='cnrh'):
     """사진을 어긋나게 겹쳐 되풀이가 안 보이는 큰 타일을 만든다. n = 한 변에 든 사진 수"""
@@ -54,7 +54,8 @@ def even(c, r=160, k=.8):
     m = c.mean((0, 1)); return c * mix(1, m / np.stack([blur(c[..., i], r, mode='wrap') for i in range(3)], -1), k)
 
 def road():
-    S = 2048; A = bomb('asphalt_02', S, 3, 5); c = even(A['c']); g = c.mean(-1, keepdims=True); c = mix(g, c, .25) * np.array([1.0, 1.0, 1.015], F); save('asphalt', c * (.30 / c.mean())); save('asphalt_n', A['n']); save('asphalt_r', A['r'][::2, ::2])
+    S = 2048; A = bomb('asphalt_02', S, 3, 5); B = bomb('asphalt_04', S, 2, 6); w = step(.35, .75, fbm(S, 77, 1.7, 1, 9))[..., None]; nz = lambda a: even(a) / a.mean() # 금 간 곳은 군데군데만
+    A = {'c': mix(nz(B['c']) ** 1.5, nz(A['c']), w), 'n': mix(B['n'], A['n'], w), 'r': mix(B['r'], A['r'], w)}; c = A['c']; g = c.mean(-1, keepdims=True); c = mix(g, c, .25) * np.array([1.02, 1.0, .965], F); save('asphalt', c * (.30 / c.mean())); save('asphalt_n', A['n']); save('asphalt_r', A['r'][::2, ::2])
 
 def pave():
     """뉴욕식 콘크리트 인도: 사진 콘크리트를 1.33m 판으로 자르고 판마다 색과 방향을 달리한다"""
@@ -69,7 +70,7 @@ def pave():
 
 def grass():
     S = 1024; a = bomb('leafy_grass', S, 1, 3); b = bomb('sparse_grass', S, 1, 4); g = lambda q: q.mean(-1, keepdims=True); L = even(a['c']); green = np.clip((L[..., 1:2] - L[..., 0:1]) * 9 + .55, 0, 1); l = g(L) / g(L).mean()
-    c = l ** 1.15 * mix(rgb('#8d8a58'), rgb('#86994f'), green); c = c * mix(1, g(even(b['c'])) / g(b['c']).mean(), .35); k = .80 / np.quantile(c[..., 1], .97); save('grass', c * k); save('grass_n', a['n'])
+    c = l ** 1.15 * mix(rgb('#8a8866'), rgb('#7c9460'), green); c = c * mix(1, g(even(b['c'])) / g(b['c']).mean(), .35); k = .74 / np.quantile(c[..., 1], .97); save('grass', c * k); save('grass_n', a['n'])
 
 def facade(kind, seed):
     """창 그림은 그대로 두고 벽은 빛바램과 때만 남긴다. 실제 벽돌과 돌은 wall.gdshader가 실물 크기로 입힌다.
@@ -119,6 +120,16 @@ def shop():
         n = normal(blur(h, .8) * (S / 1024) * 1.0 + det + fine * .004 * (1 - g), 3.2); C.append(c); N.append(np.stack([n[..., 0], n[..., 1], g], -1))
     sheet('shops', C, 4); sheet('shops_n', N, 4, 94)
 
+def cast():
+    """기둥, 처마, 지붕 물건에 입히는 콘크리트"""
+    a = bomb('asphalt_04', 1024, 1, 9, 'c'); c = even(a['c'], 200, .6).mean(-1, keepdims=True); c = (c / c.mean()) ** .5; save('cast', np.clip(c / c.mean() * .88, 0, 1) * np.array([1, .99, .97], F))
+
+def sign():
+    """간판: 햇빛에 바랜 칠과 빗물 자국"""
+    m = load('sign'); S = m.shape[0]; g = m.mean(-1, keepdims=True); run = blur(fbm(S, 301, 1.1, 5), (26, .8), mode='wrap'); run /= run.std(); fine = fbm(S, 302, .9)
+    c = mix(g, m, .70) * .86 * (1 - step(.6, 2.6, run) * .28 + fine * .025)[..., None]; c = mix(c, rgb('#8d8577'), step(1.9, 2.6, fbm(S, 303, 1.2, 6) + fine * .3)[..., None] * .5)
+    a = np.asarray(Image.open(T + 'sign.png').convert('RGBA')).copy(); a[..., :3] = (np.clip(c, 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(a).save(T + 'sign.png')
+
 def awning():
     """천막 여덟 가지: 빛바랜 단색과 줄무늬. 위 0.12는 옆면"""
     a = np.asarray(Image.open(T + 'awning.png').convert('RGBA')).copy(); H, W = a.shape[:2]; B = H // 8; r = np.random.default_rng(4); weave = np.asarray(Image.open(T + 'weave.png').convert('L').resize((W, H))).astype(F) / 255
@@ -129,5 +140,5 @@ def awning():
     Image.fromarray(a).save(T + 'awning.png')
 
 if __name__ == '__main__':
-    J = {'walls': walls, 'rooms': rooms, 'road': road, 'pave': pave, 'grass': grass, 'awning': awning, 'shop': shop, 'glass': lambda: facade('glass', 40), 'office': lambda: facade('office', 50), 'brick': lambda: facade('brick', 60), 'deco': lambda: facade('deco', 70)}
+    J = {'walls': walls, 'rooms': rooms, 'road': road, 'pave': pave, 'grass': grass, 'awning': awning, 'cast': cast, 'sign': sign, 'shop': shop, 'glass': lambda: facade('glass', 40), 'office': lambda: facade('office', 50), 'brick': lambda: facade('brick', 60), 'deco': lambda: facade('deco', 70)}
     for k in sys.argv[1:] or J: J[k]()

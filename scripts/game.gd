@@ -96,10 +96,10 @@ func _environment() -> void:
 	var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL; env.sky = s
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = .45; # 하늘 쪽 면은 푸르고 땅 쪽 면은 어둡게
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.0; env.tonemap_white = 6
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.4; env.tonemap_agx_contrast = 1.45 # 사진기처럼 밝은 곳이 부드럽게 바랜다
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12
 	env.glow_enabled = true; env.glow_intensity = .6; env.glow_bloom = .04; env.glow_hdr_threshold = 1.0
-	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.05
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.0
 	for q in 4: var l := OmniLight3D.new(); l.omni_range = 13; l.omni_attenuation = .9; l.light_color = Color("#ffcf8f"); l.shadow_enabled = false; l.visible = false; add_child(l); _lamps.append(l)
 	_head = SpotLight3D.new(); _head.spot_range = 38; _head.spot_angle = 32; _head.spot_attenuation = .8; _head.light_color = Color("#ffe9c4"); _head.shadow_enabled = false; _head.visible = false; add_child(_head)
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
@@ -109,10 +109,10 @@ const DAY := [
 	[0.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#7086c4", .8, 1.0],
 	[5.0, "#16224e", "#4a4a6e", "#8fa8ff", .35, "#7f89bc", .75, 1.0],
 	[6.3, "#3a5a98", "#f0a888", "#ffb27a", .9, "#a89ab8", .6, .45],
-	[7.6, "#4f90cc", "#f2d2aa", "#ffd9a8", 1.35, "#b8c4d8", .55, 0.0],
-	[12.5, "#3a86d0", "#c4dde6", "#fff2dc", 1.4, "#b4cbe0", .55, 0.0],
-	[16.5, "#4484c4", "#ecd0a4", "#ffd29a", 1.45, "#b8c0d4", .55, 0.0],
-	[18.0, "#40589c", "#f4a066", "#ff9f5c", 1.3, "#b0a4c4", .6, .3],
+	[7.6, "#4a86c0", "#e2d4c0", "#ffdcb4", 1.8, "#b4c6e0", 1.0, 0.0],
+	[12.5, "#3578bd", "#c2d6e2", "#fff3e2", 2.15, "#b2c8e2", 1.05, 0.0],
+	[16.5, "#3f7ab6", "#d6d4cc", "#ffe0bc", 2.1, "#b4c4de", 1.05, 0.0],
+	[18.0, "#40609c", "#eeb084", "#ffab6c", 1.8, "#aab0d0", .9, .3],
 	[19.0, "#2a3570", "#d8706a", "#ff7a50", .55, "#7f78aa", .55, .85],
 	[20.2, "#101a40", "#33365e", "#8fa8ff", .4, "#7086c4", .8, 1.0],
 	[24.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#7086c4", .8, 1.0]]
@@ -140,7 +140,12 @@ func _set_env() -> void:
 	for e in [["sky_top", tp.lerp(hz, fg * .8)], ["sky_hor", hz]]: var q: Color = e[1].srgb_to_linear(); RenderingServer.global_shader_parameter_set(e[0], Vector3(q.r, q.g, q.b))
 
 ## 밤: 가까운 가로등 몇 개와 내 차 전조등만 진짜 빛으로 켠다
+var snap_eye := true ## 자리를 옮긴 직후에는 밝기를 바로 맞춘다
 func _lights(dt: float) -> void:
+	# 눈이 익듯이: 높은 건물 사이에서는 조금 밝게, 탁 트인 곳에서는 조금 어둡게
+	var o := 0.0
+	for v in [Vector2.ZERO, Vector2(18, 0), Vector2(-18, 0), Vector2(0, 18), Vector2(0, -18)]: o += World.sky_open(px + v.x, pz + v.y) * .2
+	var ex := lerpf(1.45, .92, smoothstep(.3, .9, o) * (1 - night)); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); snap_eye = false
 	if weather.bolt > 0: env.background_energy_multiplier = 1 + weather.bolt * 3; env.ambient_light_energy = 1.6 * weather.bolt + .5
 	elif env.background_energy_multiplier > 1: env.background_energy_multiplier = 1; _set_env()
 	for p in _hid: City._set_prop(p)
@@ -433,7 +438,7 @@ func _nearest(o: Vector2, k: String) -> Vector2:
 	for p in rooms.list: if p.k == k and World.out(p.at.x, p.at.y) and p.at.distance_to(me) < o.distance_to(me): o = p.at + p.street * 2.5
 	return o
 func respawn(at: Vector2) -> void:
-	sights.leave()
+	snap_eye = true; sights.leave()
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car = null
 	mv = Vector2.ZERO; board = null; _off = Vector3.ZERO; me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)

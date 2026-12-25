@@ -7,7 +7,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic; uniform 
 uniform sampler2DArray walls : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray walls_n : filter_linear_mipmap, repeat_enable; uniform vec4 wall_m[8]; // x: 사진 한 장의 미터, yzw: 평균 색(멀리서)
 uniform vec2 cells = vec2(8.0, 8.0);      // 타일 한 장에 든 방의 수
 uniform vec2 tile = vec2(24.0, 26.0);     // 타일 한 장의 미터
-uniform float spec = .5; uniform float shine = .55; uniform float lit = 1.0; uniform vec3 glass_tint = vec3(1.0); uniform float reveal = .17; uniform float rooms0 = 6.0; uniform float rooms_n = 5.0;
+uniform float spec = .5; uniform float shine = .55; uniform float lit = 1.0; uniform vec3 glass_tint = vec3(1.0); uniform float reveal = .17; uniform float rooms0 = 5.0; uniform float rooms_n = 4.0;
 varying vec3 wp; varying vec3 wn; varying flat float mat_;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); mat_ = floor(COLOR.a * 255.0 + .5) - 200.0; if (mat_ < 0.0 || mat_ > 7.5) { mat_ = 6.0; } }
 void fragment() {
@@ -27,7 +27,7 @@ void fragment() {
 	if (pane > .02) {
 		vec2 g = uv * cells; vec2 id = floor(g); vec2 f = g - id; float rnd = h21(id + floor(wp.xz / 40.0)); vec3 inner = base * .5 * (1.0 - night_k * .9); float on = step(.0005, dot(em, vec3(1.0)));
 		if (dist < 130.0 * detail_k) {
-			float dp; vec3 rm = room_at(f, vec3(tile / cells, 4.6), d, rooms0 + floor(rnd * rooms_n * .999), floor(h21(id + 3.3) * 8.0) / 8.0, clamp(log2(dist * .12), .5, 5.0), dp);
+			float dp; vec3 rm = room_at(f, vec3(tile / cells, 4.6), d, rooms0 + floor(rnd * rooms_n * .999), h21(id + 3.3), clamp(log2(dist * .12), .5, 5.0), dp);
 			float fl = smoothstep(80.0, 130.0, dist / max(detail_k, .01)); inner = mix(rm * (sky_hor * .5 + .1) * (1.0 - night_k) * mix(.55, .22, dp) * mix(.45, 1.0, open), inner, fl);
 			vec3 lamp = mix(vec3(1.0, .78, .52), vec3(.86, .94, 1.0), step(.72, h21(id + 11.0))); gl = mix(rm * lamp * on * lit * night_k * (.9 + .6 * h21(id + 6.0)), em, fl);
 		} else gl = em;

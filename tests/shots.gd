@@ -47,6 +47,11 @@ func _run() -> void:
 		var gem: bool = "gem" in want; g.hour = 14.0; g._set_env(); g.fight.give("pistol", 30); g.fight.weapon = "pistol"; var p = g.rooms.list[3 if gem else 0]; g.respawn(p.at); await frames(3); g.rooms.enter(p); g.cam_yaw += -.45; g.cam_free = 99; await frames(8); await shot("gem" if gem else "mart")
 		var q: Vector2 = g.rooms.w(p, 1.6, 4.4) if not gem else g.rooms.w(p, 1.6, 3.2); g.me.x = q.x; g.me.z = q.y; g.px = q.x; g.pz = q.y; g.cam_yaw = atan2(p.clerk.x - q.x, p.clerk.y - q.y); g.rooms.threat(g.rooms.clerk); await frames(8); g.rooms.act = "till"; await shot("carz"); if OS.get_name() == "macOS": await frames(150); print("실내 안정된 뒤 fps ", Engine.get_frames_per_second())
 		quit(); return
+	if want.size() and (want[0] as String).begins_with("look"): # look0, look1…: 거리와 건물을 여러 자리, 여러 시각으로 (화면 표시 없이)
+		var L := [[Vector2(-230, 280), 16.9, "clear", 0.0], [Vector2(20, 300), 13.0, "clear", 0.0], [Vector2(-230, 280), 13.0, "clear", 1.35], [Vector2(20, 300), 21.5, "clear", 0.0], [Vector2(-230, 280), 15.0, "cloud", 3.14], [Vector2(20, 300), 9.0, "clear", 2.6], [Vector2(-420, 60), 15.0, "clear", 0.0], [Vector2(320, -300), 14.0, "rain", 0.0]]
+		for w: String in want:
+			var e: Array = L[int(w.substr(4))]; var a := side(e[0]); g.weather.set_kind(e[2], true); g.hour = e[1]; g._set_env(); g.respawn(a[0]); g.cam_yaw = a[1] + e[3]; g.cam_free = 99; g.hud.visible = false; g.me.hidden = e[3] != 0.0; await frames(30); g.hour = e[1]; g._set_env(); await shot(w)
+		quit(); return
 	if "load" in want: # 사람 48명이 모인 거리의 무게: 있을 때와 없을 때 한 장에 걸리는 시간
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; var a := side(Vector2(-230, 280)); g.weather.set_kind("clear", true); g.hour = 15.0; g._set_env(); g.respawn(a[0]); g.cam_yaw = a[1]; g.cam_free = 99; await frames(90); g.set_physics_process(false); var f := Vector2(sin(a[1]), cos(a[1])); var r := Vector2(-f.y, f.x); var o: Vector2 = a[0]; seed(5)
 		g.people.list.assign([g.me]); g.people.set_process(false); g.ped_max = 0; var F = load("res://scripts/figure.gd")

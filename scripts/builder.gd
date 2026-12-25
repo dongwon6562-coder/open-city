@@ -484,6 +484,8 @@ func _clad(t: Color, style: String) -> Color:
 		"deco": m = 5 if q < 62 else 7 if q < 80 else 2
 		"office": m = 6 if q < 55 else 5 if q < 80 else 7
 	return Color(t.r, t.g, t.b, (200 + m) / 255.0)
+## 처마와 모서리 돌: 칠 색에서 색기를 뺀 돌빛
+func _stone(t: Color) -> Color: return t.lerp(Color(.66, .62, .56), .68)
 func _soft(tint: String, style: String) -> Color:
 	var c := Color(tint); return c.lerp(Color(c.v, c.v, c.v), .55) if style == "brick" else c
 
@@ -501,7 +503,7 @@ func _bld2(x: float, z: float, w: float, d: float, h: float, style: String, tint
 		for q in [1, 2]: st.u[k + f * 4 + q].x = uo + fit
 	if lite: far_box(style, x, z, w, d, .15, h, t)
 	if lite: return
-	var pb := _b("plain", x, z); var pc := t.darkened(.22); var tr := t.lightened(.12)
+	var pb := _b("plain", x, z); var tr := _stone(t); var pc := tr.darkened(.22)
 	if shop:
 		_b("shop", x, z).box(x, .15, z, w + .3, sh, d + .3, Color.WHITE, 40, sh, (_rng.randi() % 8) / 8.0, 0, false)
 		pb.box(x, .15 + sh - .05, z, w + .62, .32, d + .62, tr)
@@ -571,7 +573,7 @@ func _tier(x: float, z: float, w: float, d: float, y0: float, y1: float, style: 
 	for f in 4: var fit := maxf(1, roundf((d if f > 1 else w) / 3)) / 8.0; for q in [1, 2]: st.u[k + f * 4 + q].x = st.u[k + f * 4].x + fit
 	if lite: far_box(style, x, z, w, d, y0, y1 - y0, t)
 	if lite: return
-	var pb := _b("plain", x, z); _b("roof", x, z).flat(x, y1, z, w, d, Color(ROOFS[4]), 6); var tr := t.lightened(.1)
+	var pb := _b("plain", x, z); _b("roof", x, z).flat(x, y1, z, w, d, Color(ROOFS[4]), 6); var tr := _stone(t)
 	pb.box(x, y1 - .9, z, w + .5, .5, d + .5, tr); for s in [-1, 1]: pb.box(x, y1, z + s * (d / 2 - .2), w, 1.1, .4, t.darkened(.15)); pb.box(x + s * (w / 2 - .2), y1, z, .4, 1.1, d, t.darkened(.15))
 	for s in [-1, 1]: for e in [-1, 1]: pb.box(x + s * (w / 2 - .5), y0, z + e * (d / 2 - .5), 1.4, y1 - y0 + 1.6, 1.4, tr)
 	box_col(x, z, w, d, y1)
@@ -630,7 +632,7 @@ func _split(me: Mesh, at: Array, shadow := true, far := 0.0) -> Array:
 func _prop(p: City.Prop, v: Vector2, r: float, h: float, mm: Array) -> void:
 	p.pos = Vector3(v.x, World.land(v.x, v.y), v.y); p.idx = mm[1]; p.mms = [mm[0]]; circle_col(v.x, v.y, r, p.pos.y + h, p); City._set_prop(p)
 
-const LEAF := [["#c99a3c", "#b9853a", "#b3a24c", "#7f9447", "#6c8a45", "#84984c"], ["#50784a", "#5f8450", "#486e4c", "#6c8a52"]]
+const LEAF := [["#a98a4e", "#977345", "#938a55", "#717f4c", "#61754a", "#737f50"], ["#4c6a47", "#58734b", "#456248", "#617a50"]]
 const NEARTREE := 85.0 ## 이보다 먼 나무는 간단한 덩어리로 그린다
 func _instances() -> void:
 	var S: Dictionary = City.shared; var cells := {}
@@ -716,7 +718,7 @@ static func make_shared() -> Dictionary:
 	for f in ["leaf", "needle"]: fm.append(City._sm("leaf", {tex = City.tex(f), sway = .10 if f == "leaf" else .06}))
 	var bark := Geo.mat({albedo_texture = City.tex("bark"), normal_enabled = true, normal_texture = City.tex("bark_n"), uv1_triplanar = true, uv1_scale = Vector3.ONE * .9})
 	S.tree = [kinds[0].mesh(fm[0]), kinds[1].mesh(fm[1])]; S.trunk = [trunks[0].mesh(bark), trunks[1].mesh(bark)]
-	var g := Geo.new(); g.body([[0, .12, .12], [6.4, .07, .07]], Color("#4a565c"), 2, 6); g.box(0, 6.35, .9, .1, .1, 2, Color("#4a565c"))
+	var g := Geo.new(); g.body([[0, .12, .12], [6.4, .07, .07]], Color("#3f4242"), 2, 6); g.box(0, 6.35, .9, .1, .1, 2, Color("#3f4242"))
 	var bg := Geo.new(); bg.box(0, 6.25, 1.6, .3, .12, .8, Color.WHITE)
 	City._bulb_mat = Geo.mat({shading_mode = 0})
 	S.lamp = g.mesh(Geo.mat()); S.bulb = bg.mesh(City._bulb_mat)
