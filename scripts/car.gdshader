@@ -5,6 +5,9 @@ render_mode cull_disabled;
 uniform float kind = 0.0; // 0 세단 1 스포츠 2 해치 3 밴 4 SUV 5 픽업 6 택시 7 순찰차 8 바퀴
 uniform vec4 dim = vec4(.97, 2.5, 1.45, .93); // 반폭, 반길이, 높이, 창 아래 선
 uniform vec2 scr = vec2(.37, .95); // 계기판 가운데
+uniform vec4 helm = vec4(0.0); // 핸들 가운데, 꺾은 각도 (내가 모는 차만)
+uniform float mine = -1.0;
+uniform vec2 dial = vec2(0.0); // 속도계와 회전계 바늘 0~1
 uniform vec2 plate = vec2(.4, .65);
 uniform sampler2D marks : filter_linear_mipmap_anisotropic, repeat_disable;
 #include "crush.gdshaderinc"
@@ -13,12 +16,14 @@ varying vec3 wp; varying vec3 op; varying vec3 on; varying float dm; varying fla
 void vertex() {
 	vec3 q = VERTEX, m = NORMAL; op = q; on = m; mid = floor(UV.x + .5); dm = 0.0; st = vec2(0.0);
 	if (kind < 7.5) { dm = hurt_at(q, INSTANCE_CUSTOM); crush(q, m, INSTANCE_CUSTOM); float a = min(COLOR.a, .999) * 4.0; st = vec2(floor(a), fract(a)); }
+	if (mid > .5 && mid < 10.5 && abs(st.y - mine) < .004) { vec3 d = op - helm.xyz; if (dot(d, d) < .047) { vec3 a = vec3(0.0, -.389, .921); float s = sin(helm.w), k = cos(helm.w); q = helm.xyz + d * k + cross(a, d) * s + a * dot(a, d) * (1.0 - k); m = m * k + cross(a, m) * s + a * dot(a, m) * (1.0 - k); } }
 	VERTEX = q; NORMAL = m; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 //                     칠          검은 부속     크롬        고무          전조등 알    후미등 바탕        유리(멀리)   틈            번호판       그릴          등 속        방향등           바닥          시트              화면          후진등      덮개(멀리)  낮등      후미등 줄       붉은 덮개(멀리)  휠            천장
 const vec3 COL[22] = {vec3(1.0), vec3(.008), vec3(.62), vec3(.009), vec3(.75), vec3(.075, .003, .003), vec3(.012), vec3(.004), vec3(.72), vec3(.010), vec3(.05), vec3(.55, .16, .01), vec3(.012), vec3(.024, .022, .020), vec3(.008), vec3(.6), vec3(.22), vec3(.75), vec3(.30, .008, .006), vec3(.24, .008, .006), vec3(.36, .37, .385), vec3(.3)};
 const float RGH[22] = {.13, .52, .10, .85, .08, .25, .05, .9, .45, .6, .22, .2, .95, .8, .15, .2, .06, .2, .2, .08, .26, .9};
 const float RFL[22] = {.055, .035, .0, .012, .0, .05, .07, .0, .04, .02, .05, .05, .0, .010, .05, .05, .06, .05, .05, .06, .0, .0};
+float needle(vec2 g, float v, float w) { float a = mix(-2.1, 2.1, clamp(v, 0.0, 1.0)); vec2 d = vec2(sin(a), cos(a)); return smoothstep(w, .0, abs(g.x * d.y - g.y * d.x) - .0008) * step(0.0, dot(g, d)); }
 float word(vec2 u, vec4 r) { vec2 a = step(vec2(0.0), u) * step(u, vec2(1.0)); return textureGrad(marks, (r.xy + clamp(u, 0.0, 1.0) * r.zw) / vec2(1024.0, 256.0), dFdx(u) * r.zw / vec2(1024.0, 256.0), dFdy(u) * r.zw / vec2(1024.0, 256.0)).r * a.x * a.y; }
 void fragment() {
 	int k = int(mid + .5); vec3 paint = pow(COLOR.rgb, vec3(2.2)), c = COL[k], glow = vec3(0.0), n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), v = normalize(CAMERA_POSITION_WORLD - wp);
@@ -49,9 +54,9 @@ void fragment() {
 	else if (k == 11) glow = vec3(1.0, .32, .02) * lit * .10;
 	else if (k == 14) { // 계기판의 두 바늘 시계와 가운데 화면의 지도
 		float on1 = step(.5, st.x) * step(st.x, 2.5), w = fwidth(op.x) + fwidth(op.y); vec3 e = vec3(.004, .010, .016);
-		if (op.x > .16) { vec2 g = vec2(abs(op.x - scr.x) - .078, op.y - scr.y); float r = length(g), a = atan(g.x * sign(op.x - scr.x), g.y); e += vec3(.5, .55, .6) * smoothstep(w, .0, abs(r - .036) - .0008) + vec3(.6, .65, .7) * smoothstep(.5, .7, abs(fract(a * 3.2) - .5) * 2.0) * step(.028, r) * step(r, .033) + vec3(1.0, .12, .05) * smoothstep(w, .0, abs(g.x - g.y * .6) - .0008) * step(r, .030) * step(0.0, g.y); }
-		else { vec2 g = op.xy * 1.0; float a = abs(fract(g.x * 16.0 + g.y * 5.0) - .5), b2 = abs(fract(g.y * 19.0 - g.x * 3.0) - .5); e = mix(vec3(.02, .035, .045), vec3(.16, .19, .21), max(smoothstep(.07, .03, a), smoothstep(.09, .04, b2))); e = mix(e, vec3(.05, .35, .9), smoothstep(.05, .02, abs(g.x * 8.0 + .25 + .5 * smoothstep(-.02, .02, g.y - scr.y - .02)))); }
-		glow = e * on1 * (.35 + .25 * night_k);
+		if (op.x > .16) { vec2 g = vec2(abs(op.x - scr.x) - .078, op.y - scr.y); float r = length(g), a = atan(g.x * sign(op.x - scr.x), g.y); e += vec3(.5, .55, .6) * smoothstep(w, .0, abs(r - .036) - .0008) + vec3(.6, .65, .7) * smoothstep(.5, .7, abs(fract(a * 3.2) - .5) * 2.0) * step(.028, r) * step(r, .033) + vec3(1.0, .12, .05) * needle(g * vec2(-1.0, 1.0) * vec2(sign(op.x - scr.x), 1.0), op.x > scr.x ? dial.x : dial.y, w) * step(r, .030); }
+		else { vec2 g = op.xy * 1.0; float a = abs(fract(g.x * 16.0 + g.y * 5.0) - .5), b2 = abs(fract(g.y * 19.0 - g.x * 3.0) - .5); e = mix(vec3(.012, .021, .027), vec3(.09, .11, .12), max(smoothstep(.07, .03, a), smoothstep(.09, .04, b2))); e = mix(e, vec3(.03, .2, .55), smoothstep(.05, .02, abs(g.x * 8.0 + .25 + .5 * smoothstep(-.02, .02, g.y - scr.y - .02)))); }
+		glow = e * on1 * mix(1.3, .6, night_k);
 	}
 	else if (k == 16) { glow = vec3(1.0, .95, .86) * lit * (.18 + 2.6 * night_k); }
 	else if (k == 17) {

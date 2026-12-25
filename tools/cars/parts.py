@@ -147,9 +147,10 @@ def cabin(B, S):
     dz, dy = c["dash"]; hw = S.bx(dz) - .03 # 계기판: 운전석 쪽이 살짝 솟은 두꺼운 판
     def dt(v): v.z -= .10 * (v.y < 0) * (v.z < 0) * -1
     a += [box(hw * 2, .20, .42, BLACK, .06, 4, (0, dy - .10, dz), taper=dt), box(hw * 1.9, .24, .22, BLACK, .05, 3, (0, dy - .28, dz + .06)), box(hw * 1.86, .016, .02, LAMPIN, .004, 1, (0, dy - .13, dz - .205))]
-    a += [box(.36, .10, .20, BLACK, .04, 3, (x, dy + .015, dz - .06)), box(.29, .085, .006, SCREEN, .002, 1, (x, dy + .008, dz - .163)), box(.27, .155, .014, BLACK, .008, 2, (0, dy + .035, dz - .20), rx=.12), box(.25, .138, .004, SCREEN, .001, 1, (0, dy + .035, dz - .209), rx=.12)]
+    a += [box(.36, .10, .20, BLACK, .04, 3, (x, dy + .015, dz - .06)), box(.29, .085, .03, SCREEN, 0, 1, (x, dy + .008, dz - .158)), box(.27, .155, .014, BLACK, .008, 2, (0, dy + .035, dz - .20), rx=.12), box(.25, .138, .02, SCREEN, 0, 1, (0, dy + .035, dz - .204), rx=.12)]
     a += [box(.24, .20, z + .0 - dz if False else dz - z + .30, BLACK, .05, 3, (0, y - .06, (dz + z) / 2 - .10)), box(.05, .12, .05, BLACK, .018, 2, (0, y + .09, z + .36)), move(wheel_in(), (x, y + c.get("sw", .33), dz - .33), rx=.40), tube([(x, y + c.get("sw", .33), dz - .33), (x, y + c.get("sw", .33) - .10, dz - .08)], .035, BLACK, 8)]
     for s in (-1, 1): a.append(box(.10, .055, .012, BLACK, .004, 1, (s * hw * .82, dy - .06, dz - .212)))
+    zw = o["wind"][0] + .10; yw = min(S.cy(zw), S.ry(zw) + .02) - .045; la = math.hypot(zw - dz, yw - dy + .02); a.append(box(hw * 1.98, .03, la + .04, BLACK, .01, 1, (0, (yw + dy - .02) / 2, (zw + dz) / 2), rx=-math.atan2(yw - dy + .02, zw - dz))) # 계기판에서 앞유리 밑까지
     h, n = B.hit((0, 5, o["wind"][1] + .10), (0, -1, 0)); a.append(box(.23, .065, .03, BLACK, .014, 3, (0, h.y - .10, h.z - .03))); a.append(box(.21, .05, .004, CHROME, .001, 1, (0, h.y - .10, h.z - .047)))
     for sd in (-1, 1): # 문 안쪽: 팔걸이와 손잡이
         for q in c["doors"]: a.append(box(.07, .07, .42, CLOTH, .025, 3, (sd * (S.bx(q) - .085), S.by(q) - .20, q))); a.append(box(.03, S.by(q) - fl - .08, .84, BLACK, .012, 2, (sd * (S.bx(q) - .05), (S.by(q) + fl) / 2 - .0, q)))

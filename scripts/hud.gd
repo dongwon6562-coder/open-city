@@ -51,7 +51,7 @@ func sz() -> Vector2: return get_viewport_rect().size
 func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 	if game.sights.ride: return {shop = [Vector2(sz().x - ins.z - 90, sz().y - ins.w - 120), 60.0]}
 	var s := sz(); var r := s.x - ins.z; var b := s.y - ins.w
-	if game.car: return {gas = [Vector2(r - 78, b - 92), 74.0], brake = [Vector2(r - 236, b - 66), 58.0], hand = [Vector2(r - 214, b - 206), 50.0], car = [Vector2(r - 70, b - 258), 48.0], horn = [Vector2(r - 330, b - 176), 38.0], radio = [Vector2(r - 330, b - 268), 34.0]}.merged(_arrows())
+	if game.car: return {gas = [Vector2(r - 78, b - 92), 74.0], brake = [Vector2(r - 236, b - 66), 58.0], hand = [Vector2(r - 214, b - 206), 50.0], car = [Vector2(r - 70, b - 258), 48.0], horn = [Vector2(r - 330, b - 176), 38.0], radio = [Vector2(r - 330, b - 268), 34.0], view = [Vector2(r - 424, b - 60), 34.0]}.merged(_arrows())
 	var d := {punch = [Vector2(r - 86, b - 84), 66.0], jump = [Vector2(r - 226, b - 62), 54.0]}
 	d.guard = [Vector2(r - 74, b - 226), 48.0]
 	if game.fight.owned.size() > 1: d.weapon = [Vector2(r - 336, b - 56), 42.0]
@@ -115,6 +115,7 @@ func _down(i: int, p: Vector2) -> void:
 				"threat": game.law.threaten(game.law.near_ped())
 				"horn": Sfx.play("hornlong", .7); game.people.scare(game.px, game.pz, 9)
 				"radio": game.next_fm()
+				"view": game.opt.cabin = not game.opt.cabin; game.cam_turn = 0.0; game.cam_free = 0.0; game.save()
 			return
 	if line != "" and Rect2(sz().x / 2 - 380, sz().y - ins.w - 130, 760, 130).has_point(p): game.skip_line(); return
 	if p.x < sz().x * .42:
@@ -217,6 +218,9 @@ func _pad(k: String, c: Vector2, r: float) -> void:
 			else:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-17, -4) * s, c + Vector2(-10, -20) * s, c + Vector2(10, -20) * s, c + Vector2(17, -4) * s]), ic); _box(Rect2(c + Vector2(-26, -5) * s, Vector2(52, 20) * s), ic, 6)
 				for q in [-15, 15]: draw_circle(c + Vector2(q, 16) * s, 7 * s, ic); draw_circle(c + Vector2(q, 16) * s, 3 * s, INK)
+		"view": # 눈
+			var up := PackedVector2Array(); var dn := PackedVector2Array(); for q in 13: var x := -24.0 + q * 4; var y := 15.0 * cos(x / 24 * PI / 2); up.append(c + Vector2(x, -y) * s); dn.append(c + Vector2(x, y) * s)
+			draw_polyline(up, ic, 5 * s, true); draw_polyline(dn, ic, 5 * s, true); draw_circle(c, 8 * s, ic)
 		"horn": draw_colored_polygon(PackedVector2Array([c + Vector2(-20, -7) * s, c + Vector2(-6, -7) * s, c + Vector2(12, -20) * s, c + Vector2(12, 20) * s, c + Vector2(-6, 7) * s, c + Vector2(-20, 7) * s]), ic); draw_arc(c + Vector2(12, 0) * s, 14 * s, -.8, .8, 10, ic, 4 * s, true)
 		"radio": draw_line(c + Vector2(-6, 16) * s, c + Vector2(-6, -18) * s, ic, 5 * s, true); draw_line(c + Vector2(-6, -18) * s, c + Vector2(18, -24) * s, ic, 7 * s, true); draw_line(c + Vector2(18, -24) * s, c + Vector2(18, 10) * s, ic, 5 * s, true); draw_circle(c + Vector2(-14, 16) * s, 9 * s, ic); draw_circle(c + Vector2(10, 11) * s, 9 * s, ic)
 		"left", "right":

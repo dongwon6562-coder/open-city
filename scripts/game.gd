@@ -26,13 +26,13 @@ var car: Cars.Car = null
 var px := 0.0; var pz := 0.0
 var health := 100.0; var cash := 0; var hour := 16.9
 var heat := 0.0; var stars := 0; var unseen := 0.0; var last_seen := Vector2.ZERO; var seen := false; var bust := 0.0
-var cam_yaw := 0.0; var cam_pitch := .2; var cam_free := 0.0; var cam_dist := 5.0; var shake := 0.0; var cam_pos := Vector3.ZERO
+var cam_yaw := 0.0; var cam_turn := 0.0; var cam_pitch := .2; var cam_free := 0.0; var cam_dist := 5.0; var shake := 0.0; var cam_pos := Vector3.ZERO
 var enter_t := 0.0; var down_t := 0.0; var down_why := ""; var hurt_t := 0.0; var fly_t := 0.0
 var _lamps: Array[OmniLight3D] = []; var _head: SpotLight3D; var _lamp_t := 0.0; var _hid := []
 var traffic_max := 15; var ped_max := 24
 var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
 var sens := 1.0
-var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true} ## 조작 설정
+var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true, cabin = false} ## 조작 설정
 var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0; var _side := .42 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
 var mv := Vector2.ZERO; var jump_t := 0.0; var board: Cars.Car = null; var board_t := 0.0 ## 걷는 속도, 미리 누른 점프, 타러 가는 차
 var night := 0.0; var _env_t := 0.0
@@ -266,7 +266,8 @@ func _camera(dt: float) -> void:
 		fly_t += dt; var a := 2.32 + sin(fly_t * .035) * .3; var c := Vector3(20, 0, 60) # 바다 건너에서 본 도심
 		cam_pos = c + Vector3(cos(a) * 760, 46 + sin(fly_t * .13) * 9, sin(a) * 760); cam.position = cam_pos; cam.look_at(c + Vector3(0, 58, 0)); cam.fov = 48; return
 	if sights.view(cam, dt): return
-	var tn := _turn * (1 - exp(-32 * dt)); _turn -= tn; cam_yaw = wrapf(cam_yaw - tn.x, -PI, PI); cam_pitch = clampf(cam_pitch + tn.y, -.45, 1.1)
+	var tn := _turn * (1 - exp(-32 * dt)); _turn -= tn; if car and opt.cabin: _cabin(tn, dt); return
+	cam_yaw = wrapf(cam_yaw - tn.x, -PI, PI); cam_pitch = clampf(cam_pitch + tn.y, -.45, 1.1)
 	var v := 0.0; var aim := fight.aiming and not car; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 2.5 if aim else 4.3 if not me.inside else 3.3
 	cam_free -= dt
 	if car:
@@ -291,6 +292,15 @@ func _camera(dt: float) -> void:
 	cam.position = cam_pos + j; cam.look_at(tgt + side + (Vector3(f.x * cp, -sin(cam_pitch), f.y * cp) * 20 if aim else Vector3(f.x, 0, f.y) * 3))
 	if tipsy > .5: var tk := clampf((tipsy - .5) / 4, 0, 1); var tt := Time.get_ticks_msec() * .001; cam.rotate_object_local(Vector3.BACK, sin(tt * 1.1) * .09 * tk); cam.rotate_object_local(Vector3.UP, sin(tt * .7) * .05 * tk) # 취하면 흔들린다
 	cam.fov = lerpf(cam.fov, 18.0 if wayside.scope > 0 else 47.0 if aim else 62 + clampf(absf(v) - 14, 0, 30) * .55 + (5.0 if not car and me.speed > 6.6 else 0.0), (11 if aim else 3) * dt)
+
+## 운전석에서 본 화면. 고개는 차를 따라가고, 손을 떼면 다시 앞을 본다
+func _cabin(tn: Vector2, dt: float) -> void:
+	cam_free -= dt; cam_turn = clampf(cam_turn - tn.x, -2.3, 2.3); cam_pitch = clampf(cam_pitch + tn.y, -.45, .6); var v := car.speed(); var q: Dictionary = Cars.info[car.type]
+	if cam_free <= 0: var back := 2.6 if v < -2 else 0.0; cam_turn = lerpf(cam_turn, back, minf(1, 5 * dt)); cam_pitch = lerpf(cam_pitch, .06, minf(1, 4 * dt))
+	cam_yaw = wrapf(car.yaw + cam_turn, -PI, PI); shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, 0) * shake * .08
+	var b := Basis(Vector3.UP, car.yaw) * Basis(Vector3.RIGHT, car.pitch) * Basis(Vector3.BACK, car.bank + car.roll) * Basis(Vector3.RIGHT, car.dive); var eye := Vector3(q.seat[0], q.seat[1] + .67, q.seat[2] + .02) + j + Vector3(sin(cam_turn) * .10, 0, 0)
+	cam.position = Vector3(car.x, car.y + car.bob, car.z) + b * eye; cam.basis = b * Basis(Vector3.UP, cam_turn + PI) * Basis(Vector3.RIGHT, -cam_pitch); cam.fov = lerpf(cam.fov, 66 + clampf(absf(v) - 14, 0, 30) * .3, minf(1, 6 * dt))
+	cam_pos = cam.position; cam_dist = 4.0; _was_car = true; _was_tgt = Vector3(px, car.y + car.spec.h + .35, pz); _cy = _was_tgt.y; _off = Vector3.ZERO
 
 ## 손가락이 d만큼 움직였다. 천천히 끌면 곱게, 빨리 휙 끌면 크게 돈다
 func look(d: Vector2) -> void:

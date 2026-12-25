@@ -47,14 +47,14 @@ const KINDS := ["sedan", "sport", "hatch", "van", "suv", "truck", "taxi", "polic
 const DRIVERS := ["hero", "a", "b", "c", "d"]
 const SHIRT := ["#d8d8d4", "#33475f", "#6a2f2c", "#3c4a3a", "#8a8f96", "#1f2126", "#b59a6a", "#5b6f8c"]
 var _wh := {}; var _whf := {}; var _dr := {} ## 바퀴(가까운 것, 먼 것), 운전자
-var _glass: ShaderMaterial
+var _glass: ShaderMaterial; var _skin := {}
 
 func setup(g) -> void:
 	game = g; info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cars/cars.json")); var marks: Texture2D = load("res://assets/cars/marks.png")
 	_glass = ShaderMaterial.new(); _glass.shader = load("res://scripts/carglass.gdshader"); var get_ := func(n: String) -> ArrayMesh: return load("res://assets/cars/%s.res" % n)
 	var skin := func(kind: float) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://scripts/car.gdshader"); m.set_shader_parameter("marks", marks); m.set_shader_parameter("kind", kind); return m
 	for t: String in TYPES:
-		var s: Dictionary = TYPES[t]; var m: ShaderMaterial = skin.call(float(KINDS.find(t))); var pl: Array = info[t].plate; m.set_shader_parameter("plate", Vector2(pl[0], pl[1])); m.set_shader_parameter("scr", Vector2(info[t].sw[0], info[t].dash + .008)); m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, info[t].sw[1] + .10))
+		var s: Dictionary = TYPES[t]; var m: ShaderMaterial = skin.call(float(KINDS.find(t))); _skin[t] = m; var pl: Array = info[t].plate; m.set_shader_parameter("plate", Vector2(pl[0], pl[1])); m.set_shader_parameter("scr", Vector2(info[t].sw[0], info[t].dash + .008)); m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, info[t].sw[1] + .10))
 		var near: ArrayMesh = get_.call(t + "_near"); var body := ArrayMesh.new(); var win := ArrayMesh.new(); body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, near.surface_get_arrays(0)); body.surface_set_material(0, m); win.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, near.surface_get_arrays(1)); win.surface_set_material(0, _glass)
 		var far: ArrayMesh = get_.call(t + "_far"); far.surface_set_material(0, m); var sh: ArrayMesh = get_.call(t + "_shadow"); sh.surface_set_material(0, m)
 		# 가까운 차(차체, 유리), 먼 차(한 장), 그림자만 던지는 거친 차체
@@ -482,8 +482,9 @@ func draw(night: float) -> void:
 		var mm: Array = _mf[c.type] if far else _mm[c.type]
 		if away < 110: var ks: int = ns[c.type]; ns[c.type] += 1; _ms[c.type].set_instance_transform(ks, T); _ms[c.type].set_instance_custom_data(ks, c.dmg)
 		for m in mm: m.set_instance_transform(k, T); m.set_instance_custom_data(k, c.dmg)
-		var id := int(c.get_instance_id() % 60); var on_: bool = c.driver or c == game.car; var col := c.color.darkened((1 - c.hp / c.spec.hp) * .2); col.a = ((3.0 if c.dead else 0.0 if not on_ else 2.0 if c.brake > .1 or c.hand else 1.0) + (id + .5) / 64.0) / 4.0
+		var id := absi(c.get_instance_id() % 60); var on_: bool = c.driver or c == game.car; var col := c.color.darkened((1 - c.hp / c.spec.hp) * .2); col.a = ((3.0 if c.dead else 0.0 if not on_ else 2.0 if c.brake > .1 or c.hand else 1.0) + (id + .5) / 64.0) / 4.0
 		for m in mm: m.set_instance_color(k, col)
+		if c == game.car: var sw: Array = info[c.type].sw; _skin[c.type].set_shader_parameter("mine", (id + .5) / 64.0); _skin[c.type].set_shader_parameter("helm", Vector4(sw[0], sw[1], sw[2], c.steer * 1.6)); _skin[c.type].set_shader_parameter("dial", Vector2(absf(c.speed()) / 55.0, c.rpm))
 		var q0: Dictionary = info[c.type]; var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.bank); var ws: MultiMesh = _whf[q0.wheel] if far else _wh[q0.wheel]; var wc := wfn if far else wn; var wi: int = wc[q0.wheel]
 		if wi + 4 <= CAP * 4:
 			for q in 4: # 바깥이 +x인 바퀴 하나를 왼쪽은 그대로, 오른쪽은 돌려서 쓴다
