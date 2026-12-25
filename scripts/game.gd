@@ -317,7 +317,7 @@ func _warm_up() -> void:
 	# 불빛 없음 → 전조등과 가로등 → 총구 불빛 → 둘 다. 불빛 수마다 셰이더가 따로다
 	if _warm_n <= 0: _warm.queue_free(); _warm = null; Geo.made = null; lit = 0
 
-func start() -> void: state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요")
+func start() -> void: hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요")
 
 func nearest_car() -> Cars.Car:
 	var best: Cars.Car = null; var bd := 4.2
@@ -442,7 +442,7 @@ func _nearest(o: Vector2, k: String) -> Vector2:
 	for p in rooms.list: if p.k == k and World.out(p.at.x, p.at.y) and p.at.distance_to(me) < o.distance_to(me): o = p.at + p.street * 2.5
 	return o
 func respawn(at: Vector2) -> void:
-	snap_eye = true; sights.leave()
+	snap_eye = true; sights.leave(); hud.fade = maxf(hud.fade, 2.0) # 새 자리를 부르는 동안 덜컥거리는 것을 어둠으로 가린다
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car = null
 	mv = Vector2.ZERO; board = null; _off = Vector3.ZERO; me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
