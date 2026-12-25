@@ -81,7 +81,7 @@ func house(j: int, _lw: float, ld: float) -> void:
 		for f: float in [-1, 1]: g.box(hx + e * w / 2, .15, hz + f * d / 2, .26, h, .26, Color("#f2efe6"))
 	for e in int(h / .42): for f: float in [-1, 1]: g.quad(Vector3(hx, .4 + e * .42, hz + f * (d / 2 + .012)), Vector3(f * w / 2, 0, 0), Vector3(0, .018, 0), Vector3(0, 0, f), wc.darkened(.22)); g.quad(Vector3(hx + f * (w / 2 + .012), .4 + e * .42, hz), Vector3(0, 0, -f * d / 2), Vector3(0, .018, 0), Vector3(f, 0, 0), wc.darkened(.22)) # 판자벽 줄
 	window(hx - 2, 1.75, hz - s * d / 2, -n, 1.6, 1.3); g.box(hx - gar * 3.2, h, hz - s * 1.5, .9, 3.4, .9, Color("#8a4f3c"))
-	for e in 5: var r := .38 + b._dr.randf() * .2; b._b("prop", hx, fz).ball(Vector3(hx + gar * (.6 + e * .9), .4, fz + s * .55), Vector3(r, r, r), Color(["#4f7a45", "#5f8a4a", "#3f6b45", "#b0566a"][b._dr.randi() % 4]), 6)
+	for e in 5: var r := .38 + b._dr.randf() * .2; b.bush(Vector3(hx + gar * (.6 + e * .9), .4, fz + s * .55), r * 1.2, Color(["#4f6b45", "#5c7549", "#435f42", "#9a6468"][b._dr.randi() % 4]))
 	var my := road - 1.4; var gm := b.gy(dx + gar * 1.4, my); b._b("prop", hx, z).box(dx + gar * 1.4, .15 + gm, my, .08, 1.0, .08, Color("#6b5a44")); b._b("prop", hx, z).box(dx + gar * 1.4, 1.1 + gm, my, .22, .24, .46, Color("#c23a2e") if j % 3 else Color("#3d4a58")) # 우편함
 	if b._dr.randf() < .55: b.park_spots.append({x = hx + gar * 6.4, z = ld / 2 + 2.6, yaw = 0.0})
 	if j % 3 == 0: # 뒷마당 판자 울타리

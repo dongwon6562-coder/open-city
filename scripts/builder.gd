@@ -52,7 +52,7 @@ func _b(m: String, x: float, z: float) -> Geo:
 	var k := m
 	if _in: x = F.origin.x; z = F.origin.z
 	if core: k = "%s|%d|%d" % [m, floori(x / 168.0), floori(z / 168.0)]
-	elif m in ["prop", "board", "litter", "rail"]: k = "%s|%d|%d" % [m, floori(x / 42.0), floori(z / 42.0)] # 소품은 잘게 나눠 가까운 것만 그린다
+	elif m in ["prop", "board", "litter", "rail", "bush"]: k = "%s|%d|%d" % [m, floori(x / 42.0), floori(z / 42.0)] # 소품은 잘게 나눠 가까운 것만 그린다
 	if not _batches.has(k): _batches[k] = Geo.new()
 	var g: Geo = _batches[k]
 	if _in and not _mark.has(g): _mark[g] = [g.p.size(), m]
@@ -60,7 +60,11 @@ func _b(m: String, x: float, z: float) -> Geo:
 
 ## 멀리서 볼 건물 몸통. 창 무늬는 far.gdshader가 그린다
 func far_box(style: String, x: float, z: float, w: float, d: float, y: float, h: float, t: Color) -> void:
-	var g := _b("far", x, z); g.box(x, y, z, w, h, d, Color(t.r, t.g, t.b, .2 if style == "glass" else .6), 1, 1, floorf(F.origin.x), 0, false); g.flat(x, y + h, z, w, d, Color("#7a7b7a"))
+	var c := t.darkened(.5)
+	if style != "glass": # 가까이서 보이는 사진 벽의 평균 색 (wall.gdshader와 같은 셈)
+		var m: Vector4 = City.WALLM[clampi(roundi(_clad(t, style).a * 255) - 200, 0, 7)]; var l := t.srgb_to_linear(); var tl := l.r * .3 + l.g * .55 + l.b * .15; var k := lerpf(1, clampf(tl / .42, .55, 1.45), .55) * .95
+		c = Color(m.y * lerpf(1, l.r / tl, .38) * k, m.z * lerpf(1, l.g / tl, .38) * k, m.w * lerpf(1, l.b / tl, .38) * k).linear_to_srgb()
+	var g := _b("far", x, z); g.box(x, y, z, w, h, d, Color(c.r, c.g, c.b, .2 if style == "glass" else .6), 1, 1, floorf(F.origin.x), 0, false); g.flat(x, y + h, z, w, d, Color("#7a7b7a"))
 
 func _add(me: Mesh, pos: Vector3, m: Material, shadow := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = me; mi.position = pos; mi.material_override = m
@@ -91,7 +95,7 @@ func commit() -> void:
 		if g.p.is_empty(): continue
 		var mi := MeshInstance3D.new(); mi.mesh = g.mesh(City._mats[nm])
 		if lite or nm in ["mark", "sign", "ao", "litter", "road", "deck", "win", "board"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if nm in ["prop", "board", "litter"]: mi.visibility_range_end = 75; mi.visibility_range_end_margin = 6
+		if nm in ["prop", "board", "litter", "bush"]: mi.visibility_range_end = 75; mi.visibility_range_end_margin = 6
 		if nm == "rail": mi.visibility_range_end = 150; mi.visibility_range_end_margin = 10
 		if core and nm != "far": # 시골 고속도로: 멀리서는 상판만, 아주 멀면 그리지 않는다
 			var q: PackedStringArray = k.split("|"); var cx := (int(q[1]) + .5) * 168; var cz := (int(q[2]) + .5) * 168
@@ -315,7 +319,7 @@ func _item(D: String, s: float, q: int, k: float, seed: int) -> void:
 		box_col(0, s * 9.0, 1.0, .5, 1.6)
 	elif k < .47: # 화단
 		put.call(0.0, 9.2, .15, 3.2, .42, .8, Color("#8f8a80")); put.call(0.0, 9.2, .5, 3.0, .1, .62, Color("#4a3a2c"))
-		for e in 7: _b("plain", 0, 0).ball(Vector3(-1.25 + e * .42, .78 + R() * .1, s * 9.2), Vector3(.3, .3, .3), Color(pick(["#4f7a45", "#5f8a4a", "#6d9450", "#c4576a"])), 7)
+		for e in 7: bush(Vector3(-1.25 + e * .42, .78 + R() * .1, s * 9.2), .3, Color(pick(["#4f7a45", "#5f8a4a", "#6d9450", "#a86a6e"])))
 		box_col(0, s * 9.2, 3.2, .8, .7)
 	elif k < .55: for e in 4: put.call(-2.25 + e * 1.5, 8.55, .15, .14, .75, .14, Color("#c9a63a") if D == "fact" else iron)
 	elif k < .62 and D in ["tower", "old", "mid"] and seed % 3 == 0: _subway(at, 0, 0.0, 9.65, seed); T[0] = 0.0
@@ -557,10 +561,18 @@ func _brown(x: float, z: float, w: float, d: float, h: float, side: int, tint: C
 	pb.box(dx, 1.34, fz + nn.z * .1, 1.75, 2.75, .26, stone.lightened(.1)); pb.box(dx, 4.05, fz + nn.z * .22, 2.0, .22, .5, stone.lightened(.05)); g.box(dx, 1.36, fz + nn.z * .2, 1.25, 2.1, .1, dc)
 	for s in [-1, 1]: g.box(dx + s * .3, 1.75, fz + nn.z * .255, .4, 1.4, .02, dc.lightened(.12)); g.box(dx + s * .3, 2.3, fz + nn.z * .27, .3, .75, .02, Color("#6d7f86"))
 	g.box(dx, 3.52, fz + nn.z * .22, 1.2, .4, .06, Color("#cdb98a"))
-	var fx := x - w * .2; _b("rail", fx, fz).quad(Vector3(fx, .62, fz + nn.z * 1.5), Vector3(nn.z, 0, 0) * w * .28, Vector3(0, .47, 0), nn, Color("#1c1f21"), RAIL) # 앞마당 울타리
+	var fx := x - w * .2; _b("rail", fx, fz).quad(Vector3(fx, .62, fz + nn.z * 1.5), Vector3(nn.z, 0, 0) * w * .28, Vector3(0, .47, 0), nn, Color("#1c1f21"), Vector4(0, .52, w * .19, 1)) # 앞마당 울타리
 	_b("grass", fx, fz).flat(fx, .18, fz + nn.z * .8, w * .55, 1.35, Color("#6f8a4c"), 7)
-	for q in 3: var r := .3 + _dr.randf() * .16; g.ball(Vector3(fx - w * .2 + q * w * .19, .4, fz + nn.z * .6), Vector3(r, r, r), Color(["#4f7a45", "#5f8a4a", "#3f6b45"][_dr.randi() % 3]), 6)
+	for q in 3: var r := .3 + _dr.randf() * .16; bush(Vector3(fx - w * .2 + q * w * .19, .4, fz + nn.z * .6), r * 1.25, Color(["#4f6b45", "#5c7549", "#435f42"][_dr.randi() % 3]))
 	box_col(dx, fz + nn.z * 1.25, 2.1, 2.5, 1.3)
+
+## 덤불: 어두운 속 위에 잎가지 판을 여러 방향으로 두른다
+func bush(at: Vector3, r: float, c: Color) -> void:
+	if lite: return
+	var g := _b("bush", at.x, at.z); g.ball(at, Vector3(r, r * .85, r) * .62, Color(c.r * .5, c.g * .5, c.b * .5, 0), 6)
+	for q in 11:
+		var y := 1 - (q + .5) / 11 * 1.35; var a := q * 2.39996 + at.x * 3.1; var n := Vector3(cos(a) * sqrt(maxf(0, 1 - y * y)), y, sin(a) * sqrt(maxf(0, 1 - y * y))); var u := n.cross(Vector3(.3, .9, .2)).normalized()
+		g.quad(at + n * r * .55, u * r * .8, n.cross(u) * r * .8, n, c.lightened(.12 * n.y), Vector4(0, 0, 1, 1))
 
 func _crate(x: float, z: float, y: float, rot: bool) -> void:
 	_b("metal", x, z).box(x, y, z, 2.6 if rot else 9.0, 2.7, 9.0 if rot else 2.6, Color(pick(["#c8553d", "#2f7d8c", "#e0a43a", "#5a7d4a", "#3d5a8c", "#d8d4c8"])), 2.4, 2.7)
@@ -736,7 +748,7 @@ static func make_shared() -> Dictionary:
 	for a in 2: for q in 3:
 		var lg := Geo.new(); var lo := Vector3(-4.7, 5.64 - q * .37, .135); for e in 14: lg.tri(lo, lo + Vector3(cos(TAU * e / 14), sin(TAU * e / 14), 0) * .145, lo + Vector3(cos(TAU * (e + 1) / 14), sin(TAU * (e + 1) / 14), 0) * .145, Color.WHITE); var mt := Geo.mat({shading_mode = 0, cull_mode = 2}); City._sig_mats.append(mt); S.lens.append(lg.mesh(mt))
 	var tg2 := Geo.new()
-	for q in 3: var a := q * PI / 3; tg2.quad(Vector3(0, .15, 0), Vector3(cos(a), 0, sin(a)) * .46, Vector3(0, .17, 0), Vector3.UP, Color.WHITE)
+	for q in 3: var a := q * 2.2; tg2.quad(Vector3(cos(a + 1.3) * .2, .13, sin(a + 1.3) * .2), Vector3(cos(a), 0, sin(a)) * .36, Vector3(0, .16, 0), Vector3.UP, Color.WHITE)
 	var gm := City._sm("leaf", {tex = City.tex("tuft"), grass = 1.0, sway = .16}); City._lawn_mesh = tg2.mesh(City._sm("leaf", {tex = City.tex("tuft"), grass = 1.0, sway = .13, reach = 19.0}))
 	S.tuft = tg2.mesh(gm)
 	S.low = [] # 먼 나무: 어두운 속 덩어리에 잎 무늬 껍질을 씌운다
