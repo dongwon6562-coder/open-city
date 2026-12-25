@@ -33,9 +33,10 @@ if __name__ == "__main__":
         for k in ("five", "ten", "six", "steel", "mesh", "deep", "turbine"): out(K.wheel(.335, {"five": .232, "ten": .248, "six": .222, "steel": .220, "mesh": .246, "deep": .244, "turbine": .246}[k], .112, k, BLACK if k == "steel" else ALLOY), "w_" + k, dst)
     elif t == "rides":
         import rides
-        for n in sys.argv[3:] or [*rides.BIKES, *rides.BOATS, *rides.BW, "wing1", "wing2", "wing3", "roof1", "roof2", "roof3"]:
+        for n in sys.argv[3:] or [*rides.BIKES, *rides.BOATS, *rides.AIR, *rides.BW, "wing1", "wing2", "wing3", "roof1", "roof2", "roof3"]:
             d = rides.make(n); out(d["body"], "r_" + n, dst)
-            if "fork" in d: out(d["fork"], "r_" + n + "_fork", dst)
+            for k in ("fork", "rotor", "tail"):
+                if k in d: out(d[k], f"r_{n}_{k}", dst)
             if "info" in d: json.dump(d["info"], open(f"{dst}/{n}.json", "w"))
     else:
         out(specs.car(t), t, dst); o = getattr(specs, t)(); c = o["cab"]

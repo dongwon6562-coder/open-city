@@ -17,6 +17,7 @@ const TYPES := {
 	jet = {cls = "boat", name = "물수리 제트", L = 3.2, W = 1.16, max = 30.0, acc = 13.0, hp = 70.0, h = .95, m = .5, gp = 30.0, soft = 1.0, turn = 2.1, keel = 1.5, lift = .16, bank = 1.6, draft = .40, snd = "jet"},
 	speed = {cls = "boat", name = "청새치 모터보트", L = 6.1, W = 2.32, max = 34.0, acc = 10.5, hp = 140.0, h = 1.25, m = 2.0, gp = 30.0, soft = 1.0, turn = 1.45, keel = 1.7, lift = .19, bank = 1.0, draft = .62, snd = "out"},
 	fisher = {cls = "boat", name = "갈매기 어선", L = 7.8, W = 2.95, max = 14.0, acc = 3.6, hp = 260.0, h = 2.45, m = 6.0, gp = 30.0, soft = 1.0, turn = .75, keel = 2.6, lift = .06, bank = .5, draft = .82, snd = "tug"},
+	patrol = {cls = "boat", name = "경찰 보트", L = 7.2, W = 2.8, max = 36.0, acc = 12.0, hp = 220.0, h = 2.3, m = 3.4, gp = 30.0, soft = 1.0, turn = 1.35, keel = 1.9, lift = .13, bank = .7, draft = .70, snd = "out"},
 }
 const PAINT := ["#f1f1ee", "#f1f1ee", "#e4e2da", "#16181b", "#16181b", "#c3c7ca", "#9aa0a5", "#5b6066", "#3a3f46", "#1f3f6b", "#2d6fa8", "#a5231f", "#6d1a1e", "#27453a", "#c9b79a", "#b5651d"]
 
@@ -90,7 +91,7 @@ func _ground() -> void:
 
 func make(type: String, x: float, z: float, yaw: float, mode := "park", col := "", y := -999.0) -> Car:
 	var c := Car.new(); c.type = type; c.spec = TYPES[type]; c.hp = c.spec.hp; c.x = x; c.z = z; c.yaw = yaw; c.y = City.ground(x, z, y); c.mode = mode; c.driver = mode != "park"
-	c.color = Color(col) if col else Color("#f2b61c") if type == "taxi" else Color("#eef0f0") if type == "police" else Color(PAINT[randi() % PAINT.size()])
+	c.color = Color(col) if col else Color("#f2b61c") if type == "taxi" else Color("#eef0f0") if type in ["police", "patrol"] else Color(PAINT[randi() % PAINT.size()])
 	if type == "sport" and not col: c.color = Color(["#c9302c", "#e5b32b", "#1f7a8c", "#efefef"][randi() % 4])
 	if c.spec.get("cls", "") == "boat":
 		c.y = World.SEA
@@ -435,13 +436,13 @@ func manage(dt: float) -> void:
 			"traffic":
 				if c.e and c.e.k in ["hw", "ramp"]: hw += 1
 				else: tr += 1
-			"police": cops += 0 if c.dead else 1; by = by or (not c.dead and d < 110)
+			"police": cops += 0 if c.dead or c.type == "patrol" else 1; by = by or (not c.dead and d < 110)
 			"park": pk += 1
 	list = list.filter(func(c): return not c.gone); rides.manage(.25)
 	if hw < (12 if up else 4) * game.traffic_max / 15 and randf() < .7: spawn_road(TRAFFIC[randi() % TRAFFIC.size()], "traffic", 130 if wild else 70, 420 if wild else 230, ["hw"])
 	if tr < (5 if up else game.traffic_max * .4 if wild else game.traffic_max):
 		var r := randf(); spawn_road("sedan" if r < .24 else "hatch" if r < .36 else "suv" if r < .54 else "taxi" if r < .8 else "van" if r < .88 else "truck" if r < .93 else "sport" if r < .96 else ["moto", "cruiser", "scooter", "scooter"].pick_random(), "traffic", r0, r0 * 2 + 80)
-	if cops < [1, 1, 2, 3, 4, 6][game.stars] + (1 if game.stars > 1 and not by else 0) and game.unseen < 3: # 가까이에 한 대도 없으면 한 대 더, 더 가까운 골목에서
+	if cops < (0 if game.car and Rides.boat(game.car) else [1, 1, 2, 3, 4, 6][game.stars]) + (1 if game.stars > 1 and not by else 0) and game.unseen < 3: # 가까이에 한 대도 없으면 한 대 더, 더 가까운 골목에서
 		var nc := spawn_road("police", "police", 60, 170 if by else 115) if not up else spawn_road("police", "police", 60, 200, ["hw"])
 		if nc: _roles += 1; nc.role = _roles
 	_block_t -= .25
@@ -491,7 +492,7 @@ func tick(dt0: float) -> void:
 			match c.mode:
 				"traffic", "flee": drive_lane(c, dt)
 				"race": game.jobs.drive(c, dt)
-				"police": drive_police(c, dt)
+				"police": rides.hunt(c, dt) if c.type == "patrol" else drive_police(c, dt)
 				"cruise": rides.cruise(c, dt)
 				_: c.thr = 0; c.brake = 0; c.st = 0
 		if c.mode == "park" and absf(c.vx) + absf(c.vz) < .05 and c.grounded: c.hit_t -= dt; continue

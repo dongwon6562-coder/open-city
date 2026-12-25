@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 // 자동차의 불투명한 면. UV.x = 재질 번호(tools/cars/body.py), UV.y = 둘레가 트인 정도(미리 구움)
 // COLOR.rgb = 차 색, COLOR.a = (상태 + 차 번호) / 4. 상태 0 꺼짐, 1 켜짐, 2 켜고 멈추는 중, 3 탄 차
-uniform float kind = 0.0; // 0 세단 1 스포츠 2 해치 3 밴 4 SUV 5 픽업 6 택시 7 순찰차 8 바퀴 9 오토바이 10 보트
+uniform float kind = 0.0; // 0 세단 1 스포츠 2 해치 3 밴 4 SUV 5 픽업 6 택시 7 순찰차 8 바퀴 9 오토바이 10 보트 11 경찰 보트 12 헬리콥터
 uniform vec4 dim = vec4(.97, 2.5, 1.45, .93); // 반폭, 반길이, 높이, 창 아래 선
 uniform vec2 scr = vec2(.37, .95); // 계기판 가운데
 uniform vec4 helm = vec4(0.0); // 핸들 가운데, 꺾은 각도 (내가 모는 차만)
@@ -16,6 +16,7 @@ varying vec3 wp; varying vec3 op; varying vec3 on; varying float dm; varying fla
 void vertex() {
 	vec3 q = VERTEX, m = NORMAL; op = q; on = m; mid = floor(UV.x + .5); dm = 0.0; st = vec2(0.0); mods = floor(INSTANCE_CUSTOM + .0001); vec4 hit = max(INSTANCE_CUSTOM - mods, 0.0);
 	if (kind < 7.5 || kind > 8.5) { if (kind < 7.5) { dm = hurt_at(q, hit); crush(q, m, hit); } float a = min(COLOR.a, .999) * 4.0; st = vec2(floor(a), fract(a)); }
+	if (kind > 11.5) st = vec2(1.0, 0.0);
 	if (mid > .5 && mid < 10.5 && abs(st.y - mine) < .004) { vec3 d = op - helm.xyz; if (dot(d, d) < .047) { vec3 a = vec3(0.0, -.389, .921); float s = sin(helm.w), k = cos(helm.w); q = helm.xyz + d * k + cross(a, d) * s + a * dot(a, d) * (1.0 - k); m = m * k + cross(a, m) * s + a * dot(a, m) * (1.0 - k); } }
 	VERTEX = q; NORMAL = m; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -33,6 +34,10 @@ void fragment() {
 	if (!FRONT_FACING && kind < 8.5 && (k == 0 || k == 1 || k == 7)) { c = y > dim.w + .1 ? vec3(.15, .145, .135) : vec3(.022); rg = .9; rf = 0.0; ao = y > dim.w + .1 ? .55 : .35; n = -n; }
 	else if (k == 0) {
 		c = paint * .62;
+		if (kind > 11.5) { // 남색 바탕에 비스듬한 흰 띠
+			float s = y - 1.02 - max(0.0, -z - .9) * .17, w = fwidth(s) + .001; c = mix(vec3(.010, .016, .045), vec3(.78), smoothstep(-w, w, s) * smoothstep(w, -w, s - .20) * step(z, 2.3)); if (z < -1.4) c = mix(c, vec3(.78), step(.0, -z - 6.2) * .0);
+			if (abs(on.x) > .4 && z < -1.6) c = mix(c, vec3(.80), word(vec2(sign(op.x) * -(z + 3.0) / 1.5 + .5, .5 - (y - 1.70) / .25), vec4(0.0, 128.0, 640.0, 128.0)));
+		}
 		if (kind > 6.5 && kind < 7.5) { float door = step(abs(z + .16), 1.04) * step(.25, y); c = mix(vec3(.003, .003, .004), vec3(.80), max(door, step(1.30, y)) ); if (abs(on.x) > .6) c = mix(c, vec3(.012, .02, .06), word(vec2(sign(op.x) * -(z - .30) / .86 * 1.0 + .5, .5 - (y - .66) / .19), vec4(0.0, 128.0, 640.0, 128.0))); }
 		else if (kind > 5.5 && kind < 6.5 && abs(on.x) > .55) {
 			vec2 g = vec2(z, y - .735) / .042; float w = max(fwidth(g.y), .001), band = smoothstep(1.0 + w, 1.0 - w, abs(g.y)) * step(-1.9, z) * step(z, 1.05); vec2 f = floor(g); c = mix(c, mix(vec3(.012), vec3(.85), mix(mod(f.x + f.y, 2.0), .5, clamp(w * 2.0 - .4, 0.0, 1.0))), band);
@@ -55,6 +60,10 @@ void fragment() {
 	else if (k == 3) { float r = length(op.yz) / .335; c *= 1.0 + .7 * smoothstep(.012, .0, abs(r - .80)) + .5 * step(.97, r); }
 	else if (k == 20 && kind > 7.5 && kind < 8.5) c *= COLOR.rgb;
 	else if (k == 23) { float g = fract(op.x * 11.0); c *= .75 + .4 * vn(vec3(op.x * 40.0, 0.0, z * 2.5)); c *= 1.0 - .7 * smoothstep(.06, .0, min(g, 1.0 - g)) * clamp(.02 / max(fwidth(op.x), .0001), 0.0, 1.0); }
+	else if (k == 22 && kind > 10.5 && kind < 11.5) { // 경찰 보트의 띠와 글자
+		float s = z * .5 + y - .65, w = fwidth(s) + .001; if (abs(on.x) > .6 && y > .98 - .7 && y < 1.02 && abs(z) < 1.2) { c = mix(c, vec3(.012, .02, .06), word(vec2(sign(op.x) * -(z + .1) / 1.5 + .5, .5 - (y - .80) / .30), vec4(0.0, 128.0, 640.0, 128.0))); }
+		if (y > 2.09 && y < 2.21) c = vec3(.012, .02, .06);
+	}
 	else if (k == 4) glow = vec3(1.0, .95, .86) * lit * (.25 + 5.0 * night_k);
 	else if (k == 5) glow = vec3(1.0, .02, .012) * (.015 + lit * (.02 + .10 * night_k) + brk * .25);
 	else if (k == 7) { float px = fwidth(op.x) + fwidth(op.y) + fwidth(op.z); c = mix(paint * .45, c, clamp(.003 / px, 0.0, 1.0)); rf = .03; } // 멀어서 틈이 점보다 가늘면 옅게

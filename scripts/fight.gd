@@ -95,6 +95,7 @@ func _fire() -> void:
 	pick_lock(w.r)
 	me.yaw = atan2(lock.x - me.x, lock.z - me.z) if lock else game.cam_yaw
 	shoot(me, me.yaw + randf_range(-1, 1) * w.spread * (.35 if aiming else 1.0 + bloom), w.r, w.dmg, lock); bloom = minf(1, bloom + (.35 if weapon == "pistol" else .9)); game._turn += Vector2(randf_range(-.004, .004), -(.012 if weapon == "pistol" else .035)); Sfx.buzz(30 if weapon == "pistol" else 70, .6 if weapon == "pistol" else 1.0)
+	if not lock and not me.inside and game.chase.shot(w.dmg, w.r): _tr.pop_back()
 	if weapon == "shotgun": for q in 4: _tracer(_muzzle(me), me.yaw + randf_range(-.13, .13), randf_range(8, 14))
 	Sfx.play("shot" if weapon == "pistol" else "boom"); game.shake = minf(.5, game.shake + (.1 if weapon == "pistol" else .35)); game.people.scare(me.x, me.z, 32)
 	if me.inside: game.rooms.start_rob()

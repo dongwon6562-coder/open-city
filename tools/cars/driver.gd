@@ -10,7 +10,7 @@ func _init() -> void:
 	for n in RIDER: _bake(n, RIDER[n], info[n])
 	quit()
 ## 오토바이와 보트를 탄 사람. 헬멧은 오토바이만
-const RIDER := {moto = ["face_m2", "m_top_jacket", "m_bot_jeans", "", "#0d0b0a", "#20242b"], cruiser = ["face_m4", "m_top_jacket", "m_bot_jeans", "", "#0d0b0a", "#2b3442"], scooter = ["face_f1", "f_top_knit", "f_bot_fjeans", "", "#4a2f1c", "#2f3b4d"], jet = ["face_m2", "m_top_long", "m_bot_jeans", "m_hair_short02", "#2c2018", "#23344e"], speed = ["face_f3", "f_top_blouse", "f_bot_wool", "f_hair_bun", "#0f0c0b", "#2a2a2e"], fisher = ["face_m4", "m_top_long", "m_bot_jeans", "m_hair_short01", "#2c2018", "#3b3a3c"]}
+const RIDER := {patrol = ["face_m2", "m_top_long", "m_bot_jeans", "m_hair_short02", "#17140f", "#161b26"], moto = ["face_m2", "m_top_jacket", "m_bot_jeans", "", "#0d0b0a", "#20242b"], cruiser = ["face_m4", "m_top_jacket", "m_bot_jeans", "", "#0d0b0a", "#2b3442"], scooter = ["face_f1", "f_top_knit", "f_bot_fjeans", "", "#4a2f1c", "#2f3b4d"], jet = ["face_m2", "m_top_long", "m_bot_jeans", "m_hair_short02", "#2c2018", "#23344e"], speed = ["face_f3", "f_top_blouse", "f_bot_wool", "f_hair_bun", "#0f0c0b", "#2a2a2e"], fisher = ["face_m4", "m_top_long", "m_bot_jeans", "m_hair_short01", "#2c2018", "#3b3a3c"]}
 var info := {}
 
 func _tex(k: String, l: int, nx: int, ny: int, u: Vector2) -> Color:

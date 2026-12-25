@@ -3,7 +3,7 @@ extends Node
 ## 범죄와 추적: 목격자 신고, 경찰이 아는 인상착의, 수색 구역, 평판, 소문
 
 const REP := ["조용한 이웃", "거친 손", "골칫거리", "무법자", "도시의 공포"]
-const PRICE := {hatch = 120, sedan = 180, sport = 600, van = 160, suv = 220, truck = 170, taxi = 150, police = 400, moto = 420, cruiser = 380, scooter = 90, jet = 300, speed = 900, fisher = 700}
+const PRICE := {hatch = 120, sedan = 180, sport = 600, van = 160, suv = 220, truck = 170, taxi = 150, police = 400, moto = 420, cruiser = 380, scooter = 90, jet = 300, speed = 900, fisher = 700, patrol = 1500}
 const HELLO := ["안녕하세요!", "오늘 바람이 좋네요.", "어, 반가워요.", "로지스 다이너 가 봤어요? 끝내줘요.", "조심히 다녀요.", "그 배낭 멋진데요?", "비 온다던데 우산 챙겼어요?"]
 const RAIN_HELLO := ["비가 많이 오네요.", "우산도 없이 다녀요?", "길 미끄러워요, 조심해요."]
 const SCARED := ["가, 가져가요!", "제발 때리지 마요!", "다 드릴게요!", "신고 안 할게요, 정말요!"]
@@ -48,6 +48,7 @@ func match_car() -> bool: return known.has("car") and game.car != null and known
 # ---------- 범죄와 목격 ----------
 func cop_sees(r := 40.0) -> bool:
 	if game.rooms.cur: return game.people.list.any(func(p): return p.kind == "cop" and p.inside and p.down <= 0)
+	if game.chase.sees(): return true
 	for c in game.cars.list: if c.mode == "police" and not c.dead and c.driver and Vector2(c.x - game.px, c.z - game.pz).length() < r and not City.blocked(c.x, c.z, game.px, game.pz, 1.5, c.y, game.me.y): return true
 	for p in game.people.list: if p.kind == "cop" and p.down <= 0 and not p.inside and Vector2(p.x - game.px, p.z - game.pz).length() < r: return true
 	return false
@@ -154,6 +155,10 @@ func _pursuit(dt: float) -> void:
 	for c in game.cars.list:
 		if c.mode != "police" or c.dead or inside: continue
 		var d := Vector2(c.x - game.px, c.z - game.pz).length()
+		if c.type == "patrol": # 물 위에서는 멀리서도 보인다. 나란히 붙어 멈추면 잡는다
+			if d < 130 and not City.blocked(c.x, c.z, game.px, game.pz, 1.8, c.y, game.me.y): game.seen = true
+			if d < 8.5 and game.car and Rides.boat(game.car) and absf(game.car.speed()) < 3.5: near = true
+			continue
 		if d < 20 or (d < 55 and not City.blocked(c.x, c.z, game.px, game.pz, 1.5, c.y, game.me.y)): game.seen = true
 		var slow: bool = game.car == null or absf(game.car.speed()) < 4
 		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and game.state == "play":
@@ -163,6 +168,7 @@ func _pursuit(dt: float) -> void:
 			var d := Vector2(p.x - game.px, p.z - game.pz).length()
 			if d < 40: game.seen = true
 			if d < (3.0 if game.car else 1.8) and (game.car == null or absf(game.car.speed()) < 3): near = true
+	if game.chase.sees(): game.seen = true
 	if near: game.bust += dt / 1.9
 	else: game.bust = maxf(0, game.bust - dt * .8)
 	if game.bust >= 1 and game.state == "play": game.go_down("체포됐다")

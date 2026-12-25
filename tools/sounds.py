@@ -184,6 +184,11 @@ def body():
     save('splash', tdc('Water_66'), .9)
     x = tdc('Doors_59'); save('shopdoor', cut(x, 0, 2.4, .8), .7)
 
+def play():
+    x = load(f'{SRC}/air/heli.wav', a=37, n=17); save('heli', loop(hp(x, 45)[:int(8 * S)], 1.0), level=.24, q=4) # 떠 있는 헬리콥터
+    x = load(f'{SRC}/air/b1.wav'); h = [i for i in hits(x, .15, .4)][:4]; print(len(h), '번 튐')
+    for i, a in enumerate(h): save(f'ball{i}', cut(hp(x, 60), a, .2, .1), .85)
+
 def world():
     for i, k in enumerate(['Weather_36', 'Weather_56', 'Weather_34']): x = tdc(k, ch=2); save(f'thunder{i}', fade(x[:int(13 * S)], .01, 5), .95, q=3)
     def amb(name, x, sec, lv, over=2.0, q=3): save(name, loop(calm(hp(x, 110 if name not in ('sea', 'raincar') else 45), sec + over), over), level=lv, q=q) # 마이크에 스친 바람의 낮은 웅웅거림을 뺀다
@@ -195,5 +200,5 @@ def world():
     amb('beach', load(f'{SRC}/ny/aporee_62758_72199.mp3', 2), 28, .15)
     amb('park', hp(tdc('Ambiences_3', ch=2), 180), 28, .13); amb('night', hp(tdc('Ambiences_13', ch=2), 200), 20, .12)
 
-what = sys.argv[2:] or ['guns', 'cars', 'engine', 'ride', 'body', 'world', 'voice', 'ui', 'country', 'radio']
+what = sys.argv[2:] or ['guns', 'cars', 'engine', 'ride', 'play', 'body', 'world', 'voice', 'ui', 'country', 'radio']
 for w in what: globals()[w]()

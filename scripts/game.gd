@@ -12,7 +12,7 @@ var weather: Weather
 var jobs: Jobs
 var law: Law
 var rooms: Rooms
-var folk: Folk; var estate: Estate; var metro: Metro; var tipsy := 0.0
+var folk: Folk; var estate: Estate; var chase: Chase; var metro: Metro; var tipsy := 0.0
 var pick := false; var clock := 0.0; var brk: Cars.Car = null; var brk_t := 0.0
 var hud: Hud
 var cam: Camera3D
@@ -60,7 +60,7 @@ func _ready() -> void:
 	px = me.x; pz = me.z
 	law = Law.new(); add_child(law); law.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
-	estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
+	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
 	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc()
@@ -344,7 +344,7 @@ func nearest_car() -> Cars.Car:
 		var d := Vector2(c.x - px, c.z - pz).length()
 		if Rides.boat(c):
 			d = maxf(0, d - c.spec.L * .35)
-			if d < bd and not c.dead and absf(c.y - me.y) < 3.2 and absf(c.speed()) < 5 and c.mode != "cruise": bd = d; best = c
+			if d < bd and not c.dead and absf(c.y - me.y) < 3.2 and absf(c.speed()) < 5 and c.mode != "cruise" and not (c.driver and c.mode == "police"): bd = d; best = c
 		elif d < bd and not c.dead and absf(c.y - me.y) < 1.5 and Vector2(c.vx, c.vz).length() < 9: bd = d; best = c
 	return best
 
@@ -388,7 +388,7 @@ func _enter(c: Cars.Car) -> void:
 		if p.kind == "cop": p.car = c; c.officer = p
 		else: p.flee = 8; p.fx = px; p.fz = pz; p.tx = p.x; p.tz = p.z
 		crime(1.0 if c.mode == "police" else .6, "car")
-	elif c.type == "police" and not c.mission: crime(1.0, "car")
+	elif c.type in ["police", "patrol"] and not c.mission: crime(1.0, "car")
 	elif c.lock and c.spec.has("cls"): c.lock = false; crime(.35, "car") # 문이 없으니 바로 시동을 건다
 	elif c.lock: # 잠긴 차: 열쇠로 조용히 열거나 유리를 깬다
 		if not brk: brk = c; brk_t = 1.9 if pick else .8; me.yaw = atan2(c.x - me.x, c.z - me.z); if not pick: fight.start_move(me, "cross")
@@ -637,14 +637,14 @@ func _physics_process(dt: float) -> void:
 	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); City.at = 8; people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); wayside.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); wayside.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:
 			var fee := mini(cash, 100 + cash / 10); cash -= fee
 			var at := _nearest(Town.hospital, "clinic") if down_why == "쓰러졌다" else _nearest(Town.police, "cops")
 			clear_stars(); jobs.stop(); estate.drop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; fail("미션을 다시 시작할 수 있어요"); hud.toast("%s $%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
-			for c in cars.list: if c.mode == "police": c.gone = true
+			chase.clear(); for c in cars.list: if c.mode == "police": c.gone = true
 			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 	hurt_t -= dt
 	if hurt_t < 0 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)

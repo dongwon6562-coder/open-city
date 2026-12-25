@@ -1,6 +1,6 @@
 게임 소리의 녹음 출처 (모두 저작권이 풀린 녹음. 자르고 다듬어 씀)
 
-사람 목소리, 자동차 문과 경적, 사이렌, 충돌, 유리, 발소리, 주먹, 비, 바람, 천둥, 새, 풀벌레, 짐승, 강, 메뉴와 보상 소리
+사람 목소리, 자동차 문과 경적, 사이렌, 충돌, 유리, 발소리, 주먹, 비, 바람, 천둥, 새, 풀벌레, 짐승, 강, 농구공, 메뉴와 보상 소리
   The Designer's Choice UCS Collection, Nicholas A. Judy, CC0 1.0
   https://archive.org/details/designers-choice-complete
 권총, 산탄총
@@ -17,6 +17,8 @@
   Performance Cars, muted.io, CC0 1.0  https://muted.io/performance-cars
 오토바이와 배 (USC Cinema, Sunset Editorial 효과음, CC0 1.0)
   https://archive.org/details/SSE_Library_VEHICLES  https://archive.org/details/GOLD_TAPE_22_Boats
+헬리콥터 (USC Cinema, Sunset Editorial 효과음, CC0 1.0)
+  https://archive.org/details/SSE_Library_AIRCRAFT
 라디오 음악
   Loyalty Freak Music, CC0 1.0  https://freemusicarchive.org/music/Loyalty_Freak_Music
   HoliznaCC0, CC0 1.0  https://freemusicarchive.org/music/holiznacc0

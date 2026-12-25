@@ -9,7 +9,7 @@ func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); W = load("res://scripts/world.gd"); C = root.get_node("City"); root.disable_3d = true
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await wait(4); g.start(); await wait(4)
 	var a := OS.get_cmdline_user_args()
-	for k in ["estate"]: if a.is_empty() or k in a: await call(k)
+	for k in ["estate", "chase"]: if a.is_empty() or k in a: await call(k)
 	print("결과 ", "모두 통과" if bad == 0 else "%d개 실패" % bad); quit(bad)
 func to(v: Vector2) -> void: g.respawn(v); g.me.down = 0; await wait(3)
 func estate() -> void:
@@ -32,3 +32,25 @@ func estate() -> void:
 	for k in ["cars0", "wear0", "gun0", "food0", "gem0", "boat%d" % range(W.piers.size()).filter(func(i): return W.piers[i].has("shop"))[0]]: # 가게마다 화면
 		var u: Dictionary = E.place(k); await to(u.at); S.open(u if u.k != "gem" else {id = k, k = "gem", name = u.name, at = u.at, out = u.out}); await process_frame; S.set_tab("own"); ok(S.items().size() == 1 and S.items()[0].p > 0, "%s 인수 $%d" % [u.name, S.items()[0].p]); await process_frame; g.hud.close_shop()
 	S.wipe(); ok(E.mine.is_empty(), "처음부터")
+
+func chase() -> void:
+	var H = g.chase; var o: Vector2 = load("res://scripts/town.gd").start; await to(o); g._set_stars(3); g.seen = true; H._wait = .1; await wait(20); ok(H.on(), "별 셋이면 헬기가 뜸")
+	var mn := 1e9; var hit := 0; var saw := false
+	for i in 1500: await physics_frame; g.health = 100.0; g.bust = 0.0; g.heat = 3.5; if g.stars == 3 and H.on(): mn = minf(mn, Vector2(H.at.x - g.px, H.at.z - g.pz).length()); saw = saw or H.sees(); hit += int(C.solid_at(H.at.x, H.at.z, H.at.y))
+	print(H.at, " ", H.vel, " ", H.st, " ", Vector3(g.px, g.me.y, g.pz), " 지붕 ", H._roof(H.at.x, H.at.z), " ", H._roof(g.px, g.pz))
+	ok(mn < 45, "가까이 옴 %.0fm" % mn); ok(saw, "헬기가 나를 봄"); ok(hit == 0, "건물에 부딪히지 않음 %d" % hit); ok(H.at.y > g.me.y + 15, "높이 %.0fm" % (H.at.y - g.me.y))
+	g.stars = 4; g.heat = 4.5; H._gun = 0.0; H.see = true; H.seen_t = .75; H._shoot(.01, Vector3(g.px, g.me.y, g.pz)); ok(H._warn > 0, "저격 예고")
+	g.me.inside = true; await wait(130); ok(not H.sees(), "실내에서는 못 봄"); g.me.inside = false
+	g.cam.look_at(H.at + Vector3(0, 1.3, 0)); g.fight.aiming = true; var h0: float = H.hp; ok(H.shot(34, 60), "총으로 맞힘 %.0f → %.0f" % [h0, H.hp]); H.hp = 5; g.cam.look_at(H.at + Vector3(0, 1.3, 0)); H.shot(34, 60); ok(H.st == "fall", "떨어짐"); g.health = 100.0
+	for i in 900: await physics_frame; g.health = 100.0; g.bust = 0; if H.st == "": break
+	ok(H.st == "", "땅에 떨어져 사라짐"); g.clear_stars(); for c in g.cars.list: if c.mode == "police": c.gone = true
+	g.fight.aiming = false; await wait(5)
+	var P = null; for q in W.piers: if q.name == "하버 선착장": P = q
+	g.state = "play"; g.me.down = 0; var v: Vector2 = P.a + P.d * (P.L + 60); var c = g.cars.make("speed", v.x, v.y, atan2(P.d.x, P.d.y), "park"); c.y = W.SEA; g.me.x = v.x; g.me.z = v.y; g.px = v.x; g.pz = v.y; g._enter(c); await wait(3); g._set_stars(2); g.seen = true; var near := 1e9; var n := 0; var dry := 0
+	for i in 1500:
+		g.hud.gas = 1.0; g.hud.steer = .25; await physics_frame; g.bust = 0; g.heat = 2.5; g.stars = 2; g.health = 100.0; n = 0
+		for q in g.cars.list: if q.type == "patrol" and q.mode == "police": n += 1; near = minf(near, Vector2(q.x - g.px, q.z - g.pz).length()); dry += int(W.land(q.x, q.z) > W.SEA)
+	ok(n > 0, "경찰 보트 %d척" % n); ok(near < 20, "따라붙음 %.0fm" % near); ok(dry < 20, "뭍으로 올라가지 않음 %d" % dry)
+	g.hud.gas = 0; g.hud.steer = 0; c.vx = 0; c.vz = 0; var b := 0.0
+	for i in 900: await physics_frame; b = maxf(b, g.bust); g.health = 100.0; if g.state == "down": break
+	ok(b > .3 or g.state == "down", "멈추면 붙잡음 %.2f" % b); print(g.stars)

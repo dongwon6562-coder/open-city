@@ -374,7 +374,7 @@ func _draw() -> void:
 	if not (game.car and game.opt.arrows): draw_circle(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)
 	_cross(s)
 	var pads := _pads(); for k in pads: _pad(k, pads[k][0], pads[k][1])
-	_ammo(); game.outdoors.draw(self, s); game.wayside.draw(self, s)
+	_ammo(); game.chase.draw(self); game.outdoors.draw(self, s); game.wayside.draw(self, s)
 	if game.car:
 		var c = game.car; var x := s.x / 2; var y := s.y - ins.w - 22
 		if line == "":
@@ -441,6 +441,7 @@ func _minimap() -> void:
 	if game.folk.bag.size(): var bp: People.Person = game.folk.bag.v if game.folk.bag.got else game.folk.bag.t; put.call(bp.x, bp.z, TEAL if game.folk.bag.got else RED, 7.0, true)
 	for p in game.people.list: if p.kind == "foe" and not p.ko and p.grudge <= 0: put.call(p.x, p.z, RED, 4.5, false)
 	if game.stars > 0: for k in game.cars.list: if k.mode == "police" and not k.dead: put.call(k.x, k.z, Color("#3c78ff") if (Time.get_ticks_msec() / 200) % 2 else RED, 5.0, false)
+	if game.chase.on(): put.call(game.chase.at.x, game.chase.at.z, Color("#3c78ff") if (Time.get_ticks_msec() / 200) % 2 else RED, 7.0, true)
 	for q in game.jobs.racers: if not q.place: put.call(q.x, q.z, RED, 5.0, true)
 	if game.active < 0 and not game.jobs.on() and game.mi < game.missions.size(): put.call(game.missions[game.mi].at.x, game.missions[game.mi].at.y, SUNC, 8.0, true)
 	if game.target != null: put.call(game.target.x, game.target.y, TEAL, 8.0, true)

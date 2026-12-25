@@ -3,7 +3,7 @@ extends Node3D
 ## 오토바이와 보트: 그리기, 물 위 움직임, 넘어짐, 부두에 매인 배, 물살. 그리고 차를 꾸미는 부속의 표
 
 const BIKES := ["moto", "cruiser", "scooter"]
-const BOATS := ["jet", "speed", "fisher"]
+const BOATS := ["jet", "speed", "fisher", "patrol"]
 const RIMS := ["", "five", "ten", "six", "mesh", "deep", "turbine", "steel"]
 const RIMC := ["#ffffff", "#2a2a2d", "#e8b04a", "#a8683a", "#f7f7f7", "#c0302a"]
 const NEON := ["#000000", "#2f7dff", "#b03cff", "#ff2f6a", "#38ff8a", "#ffb02f", "#ffffff"]
@@ -13,7 +13,7 @@ const FOAM := 220
 func setup(g, skin: Callable, glass: Material) -> void:
 	game = g; var K: Cars = game.cars; var get_ := func(n: String) -> ArrayMesh: return load("res://assets/cars/%s.res" % n)
 	for t in BIKES + BOATS:
-		var q: Dictionary = Cars.info[t]; var bike: bool = t in BIKES; var s: Dictionary = Cars.TYPES[t]; var m: ShaderMaterial = skin.call(9.0 if bike else 10.0); K._skin[t] = m; m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, .9)); m.set_shader_parameter("psize", Vector2(.19, .115))
+		var q: Dictionary = Cars.info[t]; var bike: bool = t in BIKES; var s: Dictionary = Cars.TYPES[t]; var m: ShaderMaterial = skin.call(9.0 if bike else 11.0 if t == "patrol" else 10.0); K._skin[t] = m; m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, .9)); m.set_shader_parameter("psize", Vector2(.19, .115))
 		if bike: m.set_shader_parameter("plate", Vector2(q.plate[0], q.plate[1]))
 		var lv := []
 		for k in ["near", "mid", "far", "tiny"]:
@@ -31,6 +31,7 @@ func setup(g, skin: Callable, glass: Material) -> void:
 	var am: ShaderMaterial = skin.call(9.0)
 	for k in ["wing1", "wing2", "wing3", "roof1", "roof2", "roof3"]: var a: ArrayMesh = get_.call(k + "_near"); a.surface_set_material(0, am); _add[k] = K._many(a, 12)
 	var ng := Geo.new(); ng.flat(0, 0, 0, 1, 1, Color.WHITE); _neon = Geo.multi(self, ng.mesh(Geo.mat({shading_mode = 0, albedo_texture = City.tex("glow"), transparency = 1, blend_mode = 1, vertex_color_use_as_albedo = true, disable_fog = true})), 16, true, false)
+	var bg := Geo.new(); bg.box(0, -.04, 0, .30, .08, .22, Color.WHITE); _bar = Geo.multi(self, bg.mesh(Geo.mat({shading_mode = 0})), 12, true, false)
 	var fg := Geo.new(); fg.flat(0, 0, 0, 1, 1, Color.WHITE); _foam = Geo.multi(self, fg.mesh(Geo.mat({shading_mode = 0, albedo_texture = City.tex("glow"), transparency = 1, vertex_color_use_as_albedo = true})), FOAM, true, false)
 	for i in FOAM: _wk.append([Vector3.ZERO, 0.0, 0.0, 0.0, 1.0]); _foam.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -40, 0)))
 
@@ -44,9 +45,10 @@ static func pack(c: Cars.Car) -> Color:
 	if m.is_empty(): return Color(c.dmg.r * .99, c.dmg.g * .99, c.dmg.b * .99, c.dmg.a * .99)
 	return Color(c.dmg.r * .99 + int(m.get("fin", 0)), c.dmg.g * .99 + int(m.get("stripe", 0)), c.dmg.b * .99 + int(m.get("tint", 0)), c.dmg.a * .99 + int(m.get("strc", 0)))
 
+var _bar: MultiMesh; var _bn := 0
 var _an := {}; var _nn := 0; var _kn := {}; var _rn := {}
 func begin() -> void:
-	_nn = 0
+	_nn = 0; _bn = 0
 	for k in _add: _an[k] = 0
 	for k in _fk: _kn[k] = [0, 0, 0]
 	for k in _rd: _rn[k] = 0
@@ -55,7 +57,7 @@ func finish(night: float) -> void:
 	for k in _add: _add[k].visible_instance_count = _an[k]
 	for k in _fk: for q in 3: _fk[k][q].visible_instance_count = _kn[k][q]
 	for k in _rd: _rd[k].visible_instance_count = _rn[k]
-	_neon.visible_instance_count = _nn; _foam_tick(night)
+	_bar.visible_instance_count = _bn; _neon.visible_instance_count = _nn; _foam_tick(night)
 
 ## 자동차에 덧붙인 날개, 지붕 짐, 밑 불빛
 func extras(c: Cars.Car, T: Transform3D, col: Color, away: float, night: float) -> void:
@@ -102,6 +104,9 @@ func draw(c: Cars.Car, cnt: Array, ns: Dictionary, wn: Dictionary, away: float, 
 			var wm: MultiMesh = K._wh[w][fl]; wm.set_instance_transform(i, (F if e == 0 else T) * Transform3D(Basis(Vector3.RIGHT, c.spin * .33 / (q.rf if e == 0 else q.rr)), Vector3(0, q.rf if e == 0 else q.rr, q.zf if e == 0 else q.zr))); wm.set_instance_color(i, rc); wn[w][fl] = i + 1
 	if c.driver and not mine and not c.dead and not c.down and lv < 3 and _rn[t] < 8: var i: int = _rn[t]; _rd[t].set_instance_transform(i, T); _rd[t].set_instance_custom_data(i, Color(Cars.SHIRT[id % Cars.SHIRT.size()])); _rn[t] = i + 1
 	if bike(c): neon(c, night)
+	if q.has("bar") and _bn < 11: # 경광등
+		var hot: bool = c.mode == "police" and game.stars > 0 and not c.dead; var ph := (Time.get_ticks_msec() / 130) % 2 == 0
+		for e in 2: _bar.set_instance_transform(_bn, T * Transform3D(Basis(), Vector3(q.bar[0] * (1 if e else -1), q.bar[1], q.bar[2]))); _bar.set_instance_color(_bn, (Color(3, .15, .1) if e else Color(.15, .3, 3.2)) if hot and (e == 0) == ph else (Color(.5, .08, .06) if e else Color(.06, .1, .5))); _bn += 1
 
 # ---------- 물 위 ----------
 ## 보트가 떠 있을 수 있는 깊이인가
@@ -148,6 +153,25 @@ func sail(c: Cars.Car, dt: float) -> void:
 	if hx != c.x or hz != c.z: c.x = hx; c.z = hz; c.vx *= .9; c.vz *= .9; if c == game.car and game.hud._toast_t <= 0: game.hud.toast("더 나가면 큰 바다예요. 섬 쪽으로 돌아가세요")
 	c.hit_t -= dt; if c.dead: c.burn += dt
 
+## 경찰 보트: 물길을 살피며 쫓아간다
+func hunt(c: Cars.Car, dt: float) -> void:
+	var tx: float = game.px if game.seen else game.last_seen.x; var tz: float = game.pz if game.seen else game.last_seen.y; var pv := Vector2(game.car.vx, game.car.vz) if game.car else Vector2.ZERO; var o := Vector2(tx - c.x, tz - c.z); var d := o.length()
+	if game.stars == 0: c.cruise = .8; cruise(c, dt); return
+	if d > 12: o += pv * clampf(d / 30, 0, 2.0)
+	var side := 1.0 if c.role % 2 else -1.0; if d < 40 and d > 9 and pv.length() > 6: o += Vector2(pv.y, -pv.x).normalized() * side * 4.0 # 양옆으로 붙는다
+	c.pt -= dt
+	if c.pt <= 0:
+		c.pt = .18; var goal := atan2(o.x, o.y); var best := 0.0; var bs := -1e9; var look := clampf(absf(c.speed()) * 1.6, 14, 50)
+		for a: float in [0.0, .3, -.3, .65, -.65, 1.1, -1.1, 1.7, -1.7, 2.6]:
+			var h := goal + a; var sc := -absf(a) * 10 - absf(wrapf(h - c.yaw, -PI, PI)) * 1.5
+			for q: float in [.3, .6, 1.0]: sc -= 0 if deep(c.x + sin(h) * look * q, c.z + cos(h) * look * q, .75) else 26 * (1.4 - q)
+			if sc > bs: bs = sc; best = h
+		c.rw = best
+	var an := wrapf(c.rw - c.yaw, -PI, PI); c.st = clampf(-an * 2.2, -1, 1); var v := c.speed(); var want: float = c.spec.max * (.78 + .05 * game.stars)
+	if d < 26: want = clampf(pv.length() + (d - 7) * .7, 0, want)
+	if absf(an) > .9: want = minf(want, 11)
+	c.thr = clampf((want - v) * .4, 0, 1); c.brake = clampf((v - want - 3) * .15, 0, 1); c.hand = absf(an) > 1.2 and v > 12
+
 ## 스스로 떠다니는 배: 앞이 얕으면 깊은 쪽으로 돌린다
 func cruise(c: Cars.Car, dt: float) -> void:
 	c.pt -= dt
@@ -185,7 +209,7 @@ func manage(dt: float) -> void:
 		var v := here + Vector2.from_angle(randf() * TAU) * randf_range(120, 380)
 		if deep(v.x, v.y, 1.6) and not game.on_screen(v.x, v.y) and absf(v.x - World.MID.x) < World.SPAN / 2 - 150 and absf(v.y - World.MID.y) < World.SPAN / 2 - 150:
 			for q in 8: if not deep(v.x + cos(q * PI / 4) * 22, v.y + sin(q * PI / 4) * 22, 1.0): return
-			var c := K.make(["fisher", "speed", "jet"].pick_random(), v.x, v.y, randf() * TAU, "cruise"); c.y = World.SEA; c.driver = true; c.cruise = randf_range(.6, 1.2)
+			var c := K.make(["fisher", "speed", "jet"].pick_random() if randf() > .12 else "patrol", v.x, v.y, randf() * TAU, "cruise"); c.y = World.SEA; c.driver = true; c.cruise = randf_range(.6, 1.2)
 
 ## 배에서 내릴 곳: 가까운 부두나 마른 땅
 static func ashore(c: Cars.Car, far := 7.0) -> Vector2:
@@ -204,7 +228,7 @@ func _holes() -> void:
 	if o.is_empty() and _hn == 0: return
 	o.sort_custom(func(a, b): return a[0] < b[0]); _hn = mini(o.size(), 3); var P := []; var H := []
 	for i in 3:
-		if i < _hn: var c: Cars.Car = o[i][1]; P.append(Vector4(c.x, c.z, sin(c.yaw), cos(c.yaw))); H.append(Vector2(c.spec.W * .36, c.spec.L))
+		if i < _hn: var c: Cars.Car = o[i][1]; P.append(Vector4(c.x, c.z, sin(c.yaw), cos(c.yaw))); H.append(Vector2(c.spec.W * (.36 if c.type != "patrol" else .30), c.spec.L * (1.0 if c.type != "patrol" else .74)))
 		else: P.append(Vector4.ZERO); H.append(Vector2.ZERO)
 	City.sea_mat.set_shader_parameter("boat", P); City.sea_mat.set_shader_parameter("hull", H)
 
