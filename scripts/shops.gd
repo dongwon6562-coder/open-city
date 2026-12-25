@@ -149,7 +149,7 @@ func _tabs() -> Array:
 	match cur.get("k", ""):
 		"wear": return TABS.keys().map(func(k): return [k, TABS[k]])
 		"cars": return [["cars", "자동차"], ["bikes", "오토바이"]]
-		"boat": return [["buy", "사기"], ["mine", "내 배"]]
+		"boat": return [["buy", "배"], ["fish", "낚시"], ["mine", "내 배"]]
 		"mine": return []
 		"tune":
 			if Rides.boat(tuned): return [["fix", "정비"], ["paint", "색"], ["perf", "성능"]]
@@ -194,6 +194,7 @@ func items() -> Array:
 		"mine": return _mine_items()
 		"cars", "boat":
 			if tab == "mine": return _boat_items()
+			if tab == "fish": return game.outdoors.gear(self)
 			for e in (BOATS if cur.k == "boat" else BIKES if tab == "bikes" else CARS):
 				var T: Dictionary = Cars.TYPES[e[0]]; o.append({n = T.name, d = "최고 %d km/h · 튼튼함 %d" % [int(T.max * 3.6), int(T.hp)], p = e[1], sel = show.get("car", "") == e[0], f = _buy_car.bind(e[0], e[1])})
 	if cur.k == "gun": var hp: bool = game.pick; o.append({n = "만능 열쇠", d = "잠긴 차를 조용히 열어요", p = -1 if hp else 300, on = hp, f = func(): if not game.pick and pay(300): game.pick = true})

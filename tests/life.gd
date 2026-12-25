@@ -9,7 +9,7 @@ func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); W = load("res://scripts/world.gd"); C = root.get_node("City"); root.disable_3d = true
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await wait(4); g.start(); await wait(4)
 	var a := OS.get_cmdline_user_args()
-	for k in ["estate", "chase", "hoops", "duel"]: if a.is_empty() or k in a: await call(k)
+	for k in ["estate", "chase", "hoops", "duel", "fish"]: if a.is_empty() or k in a: await call(k)
 	print("결과 ", "모두 통과" if bad == 0 else "%d개 실패" % bad); quit(bad)
 func to(v: Vector2) -> void: g.respawn(v); g.me.down = 0; await wait(3)
 func estate() -> void:
@@ -107,3 +107,26 @@ func duel() -> void:
 		await physics_frame; far_ = maxf(far_, H.loc(H.npc).length() if H.npc else 0.0)
 	ok(H.mode == "" and H.score.max() >= 11, "1대1 끝: %s, %.0f초, 돈 %d" % [H.score, t0 / 60.0, g.cash]); ok(far_ < 19, "상대가 코트를 벗어나지 않음 %.1f" % far_); g.hud.touches.clear()
 	await to(C2.at + Vector2(200, 0)); await wait(60); ok(H.ct == -1 and H.balls.is_empty() and g.me.hoop.is_empty(), "멀어지면 치움")
+
+func fish() -> void:
+	var O = g.outdoors; var S = g.shops; g.hour = 14.0; var v := Vector2.ZERO; g.stars = 0
+	for a in 400: # 바닷가 모래밭을 찾는다
+		var p := Vector2(-348, 1186) + Vector2.from_angle(a * 2.4) * sqrt(a) * 16; if W.land(p.x, p.y) < .4 or W.land(p.x, p.y) > 1.6 or W.sdf(p.x, p.y) < 8: continue
+		await to(p); if O._water().size(): v = p; break
+	ok(v != Vector2.ZERO, "바닷가 %s" % v); await wait(10); ok(O.shore() == "", "낚싯대가 없으면 못 던짐")
+	var b: Dictionary = S.places.filter(func(p): return p.k == "boat")[0]; S.open(b); await process_frame; S.set_tab("fish"); g.cash = 9000; var l: Array = S.items(); ok(l.size() == 4, "용품 %d가지" % l.size()); l[0].f.call(); S.items()[2].f.call(); ok(O.rod() == 1 and O.bait() == 1, "낚싯대와 미끼, 남은 돈 %d" % g.cash); g.hud.close_shop()
+	await to(v); await wait(20); ok(g.hud._use_name() == "낚시하기", "물가: " + g.hud._use_name()); g.hud._use(); ok(O.st == "wait" and O.pier.sea, "던짐"); var c0: int = g.cash; var got := await _catch(O, 2, 5000); ok(got >= 2 and g.cash > c0, "%d마리 +%d" % [got, g.cash - c0]); O._end()
+	var o := Vector2(-348, 1186); while W.land(o.x, o.y) > -9 and o.y < 2400: o.y += 10
+	var c = g.cars.make("cabin" if load("res://scripts/cars.gd").TYPES.has("cabin") else "jet", o.x, o.y, 0.0, "park"); g.me.x = o.x; g.me.z = o.y; g.px = o.x; g.pz = o.y; g._enter(c); await wait(30); c.vx = 0; c.vz = 0; await wait(20)
+	ok(g.hud._use_name() == "낚시하기", "배에서: %s 깊이 %.1f" % [g.hud._use_name(), W.land(c.x, c.z)]); g.jobs.rec["rod"] = 2; g.jobs.rec["bait"] = 2; g.jobs.rec["bait2"] = 40; g.hud._use(); ok(O.boat == c and O.pier.deep, "먼바다"); got = await _catch(O, 4, 8000); ok(got >= 3, "배에서 %d마리, 도감 %d" % [got, O.kinds()]); O._end()
+	g.hud.open_menu(); g.hud.book = true; await process_frame; await process_frame; g.hud.close_menu()
+	for n in load("res://scripts/fish.gd").LOOK: ok(O.FISH.any(func(f): return f[0] == n) and load("res://scripts/fish.gd").mesh(n) != null, "%s 1kg=%.0fcm" % [n, load("res://scripts/fish.gd").size(n, 1.0) * 100])
+func _catch(O, want: int, most: int) -> int:
+	var got := 0; var was := ""
+	for q in most:
+		await physics_frame; g.health = 100.0
+		if O.st == "bite": O.use()
+		elif O.st == "reel" and q % 12 == 0 and O.tight < .72 and O.run <= 0: O.use()
+		if O.st == "show" and was != "show": got += 1; print("   ", O.fish[0], " ", O.kg)
+		was = O.st; if got >= want: break
+	return got
