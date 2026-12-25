@@ -130,6 +130,15 @@ func mesh(mat: Material = null) -> ArrayMesh:
 	if mat: m.surface_set_material(0, mat)
 	return m
 
+## 모양이 err 미터까지 달라져도 되는 만큼 삼각형을 줄인 그물. keep이 있으면 앞의 그만큼의 면만 남긴다
+static func coarse(m: ArrayMesh, err: float, keep := 99) -> ArrayMesh:
+	var o := ArrayMesh.new()
+	for s in mini(keep, m.get_surface_count()):
+		var a := m.surface_get_arrays(s); var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(25, 60, [])
+		for q in im.get_surface_lod_count(0): if im.get_surface_lod_size(0, q) <= err: a[Mesh.ARRAY_INDEX] = im.get_surface_lod_indices(0, q)
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); o.surface_set_material(s, m.surface_get_material(s))
+	return o
+
 static func mat(o := {}) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true

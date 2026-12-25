@@ -75,8 +75,10 @@ func setup(g) -> void:
 	Figure.boot()
 	for i in CAP:
 		var sk2 := RenderingServer.skeleton_create(); RenderingServer.skeleton_allocate_data(sk2, Figure.N); var mis: Array[MeshInstance3D] = []
-		for k in 4: var mi := MeshInstance3D.new(); mi.visible = false; mi.custom_aabb = AABB(Vector3(-1.2, -.3, -1.2), Vector3(2.4, 2.6, 2.4)); add_child(mi); mis.append(mi)
-		_body.append({mis = mis, sk = sk2, names = ["", "", "", ""], lod = -1})
+		for k in 4: var mi := MeshInstance3D.new(); mi.visible = false; mi.custom_aabb = AABB(Vector3(-1.2, -.3, -1.2), Vector3(2.4, 2.6, 2.4)); mi.cast_shadow = 0; add_child(mi); mis.append(mi)
+		var shs: Array[MeshInstance3D] = [] # 그림자는 한 단계 거친 그물이 던진다
+		for k in 4: var mi := MeshInstance3D.new(); mi.visible = false; mi.custom_aabb = AABB(Vector3(-1.2, -.3, -1.2), Vector3(2.4, 2.6, 2.4)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(mi); shs.append(mi)
+		_body.append({mis = mis, shs = shs, dim = false, sk = sk2, names = ["", "", "", ""], lod = -1})
 	_blob = Geo.multi(self, sh.mesh(Geo.mat({shading_mode = 0, albedo_texture = City.tex("glow"), transparency = 1, render_priority = -1})), CAP, false, false)
 
 func make(kind: String, x: float, z: float, y := -999.0) -> Person:
@@ -419,14 +421,17 @@ func draw() -> void:
 		# 가까울수록 고운 그물을 쓴다
 		var dist: float = eye.distance_to(base.origin) * (game.cam.fov / 65.0 if game.cam else 1.0); var lod := 0 if dist < (6.5 if B.lod == 0 else 5.5) else 1 if dist < (21.0 if B.lod == 1 else 19.0) else 2
 		lod = 0 if p.kind == "player" and dist < 12 else maxi(lod, Figure.least)
-		if B.lod != lod or B.names != p.outfit:
-			B.lod = lod; B.names = p.outfit
+		var dim: bool = dist > (52.0 if B.dim else 56.0) # 아주 먼 사람은 발밑 얼룩만
+		if B.lod != lod or B.names != p.outfit or B.dim != dim:
+			B.lod = lod; B.names = p.outfit; B.dim = dim
 			for k in 4:
 				var mi: MeshInstance3D = B.mis[k]; mi.visible = p.outfit[k] != ""
 				if mi.visible: mi.mesh = Figure.mesh(p.outfit[k], lod); if k < 3: RenderingServer.instance_attach_skeleton(mi.get_instance(), B.sk)
-		for k in 3: B.mis[k].transform = base
+				var ms: MeshInstance3D = B.shs[k]; ms.visible = mi.visible and not dim
+				if ms.visible: ms.mesh = Figure.mesh(p.outfit[k], mini(lod + 1, 2)); if k < 3: RenderingServer.instance_attach_skeleton(ms.get_instance(), B.sk)
+		for k in 3: B.mis[k].transform = base; B.shs[k].transform = base
 		for e in [["top", p.top], ["legs", p.skirt if p.cut.w > 0 and p.long else p.legs], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair], ["body", Vector4(Figure.info.faces[(p.outfit[0] as String).substr(5)].skin, p.cut.x, p.cut.y, 0)], ["look", Vector4(0.0 if p.long else p.beard, p.iris, 0.0 if p.old else 1.0 if p.outfit[3] == "" else .75, 0)]]:
-			if B.get(e[0]) != e[1]: B[e[0]] = e[1]; for k in 4: B.mis[k].set_instance_shader_parameter(e[0], e[1])
+			if B.get(e[0]) != e[1]: B[e[0]] = e[1]; for k in 4: B.mis[k].set_instance_shader_parameter(e[0], e[1]); if e[0] == "body": B.shs[k].set_instance_shader_parameter(e[0], e[1])
 		var bone := func(i: int, t: Transform3D) -> void: if not rest_on: RenderingServer.skeleton_bone_set_transform(B.sk, i, t * R.inv[i])
 		bone.call(0, H); bone.call(1, t2); bone.call(13, wt)
 		# 머리: 앞을 보되 가까운 사람을 쳐다본다
@@ -446,7 +451,7 @@ func draw() -> void:
 			B.mis[0].set_instance_shader_parameter("mood", md); B.mis[0].set_instance_shader_parameter("headq", Vector4(qh.x, qh.y, qh.z, qh.w))
 			B.g2 = Vector2(clampf(g2.x, -1, 1), clampf(g2.y, -1, 1))
 		var g3: Vector2 = B.get("g2", Vector2.ZERO); for q in 2: bone.call(25 + q, hd * Transform3D(Basis(Vector3.UP, g3.x * .42) * Basis(Vector3.RIGHT, -g3.y * .3), R.eye[q]))
-		var bh := base * hd * Transform3D(Basis(), R.hat); var bt := base * t2 * Transform3D(Basis(), R.gear); B.mis[3].transform = base * hd
+		var bh := base * hd * Transform3D(Basis(), R.hat); var bt := base * t2 * Transform3D(Basis(), R.gear); B.mis[3].transform = base * hd; B.shs[3].transform = base * hd
 		if p.kit: _put("kit", bt, p.kitc)
 		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(p.x, floor_of(p) + .035, p.z)))
 		if p.cap: _put("cap", bh, Color("#1d2f4d"))
@@ -504,6 +509,6 @@ func draw() -> void:
 	for b in _body:
 		if b.get("t", 0) != _tick and b.lod != -1:
 			b.lod = -1; b.own = null
-			for mi in b.mis: mi.visible = false
+			for mi in b.mis + b.shs: mi.visible = false
 	_blob.visible_instance_count = n
 	for k in _m: _m[k].visible_instance_count = _n[k]

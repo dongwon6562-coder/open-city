@@ -37,7 +37,7 @@ var _beam: MultiMesh
 var _blob: MultiMesh ## 차 밑 그늘
 var _flash: MultiMesh
 var _beam_mat: StandardMaterial3D
-var _light_mat: ShaderMaterial
+var _light_mat: ShaderMaterial; var _mf := {}; var _ms := {}; var _wheelf: MultiMesh
 var _spawn_t := 0.0
 const CAP := 48
 
@@ -101,8 +101,11 @@ func setup(g) -> void:
 	_light_mat = ShaderMaterial.new(); _light_mat.shader = load("res://scripts/carlight.gdshader")
 	for t in TYPES:
 		var m := _build(t)
-		_mm[t] = [Geo.multi(self, m[0], CAP, true), Geo.multi(self, m[1], CAP, false), Geo.multi(self, m[2], CAP, false, false)]
-		for mm: MultiMesh in _mm[t]: mm.instance_count = 0; mm.use_custom_data = true; mm.instance_count = CAP # 찌그러진 정도를 차마다 넘긴다
+		# 가까운 차, 먼 차(고운 정도를 줄인 것), 그림자만 던지는 거친 차체
+		_mm[t] = [Geo.multi(self, m[0], CAP, true, false), Geo.multi(self, m[1], CAP, false, false), Geo.multi(self, m[2], CAP, false, false)]
+		_mf[t] = [Geo.multi(self, Geo.coarse(m[0], .045), CAP, true, false), Geo.multi(self, Geo.coarse(m[1], .025), CAP, false, false), Geo.multi(self, m[2], CAP, false, false)]
+		_ms[t] = Geo.multi(self, Geo.coarse(m[0], .14, 1), CAP, false, true); (get_child(-1) as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		for mm: MultiMesh in _mm[t] + _mf[t] + [_ms[t]]: mm.instance_count = 0; mm.use_custom_data = true; mm.instance_count = CAP # 찌그러진 정도를 차마다 넘긴다
 	var wg := Geo.new(); var rub := Color("#1b1d1f"); var rim := Color("#9ba2a7"); var prof := [[-.115, .27], [-.1, .325], [-.06, .335], [.06, .335], [.1, .325], [.115, .27]]
 	var rr := []
 	for e in prof:
@@ -118,7 +121,7 @@ func setup(g) -> void:
 			wg.patch(k[0], k[1], k[2], k[3], rim)
 		for q in 5: for e in [-.13, .13]: var a: float = TAU * q / 5 + e; var a2: float = TAU * q / 5 + e * .75; var u := Vector3(0, sin(a2), cos(a2)); wg.quad(Vector3(sd * .112, 0, 0) + u * .14, Vector3(0, -cos(a), sin(a)) * .02 * -sd, u * .115, Vector3(sd, 0, 0), rim)
 		wg.disc(Vector3(sd * .12, 0, 0), .045, sd, rim, 10)
-	_wheel = Geo.multi(self, wg.mesh(Geo.mat({roughness = .4, metallic_specular = .6, cull_mode = 2})), CAP * 4)
+	var wm := wg.mesh(Geo.mat({roughness = .4, metallic_specular = .6, cull_mode = 2})); _wheel = Geo.multi(self, wm, CAP * 4, false, false); _wheelf = Geo.multi(self, Geo.coarse(wm, .03), CAP * 4, false, false)
 	var sg := Geo.new(); sg.flat(0, 0, 0, 1, 1, Color(0, 0, 0, .75))
 	_blob = Geo.multi(self, sg.mesh(Geo.mat({shading_mode = 0, albedo_texture = City.tex("glow"), transparency = 1, render_priority = -1})), CAP, false, false)
 	var bg := Geo.new(); bg.flat(0, 0, 0, 1, 1, Color.WHITE)
@@ -493,9 +496,17 @@ func _roadblock() -> void:
 	for s in [-1.0, 1.0]: var p: Vector2 = at + r * s * minf(3.9, e.w * .5); var c := make("police", p.x, p.y, atan2(r.x, r.y) + s * .3, "police"); c.hold = 22; _roles += 1; c.role = _roles
 	_block_t = 24.0 - game.stars * 3; game.hud.toast("앞에 경찰이 길을 막았어요")
 
-func tick(dt: float) -> void:
-	manage(dt)
+## 멀거나 안 보이는 차는 두 번에 한 번씩 두 배의 시간으로 움직인다
+var _beat := 0
+func tick(dt0: float) -> void:
+	manage(dt0); _beat += 1; var i := 0
 	for c in list:
+		i += 1; var dt := dt0
+		if c.mode == "traffic" and not c.mission and c.alarm <= 0 and c.grounded:
+			var d := maxf(absf(c.x - game.px), absf(c.z - game.pz))
+			if d > 90 or d > 30 and not game.on_screen(c.x, c.z):
+				if (_beat + i) % 2: continue
+				dt = dt0 * 2
 		if c.alarm > 0:
 			var ph := int(c.alarm * 2); c.alarm -= dt; if int(c.alarm * 2) != ph and ph % 2: Sfx.at("horn", Vector3(c.x, c.y + .6, c.z), .8, 1.15, 10)
 		if not c.dead and c != game.car:
@@ -510,22 +521,26 @@ func tick(dt: float) -> void:
 
 # ---------- 그리기 ----------
 func draw(night: float) -> void:
-	var n := {}; var wi := 0; var bi := 0; var fi := 0
+	var n := {}; var nf := {}; var ns := {}; var wi := 0; var wf := 0; var bi := 0; var fi := 0; var eye: Vector3 = game.cam.global_position; var zoom: float = game.cam.fov / 65.0
 	_beam_mat.albedo_color = Color("#ffe2a8") * (night * .55)
 	_light_mat.set_shader_parameter("gain", .75 + night * .9)
-	for t in TYPES: n[t] = 0
+	for t in TYPES: n[t] = 0; nf[t] = 0; ns[t] = 0
 	var tm := Time.get_ticks_msec(); var si := 0
 	for c in list:
-		if n[c.type] >= CAP or wi >= CAP * 4: continue
-		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll + c.bank); var o := Vector3(c.x, c.y, c.z); var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive), o + Vector3(0, c.bob, 0)); var k: int = n[c.type]; n[c.type] += 1
-		var mm: Array = _mm[c.type]
+		if ns[c.type] >= CAP or wi >= CAP * 4 or wf >= CAP * 4: continue
+		var away := eye.distance_to(Vector3(c.x, c.y, c.z)) * zoom; var far: bool = away > 34 and c != game.car; var cnt := nf if far else n
+		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll + c.bank); var o := Vector3(c.x, c.y, c.z); var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive), o + Vector3(0, c.bob, 0)); var k: int = cnt[c.type]; cnt[c.type] += 1
+		var mm: Array = _mf[c.type] if far else _mm[c.type]
+		if away < 110: var ks: int = ns[c.type]; ns[c.type] += 1; _ms[c.type].set_instance_transform(ks, T); _ms[c.type].set_instance_custom_data(ks, c.dmg)
 		for m in mm: m.set_instance_transform(k, T); m.set_instance_custom_data(k, c.dmg)
 		mm[0].set_instance_color(k, Color("#1d1b1a") if c.dead else Color(c.color.darkened((1 - c.hp / c.spec.hp) * .2), .3 + (c.get_instance_id() % 60) / 100.0 if c.driver or c == game.car else 1.0))
 		var L: float = c.spec.L / 2 * .62; var W: float = c.spec.W / 2 - .14; var wr: float = c.spec.get("wr", 1.0); var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.bank)
 		for q in 4:
 			var fr := q < 2; var wb := base
 			if fr: wb = wb * Basis(Vector3.UP, -c.steer * .45)
-			_wheel.set_instance_transform(wi, Transform3D((wb * Basis(Vector3.RIGHT, c.spin)).scaled_local(Vector3.ONE * wr), o + base * Vector3(W if q % 2 else -W, .33 * wr, L if fr else -L))); wi += 1
+			var wt := Transform3D((wb * Basis(Vector3.RIGHT, c.spin)).scaled_local(Vector3.ONE * wr), o + base * Vector3(W if q % 2 else -W, .33 * wr, L if fr else -L))
+			if far: _wheelf.set_instance_transform(wf, wt); wf += 1
+			else: _wheel.set_instance_transform(wi, wt); wi += 1
 		if si < CAP: _blob.set_instance_transform(si, Transform3D(base * Basis.from_scale(Vector3(c.spec.W * 1.75, 1, c.spec.L * 1.4)), Vector3(c.x, City.ground(c.x, c.z, c.y) + .04, c.z))); si += 1
 		if night > .05 and c.driver and not c.dead and bi < CAP:
 			_beam.set_instance_transform(bi, Transform3D(base * Basis.from_scale(Vector3(9, 1, 19)), o + base * Vector3(0, .14, c.spec.L / 2 + 7))); bi += 1
@@ -536,4 +551,6 @@ func draw(night: float) -> void:
 				_flash.set_instance_color(fi, (Color(3, .15, .1) if sd else Color(.15, .3, 3.2)) if on and (sd == 0) == ph else (Color(.5, .08, .06) if sd else Color(.06, .1, .5))); fi += 1
 	for t in TYPES:
 		for m in _mm[t]: m.visible_instance_count = n[t]
-	_blob.visible_instance_count = si; _wheel.visible_instance_count = wi; _beam.visible_instance_count = bi; _flash.visible_instance_count = fi
+		for m in _mf[t]: m.visible_instance_count = nf[t]
+		_ms[t].visible_instance_count = ns[t]
+	_blob.visible_instance_count = si; _wheel.visible_instance_count = wi; _wheelf.visible_instance_count = wf; _beam.visible_instance_count = bi; _flash.visible_instance_count = fi

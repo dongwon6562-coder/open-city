@@ -378,6 +378,19 @@ func _blip(p: Vector2, col: Color, r := 7.0) -> void: draw_circle(p, r + 2, INK,
 func _sign(p: Vector2, s: String, col: Color) -> void:
 	draw_circle(p, 13, INK, true, -1, true); draw_circle(p, 11, col, true, -1, true); _t(txt, p + Vector2(0, 5), s, 14, INK, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 
+## 작은 지도에 그릴 가게와 역. 가까운 것만 반 초마다 추려 둔다
+var _marks := []; var _mark_t := 0; var _mark_o := Vector2.ZERO
+func _near_marks() -> void:
+	_mark_t = 30; _mark_o = Vector2(game.px, game.pz); var o := []
+	for q in game.rooms.list: o.append([q.at, Color(Rooms.MARK[q.k][1]), 5.0])
+	for q in Metro.stations: o.append([q.at, Color(Metro.LINES[q.lines[0]].col).lightened(.25), 6.0])
+	o.append([Town.fence, Color("#ffb03a"), 5.0])
+	for q in Town.garages: o.append([q, Color("#5aa9ff"), 5.0])
+	for q in game.shops.places: o.append([q.at, Color(Shops.KIND[q.k][1]), 5.0])
+	for p in City.pickups: if not p.got: o.append([Vector2(p.x, p.z), Color("#ff7a3a"), 3.0])
+	for i in game.sights.list.size(): if not game.sights.seen(i): o.append([game.sights.list[i][1], Color(PAPER, .8), 4.0])
+	_marks = o.filter(func(e): return e[0].distance_to(_mark_o) < 260)
+
 func _minimap() -> void:
 	var c := _map_c(); var R := 84.0; var zoom := .95 if not game.car else maxf(.55, .85 - absf(game.car.speed()) * .008); var yaw: float = game.cam_yaw
 	var tr := func(x: float, z: float) -> Vector2: return (Vector2(x - game.px, z - game.pz).rotated(yaw - PI) * zoom)
@@ -401,18 +414,14 @@ func _minimap() -> void:
 		for i in 48:
 			var za := zc + Vector2.from_angle(TAU * i / 48) * zr; var zb := zc + Vector2.from_angle(TAU * (i + 1) / 48) * zr
 			if za.length() < R and zb.length() < R: draw_line(c + za, c + zb, RED, 3, true)
-	for q in game.rooms.list: put.call(q.at.x, q.at.y, Color(Rooms.MARK[q.k][1]), 5.0, false)
-	for q in Metro.stations: put.call(q.at.x, q.at.y, Color(Metro.LINES[q.lines[0]].col).lightened(.25), 6.0, false)
+	_mark_t -= 1
+	if _mark_t <= 0 or _mark_o.distance_to(Vector2(game.px, game.pz)) > 60: _near_marks()
+	for q in _marks: put.call(q[0].x, q[0].y, q[1], q[2], false)
 	if game.folk.bag.size(): var bp: People.Person = game.folk.bag.v if game.folk.bag.got else game.folk.bag.t; put.call(bp.x, bp.z, TEAL if game.folk.bag.got else RED, 7.0, true)
-	put.call(Town.fence.x, Town.fence.y, Color("#ffb03a"), 5.0, false)
-	for q in Town.garages: put.call(q.x, q.y, Color("#5aa9ff"), 5.0, false)
-	for q in game.shops.places: put.call(q.at.x, q.at.y, Color(Shops.KIND[q.k][1]), 5.0, false)
-	for p in City.pickups: if not p.got: put.call(p.x, p.z, Color("#ff7a3a"), 3.0, false)
 	for p in game.people.list: if p.kind == "foe" and not p.ko and p.grudge <= 0: put.call(p.x, p.z, RED, 4.5, false)
 	if game.stars > 0: for k in game.cars.list: if k.mode == "police" and not k.dead: put.call(k.x, k.z, Color("#3c78ff") if (Time.get_ticks_msec() / 200) % 2 else RED, 5.0, false)
 	for q in game.jobs.racers: if not q.place: put.call(q.x, q.z, RED, 5.0, true)
 	if game.active < 0 and not game.jobs.on() and game.mi < game.missions.size(): put.call(game.missions[game.mi].at.x, game.missions[game.mi].at.y, SUNC, 8.0, true)
-	for i in game.sights.list.size(): if not game.sights.seen(i): put.call(game.sights.list[i][1].x, game.sights.list[i][1].y, Color(PAPER, .8), 4.0, false)
 	if game.target != null: put.call(game.target.x, game.target.y, TEAL, 8.0, true)
 	elif game.way_pt != null: put.call(game.way_pt.x, game.way_pt.y, Color("#d86bff"), 8.0, true)
 	var f := Vector2(0, -1).rotated(yaw - game.me.yaw); var sd := f.orthogonal(); draw_colored_polygon(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
