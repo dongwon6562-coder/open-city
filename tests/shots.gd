@@ -52,6 +52,21 @@ func _run() -> void:
 		for w: String in want:
 			var e: Array = L[int(w.substr(4))]; var a := side(e[0]); g.weather.set_kind(e[2], true); g.hour = e[1]; g._set_env(); g.respawn(a[0]); g.cam_yaw = a[1] + e[3]; g.cam_free = 99; g.hud.visible = false; g.me.hidden = e[3] != 0.0; await frames(30); g.hour = e[1]; g._set_env(); await shot(w)
 		quit(); return
+	if want.size() and (want[0] as String).begins_with("ride"): # ride0 오토바이, ride1 보트, ride2 밤의 꾸민 차, ride3 정비소
+		var P: Dictionary = {}; for q in W.piers: if q.name == "하버 선착장": P = q
+		for w: String in want:
+			g.hour = 21.5 if w == "ride2" else 15.5; g.weather.set_kind("clear", true); g._set_env(); g.hud.visible = true; var c; var a := side(Vector2(-207, -379), -5.0)
+			if w == "ride1": a = [P.a + P.d * (P.L + 40), atan2(P.d.x, P.d.y) - 1.2]; g.respawn(P.a)
+			elif w == "ride3": a = [T.garages[0], 1.0]; g.respawn(a[0])
+			else: g.respawn(a[0])
+			g.cars.list.clear(); c = g.cars.make({ride0 = "moto", ride1 = "speed", ride2 = "sport", ride3 = "sedan"}[w], a[0].x, a[0].y, a[1], "park", "#1f7fd6"); g.me.x = c.x; g.me.z = c.z; g.px = c.x; g.pz = c.z
+			c.mod = g.shops.blank(c.type, "#1f7fd6"); c.mod.merge({fin = 3, stripe = 1, rim = 4, rimc = 2, wing = 3, low = 1, neon = 2, tint = 2, nos = 2}, true); c.lock = false; g._enter(c); g.hud.set_process(false)
+			root.disable_3d = true
+			for i in (130 if w != "ride3" else 6): g.hud.gas = 0.0 if w == "ride3" else .7; g.hud.steer = .7 if i > 112 else 0.0; g.hud.nos = i > 100; await physics_frame
+			root.disable_3d = false; g.hud.set_process(true); if w == "ride3": g.shops.open_bay(); g.shops.set_tab("rim"); await process_frame
+			await shot(w); if g.hud.shop: g.hud.close_shop()
+			g.car = null; g.me.hidden = false; g.me.ride = {}
+		quit(); return
 	if "load" in want: # 사람 48명이 모인 거리의 무게: 있을 때와 없을 때 한 장에 걸리는 시간
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; var a := side(Vector2(-230, 280)); g.weather.set_kind("clear", true); g.hour = 15.0; g._set_env(); g.respawn(a[0]); g.cam_yaw = a[1]; g.cam_free = 99; await frames(90); g.set_physics_process(false); var f := Vector2(sin(a[1]), cos(a[1])); var r := Vector2(-f.y, f.x); var o: Vector2 = a[0]; seed(5)
 		g.people.list.assign([g.me]); g.people.set_process(false); g.ped_max = 0; var F = load("res://scripts/figure.gd")

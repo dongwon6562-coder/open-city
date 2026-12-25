@@ -68,7 +68,7 @@ func extras(c: Cars.Car, T: Transform3D, col: Color, away: float, night: float) 
 	neon(c, night)
 func neon(c: Cars.Car, night: float) -> void:
 	var v := int(c.mod.get("neon", 0)); if v == 0 or c.dead or _nn >= 16: return
-	var n := Color(NEON[v]) * (.35 + 1.5 * night); n.a = 1; var up := .06 if not boat(c) else .08
+	var n := Color(NEON[v]) * (.25 + .55 * night); n.a = 1; var up := .06 if not boat(c) else .08
 	_neon.set_instance_transform(_nn, Transform3D(Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis.from_scale(Vector3(c.spec.W * 2.1 + .5, 1, c.spec.L * 1.45)), Vector3(c.x, c.y + up, c.z))); _neon.set_instance_color(_nn, n); _nn += 1
 
 # ---------- 그리기 ----------
