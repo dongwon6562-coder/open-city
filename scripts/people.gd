@@ -435,6 +435,8 @@ func draw() -> void:
 				if mi.visible: mi.mesh = Figure.mesh(p.outfit[k], lod); if k < 3: RenderingServer.instance_attach_skeleton(mi.get_instance(), B.sk)
 				var ms: MeshInstance3D = B.shs[k]; ms.visible = mi.visible and not dim
 				if ms.visible: ms.mesh = Figure.mesh(p.outfit[k], mini(lod + 1, 2)); if k < 3: RenderingServer.instance_attach_skeleton(ms.get_instance(), B.sk)
+		var mine0: bool = p.kind == "player" and not rq.is_empty() and game.opt.cabin # 타고 앞을 볼 때는 내 머리를 그리지 않는다
+		if p.kind == "player": B.mis[0].visible = not mine0; B.mis[3].visible = p.outfit[3] != "" and not mine0
 		for k in 3: B.mis[k].transform = base; B.shs[k].transform = base
 		for e in [["top", p.top], ["legs", p.skirt if p.cut.w > 0 and p.long else p.legs], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair], ["body", Vector4(Figure.info.faces[(p.outfit[0] as String).substr(5)].skin, p.cut.x, p.cut.y, 0)], ["look", Vector4(0.0 if p.long else p.beard, p.iris, 0.0 if p.old else 1.0 if p.outfit[3] == "" else .75, 0)]]:
 			if B.get(e[0]) != e[1]: B[e[0]] = e[1]; for k in 4: B.mis[k].set_instance_shader_parameter(e[0], e[1]); if e[0] == "body": B.shs[k].set_instance_shader_parameter(e[0], e[1])
@@ -461,10 +463,11 @@ func draw() -> void:
 		var bh := base * hd * Transform3D(Basis(), R.hat); var bt := base * t2 * Transform3D(Basis(), R.gear); B.mis[3].transform = base * hd; B.shs[3].transform = base * hd
 		if p.kit: _put("kit", bt, p.kitc)
 		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(p.x, floor_of(p) + .035 if not rq else -60.0, p.z)))
-		if p.cap: _put("cap", bh, Color("#1d2f4d"))
-		if rq and rq.has("wheels"): _put("helm", bh, Color("#1c1f25") if p.top.get_luminance() > .12 else Color("#c9ccd0"))
+		if p.cap and not rq: _put("cap", bh, Color("#1d2f4d"))
+		if mine0: pass
+		elif rq and rq.has("wheels"): _put("helm", bh, Color("#1c1f25") if p.top.get_luminance() > .12 else Color("#c9ccd0"))
 		elif p.hat != "": _put(p.hat, bh, p.hatc)
-		if p.shades: _put("shades", bh)
+		if p.shades and not mine0: _put("shades", bh)
 		for q in 2:
 			var sd := 1.0 if q else -1.0; var g := gait(u + (.0 if q else .5), run, clampf(p.sv / lerpf(1.4, 5.0, run), .75, 1.25)); var hip := H * R.legat[q]
 			# 가만히 섰을 때, 싸울 때의 발자리

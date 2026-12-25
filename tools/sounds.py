@@ -105,6 +105,19 @@ def engine():
             F = np.abs(np.fft.rfft(z * np.hanning(len(z)), 1 << 19)); f = np.fft.rfftfreq(1 << 19, 1 / S); m = (f > lo) & (f < hi); at.append(f[m][np.argmax(F[m])]); save(f'{k}{i}', z, level=.2, q=5)
         print(k, '회전수 비율', [round(q / at[0], 3) for q in at]) # sfx.gd의 AT에 적는다
 
+## 오토바이와 배: USC 영화 학교 옛 효과음(CC0). 회전수가 오르는 다섯 구간
+RIDE = {'mt': [('moto', 6.8, 8.0, 1), ('moto', 9.2, 10.3, 1), ('moto', 11.5, 12.8, 1), ('moto', 34.0, 35.2, 1), ('moto', 36.3, 37.35, 1)],
+        'bo': [('slow', 24, 28, 1), ('slow', 5.2, 8, 1), ('buzz', 8, 20, .86), ('buzz', 8, 20, 1), ('buzz', 8, 20, 1.28)]}
+def turn(x, top=62): # 한 바퀴의 진동수: 배음이 가장 잘 맞는 간격
+    y = signal.resample_poly(x, 1, 5)[:8820 * 2]; F = np.log(np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 17)) + 1e-4); f = np.arange(len(F)) * S / 5 / (1 << 17); F = np.maximum(F - signal.fftconvolve(F, np.hanning(901) / 450, 'same'), 0)
+    g = np.arange(10, top, .05); return g[int(np.argmax([np.mean([np.interp(h * q, f[:16000], F[:16000]) for h in range(1, 9)]) - .6 * np.mean([np.interp((h + .5) * q, f[:16000], F[:16000]) for h in range(1, 8)]) for q in g]))]
+def ride():
+    for k, L in RIDE.items():
+        at = []
+        for i, (n, a, b, sh) in enumerate(L):
+            x = load(f'{SRC}/usc/{n}.flac', a=a, n=b - a); y = hp(flat(x, track(x)), 30); z = weave(y, 2.6, .42, .09); z = np.interp(np.arange(0, len(z) - 1, sh), np.arange(len(z)), z); at.append(turn(z, 36 if (k, i) == ('bo', 1) else 62)); save(f'{k}{i}', z, level=.2, q=5)
+        print(k, '회전수', [round(float(q), 1) for q in at], '비율', [round(float(q / at[0]), 3) for q in at])
+
 ## 사람 목소리
 def pit(x, k): return signal.resample_poly(x, 100, int(100 * k))
 def voice():
@@ -182,5 +195,5 @@ def world():
     amb('beach', load(f'{SRC}/ny/aporee_62758_72199.mp3', 2), 28, .15)
     amb('park', hp(tdc('Ambiences_3', ch=2), 180), 28, .13); amb('night', hp(tdc('Ambiences_13', ch=2), 200), 20, .12)
 
-what = sys.argv[2:] or ['guns', 'cars', 'engine', 'body', 'world', 'voice', 'ui', 'country', 'radio']
+what = sys.argv[2:] or ['guns', 'cars', 'engine', 'ride', 'body', 'world', 'voice', 'ui', 'country', 'radio']
 for w in what: globals()[w]()

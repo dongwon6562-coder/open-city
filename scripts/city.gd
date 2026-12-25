@@ -25,7 +25,7 @@ var root: Node3D; var shared := {}
 var live := {} ## 조각 번호 -> {full, lite, job, want}
 var _mats := {}; var _night := []
 var _pool_mat: StandardMaterial3D; var _bulb_mat: StandardMaterial3D; var _bulb_mat2: StandardMaterial3D; var _sig_mats: Array[StandardMaterial3D] = []
-var water_mat: StandardMaterial3D
+var water_mat: StandardMaterial3D; var sea_mat: ShaderMaterial
 var _far_mat: StandardMaterial3D ## 먼 배의 밤 불빛
 var _sky_ring: Node3D; var _sea: Node3D; var _t := 0.0; var _way_col := Col.new(); var _far_sh: ShaderMaterial; var _screen: ShaderMaterial; var ver := 0 ## 조각이 바뀔 때마다 1씩 는다
 
@@ -167,7 +167,7 @@ func build(parent: Node3D) -> void:
 	var nt := NoiseTexture2D.new(); nt.width = 256; nt.height = 256; nt.seamless = true; nt.as_normal_map = true; nt.bump_strength = 3; nt.generate_mipmaps = true
 	var fn := FastNoiseLite.new(); fn.frequency = .02; nt.noise = fn
 	water_mat.normal_enabled = true; water_mat.normal_texture = nt; water_mat.normal_scale = .5; water_mat.uv1_scale = Vector3(130, 130, 1)
-	_sea = _put(root, null, water_mat); var wp := PlaneMesh.new(); wp.size = Vector2(18000, 18000); _sea.mesh = wp; _sea.position = Vector3(World.MID.x, World.SEA, World.MID.y); water_mat.uv1_scale = Vector3(900, 900, 1)
+	sea_mat = ShaderMaterial.new(); sea_mat.shader = load("res://scripts/sea.gdshader"); sea_mat.set_shader_parameter("ripple", nt); _sea = _put(root, null, sea_mat); var wp := PlaneMesh.new(); wp.size = Vector2(18000, 18000); _sea.mesh = wp; _sea.position = Vector3(World.MID.x, World.SEA, World.MID.y)
 	_sky_ring = Node3D.new(); root.add_child(_sky_ring)
 	var g := Geo.new()
 	var fr := RandomNumberGenerator.new(); fr.seed = 5; var lg := Geo.new()

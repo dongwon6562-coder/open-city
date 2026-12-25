@@ -51,6 +51,7 @@ func begin() -> void:
 	for k in _fk: _kn[k] = [0, 0, 0]
 	for k in _rd: _rn[k] = 0
 func finish(night: float) -> void:
+	_holes()
 	for k in _add: _add[k].visible_instance_count = _an[k]
 	for k in _fk: for q in 3: _fk[k][q].visible_instance_count = _kn[k][q]
 	for k in _rd: _rd[k].visible_instance_count = _rn[k]
@@ -195,6 +196,17 @@ static func ashore(c: Cars.Car, far := 7.0) -> Vector2:
 			if (l > .4 and l < 3.0 or not w.is_empty() and w.w.k == "pier") and City.hits(v.x, v.y, .34, maxf(l, 1.0) + .5).is_empty(): return v
 		r += .5
 	return Vector2.INF
+
+## 가까운 배 셋의 안쪽에는 바닷물을 그리지 않는다
+var _hn := -1
+func _holes() -> void:
+	var o := []; for c in game.cars.list: if boat(c) and not c.dead: var d: float = game.cam.position.distance_squared_to(Vector3(c.x, c.y, c.z)); if d < 8100: o.append([d, c])
+	if o.is_empty() and _hn == 0: return
+	o.sort_custom(func(a, b): return a[0] < b[0]); _hn = mini(o.size(), 3); var P := []; var H := []
+	for i in 3:
+		if i < _hn: var c: Cars.Car = o[i][1]; P.append(Vector4(c.x, c.z, sin(c.yaw), cos(c.yaw))); H.append(Vector2(c.spec.W * .36, c.spec.L))
+		else: P.append(Vector4.ZERO); H.append(Vector2.ZERO)
+	City.sea_mat.set_shader_parameter("boat", P); City.sea_mat.set_shader_parameter("hull", H)
 
 # ---------- 물살 ----------
 func wake(c: Cars.Car, dt: float) -> void:

@@ -273,7 +273,7 @@ func _camera(dt: float) -> void:
 	var v := 0.0; var aim := fight.aiming and not car; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 2.5 if aim else 4.3 if not me.inside else 3.3
 	cam_free -= dt
 	if car:
-		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + .35, pz); want = 6.3 + car.spec.L * .22 + absf(v) * .035
+		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + (.35 if not Rides.bike(car) else .08), pz); want = (6.3 if not Rides.bike(car) else 4.1) + car.spec.L * .22 + absf(v) * .035
 		_back_t = _back_t + dt if v < -2 else 0.0
 		if opt.follow and cam_free <= 0 and absf(v) > 2 and (v > 0 or _back_t > .9): # 잠깐 후진할 때는 돌지 않는다
 			var to := atan2(car.vx, car.vz) + clampf(car.w * .16, -.22, .22) if v > 0 else car.yaw + PI
@@ -301,8 +301,11 @@ func _cabin(tn: Vector2, dt: float) -> void:
 	if cam_free <= 0: var back := 2.6 if v < -2 else 0.0; cam_turn = lerpf(cam_turn, back, minf(1, 5 * dt)); cam_pitch = lerpf(cam_pitch, .06, minf(1, 4 * dt))
 	cam_yaw = wrapf(car.yaw + cam_turn, -PI, PI); shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, 0) * shake * .08
 	if car.spec.has("cls"):
-		var T := cars.rides.pose(car); var e: Array = q.get("eye", [0, q.seat[1] + .72, q.seat[2] + .28 + q.lean * .62]); var lean := T.basis.get_euler(EULER_ORDER_YXZ); var B := Basis(Vector3.UP, car.yaw) * Basis(Vector3.RIGHT, lean.x * .5) * Basis(Vector3.BACK, lean.z * .55)
-		cam.position = T * (Vector3(e[0], e[1], e[2]) + j); cam.basis = B * Basis(Vector3.UP, cam_turn + PI) * Basis(Vector3.RIGHT, -cam_pitch); cam.fov = lerpf(cam.fov, 70 + clampf(absf(v) - 14, 0, 30) * .4, minf(1, 6 * dt)); cam_pos = cam.position; cam_dist = 4.0; _was_car = true; _was_tgt = Vector3(px, car.y + car.spec.h + .35, pz); _cy = _was_tgt.y; _off = Vector3.ZERO; return
+		var T := cars.rides.pose(car); var e := Vector3.ZERO; var dn := 0.0
+		if q.has("tilt"): var R: Figure.Rig = Figure.rigs["f" if me.long else "m"]; e = Figure.seat_pose(q, R)[1] * R.neck + Vector3(0, .17, .10); dn = .17
+		else: e = Vector3(q.eye[0], q.eye[1], q.eye[2])
+		var lean := T.basis.get_euler(EULER_ORDER_YXZ); var B := Basis(Vector3.UP, car.yaw) * Basis(Vector3.RIGHT, lean.x * .5) * Basis(Vector3.BACK, lean.z * .55)
+		cam.position = T * (e + j); cam.basis = B * Basis(Vector3.UP, cam_turn + PI) * Basis(Vector3.RIGHT, -cam_pitch - dn); cam.fov = lerpf(cam.fov, 70 + clampf(absf(v) - 14, 0, 30) * .4, minf(1, 6 * dt)); cam_pos = cam.position; cam_dist = 4.0; _was_car = true; _was_tgt = Vector3(px, car.y + car.spec.h + .35, pz); _cy = _was_tgt.y; _off = Vector3.ZERO; return
 	var b := Basis(Vector3.UP, car.yaw) * Basis(Vector3.RIGHT, car.pitch) * Basis(Vector3.BACK, car.bank + car.roll) * Basis(Vector3.RIGHT, car.dive); var eye := Vector3(q.seat[0], q.seat[1] + .67, q.seat[2] + .02) + j + Vector3(sin(cam_turn) * .10, 0, 0)
 	cam.position = Vector3(car.x, car.y + car.bob, car.z) + b * eye; cam.basis = b * Basis(Vector3.UP, cam_turn + PI) * Basis(Vector3.RIGHT, -cam_pitch); cam.fov = lerpf(cam.fov, 66 + clampf(absf(v) - 14, 0, 30) * .3, minf(1, 6 * dt))
 	cam_pos = cam.position; cam_dist = 4.0; _was_car = true; _was_tgt = Vector3(px, car.y + car.spec.h + .35, pz); _cy = _was_tgt.y; _off = Vector3.ZERO
@@ -689,7 +692,7 @@ func _audio() -> void:
 	Sfx.engine(car.spec.snd if car and not car.dead else "", clampf((car.rpm - .2) / .8, 0, 1) if car else 0.0, _load, .5 * (.55 if car and car.shift > 0 else 1.0))
 	var hard: float = clampf((absf(car.vx * -car.fwd().y + car.vz * car.fwd().x) - 2) / 9, .25, 1) if car else 0.0
 	Sfx.loop("skid", .5 * hard * (1.0 - weather.wet * .6) if car and car.skid else 0.0, .86 + hard * .2)
-	Sfx.loop("tyre", clampf(v / 34, 0, 1) * .45 if car and car.grounded else 0.0, .7 + v * .014); if sights.ride.is_empty(): Sfx.loop("wind", clampf((v - 18) / 40, 0, 1) * .5, .85 + v * .01)
+	Sfx.loop("tyre", clampf(v / 34, 0, 1) * .45 if car and car.grounded and not Rides.boat(car) else 0.0, .7 + v * .014); if sights.ride.is_empty(): Sfx.loop("wind", clampf((v - (18 if not car or not car.spec.has("cls") else 7)) / 40, 0, 1) * (.5 if not car or not car.spec.has("cls") else .8), .85 + v * .01)
 	# 가까운 차 네 대와 경찰차 두 대: 다가오면 높고 멀어지면 낮다
 	var mine := Vector2(car.vx, car.vz) if car else Vector2.ZERO; var near := []; var cops := []
 	if not me.inside: for c in cars.list:
@@ -715,7 +718,7 @@ func _audio() -> void:
 		_open = clampf((n - 1) / 2.0, 0, 1)
 	var rural := kind in ["wild", "town"] and shore > 0; var wood := rural and World.soil(px, pz, 3) > 90; var out_g := g * dry * (1.0 if rural else 0.0); var folks := 0
 	for p in people.list: if p != me and not p.hidden and p.inside == me.inside and p.down <= 0 and p.flee <= 0 and absf(p.x - px) < 16 and absf(p.z - pz) < 16: folks += 1
-	Sfx.ambient({field = (0.0 if wood else .3) * (1 - night) * out_g, meadow = (.32 if wood else .1) * (1 - night) * out_g, cric = night * .24 * out_g, river = clampf((70 - shore) / 70, 0, 1) * (1 - _open) * .3 * g, walla = clampf((folks - 3) / 9.0, 0, 1) * (.3 if not car else .1) * (1.0 if not me.inside else 1.3),
+	Sfx.ambient({field = (0.0 if wood else .3) * (1 - night) * out_g, meadow = (.32 if wood else .1) * (1 - night) * out_g, cric = night * .24 * out_g, river = clampf((70 - shore) / 70, 0, 1) * (1 - _open) * .3 * g + (clampf(v / 16, 0, 1) * .5 if car and Rides.boat(car) else 0.0), walla = clampf((folks - 3) / 9.0, 0, 1) * (.3 if not car else .1) * (1.0 if not me.inside else 1.3),
 		city = busy * .26 * g, street = calm * .24 * g, park = green * .26 * (1 - night) * g * dry, night = maxf(green, .12) * night * .2 * g * dry, sea = clampf((130 - shore) / 140, 0, 1) * _open * .34 * g, beach = (.24 if kind == "beach" and shore < 120 and not night else 0.0) * g * dry}, dt)
 	Sfx.space(tall if not me.inside else .1, 2 if me.inside else (1 if car else 0), dt)
 	_call_t -= dt; _cough_t -= dt
