@@ -28,3 +28,4 @@
 - 자동차: 차체 모양은 `scripts/carbody.gd`, 유리와 문틈과 등은 `scripts/car.gdshader`. 나뭇잎과 풀 무늬는 `python3 tools/leaves.py`.
 - 그래픽 만들기: `node tools/bake.mjs` 뒤에 `python3 tools/materials.py`(재질)
 - 사람: 바탕은 MakeHuman의 CC0 자료(출처 `assets/people/CREDITS.txt`). 자료 묶음을 `$MH` 폴더에 풀고 `python3 tools/people/bake.py mesh cloth skin hair` → `godot --headless --path . -s tools/people/pack.gd` → `--import`. 얼굴과 옷 목록은 `tools/people/cast.py`, 고르는 규칙은 `scripts/figure.gd`, 살과 옷의 빛은 `scripts/person.gdshaderinc`. 거리의 사람 찍기: `tests/shots.gd -- 폴더 crowd`, 무게 재기: `load`.
+- 거리와 건물: 벽돌, 돌, 도로, 인도, 풀, 창 안의 방은 Poly Haven의 CC0 사진(출처 `assets/tex/CREDITS.txt`). 사진을 `$PH` 폴더에 받고 `python3 tools/street.py` → `--import`. 벽은 `scripts/wall.gdshader`, 가게 앞은 `store.gdshader`, 방은 `room.gdshaderinc`.
