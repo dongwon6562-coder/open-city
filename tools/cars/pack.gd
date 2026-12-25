@@ -9,8 +9,9 @@ func _init() -> void:
 		# 가까운 것(불투명 + 유리), 먼 것(한 장), 그림자
 		var near := ArrayMesh.new(); _add(near, v, io, .003 if not wheel else .008)
 		if ig.size(): _add(near, v, ig, .003)
-		var far := ArrayMesh.new(); _add(far, v, _outer(v, io) + ig, .06 if not wheel else .11, 1); var sets := {near = near, far = far}
-		if not wheel: var sh := ArrayMesh.new(); _add(sh, v, _outer(v, io) + ig, .30, 2); sets.shadow = sh
+		var far := ArrayMesh.new(); _add(far, v, _outer(v, io) + ig, .06 if not wheel else .11, 1); var mid := ArrayMesh.new(); _add(mid, v, io, .035 if not wheel else .008); if ig.size(): _add(mid, v, ig, .004)
+		var tiny := ArrayMesh.new(); _add(tiny, v, _outer(v, io) + ig, -2200.0 if not wheel else -90.0, 1); var sets := {near = near, far = far, tiny = tiny}; if not wheel: sets.mid = mid
+		if not wheel: var sh := ArrayMesh.new(); _add(sh, v, _outer(v, io) + ig, -1900.0, 2); sets.shadow = sh
 		for k in sets: var me: ArrayMesh = sets[k]; ResourceSaver.save(me, "res://assets/cars/%s_%s.res" % [n, k], ResourceSaver.FLAG_COMPRESS); say += "  %s" % k; for s in me.get_surface_count(): say += " %d" % (me.surface_get_array_index_len(s) / 3)
 		if not wheel: # 번호판 높이 (앞, 뒤)
 			var lo := [9.0, 9.0]; var hi := [0.0, 0.0]
@@ -44,7 +45,7 @@ func _add(me: ArrayMesh, v: PackedFloat32Array, ix: PackedInt32Array, err: float
 	I = J
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I
 	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(30, 60, []); var best := I; if OS.has_environment("LODS"): prints(weld, range(im.get_surface_lod_count(0)).map(func(q): return [im.get_surface_lod_indices(0, q).size() / 3, snappedf(im.get_surface_lod_size(0, q), .0001)]))
-	for q in im.get_surface_lod_count(0): if im.get_surface_lod_size(0, q) <= err: best = im.get_surface_lod_indices(0, q)
+	for q in im.get_surface_lod_count(0): if (im.get_surface_lod_size(0, q) <= err if err > 0 else im.get_surface_lod_indices(0, q).size() / 3 >= -err): best = im.get_surface_lod_indices(0, q)
 	# 다시 추려서 저장
 	var re := {}; var P2 := PackedVector3Array(); var N2 := PackedVector3Array(); var U2 := PackedVector2Array(); var I2 := PackedInt32Array()
 	for q in best:

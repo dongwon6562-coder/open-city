@@ -36,7 +36,7 @@ var _beam: MultiMesh
 var _blob: MultiMesh ## 차 밑 그늘
 var _flash: MultiMesh
 var _beam_mat: StandardMaterial3D
-var _mf := {}; var _ms := {}
+var _ms := {}
 var _spawn_t := 0.0
 const CAP := 48
 
@@ -46,7 +46,7 @@ static var info := {} ## 차종마다 바퀴 자리(zf, zr, track, r, wheel), �
 const KINDS := ["sedan", "sport", "hatch", "van", "suv", "truck", "taxi", "police"]
 const DRIVERS := ["hero", "a", "b", "c", "d"]
 const SHIRT := ["#d8d8d4", "#33475f", "#6a2f2c", "#3c4a3a", "#8a8f96", "#1f2126", "#b59a6a", "#5b6f8c"]
-var _wh := {}; var _whf := {}; var _dr := {} ## 바퀴(가까운 것, 먼 것), 운전자
+var _wh := {}; var _dr := {} ## 바퀴(세 단계), 운전자
 var _glass: ShaderMaterial; var _skin := {}
 
 func setup(g) -> void:
@@ -56,11 +56,14 @@ func setup(g) -> void:
 	for t: String in TYPES:
 		var s: Dictionary = TYPES[t]; var m: ShaderMaterial = skin.call(float(KINDS.find(t))); _skin[t] = m; var pl: Array = info[t].plate; m.set_shader_parameter("plate", Vector2(pl[0], pl[1])); m.set_shader_parameter("scr", Vector2(info[t].sw[0], info[t].dash + .008)); m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, info[t].sw[1] + .10))
 		var near: ArrayMesh = get_.call(t + "_near"); var body := ArrayMesh.new(); var win := ArrayMesh.new(); body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, near.surface_get_arrays(0)); body.surface_set_material(0, m); win.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, near.surface_get_arrays(1)); win.surface_set_material(0, _glass)
-		var far: ArrayMesh = get_.call(t + "_far"); far.surface_set_material(0, m); var sh: ArrayMesh = get_.call(t + "_shadow"); sh.surface_set_material(0, m)
-		# 가까운 차(차체, 유리), 먼 차(한 장), 그림자만 던지는 거친 차체
-		_mm[t] = [_many(body), _many(win)]; _mf[t] = [_many(far)]; _ms[t] = _many(sh, CAP, true)
+		var mid: ArrayMesh = get_.call(t + "_mid"); var mb := ArrayMesh.new(); var mw := ArrayMesh.new(); mb.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(0)); mb.surface_set_material(0, m); mw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(1)); mw.surface_set_material(0, _glass)
+		var far: ArrayMesh = get_.call(t + "_far"); far.surface_set_material(0, m); var tiny: ArrayMesh = get_.call(t + "_tiny"); tiny.surface_set_material(0, m); var sh: ArrayMesh = get_.call(t + "_shadow"); sh.surface_set_material(0, m)
+		# 거리에 따라 네 단계: 바로 앞, 가까이(차체와 유리), 멀리, 아주 멀리(한 장). 그림자는 거친 차체가 던진다
+		_mm[t] = [[_many(body, 12), _many(win, 12)], [_many(mb), _many(mw)], [_many(far)], [_many(tiny)]]; _ms[t] = _many(sh, CAP, true)
 	var wm: ShaderMaterial = skin.call(8.0)
-	for k in ["five", "ten", "six", "steel"]: var a: ArrayMesh = get_.call("w_%s_near" % k); var b: ArrayMesh = get_.call("w_%s_far" % k); a.surface_set_material(0, wm); b.surface_set_material(0, wm); _wh[k] = Geo.multi(self, a, CAP * 4, false, false); _whf[k] = Geo.multi(self, b, CAP * 4, false, false)
+	for k in ["five", "ten", "six", "steel"]:
+		_wh[k] = []
+		for e in ["near", "far", "tiny"]: var a: ArrayMesh = get_.call("w_%s_%s" % [k, e]); a.surface_set_material(0, wm); _wh[k].append(Geo.multi(self, a, CAP * 4, false, false))
 	var dm := ShaderMaterial.new(); dm.shader = load("res://scripts/driver.gdshader")
 	for k in DRIVERS: var a: ArrayMesh = get_.call("driver_" + k); a.surface_set_material(0, dm); _dr[k] = Geo.multi(self, a, 24, false, false); var d: MultiMesh = _dr[k]; d.instance_count = 0; d.use_custom_data = true; d.instance_count = 24
 	_ground()
@@ -469,28 +472,33 @@ func tick(dt0: float) -> void:
 
 # ---------- 그리기 ----------
 func draw(night: float) -> void:
-	var n := {}; var nf := {}; var ns := {}; var wn := {}; var wfn := {}; var dn := {}; var bi := 0; var fi := 0; var eye: Vector3 = game.cam.global_position; var zoom: float = game.cam.fov / 65.0
+	var n := {}; var ns := {}; var wn := {}; var dn := {}; var bi := 0; var fi := 0; var eye: Vector3 = game.cam.global_position; var zoom: float = game.cam.fov / 65.0; var planes: Array[Plane] = game.cam.get_frustum()
 	_beam_mat.albedo_color = Color("#ffeccb") * (night * .42)
-	for t in TYPES: n[t] = 0; nf[t] = 0; ns[t] = 0
-	for k in _wh: wn[k] = 0; wfn[k] = 0
+	for t in TYPES: n[t] = [0, 0, 0, 0]; ns[t] = 0
+	for k in _wh: wn[k] = [0, 0, 0]
 	for k in DRIVERS: dn[k] = 0
 	var tm := Time.get_ticks_msec(); var si := 0
 	for c in list:
-		if ns[c.type] >= CAP or n[c.type] >= CAP or nf[c.type] >= CAP: continue
-		var away := eye.distance_to(Vector3(c.x, c.y, c.z)) * zoom; var far: bool = away > 30 and c != game.car; var cnt := nf if far else n
-		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll + c.bank); var o := Vector3(c.x, c.y, c.z); var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive), o + Vector3(0, c.bob, 0)); var k: int = cnt[c.type]; cnt[c.type] += 1
-		var mm: Array = _mf[c.type] if far else _mm[c.type]
-		if away < 110: var ks: int = ns[c.type]; ns[c.type] += 1; _ms[c.type].set_instance_transform(ks, T); _ms[c.type].set_instance_custom_data(ks, c.dmg)
+		if ns[c.type] >= CAP: continue
+		var o := Vector3(c.x, c.y, c.z); var away := eye.distance_to(o) * zoom; var seen := true; var mid := o + Vector3.UP
+		for pl in planes: if pl.distance_to(mid) > 3.4: seen = false; break
+		if not seen and away > 75: continue
+		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll + c.bank); var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive), o + Vector3(0, c.bob, 0))
+		if away < 75: var ks: int = ns[c.type]; ns[c.type] += 1; _ms[c.type].set_instance_transform(ks, T); _ms[c.type].set_instance_custom_data(ks, c.dmg)
+		if not seen: continue # 화면 밖의 차는 그림자만 남긴다
+		var cnt: Array = n[c.type]; var lv := 0 if c == game.car or away < 9 else 1 if away < 26 else 2 if away < 62 else 3; if lv == 0 and cnt[0] >= 12: lv = 1
+		var k: int = cnt[lv]; if k >= CAP: continue
+		cnt[lv] = k + 1; var mm: Array = _mm[c.type][lv]; var far := lv > 1
 		for m in mm: m.set_instance_transform(k, T); m.set_instance_custom_data(k, c.dmg)
 		var id := absi(c.get_instance_id() % 60); var on_: bool = c.driver or c == game.car; var col := c.color.darkened((1 - c.hp / c.spec.hp) * .2); col.a = ((3.0 if c.dead else 0.0 if not on_ else 2.0 if c.brake > .1 or c.hand else 1.0) + (id + .5) / 64.0) / 4.0
 		for m in mm: m.set_instance_color(k, col)
 		if c == game.car: var sw: Array = info[c.type].sw; _skin[c.type].set_shader_parameter("mine", (id + .5) / 64.0); _skin[c.type].set_shader_parameter("helm", Vector4(sw[0], sw[1], sw[2], c.steer * 1.6)); _skin[c.type].set_shader_parameter("dial", Vector2(absf(c.speed()) / 55.0, c.rpm))
-		var q0: Dictionary = info[c.type]; var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.bank); var ws: MultiMesh = _whf[q0.wheel] if far else _wh[q0.wheel]; var wc := wfn if far else wn; var wi: int = wc[q0.wheel]
+		var q0: Dictionary = info[c.type]; var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.bank); var wl := maxi(0, lv - 1); var ws: MultiMesh = _wh[q0.wheel][wl]; var wc: Array = wn[q0.wheel]; var wi: int = wc[wl]
 		if wi + 4 <= CAP * 4:
 			for q in 4: # 바깥이 +x인 바퀴 하나를 왼쪽은 그대로, 오른쪽은 돌려서 쓴다
 				var left := q % 2 == 1; var wb := base * Basis(Vector3.UP, (-c.steer * .45 if q < 2 else 0.0) + (0.0 if left else PI)) * Basis(Vector3.RIGHT, c.spin if left else -c.spin)
 				ws.set_instance_transform(wi + q, Transform3D(wb.scaled_local(Vector3.ONE * (q0.r / .335)), o + base * Vector3(q0.track if left else -q0.track, q0.r, q0.zf if q < 2 else q0.zr)))
-			wc[q0.wheel] = wi + 4
+			wc[wl] = wi + 4
 		if on_ and not c.dead and not far:
 			var who: String = "hero" if c == game.car else DRIVERS[1 + id % 4]; var di: int = dn[who]
 			if di < 24: _dr[who].set_instance_transform(di, T * Transform3D(Basis.from_scale(Vector3.ONE * (.92 if c.type == "sport" else 1.0)), Vector3(q0.seat[0], q0.seat[1], q0.seat[2]))); _dr[who].set_instance_custom_data(di, game.me.top if c == game.car else Color("#1d2f4d") if c.type == "police" else Color(SHIRT[id % SHIRT.size()])); dn[who] = di + 1
@@ -503,9 +511,8 @@ func draw(night: float) -> void:
 				_flash.set_instance_transform(fi, T * Transform3D(Basis.IDENTITY, Vector3(.36 if sd else -.36, c.spec.h + .095, 0)))
 				_flash.set_instance_color(fi, (Color(3, .15, .1) if sd else Color(.15, .3, 3.2)) if on and (sd == 0) == ph else (Color(.5, .08, .06) if sd else Color(.06, .1, .5))); fi += 1
 	for t in TYPES:
-		for m in _mm[t]: m.visible_instance_count = n[t]
-		for m in _mf[t]: m.visible_instance_count = nf[t]
+		for q in 4: for m in _mm[t][q]: m.visible_instance_count = n[t][q]
 		_ms[t].visible_instance_count = ns[t]
-	for k in _wh: _wh[k].visible_instance_count = wn[k]; _whf[k].visible_instance_count = wfn[k]
+	for k in _wh: for q in 3: _wh[k][q].visible_instance_count = wn[k][q]
 	for k in DRIVERS: _dr[k].visible_instance_count = dn[k]
 	_blob.visible_instance_count = si; _beam.visible_instance_count = bi; _flash.visible_instance_count = fi
