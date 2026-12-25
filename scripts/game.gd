@@ -44,7 +44,7 @@ var gps := PackedVector2Array(); var gps_t := 0.0
 var _mk := {}; var _pick: MultiMesh
 var _fx := []; var _fxm: MultiMesh; var _skid: MultiMesh; var _skid_i := 0; var _skid_last := {}
 
-var _warm: Node3D; var _warm_n := 0; var lit := 0 ## 미리 준비하는 중인 불빛 1 전조등, 2 총구, 3 둘 다
+var _warm: Node3D; var _warm_n := 0; var _warm_len := 12; var lit := 0 ## 미리 준비하는 중인 불빛 1 전조등, 2 총구, 3 둘 다
 func _ready() -> void:
 	randomize()
 	City.build(self)
@@ -329,9 +329,10 @@ func _warm_up() -> void:
 			var k := [e[0].get_rid(), e[1]]; if e[0].get_surface_count() == 0 or seen.has(k): continue
 			seen[k] = true; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = e[1]; mm.mesh = e[0]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D())
 			if e[1]: mm.set_instance_color(0, Color.WHITE)
-			var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.cast_shadow = 1 if e[2] else 0; _warm.add_child(i)
-		_warm_n = 48
-	_warm_n -= 1; lit = [3, 2, 1, 0][_warm_n / 12]; if _warm_n % 12 == 11: _lamp_t = 0.0
+			var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.cast_shadow = 1 if e[2] else 0; i.visible = false; _warm.add_child(i)
+		_warm_len = maxi(12, ceili(_warm.get_child_count() / 8.0) + 3); _warm_n = _warm_len * 4
+	_warm_n -= 1; lit = [3, 2, 1, 0][_warm_n / _warm_len]; var at_ := _warm_len - 1 - _warm_n % _warm_len; if at_ == 0: _lamp_t = 0.0
+	for i in _warm.get_child_count(): _warm.get_child(i).visible = i / 8 == at_ - 2 # 한 화면에 여덟 가지씩만. 한꺼번에 하면 그래픽 칩이 1초 넘게 붙잡힌다
 	# 불빛 없음 → 전조등과 가로등 → 총구 불빛 → 둘 다. 불빛 수마다 셰이더가 따로다
 	if _warm_n <= 0: _warm.queue_free(); _warm = null; Geo.made = null; lit = 0
 
