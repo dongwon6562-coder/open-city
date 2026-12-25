@@ -189,9 +189,10 @@ func scare(x: float, z: float, r: float) -> void:
 static func pace(p: Person, sp: float, dt: float) -> void: p.phase += sp * dt * lerpf(4.5, 2.35, clampf((sp - 1.7) / 3.0, 0, 1))
 
 func move(p: Person, dx: float, dz: float, sp: float, dt: float) -> void:
-	p.x += dx * sp * dt; p.z += dz * sp * dt
+	var x0 := p.x; var z0 := p.z; p.x += dx * sp * dt; p.z += dz * sp * dt
 	for h in City.hits(p.x, p.z, .34, p.y + .5): p.x += h[0] * h[2]; p.z += h[1] * h[2]
 	if p.inside: return
+	if p == game.me and City.solid_at(p.x, p.z, p.y + .9, false) and not City.solid_at(x0, z0, p.y + .9, false): p.x = x0; p.z = z0 # 좁은 틈에서 한 벽이 다른 벽 속으로 밀어 넣을 때
 	var q := City.keep(p.x, p.z, p.y); p.x = q.x; p.z = q.y
 
 func _exit_tree() -> void: for b in _body: RenderingServer.free_rid(b.sk)
@@ -251,6 +252,7 @@ func _cars(p: Person) -> void:
 			knock(p, c.vx, c.vz); Sfx.voice("yell", p.fem, Vector3(p.x, p.y + 1.5, p.z), .8); Sfx.at("fall", Vector3(p.x, p.y + .5, p.z), 1, randf_range(.9, 1.1)); game.run_over(p, c, v); continue
 		if W - absf(b) < L - absf(a): var s := signf(b) * (W - absf(b)); p.x += -f.y * s; p.z += f.x * s
 		else: var s := signf(a) * (L - absf(a)); p.x += f.x * s; p.z += f.y * s
+		if p == game.me and City.solid_at(p.x, p.z, p.y + .9, false): p.x = c.x + dx; p.z = c.z + dz # 차가 벽 속으로 밀어 넣지 않게
 
 ## 실내에서 정해진 자리들을 차례로 걷는다. 끝에 닿으면 선다(또는 나간다)
 func _indoor(p: Person, dt: float) -> void:

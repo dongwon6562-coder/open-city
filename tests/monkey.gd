@@ -17,8 +17,8 @@ func _go() -> void:
 	g.start(); g.cash = 30000; for w in ["bat", "pistol"]: g.fight.give(w, 90)
 	var n0 := 0; var still := 0.0; var at := Vector2.ZERO; var act := 0.0; var hop := 0.0; var wait := 0.0; var t0 := Time.get_ticks_msec(); var f0 := Engine.get_physics_frames()
 	while (Engine.get_physics_frames() - f0) / 60.0 < secs and Time.get_ticks_msec() - t0 < 100000:
-		var u := Time.get_ticks_usec(); await physics_frame; await process_frame; var ms := (Time.get_ticks_usec() - u) / 1000.0
-		if ms > 120 and hop < 19.5: slow.append("%.0fms %s" % [ms, last.slice(-2)])
+		var u := Time.get_ticks_usec(); var pv := Vector2(g.px, g.pz); await physics_frame; await process_frame; var ms := (Time.get_ticks_usec() - u) / 1000.0
+		if ms > 120 and hop < 19.5: slow.append("%.0fms %s 옮김 %.0fm" % [ms, last.slice(-2), pv.distance_to(Vector2(g.px, g.pz))])
 		var dt := 1 / 60.0; act -= dt; hop -= dt
 		if h.shop:
 			var it: Array = g.shops.items().filter(func(e): return e.f != null); wait += dt

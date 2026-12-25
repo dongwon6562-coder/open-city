@@ -239,6 +239,7 @@ func _tick_fx(dt: float) -> void:
 		var f: Array = _fx[i]; var c: Color = f[6]; c.a *= clampf(f[4] / f[5], 0, 1)
 		_fxm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * f[2]), f[0])); _fxm.set_instance_color(i, c)
 	_fxm.visible_instance_count = _fx.size()
+	if _skid_last.size() > 200: _skid_last.clear() # 사라진 차의 자국 기록이 쌓이지 않게
 	for c in cars.list:
 		if absf(c.x - px) > 70 or absf(c.z - pz) > 70: continue
 		var f := c.fwd(); var nose := Vector3(c.x + f.x * c.spec.L * .38, c.y + .9, c.z + f.y * c.spec.L * .38)
@@ -333,7 +334,10 @@ func toggle_car() -> void:
 		for s in [1.0, -1.0]:
 			var x: float = car.x + f.y * 1.7 * s; var z: float = car.z - f.x * 1.7 * s
 			if City.hits(x, z, .34, car.y + .5).is_empty(): me.x = x; me.z = z; ok = true; break
-		if not ok: me.x = car.x - f.x * 3.4; me.z = car.z - f.y * 3.4
+		for v in [Vector2(-3.4, 0), Vector2(3.4, 0), Vector2(-3.4, 1.8), Vector2(-3.4, -1.8), Vector2(3.4, 1.8), Vector2(3.4, -1.8), Vector2(0, 0)]: # 양쪽 문이 막혔으면 뒤나 앞의 빈자리로
+			if ok: break
+			var x: float = car.x + f.x * v.x + f.y * v.y; var z: float = car.z + f.y * v.x - f.x * v.y
+			if v == Vector2.ZERO or City.hits(x, z, .34, car.y + .5).is_empty(): me.x = x; me.z = z; ok = true
 		if car.speed() > 9: me.y = car.y; people.knock(me, car.vx, car.vz, .8); me.down = 1.6; harm(8)
 		me.y = car.y; me.hidden = false; me.yaw = car.yaw; car.mode = "park"; car.driver = false; car.thr = 0; car.brake = 0; car.st = 0; car.hand = false; car = null; Sfx.play("door_out", .9); return
 	var c := nearest_car()
