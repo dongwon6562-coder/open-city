@@ -5,7 +5,9 @@ func _init() -> void:
 	for f in DirAccess.get_files_at(src):
 		if f.ends_with(".json"): info[f.get_basename()] = JSON.parse_string(FileAccess.get_file_as_string(src + f)); continue
 		if not f.ends_with(".v"): continue
-		var n := f.get_basename(); var v := FileAccess.get_file_as_bytes(src + f).to_float32_array(); var io := FileAccess.get_file_as_bytes(src + n + ".i").to_int32_array(); var ig := FileAccess.get_file_as_bytes(src + n + ".g").to_int32_array(); var wheel := n.begins_with("w_"); var say := n
+		var n := f.get_basename()
+		if n.begins_with("r_"): _ride(src, n); continue
+		var v := FileAccess.get_file_as_bytes(src + f).to_float32_array(); var io := FileAccess.get_file_as_bytes(src + n + ".i").to_int32_array(); var ig := FileAccess.get_file_as_bytes(src + n + ".g").to_int32_array(); var wheel := n.begins_with("w_"); var say := n
 		# 가까운 것(불투명 + 유리), 먼 것(한 장), 그림자
 		var near := ArrayMesh.new(); _add(near, v, io, .003 if not wheel else .008)
 		if ig.size(): _add(near, v, ig, .003)
@@ -18,8 +20,33 @@ func _init() -> void:
 			for i in range(0, v.size(), 8): if int(v[i + 6]) == 8: var e := 0 if v[i + 2] > 0 else 1; lo[e] = minf(lo[e], v[i + 1]); hi[e] = maxf(hi[e], v[i + 1])
 			plates[n] = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2]
 		print(say)
-	for k in info: info[k].plate = plates[k]
+	for k in info: if plates.has(k): info[k].plate = plates[k]
+	_mounts(info, src)
 	var w := FileAccess.open("res://assets/cars/cars.json", FileAccess.WRITE); w.store_string(JSON.stringify(info)); w.close(); quit()
+
+## 오토바이, 보트, 부속: 거리별 네 단계(차체 그물 0, 유리 1)와 그림자
+func _ride(src: String, n: String) -> void:
+	var v := FileAccess.get_file_as_bytes(src + n + ".v").to_float32_array(); var io := FileAccess.get_file_as_bytes(src + n + ".i").to_int32_array(); var ig := FileAccess.get_file_as_bytes(src + n + ".g").to_int32_array(); var name := n.substr(2); var say := name; var full := io.size() / 3
+	var small := name.begins_with("b_") or name.ends_with("_fork") or name.begins_with("wing") or name.begins_with("roof"); var want := {near = 9e9, mid = 4500, far = 2200, tiny = 900, shadow = 900}; if small: want = {near = 9e9, far = 700, tiny = 260}
+	for k in want:
+		var me := ArrayMesh.new(); _add(me, v, io, .002 if k == "near" else -minf(want[k], full), 0 if k in ["near", "mid"] else 2 if k == "shadow" else 1); if ig.size() and k in ["near", "mid"]: _add(me, v, ig, .002)
+		ResourceSaver.save(me, "res://assets/cars/%s_%s.res" % [name, k], ResourceSaver.FLAG_COMPRESS); say += "  %s %d" % [k, me.surface_get_array_index_len(0) / 3]
+	print(say)
+
+## 날개와 지붕 짐이 놓일 자리 [y, z, 반폭]: 차체 위에서 내려다본 높이를 읽는다
+const DECK := {sedan = -2.10, sport = -2.0, hatch = -1.72, taxi = -2.10, police = -2.12, suv = -2.18, van = -2.38, truck = -2.6}
+const TOP := {sedan = -.25, sport = -.15, hatch = -.30, taxi = -.45, police = -.45, suv = -.6, van = -.4, truck = .1}
+func _mounts(info: Dictionary, src: String) -> void:
+	for t in DECK:
+		var v := FileAccess.get_file_as_bytes(src + t + ".v").to_float32_array(); var e := {}
+		for k in [["wing", DECK[t]], ["roof", TOP[t]]]:
+			var y := 0.0; var y2 := 0.0; var w := 0.0
+			for i in range(0, v.size(), 8):
+				var m := int(v[i + 6]); if m > 1 and m != 6: continue
+				var dz: float = v[i + 2] - k[1]; if absf(dz) > .10: continue
+				if absf(v[i]) < .5: y = maxf(y, v[i + 1])
+			for i in range(0, v.size(), 8): if absf(v[i + 2] - k[1]) < .10 and int(v[i + 6]) < 2 and v[i + 1] > y - .12: w = maxf(w, v[i])
+			info[t][k[0]] = [snappedf(y, .001), k[1], snappedf(w, .01)]
 
 ## 멀리서는 실내와 등 속이 보이지 않는다
 func _outer(v: PackedFloat32Array, ix: PackedInt32Array) -> PackedInt32Array:

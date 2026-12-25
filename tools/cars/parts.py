@@ -40,6 +40,7 @@ def lathe(prof, mat, n=48, angle=35):
     for i in range(len(prof) - 1):
         for q in range(n):
             v = [R[i][q], R[i][(q + 1) % n], R[i + 1][(q + 1) % n], R[i + 1][q]]; v = [a for k, a in enumerate(v) if a not in v[:k]]
+            if len(v) < 3: continue
             f = bm.faces.new(v); f[ml] = mat[i] if isinstance(mat, list) else mat
     return arrays(bm, None, angle)
 TAU = math.tau
@@ -59,7 +60,7 @@ def wheel(R=.335, rim=.232, w=.112, style="five", metal=ALLOY):
     a.append(lathe([(w * 1.02, rim + .010), (w * 1.05, rim + .004), (w * 1.02, rim - .008), (w * .9, rim - .014), (-w * .9, rim - .03)], metal, 40, 40)) # 림 테두리와 안쪽 통
     a.append(lathe([(-w * .15, .165), (-w * .06, .165), (-w * .06, .06), (-w * .06, 0)], CHROME, 32)); a.append(box(.05, .11, .15, BLACK, .015, 2, (-w * .10, .06, .125), rx=-.45))
     # 살: 접시처럼 휜 면에 구멍을 낸다
-    n = 72; dish = lambda r: w * (.93 - .30 * (1 - (r / rim) ** 1.5)) if style != "steel" else w * (.75 - .5 * math.exp(-((r / rim - .72) / .2) ** 2) + .1 * (r / rim))
+    n = 72; dish = lambda r: w * (.93 - .30 * (1 - (r / rim) ** 1.5)) if style not in ("steel", "deep") else w * (.05 + .85 * max(r / rim - .74, 0) / .26 + .05 * (r / rim)) if style == "deep" else w * (.75 - .5 * math.exp(-((r / rim - .72) / .2) ** 2) + .1 * (r / rim))
     B = Body(); bm = B.bm; rs = [.0, .03, .052, .075, .10, .125, .15, .175, .198, rim - .012]; V = [[bm.verts.new((dish(r), r * math.sin(TAU * q / n), r * math.cos(TAU * q / n))) for q in range(n)] if r else None for r in rs]; c0 = bm.verts.new((dish(0), 0, 0))
     for q in range(n): B.quad([c0, V[1][(q + 1) % n], V[1][q]], CHROME)
     for i in range(1, len(rs) - 1):
@@ -74,6 +75,12 @@ def wheel(R=.335, rim=.232, w=.112, style="five", metal=ALLOY):
         for k in range(10): a0 = TAU * k / 10; holes.append(wedge(a0, a0 + TAU / 10, .066, ro, .010, .0085))
     elif style == "six":
         for k in range(6): a0 = TAU * k / 6; holes.append(wedge(a0, a0 + TAU / 6, .070, ro, .022, .021))
+    elif style == "mesh": # 그물살
+        for k in range(12): a0 = TAU * k / 12; holes += [rounded([(math.cos(a0) * .078, math.sin(a0) * .078), (math.cos(a0 - .20) * .125, math.sin(a0 - .20) * .125), (math.cos(a0) * .168, math.sin(a0) * .168), (math.cos(a0 + .20) * .125, math.sin(a0 + .20) * .125)], .006, 3), rounded([(math.cos(a0 + TAU / 24 - .19) * ro, math.sin(a0 + TAU / 24 - .19) * ro), (math.cos(a0 + TAU / 24) * .142, math.sin(a0 + TAU / 24) * .142), (math.cos(a0 + TAU / 24 + .19) * ro, math.sin(a0 + TAU / 24 + .19) * ro)], .006, 3)]
+    elif style == "deep":
+        for k in range(5): a0 = TAU * k / 5; holes.append(wedge(a0, a0 + TAU / 5, .068, .172, .02, .016))
+    elif style == "turbine":
+        for k in range(16): a0 = TAU * k / 16; p = lambda a, r: (math.cos(a) * r, math.sin(a) * r); holes.append(rounded([p(a0, .082), p(a0 + .20, .145), p(a0 + .30, ro), p(a0 + .53, ro), p(a0 + .40, .145), p(a0 + .16, .082)], .007, 3))
     elif style == "steel":
         for k in range(12): a0 = TAU * k / 12; holes.append(rounded([(math.cos(a0 + d) * r, math.sin(a0 + d) * r) for d, r in ((-.13, .155), (-.13, .19), (.13, .19), (.13, .155))], .012, 3))
     for h in holes:

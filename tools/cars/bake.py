@@ -30,7 +30,13 @@ def shade(P, N, T, M, ids):
 if __name__ == "__main__":
     t, dst = sys.argv[1:3]; os.makedirs(dst, exist_ok=True)
     if t == "wheels":
-        for k in ("five", "ten", "six", "steel"): out(K.wheel(.335, {"five": .232, "ten": .248, "six": .222, "steel": .220}[k], .112, k, BLACK if k == "steel" else ALLOY), "w_" + k, dst)
+        for k in ("five", "ten", "six", "steel", "mesh", "deep", "turbine"): out(K.wheel(.335, {"five": .232, "ten": .248, "six": .222, "steel": .220, "mesh": .246, "deep": .244, "turbine": .246}[k], .112, k, BLACK if k == "steel" else ALLOY), "w_" + k, dst)
+    elif t == "rides":
+        import rides
+        for n in sys.argv[3:] or [*rides.BIKES, *rides.BOATS, *rides.BW, "wing1", "wing2", "wing3", "roof1", "roof2", "roof3"]:
+            d = rides.make(n); out(d["body"], "r_" + n, dst)
+            if "fork" in d: out(d["fork"], "r_" + n + "_fork", dst)
+            if "info" in d: json.dump(d["info"], open(f"{dst}/{n}.json", "w"))
     else:
         out(specs.car(t), t, dst); o = getattr(specs, t)(); c = o["cab"]
         json.dump(dict(zf=o["zf"], zr=o["zr"], track=o["W"] - .135, r=o["wheel"][1], wheel=o["wheel"][0], seat=c["seat"], dash=c["dash"][1], sw=[c["seat"][0], c["seat"][1] + c.get("sw", .33), c["dash"][0] - .33]), open(f"{dst}/{t}.json", "w"))

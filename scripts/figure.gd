@@ -80,3 +80,19 @@ static func look(p) -> Array:
 	if p.kind == "player" and h == "hair": hn = "short01"
 	if p.mane != "": hn = p.mane
 	return ["face_" + face(p), s + "_top_" + a, s + "_bot_" + b, s + "_hair_" + hn if hn != "" else ""]
+
+## 오토바이나 배에 탄 몸: [골반, 가슴, 허리]. q = cars.json의 자리(seat, lean)
+static func seat_pose(q: Dictionary, R: Rig) -> Array:
+	var a: float = q.lean; var H := Transform3D(Basis(Vector3.RIGHT, a * .55 - .08), Vector3(q.seat[0], q.seat[1] + (.085 if not q.has("wheels") and not q.has("up") else 0.0), q.seat[2]))
+	var t2 := Transform3D(Basis(Vector3.RIGHT, a), H * R.waist); var wt := Transform3D(Basis(Vector3.RIGHT, a * .8), t2.origin); t2.origin = wt * R.chest; return [H, t2, wt]
+## 두 마디 팔을 손 자리로 뻗는다: [위팔, 아래팔]
+static func reach(sh: Vector3, g: Vector3, pole0: Vector3, L1: float, L2: float) -> Array:
+	var d := g - sh; var D := minf(d.length(), L1 + L2 - .004); d = d.normalized(); var pole := (pole0 - d * pole0.dot(d)).normalized(); var ca := clampf((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1); var el := sh + d * L1 * ca + pole * L1 * sqrt(maxf(0, 1 - ca * ca)); var ax := d.cross(pole)
+	return [limb(sh, el, ax), limb(el, sh + d * D, ax)]
+static func limb(a: Vector3, b: Vector3, ax: Vector3) -> Transform3D:
+	var y := (a - b).normalized(); var x := (ax - y * ax.dot(y)).normalized(); if x.x < 0: x = -x
+	return Transform3D(Basis(x, y, x.cross(y)), a)
+
+## 오토바이 헬멧
+static func helmet(g: Geo, c: Color) -> void:
+	g.body([[-.012, .078, .104, 0, .034], [.02, .108, .140, 0, .024], [.075, .121, .148, 0, .012], [.13, .126, .146, 0, .004], [.19, .127, .148], [.24, .112, .132], [.285, .070, .084], [.302, .02, .024]], c, 2.15, 20); g.body([[.105, .104, .05, 0, .102], [.145, .112, .056, 0, .104], [.19, .106, .052, 0, .104]], Color("#0a0d12"), 2.6, 16)

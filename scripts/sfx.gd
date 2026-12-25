@@ -7,7 +7,7 @@ const MANY := {shot = 4, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, gras
 const ONCE := ["shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky"]
 ## 엔진 녹음마다 다섯 구간의 회전수(공회전 = 1), 차 소리마다 [쓸 녹음, 높이, 끝까지 밟았을 때의 회전수]
 const AT := {v6 = [1.0, 1.528, 1.938, 2.3, 3.216], v8 = [1.0, 1.312, 1.601, 2.163, 2.77]}
-const TONE := {i4 = ["v6", 1.16, 4.5], dsl = ["v6", .8, 3.5], v8 = ["v8", 1.0, 4.3]}
+const TONE := {i4 = ["v6", 1.16, 4.5], dsl = ["v6", .8, 3.5], v8 = ["v8", 1.0, 4.3], bike = ["v6", 1.75, 4.6], chop = ["v8", .82, 3.4], scoot = ["v6", 1.55, 3.2], jet = ["v6", 1.45, 3.4], out = ["v8", .92, 3.2], tug = ["v6", .62, 2.6]}
 const AMB := ["city", "street", "beach", "park", "night", "sea", "field", "meadow", "cric", "walla", "river"]
 const FM := [["라디오 끔", "", []], ["항구 비트 98.1", "rnb", ["Sunglasses", "Walking Shoes", "Hooptie With The Windows Down"], [169.6, 167.1, 219.0]], ["롤러 디스코 101.7", "disco", ["Roller Fever", "Can't Stop My Feet", "Grab A Partner"], [145.6, 185.6, 191.7]], ["새벽 칠 88.4", "chill", ["Where I'm High", "Happy Sadie", "Soft as a Dry Pillow"], [171.4, 147.0, 182.4]], ["강철 록 106.6", "metal", ["Maxi Metal", "Mega Metal", "Ultra Metal"], [166.8, 188.1, 157.9]]]
 const BED := ["rain", "raincar", "wind"]

@@ -49,7 +49,7 @@ static func pier(S: Sites, p: Dictionary) -> void:
 	for s: float in [-1.4, 1.4]: g.box(s, .95, L / 2, .08, .08, L, WOOD)
 	g.box(0, .95, L - .15, 2.8, .08, .08, WOOD); g.box(.95, .12, L - 2.2, .6, .5, .45, Color("#c9453a")); g.box(.95, .62, L - 2.2, .62, .06, .47, Color("#efece2")); g.box(-1.05, .12, L - 1.6, .34, .36, .34, Color("#4f8f9a"))
 	g.box(-1.9, -.4, 0, .12, 2.9, .12, DARK); g.box(-1.9, 1.5, .07, 1.5, .8, .06, Color("#2f5d62"))
-	var t := Label3D.new(); t.text = p.name; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 40; t.pixel_size = .005; t.width = 280; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.transform = S.b.F * Transform3D(Basis(Vector3.UP, PI), Vector3(-1.9, 1.9, -.02)); S.b.root.add_child(t)
+	var t := Label3D.new(); t.text = "MARINA" if p.has("shop") else "FISHING PIER"; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 40; t.pixel_size = .005; t.width = 280; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.transform = S.b.F * Transform3D(Basis(Vector3.UP, PI), Vector3(-1.9, 1.9, -.02)); S.b.root.add_child(t)
 	var gx := 4.6; var bz := L - 6 # 묶어 둔 나룻배
 	g.body([[-1.35, .45, 1.5, gx, bz], [-1.0, .7, 2.1, gx, bz], [-.65, .78, 2.3, gx, bz]], Color("#3f7f8f"), 2.2, 14)
 	g.box(gx, -.68, bz - .7, 1.3, .06, .3, PLANK); g.box(gx, -.68, bz + .6, 1.3, .06, .3, PLANK)

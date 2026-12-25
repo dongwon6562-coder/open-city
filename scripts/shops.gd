@@ -2,7 +2,7 @@ class_name Shops
 extends Node3D
 ## 가게, 내 집, 옷장, 차고. 화면은 hud.gd가 items()를 받아 그린다.
 
-const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], bar = ["술", "#ff9a5a"], job = ["일", "#ffe14d"]}
+const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], bar = ["술", "#ff9a5a"], job = ["일", "#ffe14d"], tune = ["정", "#5aa9ff"], boat = ["배", "#4fd6c0"], mine = ["내 차", "#ffc22e"]}
 static func all() -> Array:
 	return Town.seat([
 		{id = "wear0", k = "wear", name = "웨이브 의류점", near = Vector2(60, 300)},
@@ -50,14 +50,30 @@ const WEAR := {
 	hair = [["검은 짧은 머리", 0, ["#17140f", false]], ["갈색 짧은 머리", 60, ["#5a3b22", false]], ["금발 짧은 머리", 90, ["#d9b25a", false]], ["은색 짧은 머리", 90, ["#c9ccd0", false]], ["검은 긴 머리", 80, ["#17140f", true]], ["붉은 긴 머리", 120, ["#8a2f22", true]]],
 }
 const CARS := [["hatch", 1800], ["van", 2500], ["truck", 2800], ["sedan", 3200], ["suv", 4200], ["sport", 12000]]
-const TUNE := {eng = ["엔진", 700], tire = ["타이어", 500], body = ["차체", 600]}
+const BIKES := [["scooter", 700], ["cruiser", 5200], ["moto", 8800]]
+const BOATS := [["jet", 3800], ["fisher", 9500], ["speed", 16000]]
+const TUNE := {eng = ["엔진", 700], tire = ["타이어", 500], brk = ["브레이크", 450], body = ["차체", 600], nos = ["니트로", 1200]}
+const TUNE_D := {eng = "더 빠르게", tire = "덜 미끄러지게", brk = "더 짧게 멈추게", body = "더 튼튼하게", nos = "불꽃 버튼을 누르는 동안 튀어 나가요"}
+## 겉모습: 이름, [보기, 값]
+const MODS := {
+	fin = ["마감", [["유광", 0], ["메탈릭", 200], ["무광", 350], ["진주", 600]]],
+	stripe = ["무늬", [["무늬 없음", 0], ["가운데 두 줄", 250], ["가운데 굵은 줄", 250], ["옆구리 띠", 200], ["지붕만 다른 색", 300], ["불꽃", 600]]],
+	rim = ["휠", [["처음 휠", 0], ["다섯 갈래", 400], ["열 갈래", 450], ["여섯 갈래", 450], ["그물살", 700], ["깊은 접시", 800], ["터빈", 650], ["검은 철", 150]]],
+	tint = ["창", [["맑은 창", 0], ["옅게", 120], ["진하게", 180], ["아주 진하게", 260]]],
+	wing = ["뒤 날개", [["날개 없음", 0], ["오리꼬리", 300], ["낮은 날개", 550], ["경주용 날개", 1100]]],
+	roof = ["지붕", [["빈 지붕", 0], ["짐받이", 180], ["짐 상자", 320], ["보조등 넷", 450]]],
+	low = ["차 높이", [["처음 높이", 0], ["조금 낮게", 250], ["아주 낮게", 450]]],
+	horn = ["경적", [["처음 경적", 0], ["낮고 굵게", 80], ["높고 가볍게", 80], ["트럭 경적", 200]]],
+}
+const PAINTS := ["#f1f1ee", "#c3c7ca", "#7c8389", "#3a3f46", "#101214", "#d3221f", "#8a1218", "#e85d1a", "#f0a818", "#f2d21f", "#6fb52c", "#1d6b3a", "#12b0a0", "#1f7fd6", "#14357f", "#5b2fa8", "#c33a9a", "#f29ab8", "#c9a76a", "#6b3f22"]
+const STRC := ["#e6e6e4", "#101114", "#b81c1a", "#d29a2c", "#1c4aa8", "#e2641a", "#1f7a3c", "#a8abb0"]
 
 var game; var places := []; var cur := {}; var tab := ""; var page := 0; var show := {}; var note := ""
 var got := {}; var look := {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0}; var homes := {}; var garage := []; var max_hp := 100.0
 var _view: Cars.Car = null; var last_car := -1
 
 func setup(g) -> void:
-	game = g; places = all() + Jobs.places()
+	game = g; places = all() + Jobs.places() + marinas()
 	for t in WEAR: got[t + "0"] = true
 	var font: Font = load("res://assets/font/BlackHanSans-Regular.ttf")
 	for p in places:
@@ -67,7 +83,7 @@ func setup(g) -> void:
 
 func near() -> Dictionary:
 	if game.me.inside or game.car or game.state != "play" or game.stars > 0 or game.jobs.on() or game.active >= 0: return {}
-	for p in places: if absf(p.at.x - game.px) < 2.2 and absf(p.at.y - game.pz) < 2.2 and (p.k in ["cars", "job"] or p.k == "home" and not homes.has(p.id)): return p # 나머지는 안으로 걸어 들어간다
+	for p in places: if absf(p.at.x - game.px) < 2.2 and absf(p.at.y - game.pz) < 2.2 and (p.k in ["cars", "job", "boat"] or p.k == "home" and not homes.has(p.id)): return p # 나머지는 안으로 걸어 들어간다
 	return {}
 
 # ---------- 옷 ----------
@@ -85,43 +101,66 @@ func open(p: Dictionary) -> void:
 	if p.k == "job": game.jobs.start(p); return
 	cur = p; page = 0; show = {}; note = ""; tab = tabs()[0][0] if tabs().size() else ""
 	var me: People.Person = game.me; me.x = p.at.x; me.z = p.at.y; me.yaw = atan2(p.out.x, p.out.y); me.speed = 0; me.phase = 0; me.stance = 0; me.at = 0; me.aim = false; me.weapon = "fist"
-	if p.k == "cars": view_car("hatch")
+	spin = 0.0
+	if p.k == "cars": tab = "cars"; view_car("hatch")
+	elif p.k == "boat": tab = "buy"; view_car("jet")
 	preview(); game.hud.open_shop()
 
 func close() -> void:
-	wear(); cur.node.visible = not cur.has("y"); cur = {}; show = {}
+	wear(); if cur.has("node"): cur.node.visible = not cur.has("y")
+	if tuned: _undo(); _rings(true)
+	tuned = null; cur = {}; show = {}
 	if _view: _view.gone = true; _view = null; game.cars.list = game.cars.list.filter(func(c): return not c.gone)
 	game.people.draw(); game.cars.draw(game.night); game.save()
 
 func curb(p: Dictionary) -> Array: # 가게 앞 길가 [위치, 방향]
+	if p.has("berth"): return p.berth
 	return Town.curb(p.at)
 
 func clear_curb(p: Dictionary) -> void:
 	var c: Vector2 = curb(p)[0]
-	for q in game.cars.list: if q != game.car and Vector2(q.x, q.z).distance_to(c) < 6.5: q.gone = true
+	for q in game.cars.list: if q != game.car and q != tuned and Vector2(q.x, q.z).distance_to(c) < 6.5: q.gone = true
 	game.cars.list = game.cars.list.filter(func(q): return not q.gone)
 
 func view_car(t: String) -> void:
 	if _view: _view.gone = true
-	clear_curb(cur); var c := curb(cur); _view = game.cars.make(t, c[0].x, c[0].y, c[1], "park"); show = {car = t}; preview()
+	clear_curb(cur); var c := curb(cur); _view = game.cars.make(t, c[0].x, c[0].y, c[1], "park"); _view.mod = {}; show = {car = t}; preview()
 
 func preview() -> void:
 	if cur.is_empty(): return
 	var o := Vector3(cur.out.x, 0, cur.out.y); var sd: Vector3 = o.cross(Vector3.UP); var at := Vector3(cur.at.x, cur.get("y", City.ground(cur.at.x, cur.at.y)), cur.at.y)
-	if cur.k == "cars" or tab == "garage": # 길 건너에서 차를 본다
-		var q := curb(cur); var c := Vector3(q[0].x, City.ground(q[0].x, q[0].y), q[0].y); o = Basis(Vector3.UP, q[1]) * Vector3.RIGHT; if o.dot(c - at) < 0: o = -o
-		sd = o.cross(Vector3.UP); game.cam.position = c + o * 6.2 + Vector3(0, 2.3, 0) - sd * 3.5; game.cam.fov = 48; game.cam.look_at(c + Vector3(0, .7, 0) - sd * 3.2)
+	if cur.k in ["cars", "boat", "tune", "mine"] or tab == "garage": # 차 둘레를 돌며 본다
+		var v: Cars.Car = tuned if tuned else _view if _view else out_car(show.get("g", -1)) if tab == "garage" or cur.k in ["boat", "mine"] else null; var q := curb(cur); var c := Vector3(q[0].x, City.ground(q[0].x, q[0].y), q[0].y); var L := 4.8
+		if v: c = Vector3(v.x, v.y, v.z); L = v.spec.L; q = [q[0], v.yaw]
+		var a: float = q[1] + {rim = 1.35, wing = 2.5}.get(focus, .72) + spin; var hi := clampf(1.55 + pitch * 2.2, .5, 4.5); o = Vector3(sin(a), 0, cos(a)); var far := 2.6 + L * 1.05; var h: float = v.spec.h * .5 if v else .7
+		for k in 14: # 벽 뒤로 넘어가지 않게
+			var u := c + o * far * (k + 1) / 14.0; if City.solid_at(u.x, u.z, c.y + hi): far = maxf(L * .55 + .6, far * k / 14.0); break
+		game.cam.position = c + o * far + Vector3(0, hi, 0); game.cam.fov = 50; var right := o.cross(Vector3.UP).normalized() * -1; game.cam.look_at(c + Vector3(0, h, 0) - right * far * -.35)
 	else: game.cam.position = at + o * (3.7 if not cur.has("y") else 2.6) + Vector3(0, 1.35, 0) - sd * .2; game.cam.fov = 44; game.cam.look_at(at + Vector3(0, .98, 0) - sd * .8)
-	cur.node.visible = false; game.cam_pos = game.cam.position; game.people.draw(); game.cars.draw(game.night)
+	if cur.has("node"): cur.node.visible = false
+	game.cam_pos = game.cam.position; game.people.draw(); game.cars.draw(game.night)
 
 # ---------- 목록 ----------
 func tabs() -> Array:
 	match cur.get("k", ""):
 		"wear": return TABS.keys().map(func(k): return [k, TABS[k]])
+		"cars": return [["cars", "자동차"], ["bikes", "오토바이"]]
+		"boat": return [["buy", "사기"], ["mine", "내 배"]]
+		"mine": return []
+		"tune":
+			if Rides.boat(tuned): return [["fix", "정비"], ["paint", "색"], ["perf", "성능"]]
+			if Rides.bike(tuned): return [["fix", "정비"], ["paint", "색"], ["look", "겉모습"], ["perf", "성능"]]
+			return [["fix", "정비"], ["paint", "색"], ["line", "무늬"], ["rim", "바퀴"], ["look", "겉모습"], ["perf", "성능"]]
 		"home": return ([["rest", "쉬기"]] + ([["garage", "차고"]] if not cur.has("y") else []) + TABS.keys().map(func(k): return [k, TABS[k]])) if homes.has(cur.id) else []
 	return []
 
-func set_tab(k: String) -> void: tab = k; page = 0; show = {}; note = ""; wear(); preview()
+func set_tab(k: String) -> void:
+	tab = k; page = 0; show = {}; note = ""; wear(); focus = ""; if tuned: _undo(); focus = {rim = "rim"}.get(k, "")
+	if cur.k == "cars": view_car("hatch" if k == "cars" else "scooter")
+	elif cur.k == "boat":
+		if k == "buy": view_car("jet")
+		elif _view: _view.gone = true; _view = null; game.cars.list = game.cars.list.filter(func(c): return not c.gone)
+	preview()
 
 func items() -> Array:
 	var o := []
@@ -146,8 +185,11 @@ func items() -> Array:
 		"food":
 			for e in [["핫도그", "체력 +40", 4, 40], ["더블 치즈버거 세트", "체력을 가득 채워요", 9, 999]]: o.append({n = e[0], d = e[1], p = e[2], f = _eat.bind(e[2], e[3])})
 			o.append({n = "비타민 주스 한 첩", d = "최대 체력 +10 (지금 %d, 최대 200)" % int(max_hp), p = 250, on = max_hp >= 200, f = _tonic})
-		"cars":
-			for e in CARS:
+		"tune": return _tune_items()
+		"mine": return _mine_items()
+		"cars", "boat":
+			if tab == "mine": return _boat_items()
+			for e in (BOATS if cur.k == "boat" else BIKES if tab == "bikes" else CARS):
 				var T: Dictionary = Cars.TYPES[e[0]]; o.append({n = T.name, d = "최고 %d km/h · 튼튼함 %d" % [int(T.max * 3.6), int(T.hp)], p = e[1], sel = show.get("car", "") == e[0], f = _buy_car.bind(e[0], e[1])})
 	if cur.k == "gun": var hp: bool = game.pick; o.append({n = "만능 열쇠", d = "잠긴 차를 조용히 열어요", p = -1 if hp else 300, on = hp, f = func(): if not game.pick and pay(300): game.pick = true})
 	return o
@@ -194,21 +236,22 @@ func _tonic() -> void:
 func _buy_car(t: String, p: int) -> void:
 	if show.get("car", "") != t: view_car(t); note = "한 번 더 누르면 사요"; return
 	if not pay(p): return
-	garage.append({t = t, col = "#" + _view.color.to_html(false), eng = 0, tire = 0, body = 0}); _view.own = garage.size() - 1; last_car = _view.own; _view = null; show = {}; note = "샀어요! 밖에 세워 뒀고 집 차고에서도 꺼낼 수 있어요"; Sfx.play("win", .7)
+	garage.append(blank(t, "#" + _view.color.to_html(false))); _view.own = garage.size() - 1; _view.mod = garage[-1]; last_car = _view.own; _view = null; show = {}; note = "샀어요! 부두에 대 뒀어요" if cur.k == "boat" else "샀어요! 밖에 세워 뒀어요. 메뉴의 내 차에서 언제든 부를 수 있어요"; Sfx.play("win", .7)
 
 # ---------- 차고 ----------
 func spec_of(g: Dictionary) -> Dictionary:
-	var s: Dictionary = Cars.TYPES[g.t].duplicate(); s.max *= 1 + .06 * g.eng; s.acc *= 1 + .14 * g.eng; s.grip = 1 + .12 * g.tire; s.hp *= 1 + .35 * g.body; return s
+	var s: Dictionary = Cars.TYPES[g.t].duplicate(); s.max *= 1 + .06 * g.eng; s.acc *= 1 + .14 * g.eng; s.grip = 1 + .12 * g.tire + .025 * int(g.get("wing", 0)); s.stop = 1 + .16 * int(g.get("brk", 0)); s.hp *= 1 + .35 * g.body
+	if s.get("cls", "") == "boat": s.turn *= 1 + .08 * g.tire; s.keel *= 1 + .15 * g.tire
+	return s
 
 func _garage_items() -> Array:
 	var o := []; var i: int = show.get("g", -1)
 	if garage.is_empty(): return [{n = "차고가 비어 있어요", d = "베이 모터스에서 차를 살 수 있어요", p = -1, f = func(): pass}]
 	if i < 0:
-		for k in garage.size(): var g: Dictionary = garage[k]; o.append({n = Cars.TYPES[g.t].name, d = "엔진 %d · 타이어 %d · 차체 %d" % [g.eng, g.tire, g.body], p = -1, f = _take.bind(k)})
+		for k in garage.size(): var g: Dictionary = garage[k]; if g.t not in Rides.BOATS: o.append({n = Cars.TYPES[g.t].name, d = "엔진 %d · 타이어 %d · 차체 %d" % [g.eng, g.tire, g.body], p = -1, f = _take.bind(k)})
 		return o
 	var g: Dictionary = garage[i]; o.append({n = "이 차 타러 가기", d = "집 앞에 세워 뒀어요", p = -1, f = func(): game.hud.close_shop()})
-	for k in TUNE: var lv: int = g[k]; o.append({n = "%s 강화 %d/3" % [TUNE[k][0], lv], d = {eng = "더 빠르게", tire = "덜 미끄러지게", body = "더 튼튼하게"}[k], p = TUNE[k][1] * (lv + 1) if lv < 3 else -1, on = lv >= 3, f = _tune.bind(i, k)})
-	o.append({n = "다른 색으로 칠하기", d = "누를 때마다 색이 바뀌어요", p = 50, f = _paint.bind(i)}); o.append({n = "다른 차 보기", d = "", p = -1, f = func(): show = {}})
+	o.append({n = "정비소에서 꾸밀 수 있어요", d = "색, 무늬, 바퀴, 성능. 지도의 파란 점", p = -1, f = func(): pass}); o.append({n = "다른 차 보기", d = "", p = -1, f = func(): show = {}})
 	return o
 
 func out_car(i: int) -> Cars.Car:
@@ -218,16 +261,139 @@ func out_car(i: int) -> Cars.Car:
 func _take(i: int) -> void:
 	var c := out_car(i)
 	if c: c.gone = true
-	clear_curb(cur); var g: Dictionary = garage[i]; var q := curb(cur); c = game.cars.make(g.t, q[0].x, q[0].y, q[1], "park", g.col); c.own = i; last_car = i; c.spec = spec_of(g); c.fix(); show = {g = i}; note = ""; page = 0; preview()
+	clear_curb(cur); var g: Dictionary = garage[i]; var q := curb(cur); c = game.cars.make(g.t, q[0].x, q[0].y, q[1], "park", g.col); c.own = i; last_car = i; c.mod = g; c.spec = spec_of(g); c.fix(); show = {g = i}; note = ""; page = 0; preview()
 
-func _tune(i: int, k: String) -> void:
-	var g: Dictionary = garage[i]
-	if g[k] < 3 and pay(TUNE[k][1] * (g[k] + 1)): g[k] += 1; var c := out_car(i); c.spec = spec_of(g); c.fix()
+# ---------- 정비소 ----------
+var tuned: Cars.Car = null; var spin := 0.0; var pitch := 0.0; var focus := "" ## 꾸미는 차, 보는 각도, 가까이 볼 곳
+var _was := {}
+static func blank(t: String, col: String) -> Dictionary: return {t = t, col = col, eng = 0, tire = 0, body = 0, brk = 0, nos = 0, fin = 0, stripe = 0, strc = 0, rim = 0, rimc = 0, tint = 0, wing = 0, roof = 0, low = 0, neon = 0, horn = 0}
 
-func _paint(i: int) -> void:
-	if not pay(50): return
-	var cs := ["#c9302c", "#e5b32b", "#1f7a8c", "#efefef", "#15171b", "#2f5d8a", "#5b3b8c", "#3f7f4f", "#d9822b", "#e88fb0"]; var g: Dictionary = garage[i]
-	g.col = cs[(cs.find(g.col) + 1) % cs.size()]; out_car(i).color = Color(g.col); preview()
+## 차를 세운 곳이 정비소 앞이면 그 버튼 이름
+func bay() -> String:
+	var c: Cars.Car = game.car
+	if not c or c.dead or game.jobs.on() or game.active >= 0 or absf(c.speed()) > 2.5: return ""
+	if Rides.boat(c): for p in places: if p.k == "boat" and p.berth[0].distance_to(Vector2(c.x, c.z)) < 16: return "보트 정비"
+	for s in Town.garages: if s.distance_to(Vector2(c.x, c.z)) < 7: return "정비소"
+	return ""
+func open_bay() -> void:
+	if game.stars > 0 and game.seen: game.hud.toast("경찰이 보고 있어요. 먼저 따돌리세요"); return
+	tuned = game.car; if tuned.mod.is_empty() or not tuned.mod.has("eng"): var m := blank(tuned.type, ""); m.merge(tuned.mod, true); tuned.mod = m
+	tuned.vx = 0; tuned.vz = 0; tuned.w = 0; tuned.brake = 0; cur = {k = "tune", name = "정비소" if not Rides.boat(tuned) else "보트 정비", at = Vector2(tuned.x, tuned.z), out = Vector2(1, 0)}
+	tab = "fix"; page = 0; show = {}; note = ""; spin = 0.0; pitch = 0.0; focus = ""; _rings(false); _keep(); preview(); game.hud.open_shop()
+func _rings(on: bool) -> void: for i in Town.garages.size(): game._mk["shop%d" % i].visible = on
+func _keep() -> void: _was = tuned.mod.duplicate(); _was["#"] = tuned.color
+func _undo() -> void: # 사지 않은 것은 되돌린다
+	for k in _was: if k != "#": tuned.mod[k] = _was[k]
+	tuned.color = _was["#"]
+func value(t: String) -> int:
+	for l in [CARS, BIKES, BOATS]: for e in l: if e[0] == t: return e[1]
+	return 3500 if t == "taxi" else 9000
+
+func _tune_items() -> Array:
+	var o := []; var c := tuned; var m := c.mod
+	match tab:
+		"fix":
+			var hurt: bool = c.hp < c.spec.hp - 1 or c.dmg.r + c.dmg.g + c.dmg.b + c.dmg.a > .02; o.append({n = "수리와 새 도색" if game.stars > 0 else "수리하기", d = "경찰이 못 알아보게 색까지 바꿔요" if game.stars > 0 else "찌그러진 곳을 펴요" if hurt else "멀쩡해요", p = 100 if hurt or game.stars > 0 else -1, on = not hurt and game.stars == 0, f = _repair})
+			if c.own < 0:
+				if c.type != "police" and not c.mission: o.append({n = "내 차로 등록하기" if not c.spec.has("cls") else "내 것으로 등록하기", d = "꾸민 모습까지 저장되고 언제든 부를 수 있어요", p = int(value(c.type) * .4), f = _register})
+			else: o.append({n = "내 %s" % c.spec.name, d = "등록되어 있어요. 꾸민 모습이 저장돼요", p = -1, on = true, f = func(): pass})
+			if not Rides.boat(c): o += _opts("horn")
+		"paint":
+			for q in PAINTS: o.append({sw = q, p = 150, on = _was["#"].is_equal_approx(Color(q)), sel = show.get("col", "") == q, f = _pick_col.bind(q)})
+		"line":
+			o = _opts("fin") + _opts("stripe")
+			if int(m.stripe) > 0: for i in STRC.size(): o.append({n = "무늬 색 %s" % ["흰색", "검정", "빨강", "금색", "파랑", "주황", "초록", "은색"][i], d = "", tint = STRC[i], p = 60, on = int(_was.strc) == i, sel = show.get("strc", -1) == i, f = _pick.bind("strc", i, 60)})
+		"rim":
+			o = _opts("rim")
+			for i in Rides.RIMC.size(): o.append({n = "휠 색 %s" % ["은색", "검정", "금색", "청동", "흰색", "빨강"][i], d = "", tint = Rides.RIMC[i] if i else "#b8bcc2", p = 120 if i else 0, on = int(_was.rimc) == i, sel = show.get("rimc", -1) == i, f = _pick.bind("rimc", i, 120 if i else 0)})
+		"look":
+			if Rides.bike(c): o = _opts("fin")
+			else:
+				o = _opts("tint"); if Cars.info[c.type].has("wing") and c.type not in ["truck", "van"]: o += _opts("wing")
+				if c.type not in ["taxi", "police"]: o += _opts("roof")
+				o += _opts("low")
+			for i in Rides.NEON.size(): o.append({n = "밑 불빛 %s" % ["끄기", "파랑", "보라", "분홍", "초록", "주황", "흰색"][i], d = "밤에 길바닥이 물들어요", tint = Rides.NEON[i] if i else "", p = 500 if i else 0, on = int(_was.neon) == i, sel = show.get("neon", -1) == i, f = _pick.bind("neon", i, 500 if i else 0)})
+		"perf":
+			for k in TUNE: var lv := int(m[k]); o.append({n = "%s %d단계" % [TUNE[k][0], lv], d = TUNE_D[k] if lv < 3 else "끝까지 올렸어요", bar = lv, p = TUNE[k][1] * (lv + 1) if lv < 3 else -1, on = lv >= 3, f = _up.bind(k)})
+	return o
+
+func _opts(k: String) -> Array:
+	var o := []; var L: Array = MODS[k][1]
+	for i in L.size(): o.append({n = L[i][0], d = MODS[k][0] + (" · 지금 이거예요" if int(_was[k]) == i else " · 한 번 더 누르면 달아요" if show.get(k, -1) == i else ""), p = L[i][1], on = int(_was[k]) == i, sel = show.get(k, -1) == i, f = _pick.bind(k, i, L[i][1])})
+	return o
+
+func _pick(k: String, i: int, p: int) -> void:
+	focus = {rim = "rim", rimc = "rim", wing = "wing"}.get(k, "")
+	if k == "horn": honk(i)
+	if int(_was[k]) == i: _undo(); show = {}; note = ""
+	elif show.get(k, -1) == i:
+		if p == 0 or pay(p): _was[k] = i; tuned.mod[k] = i; show = {}; note = "달았어요"; Sfx.play("reload", .8); _commit()
+	else: _undo(); show = {k: i}; tuned.mod[k] = i; note = ""
+	preview()
+func _pick_col(q: String) -> void:
+	if _was["#"].is_equal_approx(Color(q)): _undo(); show = {}
+	elif show.get("col", "") == q:
+		if pay(150): _was["#"] = Color(q); tuned.color = Color(q); tuned.mod.col = q; _was.col = q; show = {}; note = "칠했어요"; Sfx.play("reload", .8); _commit()
+	else: _undo(); show = {col = q}; tuned.color = Color(q); note = "한 번 더 누르면 칠해요  $150"
+	preview()
+func _up(k: String) -> void:
+	var lv := int(tuned.mod[k]); if lv >= 3 or not pay(TUNE[k][1] * (lv + 1)): return
+	tuned.mod[k] = lv + 1; _was[k] = lv + 1; note = "%s %d단계" % [TUNE[k][0], lv + 1]; Sfx.play("reload", .9); _commit()
+func _commit() -> void:
+	var r: float = tuned.hp / tuned.spec.hp; var s := spec_of(tuned.mod); tuned.spec = s; tuned.hp = s.hp * r; tuned.nos = 1.0
+func _repair() -> void:
+	if tuned.hp >= tuned.spec.hp - 1 and game.stars == 0 and tuned.dmg.r + tuned.dmg.g + tuned.dmg.b + tuned.dmg.a < .02: return
+	if not pay(100): return
+	tuned.fix(); Sfx.play("win", .6); note = "수리했어요"
+	if game.stars > 0:
+		game.clear_stars(); game.law.known.erase("car"); note = "색을 바꿔서 이제 못 알아봐요"
+		if tuned.type not in ["police", "taxi"] and not tuned.mission: var q: String = PAINTS.pick_random(); tuned.color = Color(q); _was["#"] = Color(q); tuned.mod.col = q; _was.col = q
+	preview()
+func _register() -> void:
+	if not pay(int(value(tuned.type) * .4)): return
+	tuned.mod.t = tuned.type; tuned.mod.col = "#" + tuned.color.to_html(false); garage.append(tuned.mod); tuned.own = garage.size() - 1; last_car = tuned.own; tuned.lock = false; _keep(); note = "이제 내 거예요"; Sfx.play("win", .7)
+static func honk_of(i: int) -> Array: return [["hornlong", .7, 1.0], ["hornlong", .8, .68], ["horn", .7, 1.45], ["trucky", .9, 1.0]][i]
+func honk(i: int) -> void: var h := honk_of(i); Sfx.play(h[0], h[1], h[2])
+
+# ---------- 내 차 부르기 ----------
+func open_mine() -> void:
+	cur = {k = "mine", name = "내 차", at = Vector2(game.px, game.pz), out = Vector2(1, 0)}; tab = ""; page = 0; show = {}; note = ""; spin = 0; game.hud.open_shop()
+func _mine_items() -> Array:
+	var o := []
+	for k in garage.size():
+		var g: Dictionary = garage[k]; var c := out_car(k); var boat: bool = g.t in Rides.BOATS
+		o.append({n = Cars.TYPES[g.t].name, tint = g.col, d = "지금 타고 있어요" if c and c == game.car else "부두에서 꺼내세요" if boat else "%dm 떨어져 있어요. 불러오기 $60" % int(Vector2(c.x - game.px, c.z - game.pz).length()) if c else "가까운 길가로 가져다줘요", p = 60 if not boat and not (c and c == game.car) else -1, f = _call.bind(k)})
+	if o.is_empty(): o.append({n = "아직 내 차가 없어요", d = "자동차 가게에서 사거나, 정비소에서 등록하세요", p = -1, f = func(): pass})
+	return o
+func _call(k: int) -> void:
+	var g: Dictionary = garage[k]; var c := out_car(k)
+	if g.t in Rides.BOATS: note = "배는 부두의 보트 가게에서 꺼낼 수 있어요"; return
+	if c and c == game.car: return
+	if game.stars > 0: note = "경찰에 쫓길 때는 부를 수 없어요"; return
+	if game.me.inside: note = "밖에 나가서 불러 주세요"; return
+	var q := Town.curb(Vector2(game.px, game.pz)); if q[0].distance_to(Vector2(game.px, game.pz)) > 90: note = "가까운 길이 없어요"; return
+	if not pay(60): return
+	if c: c.gone = true
+	for u in game.cars.list: if u != game.car and Vector2(u.x, u.z).distance_to(q[0]) < 5.5: u.gone = true
+	game.cars.list = game.cars.list.filter(func(u): return not u.gone); var n := fresh(k, q); n.y = City.ground(n.x, n.z); game.hud.close_shop(); game.hud.toast("%s 가져왔어요" % game.hud.obj(Cars.TYPES[g.t].name))
+func fresh(k: int, q: Array) -> Cars.Car:
+	var g: Dictionary = garage[k]; var c: Cars.Car = game.cars.make(g.t, q[0].x, q[0].y, q[1], "park", g.col); c.own = k; last_car = k; c.mod = g; c.spec = spec_of(g); c.fix(); return c
+
+# ---------- 보트 가게 ----------
+static func marinas() -> Array: # 부두마다 하나. 배는 부두 끝 옆에 댄다
+	var o := []
+	for i in World.piers.size():
+		var p: Dictionary = World.piers[i]; var n := Vector2(p.d.y, -p.d.x); if not p.has("shop"): continue
+		o.append({id = "boat%d" % i, k = "boat", name = p.shop, at = p.a - p.d * 3.0, out = -p.d, berth = [p.a + p.d * (p.L + 5.0), atan2(n.x, n.y)]})
+	return o
+func _boat_items() -> Array:
+	var o := []
+	for k in garage.size(): if garage[k].t in Rides.BOATS: o.append({n = Cars.TYPES[garage[k].t].name, tint = garage[k].col, d = "부두 끝에 대 놓기", p = -1, sel = show.get("g", -1) == k, f = _moor.bind(k)})
+	if o.is_empty(): o.append({n = "아직 내 배가 없어요", d = "옆의 사기에서 고르세요", p = -1, f = func(): pass})
+	return o
+func _moor(k: int) -> void:
+	var c := out_car(k); if c: c.gone = true
+	clear_curb(cur); fresh(k, curb(cur)); show = {g = k}; note = "부두 끝에 대 놨어요"; preview()
 
 # ---------- 저장 ----------
 func pack() -> Dictionary: return {got = got.keys(), look = look, homes = homes.keys(), garage = garage, max_hp = max_hp, guns = game.fight.owned.keys(), ammo = game.fight.ammo, mag = game.fight.mag, armor = game.fight.armor, weapon = game.fight.weapon, last = last_car, rec = game.jobs.rec, pick = game.pick, rep = game.law.rep}
@@ -237,7 +403,10 @@ func unpack(d: Dictionary) -> void:
 	for k in look: look[k] = clampi(int(l.get(k, 0)), 0, WEAR[k].size() - 1)
 	for k in d.get("homes", []): homes[k] = true
 	garage = []
-	for g in d.get("garage", []): if Cars.TYPES.has(g.get("t", "")): garage.append({t = g.t, col = g.col, eng = int(g.eng), tire = int(g.tire), body = int(g.body)})
+	for g in d.get("garage", []):
+		if not Cars.TYPES.has(g.get("t", "")): continue
+		var b := blank(g.t, g.col); for k in b: if k not in ["t", "col"]: b[k] = clampi(int(g.get(k, 0)), 0, 7)
+		garage.append(b)
 	game.pick = bool(d.get("pick", false)); game.law.rep = float(d.get("rep", 0))
 	last_car = clampi(int(d.get("last", -1)), -1, garage.size() - 1); game.jobs.rec = d.get("rec", {})
 	max_hp = clampf(float(d.get("max_hp", 100)), 100, 200); var f: Fight = game.fight

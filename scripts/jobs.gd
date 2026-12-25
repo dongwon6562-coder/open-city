@@ -162,13 +162,13 @@ func _grid(_p: Dictionary) -> void:
 		var q := Vector2(c.x, c.z) - a
 		if absf(q.dot(s)) < 11 and q.dot(d) > -12 and q.dot(d) < 75: c.gone = true
 	cs.list = cs.list.filter(func(c): return not c.gone)
-	var i: int = game.shops.last_car; var own: bool = i >= 0 and i < game.shops.garage.size(); var g: Dictionary = game.shops.garage[i] if own else {t = "sport", col = "#c9302c"}
+	var i: int = game.shops.last_car; var own: bool = i >= 0 and i < game.shops.garage.size() and not Cars.TYPES[game.shops.garage[i].t].has("cls"); var g: Dictionary = game.shops.garage[i] if own else {t = "sport", col = "#c9302c"}
 	if own: var o = game.shops.out_car(i); if o: o.gone = true; cs.list.erase(o)
 	for k in 4:
 		var at := 34.0 - (k / 2) * 9; d = way(at); s = Vector2(-d.y, d.x); yaw = atan2(d.x, d.y); var q := pt(at) + s * (2.0 if k % 2 else -2.0); var c: Cars.Car
 		if k == 3:
 			c = cs.make(g.t, q.x, q.y, yaw, "park", g.col); mine = c
-			if own: c.spec = game.shops.spec_of(g); c.hp = c.spec.hp; c.own = i
+			if own: c.mod = g; c.spec = game.shops.spec_of(g); c.hp = c.spec.hp; c.own = i
 		else: c = cs.make("sport", q.x, q.y, yaw, "race", RIVALS[k][1]); c.hp *= 3; c.skill = .86 + k * .04 + .03 * minf(5, rec.get(id + "_wins", 0)); racers.append(c)
 		c.mission = true; c.cp = 1; c.s = at; c.driver = true
 	mine.mode = "player"; game.car = mine; game.me.hidden = true; game.cam_yaw = yaw; game.cam_pitch = .17; game.cam_dist = 7; count = 3.6; _mark()

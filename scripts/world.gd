@@ -255,7 +255,7 @@ static func _pave(o: Vector2, r: Vector2, R0: float, kind: int) -> void:
 		var v := Vector2(X0 + gx * 5, Z0 + gz * 5); var k := clampf((R0 - v.distance_to(o)) / 7 + .5, 0, 1); k = maxf(k, clampf((5.5 - v.distance_to(Geometry2D.get_closest_point_to_segment(v, o, r))) / 5, 0, 1)); if k <= 0: continue
 		var c := (gz * GN2 + gx) * 4 + 2; gnd2[c] = maxi(gnd2[c], int(k * 255))
 		if kind == 2: gnd3[c] = maxi(gnd3[c], int(minf(k * 2, 1) * 255))
-const PIERS := [["미러 호 낚시터", 740, -3480, 0], ["레이크사이드 부두", -400, -4000, 0], ["이글 호 부두", -2950, -2960, 0], ["소금 호 부두", 2900, -5700, 0], ["그레이슨 낚시 부두", 620, -7280, 1], ["솔트 하버 낚시 부두", 4420, -60, 1], ["이글 포인트 부두", -3560, 560, 1], ["콜드 하버 부두", -3800, -6320, 1], ["서쪽 숲 부두", -4500, -2350, 1], ["코랄 비치 낚시 부두", -180, 1310, 1]]
+const PIERS := [["미러 호 낚시터", 740, -3480, 0], ["레이크사이드 부두", -400, -4000, 0], ["이글 호 부두", -2950, -2960, 0], ["소금 호 부두", 2900, -5700, 0], ["그레이슨 낚시 부두", 620, -7280, 1, "그레이슨 보트"], ["솔트 하버 낚시 부두", 4420, -60, 1, "솔트 하버 보트"], ["이글 포인트 부두", -3560, 560, 1], ["콜드 하버 부두", -3800, -6320, 1], ["서쪽 숲 부두", -4500, -2350, 1], ["코랄 비치 낚시 부두", -180, 1310, 1, "코랄 비치 보트"], ["하버 선착장", 460, 120, 1, "하버 마리나"], ["웨스트 선착장", -640, -300, 1, "웨스트 마리나"]]
 static func _make_piers() -> void:
 	for s in PIERS:
 		var o := Vector2(s[1], s[2]); var best := Vector2.ZERO; var bd := 1e9; var wet := land(o.x, o.y) < 0
@@ -271,7 +271,7 @@ static func _make_piers() -> void:
 		g = g.normalized(); var b := best
 		while land(b.x, b.y) < 1.0 and b.distance_to(best) < 40: b -= g
 		var L := best.distance_to(b) + 20.0; var w := Way.new(); w.k = "pier"; w.hw = 1.5; var y := maxf(1.15, minf(land(b.x, b.y), 1.6)); w.p = PackedVector2Array([b, b + g * L]); w.h = PackedFloat32Array([y, y]); w.s = PackedFloat32Array([0, L])
-		_cell(cells, 21.0, w.p[0], w.p[1], 4.0, [w, 0]); piers.append({name = s[0], a = b, d = g, L = L, y = y, sea = s[3] > 0, w = w})
+		_cell(cells, 21.0, w.p[0], w.p[1], 4.0, [w, 0]); piers.append({name = s[0], a = b, d = g, L = L, y = y, sea = s[3] > 0, w = w}); if s.size() > 4: piers[-1].shop = s[4]
 
 static func _lake(l: Array) -> PackedVector2Array:
 	var o := PackedVector2Array(); for i in range(0, l[1].size(), 2): o.append(Vector2(l[1][i], l[1][i + 1]))
