@@ -54,7 +54,7 @@ func cop_sees(r := 40.0) -> bool:
 	return false
 
 func crime(k: float, tag := "fight") -> void:
-	k *= 1 + .08 * level()
+	k *= 1 + .08 * level(); if not game.rooms.cur or tag == "rob": game.folk.deed(Vector2(game.px, game.pz), tag, -k * 9.0)
 	if cop_sees(): learn(); add(k); post(tag); return
 	if game.stars > 0: add(k * .6); return
 	var w := []
@@ -99,6 +99,7 @@ func near_ped(r := 4.2) -> People.Person:
 func say(p: People.Person, s: String) -> void: p.say = s; p.say_t = 2.8
 func greet(p: People.Person) -> void:
 	game.me.yaw = atan2(p.x - game.px, p.z - game.pz); game.me.hello = 1.2; p.stop = 2.6; p.yaw = atan2(game.px - p.x, game.pz - p.z)
+	if game.folk.sorry(p): return
 	if p.kind == "ped" and (level() >= 3 and game.folk.like(p) < 1 or game.folk.like(p) <= -3): say(p, "히익…!"); p.flee = 5; p.fx = game.px; p.fz = game.pz; return
 	if p.id >= 0:
 		if game.folk.like(p) >= 3: Sfx.voice("laugh", p.fem, Vector3(p.x, p.y + 1.6, p.z), .45)

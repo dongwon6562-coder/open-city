@@ -386,7 +386,7 @@ func _draw() -> void:
 	_cross(s)
 	var pads := _pads(); for k in pads: _pad(k, pads[k][0], pads[k][1])
 	_ammo(); game.chase.draw(self); game.outdoors.draw(self, s); game.hoops.draw(self, s); game.wayside.draw(self, s)
-	if game.car:
+	if game.car and not game.outdoors.on():
 		var c = game.car; var x := s.x / 2; var y := s.y - ins.w - 22
 		if line == "":
 			_t(big, Vector2(x, y), str(int(absf(c.speed()) * 3.6)), 54, PAPER, HORIZONTAL_ALIGNMENT_CENTER); _t(txt, Vector2(x + 86, y), "km/h", 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
@@ -451,6 +451,7 @@ func _minimap() -> void:
 	if _mark_t <= 0 or _mark_o.distance_to(Vector2(game.px, game.pz)) > 60: _near_marks()
 	for q in _marks: put.call(q[0].x, q[0].y, q[1], q[2], false)
 	if game.folk.bag.size(): var bp: People.Person = game.folk.bag.v if game.folk.bag.got else game.folk.bag.t; put.call(bp.x, bp.z, TEAL if game.folk.bag.got else RED, 7.0, true)
+	for p in game.people.list: if p.kind == "friend": put.call(p.x, p.z, TEAL, 4.5, false)
 	for p in game.people.list: if p.kind == "foe" and not p.ko and p.grudge <= 0: put.call(p.x, p.z, RED, 4.5, false)
 	if game.stars > 0: for k in game.cars.list: if k.mode == "police" and not k.dead: put.call(k.x, k.z, Color("#3c78ff") if (Time.get_ticks_msec() / 200) % 2 else RED, 5.0, false)
 	if game.chase.on(): put.call(game.chase.at.x, game.chase.at.z, Color("#3c78ff") if (Time.get_ticks_msec() / 200) % 2 else RED, 7.0, true)
@@ -503,7 +504,8 @@ func _draw_shop() -> void:
 		var ix := 22.0; if e.get("tint", "") != "": draw_circle(rr.position + Vector2(36, 35), 17, Color(PAPER, .5), true, -1, true); draw_circle(rr.position + Vector2(36, 35), 15, Color(e.tint), true, -1, true); ix = 66
 		_t(txt, rr.position + Vector2(ix, 32 if e.d != "" else 43), e.n, 24, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(ix, 57), e.d, 17, Color(PAPER, .72), 0, -1, false)
 		if e.has("bar"): for b in 3: _box(Rect2(rr.position + Vector2(w * .52 + b * 34, 20), Vector2(28, 8)), SUNC if b < e.bar else Color(PAPER, .2), 4)
-		if e.p >= 0: _t(txt, rr.position + Vector2(w - 20, 44), "$" + won(e.p) if e.p > 0 else "무료", 23, SUNC if game.cash >= e.p else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
+		var cp: int = S.cost(int(e.p)); if cp != e.p and e.p > 0: _t(txt, rr.position + Vector2(w - 20, 62), "%d%% %s" % [absi(roundi((float(cp) / e.p - 1) * 100)), "할인" if cp < e.p else "비싸게"], 14, TEAL if cp < e.p else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
+		if e.p >= 0: _t(txt, rr.position + Vector2(w - 20, 44 if cp == e.p else 38), "$" + won(cp) if cp > 0 else "무료", 23, SUNC if game.cash >= cp else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		elif on: draw_polyline(PackedVector2Array([rr.position + Vector2(w - 44, 35), rr.position + Vector2(w - 35, 45), rr.position + Vector2(w - 18, 24)]), TEAL, 5, true)
 		_btn.append([rr, e.f])
 	var by := s.y - ins.w - 24
@@ -652,8 +654,17 @@ func _book(x: float, y: float, w: float, m: float) -> void:
 	var by := y + m - 160; _t(txt, Vector2(x, by - 14), "농구: 3점 대결 최고 %d점  ·  1대1 %d승  ·  연속 골 %d개" % [int(rec.get("hoop3", 0)), int(rec.get("hoop_w", 0)), int(rec.get("hoop_row", 0))], 17, PAPER, 0, w, false)
 	_button(Rect2(x, by, w * .5, 50), "돌아가기", func(): book = false, true)
 
-var folks := false; var _fp := 0
+var folks := false; var _fp := 0; var hoods := false
+const RANKC := ["#ff5a4a", "#ff9a6a", "#f2efe6", "#7fe0c8", "#ffd35a"]
+func _hoods(x: float, y: float, w: float, m: float) -> void: ## 동네마다 도는 내 소문
+	var F: Folk = game.folk; var l := F.hood.keys(); l.sort_custom(func(a, b): return absf(F.hood[a].l) > absf(F.hood[b].l)); var here := F.here(); if here != "": l.erase(here); l.push_front(here)
+	var per := int((m - 170) / 66); for q in mini(per, l.size()):
+		var n: String = l[q]; var h: Dictionary = F.hood.get(n, {l = 0.0, ev = []}); var r := F.rank(n); var rr := Rect2(x, y + q * 66, w, 60); _box(rr, Color(PAPER, .16 if n == here else .1), 12); var c := Color(RANKC[r])
+		_t(txt, rr.position + Vector2(16, 26), n + ("  (지금 여기)" if n == here else ""), 20, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(16, 49), "“" + Folk.TALK[h.ev[0][0]] + "”" if h.ev.size() and Folk.TALK.has(h.ev[0][0]) else "아직 도는 소문이 없어요", 15, Color(PAPER, .7), 0, w - 30, false)
+		_t(txt, rr.position + Vector2(w - 16, 26), Folk.NAME[r], 18, c, HORIZONTAL_ALIGNMENT_RIGHT, -1, false); var bx := rr.position + Vector2(w - 116, 54); draw_line(bx, bx + Vector2(100, 0), Color(PAPER, .2), 3); draw_line(bx + Vector2(50, 0), bx + Vector2(50 + h.l * .5, 0), c, 4)
+	var by := y + m - 160; _button(Rect2(x, by, w * .5, 50), "돌아가기", func(): folks = false; hoods = false, true); _button(Rect2(x + w * .55, by, w * .45, 50), "아는 사람", func(): hoods = false)
 func _folks(x: float, y: float, w: float, m: float) -> void: ## 나를 아는 사람들
+	if hoods: _hoods(x, y, w, m); return
 	var F: Folk = game.folk; var l := F.known(); var per := int((m - 170) / 66); var pages := maxi(1, ceili(float(l.size()) / per)); _fp = clampi(_fp, 0, pages - 1)
 	if l.is_empty(): _t(txt, Vector2(x, y + 40), "아직 아는 사람이 없어요.", 22, PAPER, 0, -1, false); _t(txt, Vector2(x, y + 72), "거리에서 말풍선 버튼을 눌러 인사해 보세요", 18, Color(PAPER, .7), 0, -1, false)
 	for q in per:
@@ -662,8 +673,8 @@ func _folks(x: float, y: float, w: float, m: float) -> void: ## 나를 아는 �
 		_t(txt, rr.position + Vector2(16, 26), (s.name + "  ·  " + s.job) if F.mem[id].a else "이름 모르는 사람", 20, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(16, 49), F.doing(id) if F.mem[id].a else "나를 무서워해요" if k < 0 else "나를 알아봐요", 16, Color(PAPER, .7), 0, -1, false)
 		_t(txt, rr.position + Vector2(w - 16, 37), "든든한 친구" if k >= 6 else "친한 사이" if k >= 3 else "아는 사이" if k > -2 else "사이가 나쁨" if k > -6 else "원수", 18, c, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		if F.mem[id].a: _btn.append([rr, _find.bind(id)])
-	var by := y + m - 160; _button(Rect2(x, by, w * .5, 50), "돌아가기", func(): folks = false, true)
-	if pages > 1: _button(Rect2(x + w * .55, by, w * .45, 50), "다음  %d / %d" % [_fp + 1, pages], func(): _fp = (_fp + 1) % pages)
+	var by := y + m - 160; var t3 := (w - 20) / 3; _button(Rect2(x, by, t3, 50), "돌아가기", func(): folks = false, true); _button(Rect2(x + t3 + 10, by, t3, 50), "동네 평판", func(): hoods = true)
+	if pages > 1: _button(Rect2(x + t3 * 2 + 20, by, t3, 50), "다음 %d/%d" % [_fp + 1, pages], func(): _fp = (_fp + 1) % pages)
 func _find(id: int) -> void: _goto(game.folk.where(id))
 func _goto(v: Vector2) -> void:
 	game.way_pt = v; mc = v; _map_fit(); Sfx.play("coin", .6); if game.target == null: game.gps = City.route(game.px, game.pz, v.x, v.y, true, game.me.y); game.gps_far = true

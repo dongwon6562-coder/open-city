@@ -9,7 +9,7 @@ func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); W = load("res://scripts/world.gd"); C = root.get_node("City"); root.disable_3d = true
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await wait(4); g.start(); await wait(4)
 	var a := OS.get_cmdline_user_args()
-	for k in ["estate", "chase", "hoops", "duel", "fish"]: if a.is_empty() or k in a: await call(k)
+	for k in ["estate", "chase", "hoops", "duel", "fish", "memory"]: if a.is_empty() or k in a: await call(k)
 	print("결과 ", "모두 통과" if bad == 0 else "%d개 실패" % bad); quit(bad)
 func to(v: Vector2) -> void: g.respawn(v); g.me.down = 0; await wait(3)
 func estate() -> void:
@@ -130,3 +130,31 @@ func _catch(O, want: int, most: int) -> int:
 		if O.st == "show" and was != "show": got += 1; print("   ", O.fish[0], " ", O.kg)
 		was = O.st; if got >= want: break
 	return got
+
+func memory() -> void:
+	var F = g.folk; g.hour = 14.0; g.weather.set_kind("clear", true); var o: Vector2 = load("res://scripts/town.gd").start; await to(o); await wait(60); var n: String = F.here(); ok(n != "" and F.rank(n) == 2, "동네: " + n)
+	F.deed(o, "guard", 65.0); ok(F.rank(n) == 4 and F.fame() > 60, "동네 영웅"); var p = null; for q in 600:
+		for e in g.people.list: if e.kind == "ped" and e.id >= 0 and not F.mem.has(e.id): p = e
+		if p: break
+		await physics_frame
+	ok(p != null and F.like(p) > 1.5, "처음 보는 사람도 호의 %.1f" % F.like(p)); var hi := 0
+	for q in 2400:
+		if hi: break
+		await physics_frame; if q % 90 == 0: var l: Array = g.people.list.filter(func(e): return e.kind == "ped" and e.id >= 0 and not e.inside and e.seen <= 0); if l.size(): var w = l.pick_random(); g.me.x = w.x + 2; g.me.z = w.z; g.px = g.me.x; g.pz = g.me.z
+		for e in g.people.list: if e.id >= 0 and ("자랑" in e.say or "얘기 많이" in e.say or "살기 좋" in e.say): hi += 1
+	ok(hi > 0, "소문을 듣고 알은체"); F.hood[F.here()] = {l = -70.0, ev = []}; ok(F.like(p) < -1.5 or F.mem.has(p.id), "나쁜 소문"); await wait(240); F.hood = {}
+	# 가게
+	var S = g.shops; var d: Dictionary = g.estate.place("bar0"); g.hour = 20.0; await to(d.at + d.street); g.rooms.enter(d); await wait(3); ok(not g.rooms.hostile, "처음엔 반김"); var c = g.rooms.clerk
+	S.open({id = d.id, k = "bar", name = d.name, at = Vector2(g.px, g.pz), out = d.axis}); ok(S.cost(100) == 100, "제값"); F.deed(d.at, "guard", 30.0); F.feel(c, 5.0, "treat"); ok(S.cost(100) <= 80, "단골 값 %d" % S.cost(100)); await process_frame; g.hud.close_shop(); g.rooms.start_rob(); g.rooms.leave(); await wait(2); g.clear_stars(); g.law.known = {}
+	g.rooms.shut.clear(); g.rooms.enter(d); await wait(2); ok(g.rooms.hostile and g.rooms.alarm > 5, "턴 가게가 알아봄"); g.me.x = d.till.x; g.me.z = d.till.y; g.px = d.till.x; g.pz = d.till.y; await wait(2); ok(g.rooms.can() == "repay", g.rooms.can()); g.cash = 5000; g.rooms.use(); ok(not g.rooms.hostile and g.cash == 4600 and g.rooms.can() == "buy", "물어내면 다시 팔아 줌"); g.rooms.leave(); await wait(2); g.clear_stars()
+	# 원한
+	g.hour = 14.0; await to(o); await wait(80); var id := 40; F.mem[id] = {l = -9.0, n = 2, t = g.clock - 20, w = "", y = "hit", a = false}; ok(F.revenge(id), "앙갚음"); ok(F.gang.size() == 3, "%d명" % F.gang.size())
+	var f = g.people.make("ped", g.px + 3, g.pz + 3); f.id = 55; F.mem[55] = {l = 8.0, n = 3, t = g.clock, w = "", y = "help", a = true}; F.souls[55].nerve = .9; F.souls[55].old = false; for q in F.gang: q.met = false
+	var fr := false; var dmg := 0.0; for q in 1500: await physics_frame; g.health = 100.0; fr = fr or f.kind == "friend"; if q % 250 == 0: print("  친구 ", f.kind, " hp", f.hp, " down", f.down, " at", f.atk, " | ", F.gang.map(func(e): return [e.kind, int(e.hp), snappedf(Vector2(e.x - f.x, e.z - f.z).length(), .1), e.ko]))
+	print("  친구가 도운 뒤 남은 사람 ", F.gang.filter(func(q): return not q.ko).size()); ok(fr, "친구가 싸움을 도움"); for q in F.gang: if not q.ko: g.fight.knock_out(q, Vector2.ZERO, g.me)
+	await wait(60); ok(F.gang.is_empty(), "끝남"); await wait(60); ok(f.gone or f.ko or f.kind == "ped" and not f.ally, "친구가 제자리로")
+	ok(F.like(f) > 0 and not F.sorry(f), "친구에게는 사과하지 않음"); var bad = g.people.make("ped", g.px + 2, g.pz); bad.id = 60; F.mem[60] = {l = -3.5, n = 1, t = g.clock, w = "", y = "hit", a = true}; g.law.greet(bad); ok(F.mem[60].l > -2, "사과하면 풀림 %.1f" % F.mem[60].l)
+	# 초대
+	F.mem = {}; for e in F.souls: if F.at(e.home).distance_to(o) < 260: id = e.id; break
+	F.mem[id] = {l = 7.0, n = 3, t = g.clock, w = "", y = "help", a = true}; F.away.clear(); F.invite(id); ok(F.date.size() > 0 and g.target != null, "초대"); await to(F.date.at + Vector2(1.4, 0)); var m0: int = g.cash; await wait(90); ok(F.date.is_empty() and g.target == null, "선물 (돈 %d → %d, 방탄 %d)" % [m0, g.cash, g.fight.armor])
+	F.deed(o, "bag", 25.0); var js := JSON.stringify(F.pack()); F.unpack(JSON.parse_string(js)); ok(F.hood[n].l > 20 and F.hood[n].ev[0][0] == "bag" and F.mem.has(id), "저장하고 불러오기"); g.hud.open_menu(); g.hud.folks = true; g.hud.hoods = true; await process_frame; await process_frame; g.hud.hoods = false; await process_frame; await process_frame; g.hud.close_menu()

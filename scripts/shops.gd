@@ -92,7 +92,10 @@ func wear(o := {}) -> void:
 	var t: Dictionary = WEAR.top[k.top][2]; me.top = Color(t.top); me.kit = t.get("kit", false); me.kitc = Color(t.get("kitc", "#ffffff")); me.jacket = t.get("jacket", false); me.inner = Color(t.get("inner", "#ffffff")); me.bare = t.get("bare", false)
 	me.legs = Color(WEAR.legs[k.legs][2]); me.shoes = Color(WEAR.shoes[k.shoes][2]); me.hat = WEAR.hat[k.hat][2][0]; me.hatc = Color(WEAR.hat[k.hat][2][1]); me.shades = WEAR.eye[k.eye][2]; me.hair = Color(WEAR.hair[k.hair][2][0]); me.long = WEAR.hair[k.hair][2][1]
 
+## 가게가 나를 기억해서 깎아 주거나 더 받는다
+func cost(n: int) -> int: return n if n <= 0 or cur.get("k", "") not in ["food", "wear", "gun", "bar"] or tab == "own" else maxi(1, roundi(n * game.folk.cut()))
 func pay(n: int) -> bool:
+	n = cost(n)
 	if game.cash < n: note = "돈이 $%s 모자라요" % game.hud.won(n - game.cash); Sfx.play("fail", .5, 1.6); return false
 	game.cash -= n; Sfx.play("coin"); note = ""; return true
 
@@ -234,7 +237,7 @@ func _drink(p: int, h: int, k: float) -> void:
 	if pay(p): game.health = minf(max_hp, game.health + h); game.tipsy = maxf(0, game.tipsy + k); note = "캬!" if k > 0 else ""
 func _round() -> void:
 	if not pay(60): return
-	note = "다들 잔을 들었어요!"
+	note = "다들 잔을 들었어요!"; game.folk.deed(cur.at, "treat", 4.0)
 	for q in game.people.list: if q.inside and q.id >= 0: game.folk.meet(q); game.folk.feel(q, 1.5, "treat"); game.law.say(q, ["잘 마실게요!", "건배!", "오늘 최고네요!"].pick_random())
 func _tonic() -> void:
 	if max_hp < 200 and pay(250): max_hp += 10; game.health = max_hp

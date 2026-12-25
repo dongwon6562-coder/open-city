@@ -139,7 +139,7 @@ func enter(p: Dictionary) -> void:
 	for id in ids: if free.size(): var i: int = free.pop_back(); var t: Array = p.seats[i]; var c := _person("ped", t[0], t[1], id); c.sit = t[2]; guests.append([c, i])
 	if p.gem: var gd := _person("foe", w(p, -5.0, .6), 0); gd.weapon = "pistol"; gd.wait = true; gd.guardian = true; gd.top = Color("#26303c"); gd.legs = Color("#1c1e23"); gd.cap = true; gd.jacket = false; gd.hp = 70; gd.maxhp = 70
 	if game.estate.mine.has(p.id): game.law.say(clerk, "사장님 오셨어요! 장사가 잘돼요." if paid > 0 else "사장님, 어서 오세요!")
-	Sfx.play("shopdoor", .8); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
+	_remember(p); Sfx.play("shopdoor", .8); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
 
 func _uniform(c: People.Person, k: String) -> void:
 	c.hat = ""; c.shades = false; c.jacket = k in ["gem", "lobby"]; c.job = "suit" if c.jacket else ""; c.bare = not c.jacket; c.top = Color({mart = "#2f8f7d", gem = "#1f2430", bar = "#1d1e22", food = "#ece8dd", wear = "#33363c", gun = "#5a6440", lobby = "#2a3444", clinic = "#6fa9b8", cops = "#3f6f9f"}[k]); if k == "cops": c.cap = true
@@ -180,8 +180,21 @@ func leave(quick := false) -> void:
 		game.save()
 
 # ---------- 강도 ----------
+var grudge := {} ## 털린 가게 -> {t 때, w 그때 내 옷}
+var hostile := false ## 점원이 나를 알아보고 물건을 팔지 않는다
+func _remember(p: Dictionary) -> void:
+	hostile = false; if clerk == null or game.estate.mine.has(p.id): return
+	var g: Dictionary = grudge.get(p.id, {}); if g and game.clock - g.t > 24 * 6: grudge.erase(p.id); g = {}
+	if g:
+		var same: bool = g.w == game.law.wear_key(); if not same and randf() > .35: return
+		hostile = true; if same: alarm = 12.0
+		game.law.say(clerk, "당신… 지난번 그 강도잖아! 지금 신고할 거예요!" if same else "잠깐, 어디서 본 얼굴인데… 당신한테는 안 팔아요."); clerk.say_t = 4.5; Sfx.play("star", .6); game.hud.toast("점원이 알아봤어요. 12초 안에 나가거나 물어내세요" if same else "점원이 나를 의심해요. 계산대에서 물어낼 수 있어요")
+	elif game.folk.like(clerk) >= 4: game.law.say(clerk, ["어서 와요, 우리 단골!", "왔어요? 오늘도 싸게 드릴게요."].pick_random())
+	elif game.folk.like(clerk) <= -3: hostile = true; game.law.say(clerk, "당신이 한 짓 알아요. 안 팔아요.")
+func fine() -> int: return 1500 if cur.gem else 400
 func start_rob() -> void:
 	if robbing or cur.k == "sub" or game.estate.mine.has(cur.id): return
+	grudge[cur.id] = {t = game.clock, w = game.law.wear_key()}; hostile = false
 	robbing = true; game.law.shame(3)
 	for q in game.people.list:
 		if not q.inside: continue
@@ -216,17 +229,20 @@ func can() -> String: # 지금 자리에서 할 수 있는 일
 	if at.distance_to(cur.door) < 1.5: return "exit"
 	if cur.k == "sub": return game.metro.can()
 	for k in cur.acts: if at.distance_to(cur.acts[k]) < 1.3 and not robbing: return k
-	if at.distance_to(cur.till) < 1.5 and Furnish.has_back(cur.k): return "till" if robbing and cash_p < 1 else ("buy" if not robbing and clerk and not clerk.ko else "")
+	if at.distance_to(cur.till) < 1.5 and Furnish.has_back(cur.k): return "till" if robbing and cash_p < 1 else (("repay" if hostile else "buy") if not robbing and clerk and not clerk.ko else "")
 	if game.estate.mine.has(cur.id): return ""
 	if at.distance_to(cur.safe) < 1.5 and safe_p < 1: return "safe"
 	if at.distance_to(cur.box) < 1.4 and not wire and alarm < 0: return "wire"
 	return ""
-const LABEL := {exit = "나가기", till = "돈 챙기기", buy = "사기", safe = "금고 열기", wire = "경보 끊기", bed = "자기", closet = "옷장", garage = "차고", heal = "치료받기 $60", fine = "벌금 내기 $300", up = "밖으로 나가기"}
+const LABEL := {exit = "나가기", till = "돈 챙기기", buy = "사기", repay = "사과하고 물어내기", safe = "금고 열기", wire = "경보 끊기", bed = "자기", closet = "옷장", garage = "차고", heal = "치료받기 $60", fine = "벌금 내기 $300", up = "밖으로 나가기"}
 
 func use() -> void:
 	match can():
 		"exit", "up": leave()
 		"buy": game.folk.meet(clerk); game.folk.feel(clerk, .4, "buy"); game.shops.open({id = cur.id, k = "food" if cur.k == "mart" else cur.k, name = cur.name, at = Vector2(game.px, game.pz), out = cur.axis, y = FLOOR, node = cur.node})
+		"repay":
+			if game.cash < fine(): game.hud.toast("$%s가 있어야 해요" % game.hud.won(fine())); return
+			game.cash -= fine(); grudge.erase(cur.id); hostile = false; alarm = -1; game.folk.feel(clerk, 4.0, "sorry"); game.folk.deed(cur.at, "sorry", 6.0); Sfx.play("coin"); game.law.say(clerk, "…좋아요. 이번 한 번만 넘어갈게요."); game.hud.toast("$%s를 물어냈어요. 다시 물건을 살 수 있어요" % game.hud.won(fine())); game.save()
 		"bed", "closet": game.shops.open({id = cur.id, k = "home", name = cur.name, at = Vector2(game.px, game.pz), out = cur.axis, y = FLOOR, node = cur.node}); if can() == "closet": game.shops.set_tab("top")
 		"garage": var h = cur; leave(); game.shops.open(h); game.shops.set_tab("garage")
 		"heal":

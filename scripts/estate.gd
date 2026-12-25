@@ -52,7 +52,7 @@ func items(cur: Dictionary) -> Array:
 	o.append({n = "가게 팔기", d = "한 번 더 누르면 팔아요" if S.show.get("sell", "") == id else "인수한 값의 70%를 돌려받아요", p = -1, sel = S.show.get("sell", "") == id, f = _sell.bind(id)}); return o
 func _buy(id: String) -> void:
 	var p := place(id); if mine.has(id) or not game.shops.pay(price(p)): return
-	mine[id] = {held = 0.0, up = {}, boost = 0.0}; game.shops.note = "이제 사장님이에요!"; Sfx.play("win", .8); game.law.shame(-3); game.save()
+	mine[id] = {held = 0.0, up = {}, boost = 0.0}; game.folk.deed(place(id).at, "own", 10.0); game.shops.note = "이제 사장님이에요!"; Sfx.play("win", .8); game.law.shame(-3); game.save()
 func _grow(id: String, k: String) -> void:
 	if not mine[id].up.has(k) and game.shops.pay(int(snappedf(price(place(id)) * UP[k][2], 50))): mine[id].up[k] = true; game.shops.note = "%s: 준비됐어요" % UP[k][0]; Sfx.play("win", .6); game.save()
 func _sell(id: String) -> void:
@@ -99,7 +99,7 @@ func _raid_step() -> void:
 	elif d > 130: _raid_end(false)
 func _raid_end(won: bool) -> void:
 	var m: Dictionary = mine[raid.id]; var p := place(raid.id); _clear()
-	if won: var n := int(m.held * .25) + 150; game.cash += n; game.law.shame(-4); game.hud.passed("%s를 지켰어요" % p.name if Folk.josa(p.name, "을", "를") == "를" else p.name + "을 지켰어요", n); game.hud._title = "강도를 막았어요"; Sfx.play("win"); game.folk.deed(p.at, "guard", 1.0)
+	if won: var n := int(m.held * .25) + 150; game.cash += n; game.law.shame(-4); game.hud.passed("%s를 지켰어요" % p.name if Folk.josa(p.name, "을", "를") == "를" else p.name + "을 지켰어요", n); game.hud._title = "강도를 막았어요"; Sfx.play("win"); game.folk.deed(p.at, "guard", 16.0)
 	else: var n := int(m.held * .6); m.held -= n; game.hud.toast("강도가 $%s 가져갔어요. 경비원을 두면 막을 수 있어요" % game.hud.won(n)); Sfx.play("fail", .6)
 	for f in raid.foes: if not f.ko: f.gone = true
 	raid = {}; game.save()

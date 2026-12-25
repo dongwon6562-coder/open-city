@@ -142,7 +142,7 @@ func progress(p: People.Person, dt: float) -> void:
 	if p.struck or p.ad - p.at < m.h: return
 	p.struck = true; var f := Vector2(sin(p.yaw), cos(p.yaw)); var hit := false
 	for q in game.people.list:
-		if q == p or q.hidden or q.ko or q.down > .8 or q == game.npc or (p.kind == "foe" and q != game.me and not q.ally) or (q.ally and p == game.me): continue
+		if q == p or q.hidden or q.ko or q.down > .8 or q == game.npc or (p.kind == "foe" and q != game.me and not q.ally) or (q.ally and p == game.me) or p.ally and q.kind != "foe": continue
 		var d := Vector2(q.x - p.x, q.z - p.z); var l := d.length()
 		if l < m.r and absf(q.y - p.y) < 1.2 and (d / maxf(l, .01)).dot(f) > .35:
 			damage(q, m.dmg, p, m.ko); hit = true
@@ -212,7 +212,7 @@ func bleed(at: Vector3, d: Vector2, n: int) -> void:
 
 # ---------- 적 AI ----------
 func foe(p: People.Person, dt: float) -> void:
-	p.cool -= dt; p.speed = 0; p.stance = 1; p.warn = maxf(0, p.warn - dt)
+	p.cool -= dt; p.speed = 0; p.stance = 1; p.warn = maxf(0, p.warn - dt); if not p.wait and not p.met: p.met = true; game.folk.rally(p)
 	if p.grudge > 0:
 		p.grudge -= dt
 		if p.grudge <= 0 or game.state != "play": p.kind = "ped"; p.tx = p.x; p.tz = p.z; p.stance = 0; p.grudge = 0; return

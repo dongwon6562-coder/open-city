@@ -63,7 +63,9 @@ func tick(dt: float) -> void:
 		ang += dt * .22; var o := Vector3(cos(ang), 0, sin(ang)) * 30.0 if fast < 9 else -v / fast * 30.0; want = tgt + o + v * .7; var top := maxf(World.land(want.x, want.z), 0); top = maxf(top, maxf(World.land(tgt.x, tgt.z), 0))
 		for q in 5: var u := at.lerp(want, q / 4.0); top = maxf(top, _roof(u.x, u.z)) # 가는 길의 지붕보다 높이 난다
 		want.y = top + 30.0
-	var d := want - at; var go := Vector3(d.x, 0, d.z).limit_length(1e9) * .7; go = go.limit_length(52.0); go.y = clampf(d.y * .8, -9, 13); var acc := go - vel; vel += acc.limit_length(17.0 * dt); at += vel * dt
+	var d := want - at; var go := Vector3(d.x, 0, d.z).limit_length(1e9) * .7; go = go.limit_length(52.0); var vh := Vector3(vel.x, 0, vel.z); var hold := 1.0
+	for q in [8.0, 18.0, 30.0]: if vh.length() > 1: var u: Vector3 = at + vh.normalized() * q; if _roof(u.x, u.z) > at.y - 7: hold = minf(hold, (q - 8.0) / 30.0) # 앞이 건물이면 멈추고 먼저 올라간다
+	go *= hold; go.y = clampf(d.y * .8, -9, 13 if hold == 1.0 else 20); var acc := go - vel; vel += acc.limit_length((17.0 if hold == 1.0 else 34.0) * dt); at += vel * dt
 	var f := Vector3(sin(yaw), 0, cos(yaw)); var face := tgt - at if st == "come" and Vector2(vel.x, vel.z).length() < 14 else vel; yaw = lerp_angle(yaw, atan2(face.x, face.z), minf(1, 1.5 * dt)); var r := Vector3(f.z, 0, -f.x)
 	pitch = lerpf(pitch, clampf(vel.dot(f) * .009 + acc.dot(f) * .006, -.3, .38), minf(1, 2 * dt)); roll = lerpf(roll, clampf(-vel.dot(r) * .008 - acc.dot(r) * .008, -.4, .4), minf(1, 2 * dt))
 	# 보이나

@@ -190,7 +190,7 @@ func _won(me: bool) -> void:
 	mode = ""; game.cash += bet if me else -bet; var n: int = int(game.jobs.rec.get("hoop_w", 0)) + (1 if me else 0); game.jobs.rec["hoop_w"] = n; var s := "%d : %d" % score
 	if me: game.hud.passed("%s  %s" % [pal(), s], bet); game.hud._title = "승리!"; Sfx.play("win"); game.law.say(npc, ["잘하네요! 다음엔 안 져요.", "와, 어디서 배웠어요?"].pick_random())
 	else: game.hud.failed("%s에게 %s  -$%d" % [pal(), s, bet]); game.hud._title = "패배"; Sfx.play("fail"); game.law.say(npc, ["좋은 경기였어요!", "한 판 더 할래요?"].pick_random())
-	game.folk.feel(npc, 1.5, "ball"); bet = mini(1000, bet * 2) if me else 100; theirs.only = null; foe = {}; shot = {}; _ai = {to = Vector2(INF, 0), t = 0.0}; game.save()
+	game.folk.feel(npc, 1.5, "ball"); game.folk.deed(C.at, "ball", 3.0); bet = mini(1000, bet * 2) if me else 100; theirs.only = null; foe = {}; shot = {}; _ai = {to = Vector2(INF, 0), t = 0.0}; game.save()
 func quit(why: String) -> void:
 	if mode == "duel" and why != "": game.cash = maxi(0, game.cash - bet); bet = 100
 	if theirs: theirs.only = null

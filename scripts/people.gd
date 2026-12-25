@@ -247,6 +247,7 @@ func tick(dt: float) -> void:
 			"ped": _ped(p, dt)
 			"cop": _cop(p, dt)
 			"thief": game.folk.thief(p, dt)
+			"friend": game.folk.friend(p, dt)
 
 func _cars(p: Person) -> void:
 	for c in game.cars.list:

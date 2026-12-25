@@ -241,12 +241,30 @@ func feel(p: People.Person, d: float, why := "") -> void:
 			if q != p.id and souls[q].home == s.home: var o: Dictionary = mem.get(q, {l = 0.0, n = 0, t = 0.0, w = "", y = "", a = false}); o.l = clampf(o.l + d * .5, -10, 10); o.t = game.clock; o.w = m.w; o.y = "kin"; mem[q] = o
 	if mem.size() > 260: # 가장 옅은 기억부터 잊는다
 		var k = mem.keys(); k.sort_custom(func(a, b): return absf(mem[a].l) * 24 - (game.clock - mem[a].t) * .2 > absf(mem[b].l) * 24 - (game.clock - mem[b].t) * .2); for q in k.slice(220): mem.erase(q)
+# ---------- 동네 평판 ----------
+var hood := {} ## 동네 이름 -> {l 평판 -100~100, ev 소문난 일 [[까닭, 때]…]}
+const NAME := ["원수", "요주의 인물", "낯선 사람", "반가운 이웃", "동네 영웅"]
+const TALK := {shot = "여기서 총을 쐈다면서요? 무서워서 못 살겠어요.", fight = "사람을 때렸다는 얘기 들었어요.", rob = "강도 짓을 했다는 소문이 있던데요.", run = "차로 사람을 쳤다면서요?", car = "남의 차를 훔쳤다는 얘기가 돌아요.", cop = "경찰을 때렸다는 게 정말이에요?",
+	guard = "가게에 든 강도를 막아 줬다면서요!", bag = "가방 도둑을 잡아 줬다는 분이죠?", help = "쓰러진 사람을 일으켜 줬다면서요. 좋은 분이네요.", ball = "농구장에서 봤어요. 잘하던데요!", treat = "술집에서 한 잔씩 돌렸다면서요?", own = "이 동네에 가게를 열었다면서요? 잘되길 빌게요.", sorry = "잘못을 물어 줬다면서요. 다시 봤어요."}
 ## 동네에 소문이 날 만한 일
-func deed(_at: Vector2, _why: String, _k: float) -> void: pass
+func deed(at_: Vector2, why: String, k: float) -> void:
+	var n := World.district_name(at_.x, at_.y); if n == "" or absf(k) < .05: return
+	if not hood.has(n): hood[n] = {l = 0.0, ev = []}
+	var h: Dictionary = hood[n]; var was := rank(n); h.l = clampf(h.l + k, -100, 100); h.ev = h.ev.filter(func(e): return e[0] != why); h.ev.push_front([why, game.clock]); if h.ev.size() > 4: h.ev.pop_back()
+	if rank(n) != was: game.hud.toast("%s에서 나는 이제 '%s'" % [n, NAME[rank(n)]])
+func rank(n: String) -> int: var l: float = hood.get(n, {}).get("l", 0.0); return 0 if l <= -60 else 1 if l <= -20 else 2 if l < 20 else 3 if l < 60 else 4
+func here() -> String: return World.district_name(game.px, game.pz)
+func fame() -> float: return hood.get(here(), {}).get("l", 0.0) ## 지금 있는 동네의 평판
+## 가게 값: 이 동네에서 평판이 좋거나 점원과 친하면 깎아 준다
+func cut() -> float:
+	var r := rank(here()); var o: float = [1.25, 1.1, 1.0, .9, .8][r]; var c: People.Person = game.rooms.clerk
+	if c and like(c) >= 3: o -= .1
+	return o
 func meet(p) -> void: ## 이름을 안다
 	if p == null or p.id < 0 or mem.get(p.id, {}).get("a", false): return
 	feel(p, .6); mem[p.id].a = true
-func like(p: People.Person) -> float: return mem[p.id].l if p.id >= 0 and mem.has(p.id) else 0.0
+func like(p: People.Person) -> float: ## 나를 겪은 사람은 그 기억대로, 처음 보는 사람은 동네 소문대로
+	return mem[p.id].l + clampf(fame() * .02, -1, 1) if p.id >= 0 and mem.has(p.id) else fame() * .032 if p.id >= 0 else 0.0
 func hurt(p: People.Person) -> void: ## 크게 다쳐 병원에 실려 간다
 	if p.id >= 0: away[p.id] = game.clock + 30.0
 func known() -> Array: var k := mem.keys().filter(func(q): return mem[q].a or absf(mem[q].l) >= 2); k.sort_custom(func(a, b): return absf(mem[a].l) + (1 if mem[a].a else 0) > absf(mem[b].l) + (1 if mem[b].a else 0)); return k
@@ -260,9 +278,15 @@ func tick(dt: float) -> void:
 	_t = .25; var me: People.Person = game.me
 	for id in out.keys(): if out[id].gone or out[id].id != id: out.erase(id)
 	_street()
-	if game.state != "play": return
+	_drift(); if game.state != "play": return
+	_calls(); _rumor(); var fm := fame()
 	for p: People.Person in game.people.list:
 		p.seen = maxf(0, p.seen - .25)
+		if absf(fm) >= 40 and p.id >= 0 and not mem.has(p.id) and p.seen <= 0 and p.kind == "ped" and p.inside == me.inside and p.down <= 0 and p.call <= 0 and p.flee <= 0 and not game.car and game.stars == 0 and Vector2(p.x - me.x, p.z - me.z).length() < 8 and not City.blocked(p.x, p.z, me.x, me.z, 1.3, p.y, me.y): # 소문을 들은 사람
+			p.seen = 30.0; if souls[p.id].nerve > (.6 if absf(fm) >= 60 else .35): continue
+			if fm > 0: p.hello = 1.6; p.stop = maxf(p.stop, 1.4) if p.stop < 100 else p.stop; game.law.say(p, ["어, 그분 맞죠? 얘기 많이 들었어요!", "우리 동네 자랑이에요!", "덕분에 동네가 살기 좋아졌어요."].pick_random())
+			elif not p.inside: p.flee = 2.6; p.fx = me.x; p.fz = me.z; game.law.say(p, ["저 사람이야… 피하자.", "눈 마주치지 마.", "이 동네에서 나가 줬으면…"].pick_random())
+			continue
 		if p.id < 0 or p.seen > 0 or not mem.has(p.id) or p.kind not in ["ped", "clerk"] or p.down > 0 or p.call > 0 or p.flee > 0 or p.inside != me.inside or p.hands > 0: continue
 		var d := Vector2(p.x - me.x, p.z - me.z).length(); var m: Dictionary = mem[p.id]; var same: bool = m.w == game.law.wear_key()
 		if d > (13.0 if same else 5.0) or (game.car and (d > 9 or m.y != "run")) or City.blocked(p.x, p.z, me.x, me.z, 1.3, p.y, me.y): continue
@@ -289,6 +313,18 @@ static func josa(s: String, a: String, b: String) -> String: ## 받침이 있으
 func line(p: People.Person) -> String: ## 이야기 걸었을 때
 	var s := souls[p.id]; var m: Dictionary = mem.get(p.id, {}); var l: float = m.get("l", 0.0); var o := []
 	if not m.get("a", false): return "%s%s. %s%s." % [s.name, josa(s.name, "이에요", "예요"), s.job, josa(s.job, "이에요", "예요")]
+	var ago: float = game.clock - m.get("t", 0.0); var when := "아까" if ago < 5 else "어제" if ago < 36 else "지난번에"; var y: String = m.get("y", "")
+	if randf() < .55: # 나와 있었던 일
+		match y:
+			"help": return when + " 일으켜 줘서 고마웠어요. 허리는 이제 괜찮아요."
+			"bag": return when + " 가방 찾아 준 거, 식구들한테 다 자랑했어요!"
+			"ball": return when + " 농구 재밌었어요. 코트에서 또 봐요!"
+			"treat": return when + " 사 준 술 잘 마셨어요. 다음엔 내가 살게요."
+			"fightoff": return when + " 같이 싸운 거 생각하면 아직도 떨려요!"
+			"sorry": return "사과해 줘서 고마워요. 다 지난 일이에요."
+			"gift": return "선물은 마음에 들어요? 또 챙겨 줄게요."
+			"buy": if m.n > 5: return "늘 오시는 분이네요! 오늘은 싸게 드릴게요."
+	var hv: Array = hood.get(here(), {}).get("ev", []); if hv.size() and randf() < .3 and game.clock - hv[0][1] < 72 and TALK.has(hv[0][0]): return TALK[hv[0][0]]
 	if s.id in _clerks: o.append("이 가게에서 일한 지 %d년 됐어요." % (1 + s.id % 9))
 	match p.why:
 		"work": o += ["일하러 가요. %s에서 일해요." % label(s.work), "늦으면 안 되는데… 나중에 봐요!"]
@@ -305,6 +341,82 @@ func line(p: People.Person) -> String: ## 이야기 걸었을 때
 	return o[randi() % o.size()]
 
 # ---------- 거리에서 생기는 일 ----------
+# ---------- 원한과 우정 ----------
+var _call_t := 200.0; var date := {} ## 부른 친구 {id, at, left, p, gift}
+var gang := [] ## 앙갚음하러 온 사람들
+var _talked := {} ## 사과한 때, 선물 받은 때
+
+## 시간이 지나면 소문은 옅어진다
+func _drift() -> void:
+	for n in hood.keys(): var h: Dictionary = hood[n]; h.l = move_toward(h.l, 0, .25 * .012); if absf(h.l) < .5 and h.ev.all(func(e): return game.clock - e[1] > 72): hood.erase(n)
+func _quiet() -> bool: return game.state == "play" and game.stars == 0 and game.active < 0 and game.job.is_empty() and not game.jobs.on() and not game.me.inside and not game.fight.in_fight() and game.outdoors.st == "" and not game.hoops.playing() and game.target == null
+func _rumor() -> void:
+	if gang.size() and gang.all(func(p): return p.ko or p.gone or p.kind != "foe"):
+		var won: bool = gang.any(func(p): return p.ko); for p in gang: if not p.ko: p.gone = true
+		gang = []; if won: game.hud.toast("앙갚음하러 온 사람들을 물리쳤어요")
+	if date.size():
+		date.left -= .25; var d: float = date.at.distance_to(Vector2(game.px, game.pz))
+		if date.p == null and d < 60: var p := body(date.id, "ped", date.at); out[date.id] = p; p.stop = 1e9; p.seen = 99.0; date.p = p
+		if date.p and (date.p.gone or date.p.down > 0 or date.p.kind != "ped"): date = {}; game.target = null; return
+		if date.p and d < 2.6 and not game.car: _gift()
+		elif date.left <= 0: game.hud.toast("%s%s 기다리다 돌아갔어요" % [souls[date.id].name, josa(souls[date.id].name, "이", "가")]); if date.p: date.p.stop = 0
+		if date.size() and date.left <= 0: date = {}; game.target = null
+## 가끔 친구가 부르거나, 원한을 품은 집안이 찾아온다
+func _calls() -> void:
+	_call_t -= .25; if _call_t > 0 or not _quiet(): return
+	_call_t = randf_range(170, 320); var me := Vector2(game.px, game.pz); var bad := []; var fine := []
+	for id in mem:
+		var m: Dictionary = mem[id]; if out.has(id) or away.get(id, -1.0) > game.clock: continue
+		if m.l <= -5 and m.y in ["hit", "run", "rob", "kin"] and game.clock - m.t > 1.5: bad.append(id)
+		elif m.l >= 4.5 and m.a and game.clock - _talked.get("g%d" % id, -99.0) > 40 and at(souls[id].home).distance_to(me) < 1500: fine.append(id)
+	if bad.size() and randf() < .55 and not game.car: revenge(bad.pick_random())
+	elif fine.size(): invite(fine.pick_random())
+func revenge(id: int) -> bool:
+	var me := Vector2(game.px, game.pz); var s := souls[id]; var v := Vector2.INF
+	for q in 72: # 되도록 등 뒤에서 나타난다
+		var a: float = game.cam_yaw + PI + (q % 9 - 4) * (.3 if q < 36 else .75); var u := me + Vector2(sin(a), cos(a)) * (13 + (q % 36) * .4); if World.land(u.x, u.y) > .6 and City.hits(u.x, u.y, .6, World.land(u.x, u.y) + .6).is_empty() and not City.blocked(u.x, u.y, me.x, me.y): v = u; break
+	if v == Vector2.INF: return false
+	var m: Dictionary = mem[id]; var n := 2 + int(m.l <= -8); gang = game.fight.spawn(v, n, {w = ["bat", "fist", "fist"] if m.l > -8 else ["bat", "pistol", "bat"], hp = 46.0, skill = .95, r = 1.6}); var boss: People.Person = gang[0]; dress_as(boss, id)
+	var fam := s.name.get_slice(" ", 1); game.law.say(boss, {hit = "나 때린 거 기억하지? 오늘 갚아 준다!", run = "차로 치고 달아나더니, 여기 있었네!", rob = "내 돈 내놔!"}.get(m.y, "우리 식구를 건드리고 무사할 줄 알았어?")); boss.say_t = 4.5; Sfx.play("star", .8); game.hud.toast("%s 집안이 앙갚음하러 왔어요" % fam); m.l += 2.5; m.t = game.clock; return true
+func dress_as(p: People.Person, id: int) -> void: var keep := randi(); seed(id * 7919 + 13); game.people.dress(p, souls[id]); seed(keep); p.umb = false; p.carry = ""
+func invite(id: int) -> void:
+	var s := souls[id]; date = {id = id, at = _door_of(s), left = 260.0, p = null}; _talked["g%d" % id] = game.clock; game.target = date.at; game.gps_t = 0; Sfx.play("coin", .7); game.hud.toast("%s: 줄 게 있어요. 잠깐 우리 집 앞으로 올래요?" % s.name)
+func _door_of(s: Soul) -> Vector2: var v := at(s.home); var e := World.near(v.x, v.y); var c := Vector2(e.x, e.z); return c + (v - c).normalized() * (e.e.w + 1.9)
+func _gift() -> void:
+	var id: int = date.id; var p: People.Person = date.p; game.me.hello = 1.0; p.yaw = atan2(game.px - p.x, game.pz - p.z); p.hello = 1.4; p.stop = 6.0; feel(p, .8, "gift"); var t := ""; var k := id % 5
+	match k:
+		0: var n := 120 + int(like(p) * 25); game.cash += n; t = "빌려 갔던 셈 치고 받아요.  +$%d" % n
+		1: game.fight.armor = 100; t = "이 방탄조끼, 나보다 당신이 필요할 거예요."
+		2: game.jobs.rec["bait2"] = game.jobs.rec.get("bait2", 0) + 10; game.jobs.rec["bait"] = 2; t = "새벽에 잡은 살아 있는 미끼 열 개예요!"
+		3: game.health = game.shops.max_hp; game.cash += 60; t = "집밥 좀 먹고 가요. 체력이 가득 찼어요"
+		_: if game.pick: game.cash += 220; t = "일하고 받은 돈인데 반은 당신 거예요.  +$220"
+	if k == 4 and t == "": game.pick = true; t = "이 만능 열쇠, 쓸 데가 있을 거예요."
+	game.law.say(p, t); p.say_t = 5.0; Sfx.play("win", .7); date = {}; game.target = null; game.gps = PackedVector2Array(); game.save()
+
+## 미안하다고 하기: 하루에 한 번쯤 마음이 풀린다
+func sorry(p: People.Person) -> bool:
+	if p.id < 0 or like(p) > -.8 or not mem.has(p.id): return false
+	var m: Dictionary = mem[p.id]; var k := "s%d" % p.id; if game.clock - _talked.get(k, -99.0) < 10: game.law.say(p, "아까 들었어요. 생각할 시간을 줘요."); return true
+	_talked[k] = game.clock; if m.l <= -7 and randf() < .5: game.law.say(p, "사과로 될 일이 아니에요!"); m.l += .6; return true
+	m.l += 2.0; if m.l > -1: m.y = "sorry"
+	game.law.say(p, "…알았어요. 다신 그러지 마요." if m.l > -3 else "미안하면 다예요? …그래도 듣긴 들었어요."); p.stop = 3.0; return true
+
+## 가까이 있던 친구가 싸움을 돕는다
+func rally(foe_: People.Person) -> void:
+	if game.stars > 0: return
+	var n: int = game.people.list.filter(func(q): return q.kind == "friend").size()
+	for p: People.Person in game.people.list:
+		if n >= 2: return
+		if p.kind == "ped" and p.id >= 0 and not p.inside and p.down <= 0 and p != foe_ and mem.has(p.id) and mem[p.id].l >= 5 and souls[p.id].nerve > .3 and not souls[p.id].old and Vector2(p.x - game.px, p.z - game.pz).length() < 28: p.kind = "friend"; p.ally = true; p.hp = 180; p.flee = 0; p.stop = 0; n += 1; game.law.say(p, ["내 친구 건드리지 마!", "뒤는 내가 맡을게요!"].pick_random()); feel(p, .5, "fightoff")
+func friend(p: People.Person, dt: float) -> void:
+	p.cool -= dt; p.speed = 0; var t: People.Person = null; var bd := 32.0
+	for q: People.Person in game.people.list: if q.kind == "foe" and not q.ko and q.down < .8 and q.inside == p.inside: var l := Vector2(q.x - p.x, q.z - p.z).length(); if l < bd: bd = l; t = q
+	if t == null: p.ally = false; p.kind = "ped"; p.stance = 0; p.e = null; p.did = ""; p.stop = 3.0; p.hello = 1.4; p.yaw = atan2(game.px - p.x, game.pz - p.z); game.law.say(p, ["괜찮아요? 큰일 날 뻔했어요.", "우리 꽤 잘 싸우는데요?"].pick_random()); return
+	p.stance = 1; if p.at > 0: return
+	var d := Vector2(t.x - p.x, t.z - p.z) / maxf(bd, .01); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 10 * dt))
+	if bd > 1.35: p.speed = 5.2; People.pace(p, 5.2, dt); game.people.move(p, d.x, d.y, 5.2, dt)
+	elif p.cool <= 0: game.fight.start_move(p, ["jab", "cross", "kick"].pick_random()); p.cool = randf_range(.7, 1.3)
+
 var _snatch := 90.0; var bag := {} ## 날치기: {v 뺏긴 사람, t 도둑, got 가방을 되찾았나, left 남은 시간}
 
 ## 쓰러진 사람 일으키기
@@ -317,9 +429,9 @@ func helpable() -> People.Person:
 func help(p: People.Person) -> void:
 	game.me.yaw = atan2(p.x - game.px, p.z - game.pz); game.me.hello = .8; meet(p)
 	if p.bag == 1 and bag.get("got", false):
-		var n := randi_range(40, 120); p.bag = 0; p.down = minf(p.down, .7); p.stop = 3; bag = {}; feel(p, 6, "help"); game.cash += n; game.law.shame(-4); game.law.say(p, "제 가방! 정말 고마워요!"); Sfx.play("win", .7); game.hud.toast("가방을 돌려줬어요  +$%s" % game.hud.won(n)); game.save(); return
+		var n := randi_range(40, 120); p.bag = 0; p.down = minf(p.down, .7); p.stop = 3; bag = {}; feel(p, 6, "bag"); deed(Vector2(p.x, p.z), "bag", 9); game.cash += n; game.law.shame(-4); game.law.say(p, "제 가방! 정말 고마워요!"); Sfx.play("win", .7); game.hud.toast("가방을 돌려줬어요  +$%s" % game.hud.won(n)); game.save(); return
 	var mine: bool = mem.get(p.id, {}).get("y", "") in ["hit", "run", "rob"] and like(p) < 0
-	p.ko = false; p.down = .7; p.hp = maxf(p.hp, 25); p.flee = 0; away.erase(p.id); feel(p, 2.0 if mine else 4.0, "" if mine else "help"); game.law.shame(-1.5)
+	p.ko = false; p.down = .7; p.hp = maxf(p.hp, 25); p.flee = 0; away.erase(p.id); feel(p, 2.0 if mine else 4.0, "" if mine else "help"); deed(Vector2(p.x, p.z), "help", 1.0 if mine else 5.0); game.law.shame(-1.5)
 	game.law.say(p, "…사과는 받아 줄게요." if mine else "고마워요. 정말 고마워요!"); Sfx.play("coin", .4)
 
 ## 가끔 눈앞에서 가방 날치기가 일어난다
@@ -365,7 +477,10 @@ func thief(p: People.Person, dt: float) -> void:
 
 func pack() -> Dictionary:
 	var o := {}; for k in mem: o[str(k)] = mem[k]
-	return {mem = o, clock = game.clock}
+	return {robbed = game.rooms.grudge, mem = o, clock = game.clock, hood = hood, talked = _talked}
 func unpack(d: Dictionary) -> void:
-	mem = {}; game.clock = float(d.get("clock", game.clock)); var o: Dictionary = d.get("mem", {})
+	mem = {}; hood = {}; _talked = {}; date = {}; gang = []; for k in d.get("talked", {}): _talked[k] = float(d.talked[k])
+	for n in d.get("hood", {}): var h: Dictionary = d.hood[n]; hood[n] = {l = float(h.get("l", 0)), ev = h.get("ev", []).map(func(e): return [str(e[0]), float(e[1])])}
+	game.rooms.grudge = {}; for k in d.get("robbed", {}): game.rooms.grudge[k] = {t = float(d.robbed[k].t), w = str(d.robbed[k].w)}
+	game.clock = float(d.get("clock", game.clock)); var o: Dictionary = d.get("mem", {})
 	for k in o: if int(k) < souls.size(): var m: Dictionary = o[k]; mem[int(k)] = {l = float(m.get("l", 0)), n = int(m.get("n", 0)), t = float(m.get("t", 0)), w = str(m.get("w", "")), y = str(m.get("y", "")), a = bool(m.get("a", false))}
