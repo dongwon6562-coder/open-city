@@ -55,12 +55,12 @@ jobs:
     needs: export
     runs-on: macos-26
     timeout-minutes: 30
-    steps:
+    steps: &build
       - uses: actions/download-artifact@v4
         with: { name: ios }
       - name: 빌드
         run: |
-          tar xzf ios.tgz; xcodebuild -version
+          tar xzf ios.tgz; x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); xcodebuild -version | grep -q 'Xcode 2[67]' || sudo xcode-select -s "$x"; xcodebuild -version
           set -o pipefail
           xcodebuild archive -project ios/opencity.xcodeproj -scheme opencity -configuration Release -destination 'generic/platform=iOS' -archivePath app.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 | tail -40
       - name: 서명하고 TestFlight로 올리기
@@ -84,3 +84,16 @@ jobs:
           </dict></plist>
           X
           xcodebuild -exportArchive -archivePath app.xcarchive -exportOptionsPlist opts.plist -exportPath out -allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+  # macos-26 자리가 안 나서 취소되면 다른 Mac으로 이어서 신청한다
+  upload15:
+    needs: [export, upload]
+    if: ${{ always() && needs.export.result == 'success' && needs.upload.result == 'cancelled' }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps: *build
+  uploadintel:
+    needs: [export, upload, upload15]
+    if: ${{ always() && needs.export.result == 'success' && needs.upload15.result == 'cancelled' }}
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps: *build
