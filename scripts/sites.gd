@@ -236,7 +236,7 @@ static func plane_mesh() -> ArrayMesh:
 		g.loft(er, bl); g.box(s * 2.4, 0, -1, .5, 1.6, 1.1, Color("#22262a"))
 		for q in 15: g.quad(Vector3(s * 1.99, 3.15, 11 - q * 1.35), Vector3(0, 0, -s * .2), Vector3(0, .24, 0), Vector3(s, 0, 0), Color("#27323a")); 
 		g.quad(Vector3(s * 2.015, 2.5, 1), Vector3(0, 0, -s * 13), Vector3(0, .16, 0), Vector3(s, 0, 0), bl)
-		var f := [Vector3(s * .12, 4.4, -13), Vector3(s * .12, 10, -18.4), Vector3(s * .12, 10, -20.4), Vector3(s * .12, 4, -18.6)]; if s > 0: g.patch(f[3], f[2], f[1], f[0], bl); g.patch(f[0], f[1], f[2], f[3], bl)
+		var f := [Vector3(s * .12, 4.4, -13), Vector3(s * .12, 10, -18.4), Vector3(s * .12, 10, -20.4), Vector3(s * .12, 4, -18.6)]; g.patch(f[3], f[2], f[1], f[0], bl); g.patch(f[0], f[1], f[2], f[3], bl)
 	g.box(0, 0, 12.5, .4, 1.2, .8, Color("#22262a")); g.quad(Vector3(0, 3.35, 15.9), Vector3(1.05, 0, 0), Vector3(0, .3, -.35), Vector3(0, .7, .7), Color("#27323a"))
 	return g.mesh(Geo.mat({roughness = .35, metallic_specular = .5}))
 

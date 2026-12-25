@@ -240,9 +240,12 @@ func stream(x: float, z: float, now := false) -> void:
 			WorkerThreadPool.wait_for_task_completion(e.job); e.job = -1
 			if e.full and not e.out[0].lite: e.out[0].root.free(); continue # 기다리지 못하고 먼저 만들었다
 			at = 21; _place(e, e.out[0]); at = 0; changed = changed or not e.out[0].lite; _t = 0; break
-		elif e.full and d > KEEP: at = 22; _part(e.full); e.full = null; changed = true; if e.lite: e.lite.root.visible = true
+		elif e.full and d > KEEP:
+			at = 22; _part(e.full); e.full = null; changed = true
+			if e.lite: e.lite.root.visible = true
 		elif d > FAR + 150:
-			at = 23; if e.lite: e.lite.root.queue_free()
+			at = 23
+			if e.lite: e.lite.root.queue_free()
 			live.erase(k)
 	if now: # 순간 이동한 자리는 바로 만든다. 다른 스레드를 기다리면 서로 멈춘다
 		for a in range(floori((x - 40 + World.R) / CH), floori((x + 40 + World.R) / CH) + 1): for b in range(floori((z - 40 + World.R) / CH), floori((z + 40 + World.R) / CH) + 1):

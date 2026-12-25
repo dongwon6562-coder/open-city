@@ -110,7 +110,7 @@ static func make_chunk(cx: int, cz: int, lt: bool) -> Builder:
 	if not stop: B._lots()
 	if not stop: B._streets()
 	if not stop: B.sites.build(); B._wild(x0, z0); B._instances()
-	B.commit(); return B
+	B.commit(); B.sites.b = null; B.sites = null; B._batches = {}; B._mark = {}; B._trash = null; return B # 서로 붙들고 있으면 조각을 지워도 메모리가 남는다
 
 # ---------- 땅 ----------
 ## World.land()와 똑같은 삼각형으로 땅을 그린다. lite는 15m 칸에 가장자리 치마를 단다
@@ -277,7 +277,9 @@ func _paint(e: World.Edge) -> void:
 		var t := minf(s + 12, z - Z); var p: Vector2 = e.at((s + t) / 2)[0]
 		if own(p):
 			if main: strip(e, s, t, .1, .23, yel); strip(e, s, t, -.23, -.1, yel); for q: float in [-1, 1]: strip(e, s, t, q * (e.w - 2.35), q * (e.w - 2.25), wh)
-			elif not sub: strip(e, s, t, -.07, .07, yel); if e.w > 6.5: for q: float in [-1, 1]: strip(e, s, minf(s + 5, t), q * (e.w - 2.25), q * (e.w - 2.15), wh)
+			elif not sub:
+				strip(e, s, t, -.07, .07, yel)
+				if e.w > 6.5: for q: float in [-1, 1]: strip(e, s, minf(s + 5, t), q * (e.w - 2.25), q * (e.w - 2.15), wh)
 			else: strip(e, s, minf(s + 3.5, t), -.06, .06, yel)
 		s = t
 	for en in 2: # 신호가 있는 교차로: 횡단보도와 정지선
