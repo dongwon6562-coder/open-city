@@ -27,6 +27,7 @@ func setup(g) -> void:
 	var slab := Geo.new(); slab.box(0, -.4, 0, 31.4, .43, 18.4, Color.WHITE); var floor_ := slab.mesh(cm); var gear := _gear(); var net := _net(sm.call("net")); var wire := _wire(sm.call("wire")); var heads := Geo.new()
 	for s: float in [-1.0, 1.0]: for w: float in [-1.0, 1.0]: heads.box(s * 7.6, 6.32, w * 8.75, .62, .05, .26, Color.WHITE)
 	var hd := heads.mesh(_glow)
+	if Geo.made != null: for m: Mesh in [floor_, gear, wire, hd, net, _bm]: Geo.made.append([m, false, m == gear or m == _bm])
 	for i in World.courts.size():
 		var c: Dictionary = World.courts[i]; var T := Transform3D(Basis(Vector3.UP, c.yaw), Vector3(c.at.x, c.y, c.at.y)); var add := func(m: Mesh, far: float, sh := false) -> MeshInstance3D:
 			var n := MeshInstance3D.new(); n.mesh = m; n.transform = T; n.visibility_range_end = far; n.cast_shadow = 1 if sh else 0; add_child(n); return n

@@ -17,6 +17,7 @@
 - 부업과 가게 검사: `godot --headless --path . --fixed-fps 60 -s tests/play.gd -- shops` (deliver, race0~9, haul, haul2, arena, bounty도 가능, 뒤에 씨앗)
 - 신고와 강도 검사: `godot --headless --path . --fixed-fps 60 -s tests/crime.gd -- law` (rob0~4, loud, car도 가능, 뒤에 씨앗)
 - 주민, 기억, 방, 지하철 검사: `godot --headless --path . --fixed-fps 60 -s tests/folk.gd -- day` (arrive, mem, snatch, rooms, metro도 가능, 뒤에 씨앗) / 안쪽 화면: `godot --path . -s tests/inside.gd -- 출력폴더 sub` (bar0, home0 같은 자리 이름)
+- 할 거리 검사: `godot --headless --path . --fixed-fps 60 -s tests/life.gd -- estate` (chase 헬기와 경찰 보트, hoops 농구, duel 1대1, fish 낚시, memory 동네 평판). 코드는 `scripts/estate.gd, chase.gd, hoops.gd, fish.gd, folk.gd`
 - 운전 검사: `godot --headless --path . --fixed-fps 60 -s tests/drive.gd` / 사람만 빨리 찍기: `godot --path . -s tests/people.gd -- 출력폴더 heads` (close, walk, run, fight, idle, wear)
 - 고속도로와 다리 검사: `godot --headless --path . --fixed-fps 60 -s tests/roads.gd -- hw` (drive, flee, race, traffic, doors, chase, sights도 가능, 뒤에 씨앗)
 - 넓은 도시 화면: `godot --path . -s tests/world.gd -- 출력폴더 plaza,span 21.5`(장면 이름은 파일 앞부분) / 달리면서 프레임 시간: 장면 자리에 `loop` 또는 `town` / 조각 만드는 시간: `-- -`
