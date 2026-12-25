@@ -136,6 +136,7 @@ func _use() -> void:
 	if game.car: return
 	if game.sights.ride or game.sights.near() != "": game.sights.use(); return
 	if game.outdoors.label() != "": game.outdoors.use(); return
+	if game.hoops.label() != "": game.hoops.use(); return
 	if game.wayside.label() != "": game.wayside.use(); return
 	if game.rooms.cur: game.rooms.use()
 	elif not game.rooms.near_door().is_empty(): game.rooms.enter(game.rooms.near_door())
@@ -145,6 +146,7 @@ func _use_name() -> String:
 	if game.sights.ride: return "내리기"
 	if game.sights.near() != "": return "타기 $%d" % Sights.RIDES[game.sights.near()][1]
 	if game.outdoors.label() != "": return game.outdoors.label()
+	if game.hoops.label() != "": return game.hoops.label()
 	if game.wayside.label() != "": return game.wayside.label()
 	if game.rooms.cur: return Rooms.LABEL.get(game.rooms.can(), "")
 	if not game.rooms.near_door().is_empty(): return "들어가기"
@@ -374,7 +376,7 @@ func _draw() -> void:
 	if not (game.car and game.opt.arrows): draw_circle(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)
 	_cross(s)
 	var pads := _pads(); for k in pads: _pad(k, pads[k][0], pads[k][1])
-	_ammo(); game.chase.draw(self); game.outdoors.draw(self, s); game.wayside.draw(self, s)
+	_ammo(); game.chase.draw(self); game.outdoors.draw(self, s); game.hoops.draw(self, s); game.wayside.draw(self, s)
 	if game.car:
 		var c = game.car; var x := s.x / 2; var y := s.y - ins.w - 22
 		if line == "":
@@ -410,6 +412,7 @@ func _near_marks() -> void:
 	for q in game.shops.places: o.append([q.at, Color(Shops.KIND[q.k][1]), 5.0])
 	for p in City.pickups: if not p.got: o.append([Vector2(p.x, p.z), Color("#ff7a3a"), 3.0])
 	for i in game.sights.list.size(): if not game.sights.seen(i): o.append([game.sights.list[i][1], Color(PAPER, .8), 4.0])
+	for q in World.courts: o.append([q.at, Color("#ff8a3a"), 5.0])
 	_marks = o.filter(func(e): return e[0].distance_to(_mark_o) < 260)
 
 func _minimap() -> void:
@@ -549,6 +552,7 @@ func _draw_map(r: Rect2) -> void:
 	for q in game.rooms.list: put.call(q.at, Rooms.MARK[q.k][0], Color(Rooms.MARK[q.k][1]))
 	for q in Metro.stations: put.call(q.at, "M", Color(Metro.LINES[q.lines[0]].col).lightened(.25))
 	put.call(Town.fence, "장", Color("#ffb03a")); for q in World.piers: put.call(q.a, "낚", Color("#6fd3e8"))
+	for q in World.courts: put.call(q.at, "농", Color("#ff8a3a"))
 	for q in game.outdoors.fires: put.call(q[0], "불" if q[3] else "온", Color("#ff9a55"))
 	for q in World.stops:
 		if q.k in ["gas", "diner"]: put.call(q.c, "주" if q.k == "gas" else "식", Color("#ffd15a") if q.k == "gas" else Color("#ff8f7a"))

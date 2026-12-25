@@ -7,7 +7,7 @@ const SHOP_COST := 100
 var cars: Cars
 var people: People
 var fight: Fight
-var sights: Sights; var outdoors: Outdoors; var wayside: Wayside; var shops: Shops
+var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var shops: Shops
 var weather: Weather
 var jobs: Jobs
 var law: Law
@@ -62,7 +62,7 @@ func _ready() -> void:
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
-	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self)
+	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc()
 
 # ---------- 저장 ----------
@@ -409,9 +409,9 @@ func _breaking(dt: float) -> void:
 		Sfx.play("glass", .9); c.alarm = 9; for q in 6: puff(Vector3(c.x, c.y + 1.1, c.z), Vector3(randf() - .5, randf() * .5, randf() - .5) * 4, .06, 0, .35, Color(1.6, 2, 2.2))
 	law.crime(.4 if not pick else .2, "car"); toggle_car()
 
-func do_punch() -> void: fight.attack()
+func do_punch() -> void: if not hoops.act(): fight.attack()
 
-func do_jump() -> void: jump_t = .18
+func do_jump() -> void: if not hoops.act(): jump_t = .18
 func _jump() -> void:
 	if car or me.air or me.down > 0 or state != "play": return
 	jump_t = 0; me.vy = 5.5; me.air = true; Sfx.play("cloth", .5); board = null
@@ -428,7 +428,8 @@ func _walk(dt: float) -> void:
 	if me.down > 0 or me.stag > 0: mv = Vector2.ZERO; board = null; return
 	var s: Vector2 = hud.stick; var l := minf(s.length(), 1); var f := Vector2(sin(cam_yaw), cos(cam_yaw)); var d := (f * -s.y + Vector2(-f.y, f.x) * s.x).normalized(); var top := 0.0
 	if l > .12: top = lerpf(1.1, 2.0, (l - .12) / .4) if l < .52 else lerpf(3.4, 6.2, clampf((l - .52) / .36, 0, 1)); if hud.sprint: top = 7.3
-	if fight.guard: top = minf(top, 1.6)
+	if hoops.busy(): top = 0.0
+	elif fight.guard: top = minf(top, 1.6)
 	elif me.at > 0: top = minf(top, 2.2)
 	elif me.aim: top = minf(top, 3.6)
 	if top > 0 and board: board = null
@@ -637,7 +638,7 @@ func _physics_process(dt: float) -> void:
 	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); City.at = 8; people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); wayside.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); hoops.tick(dt); wayside.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:

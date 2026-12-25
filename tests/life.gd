@@ -9,7 +9,7 @@ func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); W = load("res://scripts/world.gd"); C = root.get_node("City"); root.disable_3d = true
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await wait(4); g.start(); await wait(4)
 	var a := OS.get_cmdline_user_args()
-	for k in ["estate", "chase"]: if a.is_empty() or k in a: await call(k)
+	for k in ["estate", "chase", "hoops", "duel"]: if a.is_empty() or k in a: await call(k)
 	print("결과 ", "모두 통과" if bad == 0 else "%d개 실패" % bad); quit(bad)
 func to(v: Vector2) -> void: g.respawn(v); g.me.down = 0; await wait(3)
 func estate() -> void:
@@ -54,3 +54,56 @@ func chase() -> void:
 	g.hud.gas = 0; g.hud.steer = 0; c.vx = 0; c.vz = 0; var b := 0.0
 	for i in 900: await physics_frame; b = maxf(b, g.bust); g.health = 100.0; if g.state == "down": break
 	ok(b > .3 or g.state == "down", "멈추면 붙잡음 %.2f" % b); print(g.stars)
+
+func hoops() -> void:
+	var H = g.hoops; var flat := 0.0; var blocked := 0
+	for c in W.courts:
+		for a in range(-3, 4): for b in range(-2, 3): var v: Vector2 = c.at + Vector2(cos(c.yaw), -sin(c.yaw)) * a * 5.1 + Vector2(sin(c.yaw), cos(c.yaw)) * b * 4.4; flat = maxf(flat, absf(W.land(v.x, v.y) - c.y)); blocked += int(W.sdf(v.x, v.y) < 1)
+	ok(flat < .05 and blocked == 0, "코트 %d곳이 평평하고 길에 닿지 않음 (%.2f)" % [W.courts.size(), flat])
+	var C2: Dictionary = W.courts[3]; g.hour = 14.0; await to(C2.at); await wait(60); ok(H.ct == 3 and H.mine != null, "코트를 엶"); ok(H.npc != null, "혼자 던지는 사람: " + H.pal())
+	var put := func(v: Vector2) -> void: var w: Vector3 = H.out(Vector3(v.x, 0, v.y)); g.me.x = w.x; g.me.z = w.z; g.px = w.x; g.pz = w.z
+	var hit := 0; var n := 0 # 물리: 넣겠다고 정한 공은 들어가고, 빗나가게 정한 공은 안 들어간다
+	for q in 60:
+		var b = H._ball(Vector3(randf_range(2, 10), 2.1, randf_range(-6, 6))); g.me.x = H.out(b.at).x; g.me.z = H.out(b.at).z; H._loose(b, g.me, 1.0, q % 2 == 0, "jump"); b.who = null
+		for i in 200: H._step(b, 1 / 60.0); if b.hit: break
+		if q % 2 == 0: hit += int(b.hit)
+		else: n += int(b.hit)
+		H.balls.erase(b); b.node.queue_free()
+	ok(hit >= 28 and n <= 12, "넣는 공 %d/30, 빗나가는 공이 튀어 들어감 %d/30" % [hit, n])
+	put.call(Vector2(H.mine.at.x, H.mine.at.z)); await wait(3); print(H.label()); H.use(); ok(H.holding(), "공을 주움"); put.call(Vector2(7, 1)); await wait(2)
+	g.hud.touches[5] = {role = "punch", start = Vector2.ZERO, pos = Vector2.ZERO}; await process_frame; g.do_punch(); ok(H.shot.size() > 0 and g.me.at <= 0, "주먹 대신 던짐"); await wait(36); g.hud.touches.erase(5); await wait(3); ok(H.shot.get("up", false), "손을 떼면 던짐 t=%.2f" % H.shot.get("t", 0)); await wait(100); ok(H.mine.t > .5 and H.shot.is_empty(), "공이 날아감")
+	if H.holding(): H.use()
+	put.call(H.RACK + Vector2(0, .6)); await wait(3); ok(H.label() == "3점 대결", H.label()); H.use(); var t0 := 0
+	while H.mode == "three" and t0 < 9000:
+		t0 += 1; if H.st < 5 and H.shot.is_empty(): put.call(H._spot(H.st)); g.mv = Vector2.ZERO
+		if H.holding() and H.shot.is_empty(): g.hud.touches[5] = {role = "punch", start = Vector2.ZERO, pos = Vector2.ZERO}; await process_frame; H.act()
+		if H.shot.size() and H.shot.t > .60 and not H.shot.up: g.hud.touches.erase(5); await process_frame
+		await physics_frame
+	ok(H.mode == "" and H.pts > 5, "3점 대결 끝: %d점, 남은 시간 %.0f, 공 %d개 남음" % [H.pts, H.clock, H.balls.size()]); g.hud.touches.clear()
+	await to(C2.at + Vector2(200, 0)); await wait(60); ok(H.ct == -1 and H.balls.is_empty() and g.me.hoop.is_empty(), "멀어지면 치움")
+
+func duel() -> void:
+	var H = g.hoops; var C2: Dictionary = W.courts[3]; g.hour = 14.0; await to(C2.at); await wait(60); var put := func(v: Vector2) -> void: var w: Vector3 = H.out(Vector3(v.x, 0, v.y)); g.me.x = w.x; g.me.z = w.z; g.px = w.x; g.pz = w.z
+	g.cash = 1000; await wait(20); for i in 600:
+		if H.foe.is_empty(): break
+		await physics_frame
+	for i in 400:
+		if H.npc: break
+		await physics_frame
+	if not H.npc: print('사람 없음 ', g.hour, ' ', g.weather.rain, ' ', g.stars); return
+	put.call(H.loc(H.npc) + Vector2(1.2, 0)); await wait(2); H.use(); ok(H.mode == "duel" and H.holding(), "1대1 시작"); var t0 := 0; var both := [0, 0]; var far_ := 0.0
+	while H.mode == "duel" and t0 < 12000: # 내가 단순하게 움직이며 끝까지 한다
+		t0 += 1; if t0 % 1500 == 0: print("  ", t0 / 60, "초 ", H.score, " 공 ", "나" if H.holding() else "상대" if H.theirs.by else "바닥", H.theirs.at, " 나 ", H.loc(g.me), H.shot, H.theirs.t, H.theirs.only == g.me, " 상대 ", H.loc(H.npc), H._ai)
+		g.health = 100.0; var me: Vector2 = H.loc(g.me); var goal := Vector2(-H.RIM, 0); var want: Vector2 = me
+		if H.holding() and H.shot.is_empty():
+			want = goal + (me - goal).normalized() * 8.0 if not H.clear else goal + (me - goal).normalized() * 5.0
+			if H.clear and me.distance_to(goal) < 5.5: g.hud.touches[5] = {role = "punch", start = Vector2.ZERO, pos = Vector2.ZERO}; await process_frame; H.act()
+		elif H.theirs.by == H.npc:
+			want = goal + (H.loc(H.npc) - goal) * .7
+			if t0 % 30 == 0: H.act()
+		elif H.theirs.by == null and H.shot.is_empty(): want = Vector2(H.theirs.at.x, H.theirs.at.z)
+		if H.shot.size() and H.shot.t > .61: g.hud.touches.erase(5)
+		if H.shot.is_empty(): put.call(me.move_toward(want, .07))
+		await physics_frame; far_ = maxf(far_, H.loc(H.npc).length() if H.npc else 0.0)
+	ok(H.mode == "" and H.score.max() >= 11, "1대1 끝: %s, %.0f초, 돈 %d" % [H.score, t0 / 60.0, g.cash]); ok(far_ < 19, "상대가 코트를 벗어나지 않음 %.1f" % far_); g.hud.touches.clear()
+	await to(C2.at + Vector2(200, 0)); await wait(60); ok(H.ct == -1 and H.balls.is_empty() and g.me.hoop.is_empty(), "멀어지면 치움")

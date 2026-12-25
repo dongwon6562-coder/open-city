@@ -366,6 +366,7 @@ func _wild(x0: float, z0: float) -> void:
 	var rg := RandomNumberGenerator.new(); rg.seed = hash(ck) + 3; var foot := []; var near_ := []; var n := 15 if not World.out(x0 + CH / 2, z0 + CH / 2) else 24; var c := CH / n
 	for a in range(-1, 2): for b in range(-1, 2): near_ += World.side.get(ck + Vector2i(a, b), [])
 	for a in range(-1, 2): for b in range(-1, 2): for j in World.lchunk.get(ck + Vector2i(a, b), []): foot.append(World.lots[j])
+	var yard := World.courts.filter(func(q): return q.at.distance_to(Vector2(x0 + CH / 2, z0 + CH / 2)) < CH * .8 + 24)
 	for a in n: for b in n:
 		var x := x0 + (a + rg.randf()) * c; var z := z0 + (b + rg.randf()) * c; var k := rg.randf(); var h := World.land(x, z); var kind := 0 if rg.randf() < (.5 if not World.out(x, z) else clampf(.75 - h / 160.0, .06, .7) * (.45 if x < -1500 else 1.0)) else 1
 		if h < 1.9 or World.sdf(x, z) < 4: continue
@@ -381,6 +382,7 @@ func _wild(x0: float, z0: float) -> void:
 		for e in World.sites: var s: Array = World.sites[e]; if ok and Vector2(x - s[0], z - s[1]).length() < {stad = 84.0, pond = 22.0, wheel = 34.0, coaster = 66.0, college = 58.0}.get(e, 14.0): ok = false
 		if far_ and ok: for i in World.spots.size(): var s: Array = World.lay(i); if s[0].distance_squared_to(Vector2(x, z)) < World.ROOM[World.spots[i][0]] ** 2 * 1.1: ok = false
 		if ok and far_: for q in near_: if q[0].distance_squared_to(Vector2(x, z)) < World.SIDE[q[2]] ** 2: ok = false
+		for q in yard: var v := World.on_court(q, x, z); if absf(v.x) < 18 and absf(v.y) < 12.5: ok = false
 		if ok and World.on_way(x, z, h + 9).is_empty(): _trees.append([x, z, kind])
 	if World.out(x0 + CH / 2, z0 + CH / 2): _hedges(x0, z0)
 	if lite: return
@@ -389,6 +391,9 @@ func _wild(x0: float, z0: float) -> void:
 		var k := Vector3i(floori(x / 50), floori(z / 50), kind)
 		if not cells.has(k): cells[k] = []
 		cells[k].append([Transform3D(bs, Vector3(x, y, z)), c, st])
+	for q in yard: # 농구장: 풀을 걷고, 기둥과 철망에 부딪히게 한다
+		begin(q.at.x, q.at.y, q.yaw, q.y); clear_grass(0, 0, 32, 20); end()
+		if World.chunk_of(q.at.x, q.at.y) == ck: begin(q.at.x, q.at.y, q.yaw, q.y); Hoops.solid(self); end()
 	for q in 2600:
 		var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; var h := hash(Vector2(x, z)); var y := World.land(x, z); var g := growth(x, z, y, h)
 		if g.is_empty() or bare.has(Vector2i(roundi(x), roundi(z))) or World.sdf(x, z) < 3.5 or World.wild(x, z, 1) > 25 and q % 3: continue

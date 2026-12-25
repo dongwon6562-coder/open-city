@@ -188,6 +188,8 @@ def play():
     x = load(f'{SRC}/air/heli.wav', a=37, n=17); save('heli', loop(hp(x, 45)[:int(8 * S)], 1.0), level=.24, q=4) # 떠 있는 헬리콥터
     x = load(f'{SRC}/air/b1.wav'); h = [i for i in hits(x, .15, .4)][:4]; print(len(h), '번 튐')
     for i, a in enumerate(h): save(f'ball{i}', cut(hp(x, 60), a, .2, .1), .85)
+    y = tdc('Metal_57'); save('rim', cut(hp(y, 300), hits(y, .4, .4)[1], .45, .35), .8) # 공이 림을 때리는 쇳소리
+    y = hp(new('cloth'), 1800); a = hits(y, .5, .3)[1]; save('swish', fade(y[a:a + int(.32 * S)], .05, .2), .7) # 그물을 스치는 소리
 
 def world():
     for i, k in enumerate(['Weather_36', 'Weather_56', 'Weather_34']): x = tdc(k, ch=2); save(f'thunder{i}', fade(x[:int(13 * S)], .01, 5), .95, q=3)

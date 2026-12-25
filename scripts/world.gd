@@ -36,6 +36,16 @@ static var lots := []; static var lchunk := {}; static var places := []; static 
 static var open := PackedByteArray() ## 갈 수 있는 교차로
 static var side := {} ## 조각 -> 길가에 띄엄띄엄 선 것들 [가운데, 방향(길 쪽), 종류]
 static var _lay := {}; static var piers := [] ## 낚시하는 나무 부두 {name, a 땅 쪽 끝, d 방향, L 길이, y 높이, sea, w}
+## 길거리 농구장 [동네, x, z, 방향(+z가 길 쪽)]. 땅을 평평하게 다진다
+const COURTS := [["오크리지", -665, -1425, .36], ["미드타운", -195, -323, 2.19], ["벨포드", 218, -226, 1.3], ["올드 마켓", -161, 362, -.49], ["이스트 피어", 556, 672, 2.42], ["코랄 비치", -348, 1186, 3.07], ["캐너리", 1413, 21, -1.08], ["린던", 954, -309, -1.36], ["메이플 힐", -39, -836, -1.21], ["브릭야드", -906, 90, 1.1], ["밀러 코트", -1139, 831, -3.1],
+	["헤이필드", 2801, -1652, 1.86], ["노스게이트", -1779, -1948, .2], ["포트 그레이슨", 628, -6437, 3.09], ["솔트 하버", 4181, -261, -1.27], ["이글 포인트", -3371, 424, .18], ["실버 크릭", -3472, -2470, 2.49], ["더스티 플랫", 2484, -4973, -.3]]
+static var courts := [] ## {name, at, yaw, y}
+static func _court(q: Array) -> void:
+	var c := {name = q[0] + " 농구장", at = Vector2(q[1], q[2]), yaw = q[3], y = 0.0}; var l := []; courts.append(c)
+	for j in range(roundi((q[2] - HZ) / HS) - 6, roundi((q[2] - HZ) / HS) + 7): for i in range(roundi((q[1] - HX) / HS) - 6, roundi((q[1] - HX) / HS) + 7):
+		var v := on_court(c, HX + i * HS, HZ + j * HS); if absf(v.x) < 21 and absf(v.y) < 15: l.append(j * HN + i); c.y += hgt[l[-1]]
+	c.y /= l.size(); for k in l: hgt[k] = c.y
+static func on_court(c: Dictionary, x: float, z: float) -> Vector2: var d := Vector2(x - c.at.x, z - c.at.y); return Vector2(d.x * cos(c.yaw) - d.y * sin(c.yaw), d.x * sin(c.yaw) + d.y * cos(c.yaw)) ## 코트에서 본 자리 (길이, 폭)
 static var shades := PackedByteArray()
 static var ready := _load()
 
@@ -64,6 +74,7 @@ static func _load() -> bool:
 			if echunk.has(k): echunk[k].append(e)
 			else: echunk[k] = [e]
 	for w in ways: for j in w.p.size() - 1: _cell(cells, 21.0, w.p[j], w.p[j + 1], w.hw + 2.5, [w, j])
+	for q in COURTS: _court(q)
 	_make_piers()
 	open.resize(nodes.size()); var q := [0]; for n in nodes.size(): if nodes[n].length() < nodes[q[0]].length(): q = [n]
 	open[q[0]] = 1
