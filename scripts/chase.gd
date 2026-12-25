@@ -126,7 +126,7 @@ func _place(dt: float) -> void:
 	var lit: bool = st == "come" and game.night > .25; _cone.visible = lit; _spot.visible = lit; if not lit: return
 	var me: Vector3 = Vector3(game.px, game.me.y, game.pz); var now := Time.get_ticks_msec() * .001; var c := me if see else Vector3(game.last_seen.x + sin(now * .7) * 24, 0, game.last_seen.y + cos(now * .53) * 24); if not see: c.y = City.ground(c.x, c.z)
 	beam = beam.lerp(c, 1 - exp((-6.0 if see else -1.6) * dt)); var L: Array = _info.lamp; var a := T * Vector3(L[0], L[1], L[2]); var d := beam - a; var l := d.length(); var r := l * .085 + .6
-	_cone.transform = Transform3D(Basis.looking_at(d / l, Vector3.UP if absf(d.y / l) < .98 else Vector3.RIGHT).scaled_local(Vector3(r, r, l)), a); _cone_m.set_shader_parameter("k", .16 * game.night); _spot.transform = Transform3D(Basis.from_scale(Vector3(r * 3.0, 1, r * 3.0)), Vector3(beam.x, City.ground(beam.x, beam.z, beam.y + .5) + .07, beam.z)); _spot_m.albedo_color = Color(.95, .97, 1.0) * (.55 * game.night)
+	_cone.transform = Transform3D(Basis.looking_at(d / l, Vector3.UP if absf(d.y / l) < .98 else Vector3.RIGHT).scaled_local(Vector3(r, r, l)), a); _cone_m.set_shader_parameter("k", .4 * game.night); _spot.transform = Transform3D(Basis.from_scale(Vector3(r * 1.9, 1, r * 1.9)), Vector3(beam.x, City.ground(beam.x, beam.z, beam.y + .5) + .07, beam.z)); _spot_m.albedo_color = Color(.95, .97, 1.0) * (.5 * game.night)
 
 # ---------- 경찰 보트 ----------
 func _boats(dt: float) -> void:

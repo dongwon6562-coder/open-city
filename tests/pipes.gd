@@ -26,6 +26,11 @@ func _run() -> void:
 			for q in ["gas", "diner", "view", "farm"]:
 				for s in W.stops: if s.k == q: await go(s.c + Vector2(0, -20)); break
 				await step(q)
+		"life": # 헬리콥터, 농구장, 물고기, 소문난 동네
+			g.hour = 22.5; await fr(2); await step("밤"); g.stars = 3; g.heat = 3.5; g.seen = true; g.chase._spawn(); await fr(12); g.chase.at = Vector3(g.px, g.me.y + 24, g.pz + 30); g.chase.see = true; g.cam_yaw = 0; await step("헬기"); g.clear_stars(); g.chase.clear()
+			await go(Vector2(W.COURTS[1][1], W.COURTS[1][2])); await fr(30); await step("농구장"); g.hoops.use(); await fr(20); await step("공")
+			for k in load("res://scripts/fish.gd").LOOK: var m := MeshInstance3D.new(); m.mesh = load("res://scripts/fish.gd").mesh(k); g.add_child(m); m.position = Vector3(g.px, g.me.y + 1, g.pz + 3); await fr(1)
+			await step("물고기")
 		"town":
 			for v in [Vector2(620, -6720), Vector2(-2300, -6000), Vector2(2900, -1750), Vector2(150, 1160), Vector2(90, 330)]: await go(v); await step(str(v))
 	print("놀다가 생긴 준비 ", total, "  ", (Time.get_ticks_msec() - t0) / 1000, "초"); quit()

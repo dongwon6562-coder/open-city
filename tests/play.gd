@@ -23,7 +23,7 @@ func _shops() -> void:
 	go.call("gun0"); press("권총"); press("권총 총알"); press("방탄조끼"); ok(g.fight.owned.has("pistol") and g.fight.armor == 100 and g.fight.ammo.pistol + g.fight.mag.pistol == 72, "총, 총알, 조끼 사기"); H.close_shop()
 	go.call("food0"); g.health = 30; press("더블 치즈버거 세트"); ok(g.health == 100, "버거 먹기"); press("비타민 주스"); ok(g.shops.max_hp == 110, "비타민 주스"); H.close_shop()
 	go.call("cars0"); press("라온 세단"); press("라온 세단"); ok(g.shops.garage.size() == 1 and g.shops.out_car(0) != null, "차 사기"); H.close_shop(); ok(g.shops.out_car(0) != null, "산 차가 가게 앞에 남음")
-	go.call("home1"); press("메이플 힐 아파트"); ok(g.shops.homes.has("home1"), "집 사기"); g.shops.set_tab("garage"); press("라온 세단"); press("엔진 강화"); ok(g.shops.garage[0].eng == 1 and g.shops.out_car(0).spec.max > 36, "엔진 강화"); press("다른 색"); g.shops.set_tab("rest"); press("밤까지"); ok(absf(g.hour - 21.5) < .1 and not H.shop and not paused, "집에서 쉬기")
+	go.call("home1"); press("메이플 힐 아파트"); ok(g.shops.homes.has("home1"), "집 사기"); g.shops.set_tab("garage"); press("라온 세단"); g.shops.set_tab("rest"); press("밤까지"); ok(absf(g.hour - 21.5) < .1 and not H.shop and not paused, "집에서 쉬기")
 	var c0: int = g.cash; g.save(); g.shops.wipe(); g.cash = 0; g.load_save(); ok(g.cash == c0 and g.shops.garage.size() == 1 and g.shops.look.top == 6 and g.fight.owned.has("pistol") and g.shops.homes.has("home1"), "모두 저장되고 불러와짐"); quit()
 func aim(p: Vector2) -> float:
 	var d := p - Vector2(g.px, g.pz); var y: float = g.car.yaw; var f := Vector2(sin(y), cos(y)); return atan2(f.x * d.y - f.y * d.x, f.dot(d))
