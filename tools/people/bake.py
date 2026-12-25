@@ -98,7 +98,12 @@ class Part:
         if extra and extra.n:
             for a,b in zip((s.P,s.N,s.U,s.L,s.W,s.C),(extra.P,extra.N,extra.U,extra.L,extra.W,extra.C)): a+=b
             s.I+=[i+nb for i in extra.I]
-        P=np.concatenate(s.P);N=np.concatenate(s.N);U=np.concatenate(s.U);L=np.concatenate(s.L);W=np.concatenate(s.W);C=np.concatenate(s.C);I=np.concatenate(s.I).astype('u4'); own=[(P,I[:ni].astype(int))]; ao=np.ones(len(P)) if surf=='h' and not near else shade(P,N,own+list(near),*((.12,) if surf=='h' else ())); ao[nb:]=np.maximum(ao[nb:],.72) if extra else ao[nb:]; L=np.c_[L,ao]
+        P=np.concatenate(s.P);N=np.concatenate(s.N);U=np.concatenate(s.U);L=np.concatenate(s.L);W=np.concatenate(s.W);C=np.concatenate(s.C);I=np.concatenate(s.I).astype('u4'); own=[(P,I[:ni].astype(int))]; ao=np.ones(len(P)) if surf=='h' and not near else shade(P,N,own+list(near),*((.12,) if surf=='h' else ())); q=(L[:,1]>=TOP)&(L[:,1]<=ASIS)
+        if surf=='a' and q.any(): # 옷: 겹친 천 때문에 한 점만 까매지지 않게 이웃과 고르게
+            T=I[:ni].reshape(-1,3).astype(int); e=np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]); e=np.concatenate([e,e[:,::-1]]); g=np.maximum(ao,.5)
+            for _ in range(3): g=.4*g+.6*np.bincount(e[:,0],g[e[:,1]],len(P))/np.maximum(np.bincount(e[:,0],minlength=len(P)),1)
+            ao=np.where(q,g,ao)
+        ao[nb:]=np.maximum(ao[nb:],.72) if extra else ao[nb:]; L=np.c_[L,ao]
         o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); w/=w.sum(1,keepdims=True)
         for k,(ratio,err) in enumerate(lods):
             J=I if k==0 else I[:ni]
@@ -158,7 +163,7 @@ def wisps(nm,v,n,f):
             c.append([q-sd*wd/2,q+sd*wd/2])
         Q.append((np.array(c),m))
     A=np.array([[v[c[0]] for c in (q if len(q)==4 else [*q,q[-1]])] for q in f]); M=np.array([n[[c[0] for c in q]].mean(0) for q in f]); M/=np.linalg.norm(M,axis=1,keepdims=True); mid=A.mean(1); ar=np.linalg.norm(np.cross(A[:,2]-A[:,0],A[:,3]-A[:,1]),axis=1)
-    op=shade(mid,M,[flat(v,f)],.06,32); w=ar*(op>.75)*(mid[:,1]>-.12); curl=nm=='afro'
+    op=shade(mid,M,[flat(v,f)],.06,32); w=ar*(op>.75)*(mid[:,1]>-.12)*~((mid[:,2]>.045)&(mid[:,1]<.175)); curl=nm=='afro'
     for i in r.choice(len(f),260 if curl else 170,p=w/w.sum()):
         u=r.random(2); o=(A[i,0]*(1-u[0])+A[i,1]*u[0])*(1-u[1])+(A[i,3]*(1-u[0])+A[i,2]*u[0])*u[1]; m=M[i]; g=np.array([0,-1.,0])+r.normal(0,.9 if curl else .28,3)+[0,0,-.5*(o[1]>.1)]; d=g-m*(g@m); d/=np.linalg.norm(d)+1e-9; card(o,d,m,r.uniform(.02,.035) if curl else r.uniform(.035,.07),r.uniform(.012,.02),r.uniform(.006,.014) if curl else r.uniform(.002,.007))
     vv=[];nn=[];tt=[];ff=[]
