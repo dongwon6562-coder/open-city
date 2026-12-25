@@ -12,7 +12,7 @@ var weather: Weather
 var jobs: Jobs
 var law: Law
 var rooms: Rooms
-var folk: Folk; var metro: Metro; var tipsy := 0.0
+var folk: Folk; var estate: Estate; var metro: Metro; var tipsy := 0.0
 var pick := false; var clock := 0.0; var brk: Cars.Car = null; var brk_t := 0.0
 var hud: Hud
 var cam: Camera3D
@@ -60,7 +60,7 @@ func _ready() -> void:
 	px = me.x; pz = me.z
 	law = Law.new(); add_child(law); law.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
-	shops = Shops.new(); add_child(shops); shops.setup(self)
+	estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
 	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc()
@@ -579,6 +579,7 @@ func _mission(dt: float) -> void:
 		if timer < 0: _job_end("시간 초과") if active < 0 else fail("시간 초과"); return
 	if jobs.on(): jobs.tick(dt); return
 	if active < 0:
+		if job.has("own"): estate.step(); return
 		if job.has("car"): # 길에서 받은 일: 그 차로 가야 한다
 			if not car or car != job.car or car.dead or stars > 0: _job_end("일을 그만뒀어요"); return
 			if job.has("hp"):
@@ -619,6 +620,7 @@ func _new_fare() -> void: # 이야기를 다 끝내면 택시 일이 열림
 
 func _job_end(why: String) -> void:
 	if jobs.on(): jobs.stop(why); return
+	if job.has("own"): estate.drop(); return
 	job = {}; target = null; timer = -1; hud.objective = ""; hud.toast(why)
 
 # ---------- 매 프레임 ----------
@@ -635,13 +637,13 @@ func _physics_process(dt: float) -> void:
 	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); City.at = 8; people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); wayside.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); wayside.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:
 			var fee := mini(cash, 100 + cash / 10); cash -= fee
 			var at := _nearest(Town.hospital, "clinic") if down_why == "쓰러졌다" else _nearest(Town.police, "cops")
-			clear_stars(); jobs.stop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; fail("미션을 다시 시작할 수 있어요"); hud.toast("%s $%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
+			clear_stars(); jobs.stop(); estate.drop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; fail("미션을 다시 시작할 수 있어요"); hud.toast("%s $%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
 			for c in cars.list: if c.mode == "police": c.gone = true
 			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 	hurt_t -= dt

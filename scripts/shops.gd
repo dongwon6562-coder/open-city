@@ -2,7 +2,7 @@ class_name Shops
 extends Node3D
 ## 가게, 내 집, 옷장, 차고. 화면은 hud.gd가 items()를 받아 그린다.
 
-const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], bar = ["술", "#ff9a5a"], job = ["일", "#ffe14d"], tune = ["정", "#5aa9ff"], boat = ["배", "#4fd6c0"], mine = ["내 차", "#ffc22e"]}
+const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], bar = ["술", "#ff9a5a"], job = ["일", "#ffe14d"], tune = ["정", "#5aa9ff"], boat = ["배", "#4fd6c0"], mine = ["내 차", "#ffc22e"], gem = ["보", "#8fd0ff"]}
 static func all() -> Array:
 	return Town.seat([
 		{id = "wear0", k = "wear", name = "웨이브 의류점", near = Vector2(60, 300)},
@@ -99,6 +99,7 @@ func pay(n: int) -> bool:
 # ---------- 열고 닫기 ----------
 func open(p: Dictionary) -> void:
 	if p.k == "job": game.jobs.start(p); return
+	game.estate.collect(p.id)
 	cur = p; page = 0; show = {}; note = ""; tab = tabs()[0][0] if tabs().size() else ""
 	var me: People.Person = game.me; me.x = p.at.x; me.z = p.at.y; me.yaw = atan2(p.out.x, p.out.y); me.speed = 0; me.phase = 0; me.stance = 0; me.at = 0; me.aim = false; me.weapon = "fist"
 	spin = 0.0
@@ -142,6 +143,9 @@ func preview() -> void:
 
 # ---------- 목록 ----------
 func tabs() -> Array:
+	var o := _tabs(); if Estate.sells(cur.get("k", "")) and game.estate.has(cur.id): if o.is_empty(): o = [["buy", "물건"]] if cur.k != "gem" else []; o.append(["own", "내 가게" if game.estate.mine.has(cur.id) else "인수"]); return o
+	return o
+func _tabs() -> Array:
 	match cur.get("k", ""):
 		"wear": return TABS.keys().map(func(k): return [k, TABS[k]])
 		"cars": return [["cars", "자동차"], ["bikes", "오토바이"]]
@@ -163,14 +167,15 @@ func set_tab(k: String) -> void:
 	preview()
 
 func items() -> Array:
-	var o := []
+	var o := []; if tab == "own": return game.estate.items(cur)
 	match cur.k:
 		"wear": return _wear_items(false)
 		"home":
 			if not homes.has(cur.id): return [{n = "%s 사기" % cur.name, d = "잠자기, 차고, 옷장을 쓸 수 있어요", p = cur.price, f = _buy_home}]
 			if tab == "rest":
+				if game.estate.let_.has(cur.id): return [game.estate.let_item(cur.id)]
 				for e in [["아침까지 자기", 7.5], ["해 질 때까지 쉬기", 17.5], ["밤까지 쉬기", 21.5]]: o.append({n = e[0], d = "체력이 가득 차고 저장돼요", p = -1, f = _sleep.bind(e[1])})
-				return o
+				o.append(game.estate.let_item(cur.id)); return o
 			if tab == "garage": return _garage_items()
 			return _wear_items(true)
 		"gun":
@@ -396,13 +401,13 @@ func _moor(k: int) -> void:
 	clear_curb(cur); fresh(k, curb(cur)); show = {g = k}; note = "부두 끝에 대 놨어요"; preview()
 
 # ---------- 저장 ----------
-func pack() -> Dictionary: return {got = got.keys(), look = look, homes = homes.keys(), garage = garage, max_hp = max_hp, guns = game.fight.owned.keys(), ammo = game.fight.ammo, mag = game.fight.mag, armor = game.fight.armor, weapon = game.fight.weapon, last = last_car, rec = game.jobs.rec, pick = game.pick, rep = game.law.rep}
+func pack() -> Dictionary: return {got = got.keys(), look = look, homes = homes.keys(), garage = garage, max_hp = max_hp, estate = game.estate.pack(), guns = game.fight.owned.keys(), ammo = game.fight.ammo, mag = game.fight.mag, armor = game.fight.armor, weapon = game.fight.weapon, last = last_car, rec = game.jobs.rec, pick = game.pick, rep = game.law.rep}
 func unpack(d: Dictionary) -> void:
 	for k in d.get("got", []): got[k] = true
 	var l: Dictionary = d.get("look", {})
 	for k in look: look[k] = clampi(int(l.get(k, 0)), 0, WEAR[k].size() - 1)
 	for k in d.get("homes", []): homes[k] = true
-	garage = []
+	garage = []; game.estate.unpack(d.get("estate", {}))
 	for g in d.get("garage", []):
 		if not Cars.TYPES.has(g.get("t", "")): continue
 		var b := blank(g.t, g.col); for k in b: if k not in ["t", "col"]: b[k] = clampi(int(g.get(k, 0)), 0, 7)
@@ -414,7 +419,7 @@ func unpack(d: Dictionary) -> void:
 	for w in f.ammo: f.ammo[w] = int(d.get("ammo", {}).get(w, 0)); f.mag[w] = int(d.get("mag", {}).get(w, 0))
 	f.armor = float(d.get("armor", 0)); f.weapon = d.get("weapon", "fist") if f.owned.has(d.get("weapon", "fist")) else "fist"; wear()
 func wipe() -> void:
-	got = {}; look = {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0}; homes = {}; garage = []; max_hp = 100; last_car = -1; game.jobs.rec = {}; game.pick = false; game.law.rep = 0; game.law.known = {}
+	game.estate.wipe(); got = {}; look = {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0}; homes = {}; garage = []; max_hp = 100; last_car = -1; game.jobs.rec = {}; game.pick = false; game.law.rep = 0; game.law.known = {}
 	for t in WEAR: got[t + "0"] = true
 	var f: Fight = game.fight; f.owned = {fist = true}; f.weapon = "fist"; f.ammo = {pistol = 0, shotgun = 0}; f.mag = {pistol = 0, shotgun = 0}; f.armor = 0
 	for c in game.cars.list: c.own = -1

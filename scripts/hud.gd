@@ -198,7 +198,7 @@ func open_shop() -> void: shop = true; touches.clear(); stick = Vector2.ZERO; Sf
 func close_shop() -> void: shop = false; get_tree().paused = false; game.shops.close(); queue_redraw()
 func open_menu() -> void:
 	if game.state == "title" or shop: return
-	menu = true; confirm = false; folks = false; tune = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
+	menu = true; confirm = false; folks = false; wealth = false; tune = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
 func close_menu() -> void: menu = false; get_tree().paused = false; queue_redraw()
 
 # ---------- 그리기 도구 ----------
@@ -553,6 +553,8 @@ func _draw_map(r: Rect2) -> void:
 		if q.k in ["gas", "diner"]: put.call(q.c, "주" if q.k == "gas" else "식", Color("#ffd15a") if q.k == "gas" else Color("#ff8f7a"))
 		elif q.k == "view": put.call(q.c, "망", Color("#b9e07a") if game.jobs.rec.has(game.wayside._id(q)) else Color("#f2efe6"))
 	for q in game.shops.places: put.call(q.at, Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
+	for id in game.estate.mine: put.call(game.estate.place(id).at, "내", SUNC)
+	for id in game.shops.homes: put.call(game.estate.place(id).at, "집", SUNC)
 	for i in game.sights.list.size():
 		var e: Array = game.sights.list[i]; if on.call(e[1]): var p: Vector2 = at.call(e[1]); var h := 5.0 if small else 9.0; draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h - 2), p + Vector2(h + 2, 0), p + Vector2(0, h + 2), p + Vector2(-h - 2, 0)]), INK); draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h), p + Vector2(h, 0), p + Vector2(0, h), p + Vector2(-h, 0)]), SUNC if game.sights.seen(i) else Color(PAPER, .75))
 	if not small: for p in City.pickups: if not p.got and on.call(Vector2(p.x, p.z)): _blip(at.call(Vector2(p.x, p.z)), Color("#ff7a3a"), 3)
@@ -576,14 +578,15 @@ func _draw_menu() -> void:
 	_t(big, Vector2(x, y + 38), "일시정지", 44, SUNC, 0, -1, false)
 	_t(txt, Vector2(x, y + 76), "부표 %d/20   $%s   평판: %s" % [game.found(), won(game.cash), Law.REP[game.law.level()]], 21, PAPER, 0, -1, false)
 	if folks: _folks(x, y + 100, w, m); return
+	if wealth: _wealth(x, y + 100, w, m); return
 	if tune: _tune(x, y + 100, w, m); return
 	_button(Rect2(x, y + 100, h, 62), "계속하기", close_menu, true); _button(Rect2(x + h + 14, y + 100, h, 62), "내 차 %d대" % game.shops.garage.size(), func(): close_menu(); game.shops.open_mine())
 	_button(Rect2(x, y + 176, h, 54), "소리 켜짐" if Sfx.enabled else "소리 꺼짐", func(): Sfx.enabled = not Sfx.enabled; Sfx.quiet())
 	_button(Rect2(x + h + 14, y + 176, h, 54), "라디오 켜짐" if game.opt.radio else "라디오 꺼짐", func(): game.opt.radio = not game.opt.radio; Sfx.fm = 1 if game.opt.radio else 0)
 	_button(Rect2(x, y + 244, h, 54), "화질 " + ("자동" if game.auto_quality else ["낮음", "보통", "높음"][game.quality]), _cycle_quality)
 	_button(Rect2(x + h + 14, y + 244, h, 54), "조작 설정", func(): tune = true)
-	if game.active >= 0 or game.jobs.on(): _button(Rect2(x, y + 312, w, 54), "그만두기", func(): close_menu(); (game.jobs.stop("그만뒀어요") if game.jobs.on() else game.fail("미션을 그만뒀어요")))
-	else: _button(Rect2(x, y + 312, w, 54), "아는 사람 %d명" % game.folk.known().size(), func(): folks = true)
+	if game.active >= 0 or game.jobs.on() or game.job.has("own"): _button(Rect2(x, y + 312, w, 54), "그만두기", func(): close_menu(); (game.jobs.stop("그만뒀어요") if game.jobs.on() else game.estate.drop() if game.job.has("own") else game.fail("미션을 그만뒀어요")))
+	else: _button(Rect2(x, y + 312, h, 54), "아는 사람 %d명" % game.folk.known().size(), func(): folks = true); _button(Rect2(x + h + 14, y + 312, h, 54), "내 재산 %d곳" % (game.shops.homes.size() + game.estate.mine.size()), func(): wealth = true)
 	var tips := ["왼쪽을 원 밖까지 밀면 전력질주, 버튼을 누른 채 끌어도 시점이 돌아요", "방패를 맞기 직전에 누르면 받아칠 수 있어요", "목격자가 신고해야 쫓겨요. 옷과 차를 바꾸면 못 알아봐요", "지도의 M은 지하철역이에요. 글자가 있는 곳은 대부분 걸어 들어갈 수 있어요"]
 	for i in 4: _t(txt, Vector2(x, y + 396 + i * 26), tips[i], 17, Color(PAPER, .7), 0, w, false)
 	if game.law.feed.size(): _t(txt, Vector2(x, y + 490), "소문", 19, SUNC, 0, -1, false)
@@ -604,6 +607,20 @@ func _tune(x: float, y: float, w: float, _m: float) -> void:
 	for i in L.size(): _button(Rect2(x, y + i * 54, w, 48), L[i][0] + "   " + L[i][1], L[i][2])
 	_button(Rect2(x, y + L.size() * 54 + 6, w, 50), "돌아가기", func(): tune = false; game.save(), true)
 
+var wealth := false; var _wp := 0
+func _wealth(x: float, y: float, w: float, m: float) -> void: ## 내 가게와 집
+	var E: Estate = game.estate; var l: Array = E.mine.keys() + game.shops.homes.keys(); var per := int((m - 210) / 66); var pages := maxi(1, ceili(float(l.size()) / per)); _wp = clampi(_wp, 0, pages - 1)
+	if l.is_empty(): _t(txt, Vector2(x, y + 40), "아직 산 가게나 집이 없어요.", 22, PAPER, 0, -1, false); _t(txt, Vector2(x, y + 72), "가게 계산대에서 '인수'를 누르면 살 수 있어요", 18, Color(PAPER, .7), 0, -1, false)
+	else: _t(txt, Vector2(x, y + 22), "하루 수입 $%s   ·   쌓인 돈 $%s" % [won(E.per_day()), won(E.total())], 20, SUNC, 0, -1, false)
+	for q in per:
+		var i := _wp * per + q; if i >= l.size(): break
+		var id: String = l[i]; var p := E.place(id); var shop_: bool = E.mine.has(id); var rr := Rect2(x, y + 38 + q * 66, w, 60); _box(rr, Color(PAPER, .1), 12); var held := int(E.mine[id].held if shop_ else E.let_.get(id, 0.0)); var full: bool = shop_ and held >= int(E.daily(id) * Estate.FULL) - 1
+		_t(txt, rr.position + Vector2(16, 26), p.name, 20, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(16, 49), ("금고가 가득 찼어요. 들러서 걷으세요" if full else "하루 $%s" % won(E.daily(id))) if shop_ else "세놓음 · 하루 $%s" % won(E.rent(id)) if E.let_.has(id) else "내가 사는 집", 16, RED if full else Color(PAPER, .7), 0, -1, false)
+		if held > 0: _t(txt, rr.position + Vector2(w - 16, 37), "$" + won(held), 20, SUNC, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
+		_btn.append([rr, _goto.bind(p.at)])
+	var by := y + m - 160; _button(Rect2(x, by, w * .5, 50), "돌아가기", func(): wealth = false, true)
+	if pages > 1: _button(Rect2(x + w * .55, by, w * .45, 50), "다음  %d / %d" % [_wp + 1, pages], func(): _wp = (_wp + 1) % pages)
+
 var folks := false; var _fp := 0
 func _folks(x: float, y: float, w: float, m: float) -> void: ## 나를 아는 사람들
 	var F: Folk = game.folk; var l := F.known(); var per := int((m - 170) / 66); var pages := maxi(1, ceili(float(l.size()) / per)); _fp = clampi(_fp, 0, pages - 1)
@@ -616,8 +633,9 @@ func _folks(x: float, y: float, w: float, m: float) -> void: ## 나를 아는 �
 		if F.mem[id].a: _btn.append([rr, _find.bind(id)])
 	var by := y + m - 160; _button(Rect2(x, by, w * .5, 50), "돌아가기", func(): folks = false, true)
 	if pages > 1: _button(Rect2(x + w * .55, by, w * .45, 50), "다음  %d / %d" % [_fp + 1, pages], func(): _fp = (_fp + 1) % pages)
-func _find(id: int) -> void:
-	var v: Vector2 = game.folk.where(id); game.way_pt = v; mc = v; _map_fit(); Sfx.play("coin", .6); if game.target == null: game.gps = City.route(game.px, game.pz, v.x, v.y, true, game.me.y); game.gps_far = true
+func _find(id: int) -> void: _goto(game.folk.where(id))
+func _goto(v: Vector2) -> void:
+	game.way_pt = v; mc = v; _map_fit(); Sfx.play("coin", .6); if game.target == null: game.gps = City.route(game.px, game.pz, v.x, v.y, true, game.me.y); game.gps_far = true
 
 func _cycle_quality() -> void:
 	if game.auto_quality: game.auto_quality = false; game.set_quality(2)

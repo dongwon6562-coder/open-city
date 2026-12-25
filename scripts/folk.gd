@@ -241,6 +241,8 @@ func feel(p: People.Person, d: float, why := "") -> void:
 			if q != p.id and souls[q].home == s.home: var o: Dictionary = mem.get(q, {l = 0.0, n = 0, t = 0.0, w = "", y = "", a = false}); o.l = clampf(o.l + d * .5, -10, 10); o.t = game.clock; o.w = m.w; o.y = "kin"; mem[q] = o
 	if mem.size() > 260: # 가장 옅은 기억부터 잊는다
 		var k = mem.keys(); k.sort_custom(func(a, b): return absf(mem[a].l) * 24 - (game.clock - mem[a].t) * .2 > absf(mem[b].l) * 24 - (game.clock - mem[b].t) * .2); for q in k.slice(220): mem.erase(q)
+## 동네에 소문이 날 만한 일
+func deed(_at: Vector2, _why: String, _k: float) -> void: pass
 func meet(p) -> void: ## 이름을 안다
 	if p == null or p.id < 0 or mem.get(p.id, {}).get("a", false): return
 	feel(p, .6); mem[p.id].a = true

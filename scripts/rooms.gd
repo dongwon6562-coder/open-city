@@ -126,7 +126,9 @@ func enter(p: Dictionary) -> void:
 	if is_shut(p): game.hud.toast("문이 닫혔어요. 털린 가게는 하루 동안 쉬어요"); return
 	if not is_open(p): game.hud.toast("아직 문을 안 열었어요. %d시에 열어요" % HOURS[p.k][0]); return
 	if p.k == "sub": game.metro.enter(p); return
+	if game.estate.let_.has(p.id): game.shops.open(p); return
 	if not p.has("room"): _build(p)
+	var paid: int = game.estate.collect(p.id)
 	cur = p; cash_p = 0; safe_p = 0; alarm = -1; cam_ok = true; code = false; wire = false; robbing = false; took = 0; inside_t = 0; raid = 0; act = ""; act_p = 0; mood = 0; p.left = p.cases.size() if p.gem else 0; p.broken = []
 	p.room.visible = true; p.node.visible = false; var me: People.Person = game.me; me.inside = true; me.x = p.start.x; me.z = p.start.y; me.y = FLOOR; me.yaw = atan2(-p.axis.x, -p.axis.y); game.cam_yaw = me.yaw; game.cam_pitch = .22; game.cam_dist = 2.5; game.px = me.x; game.pz = me.z
 	for q in 3: var c := w(p, -3.6 + q * 3.6, 3.6 + (q % 2) * 1.5); _light[q].position = Vector3(c.x, FLOOR + 2.6, c.y); _light[q].visible = true
@@ -136,6 +138,7 @@ func enter(p: Dictionary) -> void:
 	if p.k != "home" and ids.size() < 2: ids += game.folk.visitors(p, randi_range(1, 3) if p.k != "bar" or game.hour > 17 or game.hour < 4 else 1)
 	for id in ids: if free.size(): var i: int = free.pop_back(); var t: Array = p.seats[i]; var c := _person("ped", t[0], t[1], id); c.sit = t[2]; guests.append([c, i])
 	if p.gem: var gd := _person("foe", w(p, -5.0, .6), 0); gd.weapon = "pistol"; gd.wait = true; gd.guardian = true; gd.top = Color("#26303c"); gd.legs = Color("#1c1e23"); gd.cap = true; gd.jacket = false; gd.hp = 70; gd.maxhp = 70
+	if game.estate.mine.has(p.id): game.law.say(clerk, "사장님 오셨어요! 장사가 잘돼요." if paid > 0 else "사장님, 어서 오세요!")
 	Sfx.play("shopdoor", .8); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
 
 func _uniform(c: People.Person, k: String) -> void:
@@ -178,7 +181,7 @@ func leave(quick := false) -> void:
 
 # ---------- 강도 ----------
 func start_rob() -> void:
-	if robbing or cur.k == "sub": return
+	if robbing or cur.k == "sub" or game.estate.mine.has(cur.id): return
 	robbing = true; game.law.shame(3)
 	for q in game.people.list:
 		if not q.inside: continue
@@ -186,6 +189,7 @@ func start_rob() -> void:
 		if q.guardian: q.wait = false; q.cool = .8
 
 func threat(p: People.Person) -> void:
+	if cur and game.estate.mine.has(cur.id): game.law.say(p, "사, 사장님? 놀랐잖아요!"); return
 	if game.fight.weapon == "fist" and game.law.level() < 2: game.law.say(p, "장난치지 마세요, 손님."); return
 	if not robbing: start_rob(); p.hands = 1e9; mood = 1; game.law.say(p, "사, 살려 주세요!"); game.hud.toast("계산대 앞에서 돈을 챙기세요"); return
 	mood = 1; game.folk.feel(p, -1, "rob")
@@ -212,7 +216,8 @@ func can() -> String: # 지금 자리에서 할 수 있는 일
 	if at.distance_to(cur.door) < 1.5: return "exit"
 	if cur.k == "sub": return game.metro.can()
 	for k in cur.acts: if at.distance_to(cur.acts[k]) < 1.3 and not robbing: return k
-	if at.distance_to(cur.till) < 1.5 and Furnish.has_back(cur.k): return "till" if robbing and cash_p < 1 else ("buy" if not robbing and not cur.gem and clerk and not clerk.ko else "")
+	if at.distance_to(cur.till) < 1.5 and Furnish.has_back(cur.k): return "till" if robbing and cash_p < 1 else ("buy" if not robbing and clerk and not clerk.ko else "")
+	if game.estate.mine.has(cur.id): return ""
 	if at.distance_to(cur.safe) < 1.5 and safe_p < 1: return "safe"
 	if at.distance_to(cur.box) < 1.4 and not wire and alarm < 0: return "wire"
 	return ""
