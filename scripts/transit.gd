@@ -73,7 +73,7 @@ static func build(b: Builder, s: Dictionary) -> void:
 	b.posts.append({k = "stop", x = 0.0, z = S * 9.13, yaw = PI if S > 0 else 0.0, stop = s.i}); b.end()
 
 func setup() -> void:
-	for r in routes: var n := maxi(1, roundi(r.len / HEAD)); for k in n: fleet.append({r = r, at = r.len * k / n, c = null, open = 0.0, want = 0.0, dwell = 0.0, next = 0, riders = [], leg = 0, done = -1})
+	for r in routes: var n := maxi(1, roundi(r.len / HEAD)); for k in n: fleet.append({r = r, at = r.len * k / n, c = null, open = 0.0, want = 0.0, dwell = 0.0, next = 0, riders = [], full = false, leg = 0, done = -1})
 
 ## 노선 위의 거리 -> [길, 방향, 그 길에서 간 거리, 몇 번째 길]
 func _on(r: Dictionary, at: float) -> Array:
@@ -90,8 +90,13 @@ func scan() -> void:
 		if b.c: continue
 		var L := _on(b.r, b.at); var l := Cars.lane_at(L[0], L[1], L[2], L[0].lane()); var d: float = l[0].distance_to(me); if d > 215 or d < 45 or d < 130 and game.on_screen(l[0].x, l[0].y): continue
 		if L[2] < Cars.cut_of(L[0], 0 if L[1] > 0 else 1) + 7 or L[0].len - L[2] < 20 or game.cars.list.any(func(o): return absf(o.x - l[0].x) < 12 and absf(o.z - l[0].y) < 12): continue
-		var c: Cars.Car = game.cars.make("bus", l[0].x, l[0].y, atan2(l[1].x, l[1].y), "traffic", "#ffffff", L[0].y_at(L[2] if L[1] > 0 else L[0].len - L[2]) + .3); c.mission = true; c.bus = b; c.e = L[0]; c.dr = L[1]; c.s = L[2] if L[1] > 0 else L[0].len - L[2]; c.cruise = .85; b.c = c; b.leg = L[3]; b.open = 0.0; b.want = 0.0; b.dwell = 0.0; b.done = -1; b.riders = []; c.vx = l[1].x * 5; c.vz = l[1].y * 5; game.cars._pick_next(c)
-		for i in 3 + randi() % 4: _sit(b, null)
+		var c: Cars.Car = game.cars.make("bus", l[0].x, l[0].y, atan2(l[1].x, l[1].y), "traffic", "#ffffff", L[0].y_at(L[2] if L[1] > 0 else L[0].len - L[2]) + .3); c.mission = true; c.bus = b; c.e = L[0]; c.dr = L[1]; c.s = L[2] if L[1] > 0 else L[0].len - L[2]; c.cruise = .85; b.c = c; b.leg = L[3]; b.open = 0.0; b.want = 0.0; b.dwell = 0.0; b.done = -1; b.riders = []; b.full = false; c.vx = l[1].x * 5; c.vz = l[1].y * 5; game.cars._pick_next(c)
+	for b in fleet: # 승객은 창 안이 보일 만큼 가까울 때만 앉힌다
+		if b.c == null: continue
+		var d := Vector2(b.c.x - me.x, b.c.z - me.y).length()
+		if d < 62 and not b.full:
+			b.full = true; for i in 3 + randi() % 3: _sit(b, null)
+		elif d > 80 and b.full and b.open < .02: b.full = false; _empty(b)
 	for e: Dictionary in City.posts:
 		if e.k != "stop" or wait.has(e.stop) or not st.live_(Vector2(e.x, e.z), 88): continue
 		wait[e.stop] = {T = Street.T3(e.x, City.ground(e.x, e.z) - .14, e.z, e.yaw), l = []}; for i in [0, 1, 1, 2, 3][randi() % 5] if game.hour > 6 and game.hour < 23 else 0: _waits(e.stop, null)
@@ -116,8 +121,10 @@ func _sit(b: Dictionary, p: People.Person) -> bool:
 		p.duty = {k = "ride", fix = true, bus = b, seat = i, t = randf() * 9}; p.act = {}; p.carry = ""; b.riders.append(p); return true
 	return false
 func _drop(b: Dictionary) -> void: ## 진짜 차를 거둔다
+	_empty(b); b.c = null
+func _empty(b: Dictionary) -> void:
 	for p in b.riders: p.gone = p.gone or p.down <= 0; p.duty = {}
-	b.riders = []; b.c = null
+	b.riders = []
 
 # ---------- 몰기 ----------
 ## cars.gd가 묻는다: 다음에 갈 길
