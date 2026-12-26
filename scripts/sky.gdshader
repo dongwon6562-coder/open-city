@@ -25,7 +25,7 @@ void sky() {
 		vec2 q = p * .085 + drift * vec2(.020, .013); float n = puff(q, lod + min(far * .12, 1.5)); float lo = mix(.53, -.06, cloud); float wd = mix(.30, .55, cloud); float a = smoothstep(lo, lo + wd * .55, n);
 		if (a > .003) { // 두께: 가운데는 해를 가려 어둡고 가장자리는 해를 받아 빛난다
 			float thick = clamp((n - lo) / (1.0 - lo), 0.0, 1.0); vec2 to = sun_dir.xz / (sun_dir.y + .35) * .011; float s = 0.0;
-			for (int i = 1; i <= (AT_CUBEMAP_PASS ? 1 : 3); i++) s += clamp((puff(q + to * float(i), lod + 1.0) - lo) / (1.0 - lo), 0.0, 1.0) * (AT_CUBEMAP_PASS ? 3.0 : 1.0);
+			for (int i = 1; i <= (AT_CUBEMAP_PASS || cloud > .7 ? 1 : 3); i++) s += clamp((puff(q + to * float(i), lod + 1.0) - lo) / (1.0 - lo), 0.0, 1.0) * (AT_CUBEMAP_PASS || cloud > .7 ? 3.0 : 1.0);
 			float T = exp(-s * 1.5 - thick * .5); vec3 amb = mix(hz, top, .35) * mix(.92, .62, thick);
 			vec3 day = amb * mix(1.0, .95, cloud) + sun_col * T * (.62 + .55 * pow(d, 8.0)) * (1.0 - cloud * .93); day *= 1.0 - .30 * cloud * (thick - .5);
 			vec3 nite = mix(hz, top, .4) * .8 + sun_col * T * .045 * (1.0 - cloud) + glow * .030 * (.6 + thick); a *= mix(1.0, seen, .85 - .5 * cloud) * .97; c = mix(c, mix(day, nite, night), a); veil = max(veil, a);

@@ -13,7 +13,7 @@ var _drops: MeshInstance3D; var _rm: ShaderMaterial; var _eye := Vector3.ZERO; v
 func setup(g) -> void:
 	game = g
 	var d := Geo.new()
-	for i in 4200:
+	for i in 2800:
 		var c := Color(randf(), randf(), randf(), randf()); var k := d.p.size()
 		for e in [Vector2(-1, -.5), Vector2(1, -.5), Vector2(1, .5), Vector2(-1, .5)]: d.p.append(Vector3.ZERO); d.n.append(Vector3.UP); d.u.append(e); d.c.append(c)
 		d.i.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
