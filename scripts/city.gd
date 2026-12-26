@@ -208,7 +208,7 @@ func _part(b: Builder) -> void:
 		if not grid.has(v): continue
 		for k in b.grid[v]: grid[v].erase(k)
 		if grid[v].is_empty(): grid.erase(v)
-	falling = falling.filter(func(p): return not b.lamp_props.has(p) and not b.has_point(p.pos.x, p.pos.z)); b.root.queue_free()
+	falling = falling.filter(func(p): return not b.lamp_props.has(p) and not b.has_point(p.pos.x, p.pos.z)); b.root.visible = false; _old.append(b.root); _old.append_array(b.root.get_children())
 
 ## 지금 불러온 조각들의 물건 목록을 다시 모은다
 func _refresh() -> void:
@@ -217,12 +217,25 @@ func _refresh() -> void:
 		var b: Builder = live[k].full
 		if b: ramps += b.ramps; park_spots += b.park_spots; lamp_props += b.lamp_props; subs += b.subs; carts += b.carts; vents += b.vents; spins += b.spins
 
-func _place(e: Dictionary, b: Builder) -> void:
+var _soon := []; var _old := [] ## 나누어 나타날 조각 [칸, 조각, 숨긴 것들], 나누어 지울 것들
+func _swap(e: Dictionary) -> void: if e.lite: e.lite.root.visible = e.full == null
+func _slowly() -> void:
+	if _soon.size():
+		var q: Array = _soon[0]
+		if q[0].full != q[1]: _soon.pop_front() # 다 나타나기 전에 멀어졌다
+		else:
+			for _i in mini(7 if _soon.size() < 3 else 24, q[2].size()): var c = q[2].pop_back(); if is_instance_valid(c): c.visible = true
+			if q[2].is_empty(): _swap(q[0]); _soon.pop_front()
+	for _i in mini(12, _old.size()): var c = _old.pop_back(); if is_instance_valid(c): c.queue_free()
+func _place(e: Dictionary, b: Builder, now := false) -> void:
 	root.add_child(b.root)
-	if b.lite: e.lite = b; b.root.visible = e.full == null
+	if b.lite: e.lite = b; b.root.visible = e.full == null or _soon.any(func(q): return q[0] == e)
 	else:
 		e.full = b; _join(b)
-		if e.lite: e.lite.root.visible = false
+		if now: _swap(e)
+		else: # 한꺼번에 처음 그리면 그 순간 멈칫한다. 간단한 모습 위에 몇 개씩 나누어 나타나게 한다
+			var l := []; for c in b.root.get_children(): if c is Node3D and c.visible: c.visible = false; l.append(c)
+			_soon.append([e, b, l])
 
 func _gap(k: Vector2i, x: float, z: float) -> float:
 	var a := k.x * CH - World.R; var c := k.y * CH - World.R; return maxf(maxf(a - x, x - a - CH), maxf(c - z, z - c - CH))
@@ -232,7 +245,7 @@ var at := 0 ## 지금 하는 일. 멈칫거림을 찾는 검사(tests/world.gd)�
 
 ## 가까운 조각은 자세히, 먼 조각은 간단히 불러오고 아주 먼 것은 지운다. now면 발밑 조각이 올 때까지 기다린다
 func stream(x: float, z: float, now := false) -> void:
-	var changed := false; var busy := 0
+	var changed := false; var busy := 0; _slowly()
 	for k in live.keys():
 		var e: Dictionary = live[k]; var d := _gap(k, x, z)
 		if e.job >= 0:
@@ -252,7 +265,7 @@ func stream(x: float, z: float, now := false) -> void:
 			var k := Vector2i(a, b)
 			if not World.has_land(k) or (live.has(k) and live[k].full): continue
 			if not live.has(k): live[k] = {full = null, lite = null, job = -1, out = [null]}
-			_place(live[k], Builder.make_chunk(a, b, false)); changed = true
+			_place(live[k], Builder.make_chunk(a, b, false), true); changed = true
 	if changed: at = 24; _refresh()
 	at = 25
 	_t -= 1
