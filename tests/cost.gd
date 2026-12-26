@@ -4,10 +4,11 @@ func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	var what: String = OS.get_cmdline_user_args()[0]; seed(3); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); var C = root.get_node("City"); var W = load("res://scripts/world.gd")
 	var g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; for i in 3: await process_frame
-	g.start(); var o := Vector2(2900, -1750) if what == "farm" else Vector2.ZERO; var e = null
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0 # 쉬는 시간 없이
+	g.start(); var o := Vector2(-2300, -6000) if what == "wood" else Vector2(2900, -1750) if what == "farm" else Vector2.ZERO; var e = null
 	for q in W.edges: if q.k == "main" and q.len > 90 and (e == null or q.at(q.len / 2)[0].distance_to(o) < e.at(e.len / 2)[0].distance_to(o)): e = q
 	var l = g.cars.lane_at(e, 1.0, 40, 3.0); g.respawn(l[0] + (Vector2(-l[1].y, l[1].x) * 6 if what in ["stand", "walk"] else Vector2.ZERO)); g.health = 1e9; g.shops.max_hp = 1e9
-	if what in ["drive", "chase"]:
+	if what in ["drive", "chase", "wood"]:
 		var c = g.cars.make("sport", l[0].x, l[0].y, atan2(l[1].x, l[1].y), "flee"); c.y = e.y_at(40); g.cars.join_lane(c); g.car = c; g.me.hidden = true; c.driver = true; c.mission = true
 		physics_frame.connect(func(): c.mode = "flee"; c.hp = 100; g.cars.drive_lane(c, 1 / 60.0); c.mode = "player"; g.hud.steer = c.st; g.hud.gas = c.thr; g.hud.brake = c.brake)
 	if what == "chase": g._set_stars(4)
