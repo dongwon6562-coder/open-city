@@ -220,7 +220,7 @@ func open_shop() -> void: shop = true; touches.clear(); stick = Vector2.ZERO; Sf
 func close_shop() -> void: shop = false; get_tree().paused = false; game.shops.close(); queue_redraw()
 func open_menu() -> void:
 	if game.state == "title" or shop: return
-	menu = true; confirm = false; folks = false; wealth = false; tune = false; book = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
+	menu = true; confirm = false; folks = false; wealth = false; tune = false; book = false; meter = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
 func close_menu() -> void: menu = false; get_tree().paused = false; queue_redraw()
 
 # ---------- 그리기 도구 ----------
@@ -634,6 +634,7 @@ func _draw_menu() -> void:
 	if wealth: _wealth(x, y + 100, w, m); return
 	if tune: _tune(x, y + 100, w, m); return
 	if book: _book(x, y + 100, w, m); return
+	if meter: _meter(x, y + 100, w, m); return
 	_button(Rect2(x, y + 100, h, 62), "계속하기", close_menu, true); _button(Rect2(x + h + 14, y + 100, h, 62), "내 차 %d대" % game.shops.garage.size(), func(): close_menu(); game.shops.open_mine())
 	_button(Rect2(x, y + 176, h, 54), "소리 켜짐" if Sfx.enabled else "소리 꺼짐", func(): Sfx.enabled = not Sfx.enabled; Sfx.quiet())
 	_button(Rect2(x + h + 14, y + 176, h, 54), "라디오 켜짐" if game.opt.radio else "라디오 꺼짐", func(): game.opt.radio = not game.opt.radio; Sfx.fm = 1 if game.opt.radio else 0)
@@ -661,7 +662,17 @@ func _tune(x: float, y: float, w: float, _m: float) -> void:
 		["운전 방식", "좌우 버튼" if o.arrows else "스틱", func(): o.arrows = not o.arrows], ["시점이 차를 따라가기", "켜짐" if o.follow else "꺼짐", func(): o.follow = not o.follow],
 		["진동", "켜짐" if Sfx.haptic else "꺼짐", func(): Sfx.haptic = not Sfx.haptic; Sfx.buzz(40, .7)]]
 	for i in L.size(): _button(Rect2(x, y + i * 54, w, 48), L[i][0] + "   " + L[i][1], L[i][2])
-	_button(Rect2(x, y + L.size() * 54 + 6, w, 50), "돌아가기", func(): tune = false; game.save(), true)
+	_button(Rect2(x, y + L.size() * 54 + 6, w * .5, 50), "돌아가기", func(): tune = false; game.save(), true); _button(Rect2(x + w * .55, y + L.size() * 54 + 6, w * .45, 50), "속도 기록", func(): tune = false; meter = true)
+
+func _wipe_meter() -> void:
+	if _wipe: game.meter.clear()
+	_wipe = not _wipe
+var meter := false; var _wipe := false
+## 아이폰에서 잰 속도와 끊긴 곳. 이 화면을 캡처해서 보내면 된다
+func _meter(x: float, y: float, w: float, m: float) -> void:
+	var L: Array = game.meter.lines(); var hh := minf(30, (m - 175) / L.size())
+	for i in L.size(): _t(txt, Vector2(x, y + 18 + i * hh), L[i][0], 17, {sun = SUNC, dim = Color(PAPER, .7), red = RED}.get(L[i][1], PAPER), 0, w, false)
+	_button(Rect2(x, y + m - 160, w * .5, 50), "돌아가기", func(): meter = false; _wipe = false; tune = true, true); _button(Rect2(x + w * .55, y + m - 160, w * .45, 50), "한 번 더 누르면 지움" if _wipe else "기록 지우기", _wipe_meter)
 
 var wealth := false; var _wp := 0
 func _wealth(x: float, y: float, w: float, m: float) -> void: ## 내 가게와 집

@@ -30,7 +30,7 @@ var cam_yaw := 0.0; var cam_turn := 0.0; var cam_pitch := .2; var cam_free := 0.
 var enter_t := 0.0; var down_t := 0.0; var down_why := ""; var hurt_t := 0.0; var fly_t := 0.0
 var _lamps: Array[OmniLight3D] = []; var _head: SpotLight3D; var _lamp_t := 0.0; var _hid := []
 var traffic_max := 15; var ped_max := 24
-var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
+var meter: Meter; var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
 var sens := 1.0
 var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true, cabin = false} ## 조작 설정
 var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0; var _side := .42 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
@@ -62,7 +62,7 @@ func _ready() -> void:
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
-	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self)
+	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false)
 
 # ---------- 저장 ----------
