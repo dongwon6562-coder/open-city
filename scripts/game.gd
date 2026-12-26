@@ -275,7 +275,7 @@ func _camera(dt: float) -> void:
 	cam_free -= dt; var hs: float = saddle.on.sp if saddle.on else 0.0
 	if saddle.on: tgt = Vector3(px, me.y + 2.05, pz); want = 4.9 + hs * .09
 	if car:
-		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + (.35 if not Rides.bike(car) else .08), pz); want = (6.3 if not Rides.bike(car) else 4.1) + car.spec.L * .22 + absf(v) * .035
+		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + (.35 if not Rides.bike(car) else .08), pz); want = (6.3 if not Rides.bike(car) else 4.1) + car.spec.L * .22 + (4.6 if car.spec.has("big") else 0.0) + absf(v) * .035
 		_back_t = _back_t + dt if v < -2 else 0.0
 		if opt.follow and cam_free <= 0 and absf(v) > 2 and (v > 0 or _back_t > .9): # 잠깐 후진할 때는 돌지 않는다
 			var to := atan2(car.vx, car.vz) + clampf(car.w * .16, -.22, .22) if v > 0 else car.yaw + PI
