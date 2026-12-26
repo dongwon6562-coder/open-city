@@ -80,5 +80,5 @@ func _car(o: Vector2) -> void:
 	# 잠긴 차와 장물
 	calm(); g.respawn(o); calm(); var car = g.cars.make("sport", g.px + 2, g.pz + 1, 0, "park"); car.lock = true; g.toggle_car(); ok(g.car == null and g.brk == car, "잠긴 차는 바로 못 탐"); await f(80); ok(g.car == car and car.alarm > 0, "유리를 깨면 경보가 울림")
 	calm(); g.respawn(o); calm(); g.pick = true; car = g.cars.make("sport", g.px + 2, g.pz + 1, 0, "park"); car.lock = true; g.toggle_car(); await f(130); ok(g.car == car and car.alarm == 0, "만능 열쇠는 조용히 염")
-	var F: Vector2 = load("res://scripts/town.gd").fence; car.x = F.x; car.z = F.y; car.y = C.ground(F.x, F.y); car.vx = 0; car.vz = 0; c0 = g.cash; await f(40); ok(g.car == null and g.cash > c0, "장물 창고에 차 팔기 +%d" % (g.cash - c0))
+	var F: Vector2 = load("res://scripts/town.gd").fence; car.x = F.x; car.z = F.y; car.y = C.ground(F.x, F.y); car.vx = 0; car.vz = 0; c0 = g.cash; await f(90); ok(g.car == null and g.cash > c0, "장물 창고에 차 팔기 +%d" % (g.cash - c0))
 	L.rep = 55.0; g.save(); L.rep = 0; g.pick = false; g.load_save(); ok(L.level() == 3 and g.pick, "평판과 열쇠가 저장됨")

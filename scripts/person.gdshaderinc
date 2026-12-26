@@ -23,6 +23,12 @@ void vertex() {
 	VERTEX += turn(d * .04, headq) + NORMAL * CUSTOM0.w * .05 * w; at = vec3(CUSTOM1.w, CUSTOM2.w, 0.0);
 #else
 	VERTEX += NORMAL * CUSTOM0.x * w; at = CUSTOM0.yzw;
+	// 옷자락: mood = 쏠리는 쪽(xyz)과 치마인지(w). 바람을 받는 쪽은 몸에 붙고 뒤쪽만 부푼다
+	float hem = lay.y > .5 && lay.y < 1.5 || lay.y > 3.5 && lay.y < 4.5 ? smoothstep(1.12, .84, at.y) * smoothstep(.27, .22, abs(at.x)) : lay.y > 1.5 && lay.y < 2.5 ? smoothstep(.86, .42, at.y) * mood.w * 1.15 : 0.0;
+	if (hem > .001) {
+		float l = length(mood.xyz) + 1e-5; vec3 dir = mood.xyz / l; float side = dot(normalize(NORMAL * vec3(1.0, .3, 1.0)), dir), fold = sin(at.x * 34.0 + at.z * 27.0 + at.y * 11.0);
+		VERTEX += mood.xyz * hem * hem * (.25 + .75 * smoothstep(-.6, .9, side)) + NORMAL * fold * hem * min(l * .14, .009);
+	}
 #endif
 	flesh_ = lay.y < .5 || lay.y > 5.5 ? 1.0 : 0.0;
 }

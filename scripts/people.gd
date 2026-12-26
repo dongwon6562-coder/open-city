@@ -21,6 +21,7 @@ class Person:
 	var via := {} ## 차에 타거나 내리는 중 (cars.gd의 ride_in)
 	var rag: Ragdoll = null; var rise := 0.0; var jt := PackedVector3Array(); var jt_t := -9 ## 쓰러지는 몸, 일어나는 중(1 → 0), 지난 화면의 관절 자리
 	var aw := 0.0; var rel := -1.0; var pump := 0.0; var aq := {}; var aqt := -9 ## 총을 든 정도, 장전 진행(-1이면 아님), 펌프 당김, 부드럽게 따라가는 팔
+	var cs := Vector3.ZERO; var cv := Vector3.ZERO ## 옷자락의 쏠림과 그 빠르기
 	var jolt := Vector3.ZERO; var joltv := Vector3.ZERO ## 맞은 충격으로 몸이 흔들린다 (숙임, 비틂, 기울기)
 	var hoop := {}; var hop := 0.0 ## 농구: {m 자세(drib, two, up, wide), at 공의 자리}, 뛰어오른 높이
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
@@ -571,6 +572,10 @@ func draw() -> void:
 		var bh := base * hd * Transform3D(Basis(), R.hat); var bt := base * t2 * Transform3D(Basis(), R.gear); B.mis[3].transform = base * hd; B.shs[3].transform = base * hd
 		if lod == 0 and p.long and not mine0 and not dn: # 긴 머리는 움직임을 늦게 따라온다
 			var go: Vector3 = Vector3(-clampf(p.turn, -4, 4) * .035 - s1 * .035 * walk, c2 * .02 * walk + c2 * .05 * jog, -p.sv * .011 - p.acc * .03); p.hv += ((go - p.hs) * 85 - p.hv * 8) * minf(dt, .03); p.hs = (p.hs + p.hv * minf(dt, .03)).limit_length(.11); B.mis[3].set_instance_shader_parameter("sway", Vector4(p.hs.x, p.hs.y, p.hs.z, 0))
+		if lod == 0 and rw <= 0 and vk < 0 and not rq: # 옷자락은 걸음과 바람을 한 박자 늦게 따라온다
+			var gust := sin(t0 * 1.7 + p.x * .3) * sin(t0 * .61); var go := Vector3(-clampf(p.turn, -4, 4) * .012 - s1 * .022 * walk + gust * .012, -c2 * .010 * walk - c2 * .022 * jog, -clampf(p.sv, 0, 7) * .0125 - p.acc * .02 + gust * .008 - c1 * .012 * walk); var cd := minf(dt, .03)
+			p.cv += ((go - p.cs) * 120 - p.cv * 9) * cd; p.cs = (p.cs + p.cv * cd).limit_length(.10); var sw := Vector4(p.cs.x, p.cs.y, p.cs.z, 1.0 if p.cut.w > 0 and p.long else 0.0)
+			for k in [1, 2]: B.mis[k].set_instance_shader_parameter("mood", sw)
 		if p.kit: _put("kit", bt, p.kitc)
 		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(base.origin.x, floor_of(p) + .035 if not rq else -60.0, base.origin.z)))
 		if p.cap and not rq: _put("cap", bh, Color("#1d2f4d"))

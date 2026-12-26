@@ -515,7 +515,7 @@ func respawn(at: Vector2) -> void:
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car.boost = false; car = null
 	me.ride = {}
-	mv = Vector2.ZERO; board = null; _off = Vector3.ZERO; me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
+	mv = Vector2.ZERO; board = null; me.via = {}; me.rag = null; me.rise = 0; enter_t = 0; _off = Vector3.ZERO; me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
 
 # ---------- 수배 ----------
 func crime(k: float, tag := "fight") -> void: law.crime(k, tag)

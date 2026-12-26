@@ -1,5 +1,5 @@
 extends SceneTree
-## 움직임을 필름처럼 여러 장으로 찍는다: godot --path . -s tests/motion.gd -- 폴더 장면,장면… (fall, car, faint, rise, hit, gun, long, load)
+## 움직임을 필름처럼 여러 장으로 찍는다: godot --path . -s tests/motion.gd -- 폴더 장면,장면… (fall, car, faint, rise, hit, gun, long, load, cloth)
 class Fake extends Node3D:
 	var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0; var me = null
 const D := 1.0 / 60
@@ -33,6 +33,7 @@ func film(w: String, out: String) -> void:
 					"hit": pp.jar(ps[k], [Vector2(-1, 0), Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1)][k], [5.0, 8.0, 7.0, 9.0][k], [-1.0, 1.0, .5, 1.2][k]); ps[k].stag = .42
 		for k in n:
 			var p = ps[k]
+			if w == "cloth": p.speed = 1.5 if t < 25 else 5.5; p.yaw = PI / 2; pp.pace(p, p.speed, D); if t == 0: p.long = k > 0; p.jacket = k in [0, 3]; p.cut.w = 1.0 if k in [1, 2] else 0.0; p.cut.z = .62 if k in [1, 2] else 0.0; p.seed = [.2, .7, .3, .5][k]; p.kit = false; if k == 0: p.kind = "ped"
 			if w in ["gun", "long", "load"]:
 				p.weapon = "pistol" if w == "gun" or w == "load" and k < 2 else "shotgun"; p.aim = t > 0 and w != "load" or w == "load" and k in [0, 2]; p.stance = 1.0; p.kick = maxf(0, p.kick - D * 6); if t == 20 and w != "load": p.kick = 1; p.joltv.x -= 1.5 if w == "gun" else 3.0
 				if w == "load": p.rel = t / 48.0 if t < 48 else -1.0
