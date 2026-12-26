@@ -13,7 +13,7 @@ class Person:
 
 	var long := false: ## 긴 머리 여성인가
 		set(v): long = v; fem = v; style = "hairl" if v else "hair"
-	var fem := false; var style := "hair"; var shape := Vector4.ZERO; var beard := 0.0; var iris := 0.0; var cheer := 0.0; var mood := Vector4.ZERO; var gaze := Vector2.ZERO; var blink := randf() * 4; var hd := Vector2.ZERO # 얼굴
+	var fem := false; var style := "hair"; var shape := Vector4.ZERO; var beard := 0.0; var iris := 0.0; var cheer := 0.0; var mood := Vector4.ZERO; var mood2 := Vector4.ZERO; var feel := ""; var feel_t := 0.0; var gaze := Vector2.ZERO; var blink := randf() * 4; var hd := Vector2.ZERO # 얼굴
 	var sv := 0.0; var yaw0 := 0.0; var bank := 0.0 # 동작
 	var acc := 0.0; var turn := 0.0; var still := 0.0; var pose := 0; var pw := 0.0; var from := Vector3.INF; var hs := Vector3.ZERO; var hv := Vector3.ZERO ## 속도를 바꾸는 중(몸이 기운다), 도는 빠르기, 서 있은 시간, 서 있는 자세와 그 정도, 지난 자리, 머리카락 쏠림과 그 빠르기
 	var ft := [[Vector2(1e6, 0), 0.0, -1.0, Vector2.ZERO, 0.0], [Vector2(1e6, 0), 0.0, -1.0, Vector2.ZERO, 0.0]] ## 땅을 디딘 두 발: 자리, 방향, 옮기는 중(0~1, 아니면 -1), 옮기기 전 자리와 방향
@@ -286,7 +286,9 @@ func tick(dt: float) -> void:
 		p.stance = maxf(0, p.stance - dt); p.kick = maxf(0, p.kick - dt * 6); p.hurt_t -= dt
 		game.fight.progress(p, dt)
 		if not p.inside and not p.duty.has("bus") and not p.duty.has("in"): _cars(p)
-		p.say_t -= dt; p.hello = maxf(0, p.hello - dt); p.hands = maxf(0, p.hands - dt)
+		p.say_t -= dt; p.hello = maxf(0, p.hello - dt); p.feel_t -= dt
+		if p.feel_t <= 0: p.feel = ""
+		p.hands = maxf(0, p.hands - dt)
 		if p.after and p.hands <= 0: p.after = false; p.flee = 7; p.fx = game.px; p.fz = game.pz
 		if p.down > 0:
 			p.fall = minf(1, p.fall + dt * 4); p.speed = 0; p.down -= dt
@@ -456,17 +458,7 @@ func _gun(p: Person, t2: Transform3D, sh: Vector3, aw: float, long_: bool) -> Tr
 	if long_: return Transform3D(b, sh + t2.basis * Vector3(.075, .015, .03) + Vector3(0, -.05 * (1 - aw), -.035 * k) - b * Vector3(0, -.13, 0))
 	return Transform3D(b, Vector3(-.045, sh.y + .075 - load_ * .12, sh.z + .46 - .05 * k - load_ * .1) - b * Vector3(0, -.345, -.03))
 
-## 기분: 눈 감음, 입 벌림, 웃음, 눈썹
-func _mood(p: Person, tm: float) -> Vector4:
-	if p.ko: return Vector4(1, .18, -.2, 0)
-	if p.stag > 0 or p.down > 0: return Vector4(.75, .75, -.5, -.7)
-	if p.hands > 0 or p.flee > 0: return Vector4(-.25, .45 + .25 * sin(tm * 7 + p.phase0), -.45, 1)
-	if p.at > 0 and p.stance > 0: return Vector4(.25, .5, -.6, -1)
-	if p.stance > 0 or p.aim or p.guard or p.grudge > 0 or (p.kind == "cop" and game.stars > 0): return Vector4(.18, .06, -.45, -1)
-	var m := Vector4(0, 0, p.cheer * .8 + .16 + .3 * pow(maxf(0, sin(tm * .23 + p.phase0 * 3)), 6), .12 + .08 * sin(tm * .7 + p.phase0))
-	if p.hello > 0: m = Vector4(.12, .15, 1, .5)
-	if p.say_t > 0 or p.call > 0: m.y = absf(sin(tm * 9.1 + p.phase0)) * absf(sin(tm * 5.3 + p.phase0 * 2)) * .75; m.w += .35 * sin(tm * 2.7)
-	return m
+func _mood(p: Person, tm: float) -> Array: return Mien.of(p, tm, game)
 
 func draw() -> void:
 	var n := 0; var dt := get_process_delta_time() if step < 0 else step; var tm := Time.get_ticks_msec() * .001; var eye: Vector3 = game.cam.global_position if game.cam else Vector3.ZERO
@@ -580,9 +572,9 @@ func draw() -> void:
 		var nk := Transform3D(Basis(t2.basis.get_rotation_quaternion().slerp(hd.basis.get_rotation_quaternion(), .5)), hw); hd.origin = nk * R.head; bone.call(14, nk); bone.call(2, hd)
 		if near or B.get("who") != p:
 			B.who = p; p.blink -= dt; if p.blink < -.16: p.blink = randf_range(1.6, 5.0); p.gaze = Vector2(randf_range(-.8, .8), randf_range(-.4, .3)) if randf() < .6 else Vector2.ZERO
-			var m := _mood(p, tm); p.mood = p.mood.lerp(m, 1 - exp(-13.0 * dt)); var md := p.mood; if p.blink < 0: md.x = maxf(md.x, sin(-p.blink / .16 * PI))
+			var m := _mood(p, tm); var mk := 1 - exp(-(24.0 if p.say_t > 0 else 11.0) * dt); p.mood = p.mood.lerp(m[0], mk); p.mood2 = p.mood2.lerp(m[1], mk); var md := p.mood; if p.blink < 0: md.x = maxf(md.x, sin(-p.blink / .16 * PI))
 			var g2 := (want - p.hd) * 2.0 + p.gaze * idle; var qh := hd.basis.get_rotation_quaternion()
-			B.mis[0].set_instance_shader_parameter("mood", md); B.mis[0].set_instance_shader_parameter("headq", Vector4(qh.x, qh.y, qh.z, qh.w))
+			B.mis[0].set_instance_shader_parameter("mood", md); B.mis[0].set_instance_shader_parameter("mood2", p.mood2); B.mis[0].set_instance_shader_parameter("headq", Vector4(qh.x, qh.y, qh.z, qh.w))
 			B.g2 = Vector2(clampf(g2.x, -1, 1), clampf(g2.y, -1, 1))
 		var g3: Vector2 = B.get("g2", Vector2.ZERO); for q in 2: bone.call(25 + q, hd * Transform3D(Basis(Vector3.UP, g3.x * .42) * Basis(Vector3.RIGHT, -g3.y * .3), R.eye[q]))
 		var bh := base * hd * Transform3D(Basis(), R.hat); var bt := base * t2 * Transform3D(Basis(), R.gear); B.mis[3].transform = base * hd; B.shs[3].transform = base * hd

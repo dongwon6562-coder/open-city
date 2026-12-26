@@ -8,7 +8,11 @@ instance uniform vec4 shoes : source_color, instance_index(2) = vec4(1.0);
 instance uniform vec4 inner : source_color, instance_index(3) = vec4(1.0);
 instance uniform vec4 body : instance_index(4) = vec4(0.0); // 피부 층, 몸집, 옷 무늬, 땀
 instance uniform vec4 hairc : source_color, instance_index(5) = vec4(.1, .08, .07, 1.0);
-instance uniform vec4 mood : instance_index(6) = vec4(0.0); // 눈 감음, 입 벌림, 웃음, 눈썹
+#ifdef FACE
+#include "res://scripts/expr.gdshaderinc"
+#else
+instance uniform vec4 mood : instance_index(6) = vec4(0.0); // 옷: 쏠리는 쪽, 치마인지
+#endif
 instance uniform vec4 look : instance_index(7) = vec4(0.0); // 수염, 눈동자 색, 짧은 머리, 눈썹 색
 instance uniform vec4 headq : instance_index(8) = vec4(0.0, 0.0, 0.0, 1.0);
 varying flat vec2 lay;
@@ -19,8 +23,7 @@ vec3 turn(vec3 v, vec4 q) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w 
 void vertex() {
 	lay = floor(COLOR.xy * 255.0 + .5); occ = COLOR.z; float w = body.y > 0.0 ? body.y : body.y * .4;
 #ifdef FACE
-	vec3 d = CUSTOM0.xyz * mood.x + CUSTOM1.xyz * mood.y + CUSTOM2.xyz * mood.z + CUSTOM3.xyz * mood.w;
-	VERTEX += turn(d * .04, headq) + NORMAL * CUSTOM0.w * .05 * w; at = vec3(CUSTOM1.w, CUSTOM2.w, 0.0);
+	VERTEX += turn(expr(CUSTOM1, CUSTOM2), headq) + NORMAL * CUSTOM0.x * .05 * w; at = vec3(CUSTOM0.yz, 0.0); NORMAL = normalize(NORMAL + turn(expr_n(CUSTOM3, UV2), headq));
 #else
 	VERTEX += NORMAL * CUSTOM0.x * w; at = CUSTOM0.yzw;
 	// 옷자락: mood = 쏠리는 쪽(xyz)과 치마인지(w). 바람을 받는 쪽은 몸에 붙고 뒤쪽만 부푼다
@@ -37,7 +40,7 @@ vec3 skin_at(vec2 u, float l, out float fine) {
 	vec2 f = (u - vec2(.6345, .18)) / vec2(.365, .6875); vec2 b = vec2(u.x / .76, u.y);
 	vec2 fx = dFdx(u), fy = dFdy(u); fine = clamp(1.5 - length(fwidth(u)) * 700.0, 0.0, 1.0);
 	if (f.x > 0.0 && f.y > 0.0 && f.y < 1.0) return textureGrad(face_t, vec3(f, l), fx / vec2(.365, .6875), fy / vec2(.365, .6875)).rgb;
-	if (b.x > 1.0) return vec3(.22, .05, .045); // 입 안
+	if (b.x > 1.0) { fine = -1.0; return vec3(.34, .085, .075); } // 입 안
 	fine *= .5; return textureGrad(skin_t, vec3(b, l), fx / vec2(.76, 1.0), fy / vec2(.76, 1.0)).rgb;
 }
 vec3 bend(vec3 n, vec3 v, vec2 uv, vec2 g) { // 접선 없이 노멀맵 쓰기
@@ -45,9 +48,9 @@ vec3 bend(vec3 n, vec3 v, vec2 uv, vec2 g) { // 접선 없이 노멀맵 쓰기
 	vec3 T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); return normalize(n + (T * g.x + B * g.y) * m);
 }
 void fragment() {
-	vec3 c; float rough = .85, spec = .2; vec3 N = NORMAL; int slot = int(lay.y + .5);
+	float wet = 0.0; vec3 c; float rough = .85, spec = .2; vec3 N = NORMAL; int slot = int(lay.y + .5);
 	if (slot == 0) {
-		float fine; c = skin_at(UV, body.x, fine); float l = dot(c, vec3(.35, .5, .15));
+		float fine; c = skin_at(UV, body.x, fine); if (fine < 0.0) { fine = 0.0; wet = .42; } float l = dot(c, vec3(.35, .5, .15));
 		vec3 px = dFdx(VERTEX), py = dFdy(VERTEX); float lx = dFdx(l), ly = dFdy(l); vec3 r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1);
 		N = normalize(abs(det) * N - sign(det) * (lx * r1 + ly * r2) * .0045 * fine / max(l, .12)); // 피부 그림의 밝고 어두움을 모공과 주름의 높낮이로
 		rough = .56 - .1 * (l - .3); spec = .4;
@@ -57,7 +60,7 @@ void fragment() {
 #endif
 	} else if (slot == 6) {
 		c = mix(texture(cloth_t, vec3(UV, lay.x)).rgb, texture(cloth_t, vec3(UV, lay.x + 1.0)).rgb, step(.5, look.y)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, look.y > .5 ? .55 : .9); c *= c * vec3(.85, .88, .88); c = mix(c, c * vec3(.75, 1.05, .95), step(look.y, .5)); rough = .08; spec = .5; // 눈
-	} else if (slot == 7) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c * .55; rough = .35; spec = .4; }
+	} else if (slot == 7) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c * vec3(.95, .86, .72); rough = .3; spec = .4; }
 	else if (slot == 5) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c; }
 	else {
 		vec3 t = texture(cloth_t, vec3(UV, lay.x)).rgb; vec3 k = slot == 1 ? top.rgb : slot == 2 ? legs.rgb : slot == 3 ? shoes.rgb : inner.rgb;
@@ -74,7 +77,7 @@ void fragment() {
 		k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, .8) * .82; c = k * t.b * t.b * 4.0; vec2 g = (t.rg * 2.0 - 1.0); N = bend(N, VERTEX, UV, vec2(-g.x, g.y) * 1.1);
 		if (slot == 3) { rough = .5; spec = .4; } else { float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.5); c += c * rim * .35; }
 	}
-	float o = clamp(occ * 1.12, 0.0, 1.0);
+	float o = max(clamp(occ * 1.12, 0.0, 1.0), slot == 7 ? .5 : wet); // 입을 벌리면 입 안에도 빛이 든다
 	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.92, .83, .77), smoothstep(.4, .75, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.45, .72, .8)); } // 살: 그늘진 곳은 붉은 기가 남는다
 	else if (slot == 6) { vec3 r = reflect(-VIEW, N); c = c * o * 1.15 + smoothstep(.95, .975, dot(r, normalize(vec3(.32, .5, .8)))) * .4 * smoothstep(.25, .5, occ); }
 	else c *= mix(.6, 1.0, o);

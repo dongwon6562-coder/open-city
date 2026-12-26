@@ -1,5 +1,5 @@
 """실사 사람 굽기: MakeHuman(CC0) 몸과 옷 → 게임 뼈대에 맞춘 부품(머리, 윗옷, 아래옷, 머리카락)과 텍스처 묶음.
-python3 tools/people/bake.py [mesh] [tex]  → 그다음 godot -s tools/people/pack.gd"""
+python3 tools/people/bake.py [mesh] [cloth] [skin] [hair]  → 그다음 godot -s tools/people/pack.gd"""
 import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from mh import *
 from PIL import Image, ImageFilter
@@ -60,7 +60,10 @@ for s in 'mf':
     R,B=rig(V); N=normals(V,BF); S[s]=dict(V=V,R=R,B=B,N=N,H=H)
 # 얼굴: 이름 → (성별, 인종, 나이, 근육, 무게, 세부, 피부 층)
 E_='expression/units/caucasian/'
-EXPR={'blink':{E_+'eye-left-closure':1,E_+'eye-right-closure':1},'jaw':{E_+'mouth-open':.8,E_+'mouth-parling':.25},'smile':{E_+'mouth-corner-puller':.75,E_+'eye-left-slit':.25,E_+'eye-right-slit':.25},'brow':{E_+'eyebrows-left-up':.8,E_+'eyebrows-right-up':.8,E_+'eyebrows-left-inner-up':.3,E_+'eyebrows-right-inner-up':.3}}
+U_='faceunits/'; two=lambda n,w=1.:{U_+n+q:w for q in('Left','Right')} # 표정 단위: faceunits01 묶음(CC0). people.gd의 _mood와 같은 차례
+EXPR={'blink':two('eyeBlink'),'jaw':{U_+'jawOpen':.85}|two('mouthLowerDown',.3),'smile':two('mouthSmile',.8)|two('cheekSquint',.6)|two('eyeSquint',.35)|two('mouthDimple',.3)|two('mouthUpperUp',.45),'brow':{U_+'browInnerUp':1.}|two('browOuterUp',.9)|two('eyeWide',.35),
+ 'anger':{U_+'browInnerUp':-.9}|two('browDown',1.25)|two('noseSneer',.55)|two('eyeSquint',.55)|two('mouthPress',.35),'sad':{U_+'browInnerUp':1.3,U_+'mouthShrugLower':.5}|two('mouthFrown',1.1)|two('eyeSquint',.25),'round':{U_+'mouthFunnel':.65,U_+'mouthPucker':.75},'bare':two('mouthUpperUp',.95)|two('mouthLowerDown',.95)|two('mouthStretch',.8)|two('noseSneer',.7)|two('cheekSquint',.5)}
+NORM=('jaw','smile','brow','anger','sad','bare') # 주름이 빛을 받게 법선까지 굽는 표정
 def delta(d):
     O=np.zeros_like(BV)
     for n,w in d.items(): i,x=tgt(n); O[i]+=x*w*.1
@@ -94,6 +97,7 @@ class Part:
         a=np.array(a); U=np.array([(T[i][0],1-T[i][1]) for i in b]) if len(T) else np.zeros((len(a),2)); U=uvf(U) if uvf else U
         s.P.append(V[a]);s.N.append(N[a]);s.U.append(U);s.L.append(np.tile([layer,slot],(len(a),1)));s.W.append(W[a]);s.C.append(cus[a]);s.I.append(np.array(I)+s.n);s.n+=len(a)
     def done(s,name,surf,lods,meta,near=(),extra=None):
+        if not name.startswith('face_') and not mine(name): return
         nb=s.n; ni=sum(map(len,s.I))
         if extra and extra.n:
             for a,b in zip((s.P,s.N,s.U,s.L,s.W,s.C),(extra.P,extra.N,extra.U,extra.L,extra.W,extra.C)): a+=b
@@ -115,6 +119,9 @@ class Part:
 def comps(n,f):
     a=[q[0][0] for q in f for c in q[1:]]; b=[c[0] for q in f for c in q[1:]]; return connected_components(coo_matrix((np.ones(len(a)),(a,b)),shape=(n,n)),False)[1]
 def skw(src,M): return np.stack([np.tensordot(w,M[i],1) for i,w in src])
+# 나눠 굽기: PART=0/4 … 3/4로 네 개를 함께 돌리고 `bake.py join`으로 합친다. ONLY=이름(정규식)만 다시 굽기
+PART,PARTS=map(int,os.environ.get('PART','0/1').split('/')); ONLY=os.environ.get('ONLY','.'); NTH=[0]
+def mine(name): NTH[0]+=1; return NTH[0]%PARTS==PART and re.search(ONLY,name)
 LAY={} # 옷감 층: 이름 → (번호, 그림 경로, 자를 자리, 방식)
 def lay(key,path,box,mode='lum'):
     if key not in LAY: LAY[key]=[len(LAY),path,box,mode]
@@ -207,16 +214,19 @@ def main_mesh():
         for nm,(sex,path,_a,_b) in HAIRS.items(): # 어느 머리를 얹어도 이마 선이 뜨거나 묻히지 않게
             if s in sex and nm not in('bangs','braid'): d=np.minimum(d,cKDTree(fit(path,V*10)[0]*.1).query(V)[0]+.004)
         ab=(1-ss(.010,.035,d))*up; lo=ss(jt(V,'neck_01')[1]+.005,jt(V,'neck_01')[1]+.085,V[:,1]); mask=(lo*(1-ab))[:,None]
+        bx=(np.zeros(2),np.ones(2)); lay('eye',A+'eyes/materials/brown_eye.png',bx,'rgb'); lay('eyeb',A+'eyes/materials/blue_eye.png',bx,'rgb'); lay('teeth',A+'teeth/teeth_base',bx,'rgb')
+        for fc in FACES.values():
+            if fc['s']==s: HL(fc.get('brow','eyebrow001')); HL('eyelashes02')
         for nm,fc in FACES.items():
-            if fc['s']!=s: continue
+            if fc['s']!=s or not mine('face_'+nm): continue
             FV=ground(shape(**(BODY[s]|dict(race=fc['race'],old=fc.get('old',0),weight=fc.get('weight',BODY[s]['weight']))),detail={k:w*(1.8 if s=='f' and 'brow' in k else 1) for k,w in REST.items()}|fc.get('d',{}))); FV=al(FV,V); W2=V+(FV-V)*mask
             helper=np.ones(len(V),bool); helper[[c[0] for q in body for c in q]]=False # 눈, 이빨 같은 도움 점은 얼굴을 그대로 따라감
             W2[helper]=(V+(FV-V)*np.where(lo>.5,1,0)[:,None])[helper]; NN=normals(W2,BF); sm=np.array(list(seam)); NN[sm]=N[sm]
-            Dd=[DX[k]*mask for k in('blink','jaw','smile','brow')]
+            Dd=[DX[k]*mask for k in EXPR]
             for i,k in enumerate(DX): Dd[i][helper]=DX[k][helper]
-            ex=lambda src,off:np.concatenate([np.c_[skw(src,Dd[i]),o] for i,o in enumerate(off)],1)
-            def cu(D4,o): return np.concatenate([np.c_[D4[i],o[i]] for i in range(4)],1)
-            p=Part(); lip=np.zeros(len(V)); p.add(W2,NN,BT,HF,WT,cu(Dd,[fat,scalp,beard,lip]),SKINS[fc['skin']][0],SKIN)
+            Nd=[normals(W2+Dd[list(EXPR).index(k)],BF)-normals(W2,BF) for k in NORM]
+            def cu(Dl,o,Nl=None): return np.concatenate([np.stack(o,1),*Dl,*(Nl or [np.zeros_like(Dl[0])]*len(NORM))],1)
+            p=Part(); lip=np.zeros(len(V)); p.add(W2,NN,BT,HF,WT,cu(Dd,[fat,scalp,beard,lip],Nd),SKINS[fc['skin']][0],SKIN)
             def small(folder,slot,key,mode,bone=None,keep=None):
                 v,t,f,src,_=fit(folder,W2*10); v=v*.1
                 if bone: f=[q for q in f if not(np.mean([t[c[1]][0] for c in q])>.86 and np.mean([t[c[1]][1] for c in q])<.14)] # 투명한 각막은 뺀다
@@ -235,15 +245,19 @@ def main_mesh():
             v,t,f,src,_=fit(path,V*10); v=v*.1; N2=normals(v,f); ctr=ho+[0,.09,.0]; o=v-ctr; o/=np.linalg.norm(o,axis=1,keepdims=True); N2=np.where((N2*o).sum(1,keepdims=True)<0,-N2,N2); N2=N2*.45+o*.55; N2/=np.linalg.norm(N2,axis=1,keepdims=True)
             p=Part(); W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta,[flat(V-ho,HF)],wisps(nm,v-ho,N2,f))
         rigs[s]=dict(R={k:(float(v) if np.ndim(v)==0 else [float(x) for x in v]) for k,v in R.items()},B=B.round(6).tolist()); print(s,{k:np.round(v,3).tolist() for k,v in R.items()})
-    json.dump(dict(meta=meta,rigs=rigs,layers={k:v[0] for k,v in LAY.items()},faces={k:dict(s=f['s'],skin=SKINS[f['skin']][0],tone=f['tone'],old=f.get('old',0),race=f['race']) for k,f in FACES.items()}),open(OUT+'meta.json','w'))
+    json.dump(dict(meta=meta,rigs=rigs,layers={k:v[0] for k,v in LAY.items()},faces={k:dict(s=f['s'],skin=SKINS[f['skin']][0],tone=f['tone'],old=f.get('old',0),race=f['race']) for k,f in FACES.items()}),open(OUT+(f'meta_{PART}.json' if PARTS>1 else 'meta.json'),'w'))
     json.dump({k:[v[0],v[1],[list(map(float,b)) for b in v[2]],v[3]] for k,v in LAY.items()},open(OUT+'lay.json','w'))
     for m in meta: print(m['f'],m['n'],m['tris'])
 HK=[]
 def HL(k):
     if k not in HK: HK.append(k); json.dump(HK,open(OUT+'hk.json','w'))
     return HK.index(k)
+def join():
+    M=[json.load(open(p)) for p in sorted(glob.glob(OUT+'meta_*.json'))]; old=json.load(open(OUT+'meta.json'))['meta'] if os.path.exists(OUT+'meta.json') else []; new=[q for m in M for q in m['meta']]; got={q['f'] for q in new}; M[0]['meta']=[q for q in old if q['f'] not in got and ONLY!='.']+new; M[0]['rigs']['lift']={k:v for m in M for k,v in m['rigs']['lift'].items()}
+    json.dump(M[0],open(OUT+'meta.json','w')); print('부품',len(M[0]['meta']))
 if __name__=='__main__':
     if len(sys.argv)<2 or 'mesh' in sys.argv: main_mesh()
+    if 'join' in sys.argv: join()
 # ---------- 그림 묶음 ----------
 def pic(p):
     if os.path.isfile(p): return p
