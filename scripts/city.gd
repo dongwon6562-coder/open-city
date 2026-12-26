@@ -203,13 +203,12 @@ func _exit_tree() -> void: # 만들던 조각이 끝나기를 잠깐 기다린�
 		if live.values().all(func(e): return e.job < 0 or WorkerThreadPool.is_task_completed(e.job)): break
 		RenderingServer.force_sync(); OS.delay_msec(5)
 
-## 걷어 낸다. slow면 한꺼번에 숨기지 않고 몇 개씩 지운다(한 줄이 한 번에 사라질 때 화면이 0.3초 멈췄다)
-func _part(b: Builder, slow := false) -> void:
+func _part(b: Builder) -> void:
 	for v in b.grid:
 		if not grid.has(v): continue
 		for k in b.grid[v]: grid[v].erase(k)
 		if grid[v].is_empty(): grid.erase(v)
-	falling = falling.filter(func(p): return not b.lamp_props.has(p) and not b.has_point(p.pos.x, p.pos.z)); b.root.visible = slow; _old.append(b.root); _old.append_array(b.root.get_children())
+	falling = falling.filter(func(p): return not b.lamp_props.has(p) and not b.has_point(p.pos.x, p.pos.z)); b.root.visible = false; _old.append(b.root); _old.append_array(b.root.get_children())
 
 ## 지금 불러온 조각들의 물건 목록을 다시 모은다
 func _refresh() -> void:
@@ -255,9 +254,7 @@ func stream(x: float, z: float, now := false) -> void:
 			if e.full and not e.out[0].lite: e.out[0].root.free(); continue # 기다리지 못하고 먼저 만들었다
 			at = 21; _place(e, e.out[0]); at = 0; changed = changed or not e.out[0].lite; _t = 0; break
 		elif e.full and d > KEEP:
-			var slow := d < KEEP + 250 # 순간 이동한 뒤에는 기다리지 않는다
-			if slow and _old.size(): continue
-			at = 22; _part(e.full, slow); e.full = null; changed = true
+			at = 22; _part(e.full); e.full = null; changed = true
 			if e.lite: e.lite.root.visible = true
 		elif d > FAR + 150:
 			at = 23
