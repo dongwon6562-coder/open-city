@@ -3,8 +3,9 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 // 자동차 유리와 등 덮개. 뒤가 비치고, 비스듬할수록 거리가 비치고, 세게 부딪히면 금이 가다가 깨져 떨어진다
 #include "crush.gdshaderinc"
 #include "shade.gdshaderinc"
+uniform vec4 swing = vec4(0.0); uniform float door_car = -1.0;
 varying vec3 wp; varying vec3 op; varying float dm; varying flat float mid; varying flat float burnt; varying vec4 hit; varying flat float dark;
-void vertex() { vec3 q = VERTEX, m = NORMAL; op = q; mid = floor(UV.x + .5); vec4 md = floor(INSTANCE_CUSTOM + .0001); hit = max(INSTANCE_CUSTOM - md, 0.0); dark = md.z; float a = min(COLOR.a, .999) * 4.0; burnt = a >= 3.0 ? 1.0 : 0.0; crush(q, m, hit); VERTEX = q; NORMAL = m; wp = (MODEL_MATRIX * vec4(q, 1.0)).xyz;
+void vertex() { vec3 q = VERTEX, m = NORMAL; op = q; mid = floor(UV.x + .5); vec4 md = floor(INSTANCE_CUSTOM + .0001); hit = max(INSTANCE_CUSTOM - md, 0.0); dark = md.z; float a = min(COLOR.a, .999) * 4.0; burnt = a >= 3.0 ? 1.0 : 0.0; crush(q, m, hit); if (UV2.x > .5 && door_car > 0.0 && abs(fract(a) - door_car) < .004) { float s_ = UV2.x < 1.5 ? 1.0 : -1.0, a_ = -s_ * (UV2.x < 1.5 ? swing.x : swing.y); vec3 h_ = vec3(s_ * swing.w, 0.0, swing.z), d_ = q - h_; float c_ = cos(a_), n_ = sin(a_); q = h_ + vec3(d_.x * c_ + d_.z * n_, d_.y, d_.z * c_ - d_.x * n_); m = vec3(m.x * c_ + m.z * n_, m.y, m.z * c_ - m.x * n_); } VERTEX = q; NORMAL = m; wp = (MODEL_MATRIX * vec4(q, 1.0)).xyz;
 	// 앞유리는 앞에서, 옆 창은 그쪽 옆에서 받은 충격에 깨진다
 	float side = step(.55, abs(NORMAL.x)); dm = mid > 6.5 ? hurt_at(op, hit) : max(max(hit.x * smoothstep(-.2, .7, op.z) * (1.0 - side * .6), hit.y * smoothstep(.2, -.7, op.z) * (1.0 - side * .6)), max(hit.z * smoothstep(.2, .6, op.x), hit.w * smoothstep(.2, .6, -op.x)) * mix(.5, 1.0, side)); }
 void fragment() {

@@ -62,7 +62,7 @@ func setup(g) -> void:
 	var skin := func(kind: float) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://scripts/car.gdshader"); m.set_shader_parameter("marks", marks); m.set_shader_parameter("kind", kind); return m
 	for t: String in KINDS:
 		var s: Dictionary = TYPES[t]; var m: ShaderMaterial = skin.call(float(KINDS.find(t))); _skin[t] = m; var pl: Array = info[t].plate; m.set_shader_parameter("plate", Vector2(pl[0], pl[1])); m.set_shader_parameter("scr", Vector2(info[t].sw[0], info[t].dash + .008)); m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, info[t].sw[1] + .10))
-		var near: ArrayMesh = get_.call(t + "_near"); var body := ArrayMesh.new(); var win := ArrayMesh.new(); body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, near.surface_get_arrays(0)); body.surface_set_material(0, m); win.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, near.surface_get_arrays(1)); win.surface_set_material(0, _glass)
+		var near: ArrayMesh = get_.call(t + "_near"); var body := ArrayMesh.new(); var win := ArrayMesh.new(); body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Doors.mark(t, near.surface_get_arrays(0))); body.surface_set_material(0, m); win.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Doors.mark(t, near.surface_get_arrays(1))); win.surface_set_material(0, _glass)
 		var mid: ArrayMesh = get_.call(t + "_mid"); var mb := ArrayMesh.new(); var mw := ArrayMesh.new(); mb.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(0)); mb.surface_set_material(0, m); mw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(1)); mw.surface_set_material(0, _glass)
 		var far: ArrayMesh = get_.call(t + "_far"); far.surface_set_material(0, m); var tiny: ArrayMesh = get_.call(t + "_tiny"); tiny.surface_set_material(0, m); var sh: ArrayMesh = get_.call(t + "_shadow"); sh.surface_set_material(0, m)
 		# 거리에 따라 네 단계: 바로 앞, 가까이(차체와 유리), 멀리, 아주 멀리(한 장). 그림자는 거친 차체가 던진다
@@ -500,13 +500,28 @@ func tick(dt0: float) -> void:
 	collide_pairs()
 
 # ---------- 그리기 ----------
+var door := {} ## 지금 문이 열린 차 {c, v 타고 내리는 진행}
+func _swing() -> void:
+	if door.is_empty(): return
+	var c = door.c; var v: Dictionary = door.v
+	if not is_instance_valid(c) or c not in list or v.t >= v.end: # 닫힌 채로 되돌린다
+		if is_instance_valid(c) and _skin.has(c.type): _skin[c.type].set_shader_parameter("door_car", -1.0)
+		_glass.set_shader_parameter("door_car", -1.0); door = {}; return
+	var d: Array = Doors.P[c.type]; var a: float = Doors.at(v)[1] * 1.05; var q := Vector4(a if v.side > 0 else 0.0, a if v.side < 0 else 0.0, d[0], d[4]); var id := (absi(c.get_instance_id() % 60) + .5) / 64.0
+	for m in [_skin[c.type], _glass]: m.set_shader_parameter("swing", q); m.set_shader_parameter("door_car", id)
+## 사람 p가 차 c의 side쪽(1 왼쪽, -1 오른쪽) 문으로 타거나 내린다. wait초 뒤에 시작
+func ride_in(p, c: Car, side: float, out: bool, wait := 0.0) -> void:
+	if not Doors.P.has(c.type): return
+	p.via = {c = c, side = side, out = out, t = -wait, wait = wait, end = Doors.OUT if out else Doors.IN, x = p.x, y = p.y, z = p.z, yaw = p.yaw, shut = false}
+	if door.is_empty() or p == game.me: door = {c = c, v = p.via}
+
 func draw(night: float) -> void:
 	var n := {}; var ns := {}; var wn := {}; var dn := {}; var bi := 0; var fi := 0; var eye: Vector3 = game.cam.global_position; var zoom: float = game.cam.fov / 65.0; var planes: Array[Plane] = game.cam.get_frustum()
 	_beam_mat.albedo_color = Color("#ffeccb") * (night * .42); rides.begin(); game.me.ride = {}
 	for t in TYPES: n[t] = [0, 0, 0, 0]; ns[t] = 0
 	for k in _wh: wn[k] = [0, 0, 0]
 	for k in DRIVERS: dn[k] = 0
-	var tm := Time.get_ticks_msec(); var si := 0
+	var tm := Time.get_ticks_msec(); var si := 0; _swing()
 	for c in list:
 		if ns[c.type] >= CAP: continue
 		var o := Vector3(c.x, c.y, c.z); var away := eye.distance_to(o) * zoom; var seen := true; var mid := o + Vector3.UP
@@ -534,7 +549,7 @@ func draw(night: float) -> void:
 				var left := q % 2 == 1; var wb := base * Basis(Vector3.UP, (-c.steer * .45 if q < 2 else 0.0) + (0.0 if left else PI)) * Basis(Vector3.RIGHT, c.spin if left else -c.spin)
 				ws.set_instance_transform(wi + q, Transform3D(wb.scaled_local(Vector3.ONE * (q0.r / .335)), o + base * Vector3(q0.track if left else -q0.track, q0.r, q0.zf if q < 2 else q0.zr))); ws.set_instance_color(wi + q, rc)
 			wc[wl] = wi + 4
-		if on_ and not c.dead and not far:
+		if on_ and not c.dead and not far and not (door.get("c") == c and door.v.t < door.v.end):
 			var who: String = "hero" if c == game.car else DRIVERS[1 + id % 4]; var di: int = dn[who]
 			if di < 24: _dr[who].set_instance_transform(di, T * Transform3D(Basis.from_scale(Vector3.ONE * (.92 if c.type == "sport" else 1.0)), Vector3(q0.seat[0], q0.seat[1], q0.seat[2]))); _dr[who].set_instance_custom_data(di, game.me.top if c == game.car else Color("#1d2f4d") if c.type == "police" else Color(SHIRT[id % SHIRT.size()])); dn[who] = di + 1
 		if si < CAP: _blob.set_instance_transform(si, Transform3D(base * Basis.from_scale(Vector3(c.spec.W * 1.75, 1, c.spec.L * 1.4)), Vector3(c.x, City.ground(c.x, c.z, c.y) + .04, c.z))); si += 1

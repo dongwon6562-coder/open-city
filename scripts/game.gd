@@ -385,7 +385,11 @@ func toggle_car() -> void:
 			var x: float = car.x + f.x * v.x + f.y * v.y; var z: float = car.z + f.y * v.x - f.x * v.y
 			if v == Vector2.ZERO or City.hits(x, z, .34, car.y + .5).is_empty(): me.x = x; me.z = z; ok = true
 		if car.speed() > 9: me.y = car.y; people.knock(me, car.vx, car.vz, .8); me.down = 1.6; harm(8)
-		var cy := Rides.bike(car); me.ride = {}; me.y = car.y; me.hidden = false; me.yaw = car.yaw; car.mode = "park"; car.driver = false; car.thr = 0; car.brake = 0; car.st = 0; car.hand = false; car = null; Sfx.play("door_out" if not cy else "cloth", .9); return
+		var cy := Rides.bike(car); me.ride = {}; me.y = car.y; me.hidden = false; me.yaw = car.yaw; car.mode = "park"; car.driver = false; car.thr = 0; car.brake = 0; car.st = 0; car.hand = false
+		if cy: Sfx.play("cloth", .9)
+		elif me.down <= 0 and not car.dead: me.via = {}; cars.ride_in(me, car, 1.0 if (me.x - car.x) * f.y - (me.z - car.z) * f.x > 0 else -1.0, true); enter_t = .45
+		else: Sfx.play("door_out", .9)
+		car = null; return
 	var c := nearest_car()
 	if not c or me.down > 0: return
 	if Rides.boat(c): _enter(c); return
@@ -395,18 +399,19 @@ func toggle_car() -> void:
 
 ## 오토바이에서 날아간다
 func thrown(v: float) -> void:
-	var c := car; c.mode = "park"; c.driver = false; c.thr = 0; c.brake = 0; c.st = 0; c.hand = false; c.boost = false; car = null; me.ride = {}; me.hidden = false; me.x = c.x; me.z = c.z; me.y = c.y + .7; me.yaw = c.yaw
+	var c := car; me.via = {}; c.mode = "park"; c.driver = false; c.thr = 0; c.brake = 0; c.st = 0; c.hand = false; c.boost = false; car = null; me.ride = {}; me.hidden = false; me.x = c.x; me.z = c.z; me.y = c.y + .7; me.yaw = c.yaw
 	people.knock(me, c.vx * .8, c.vz * .8, 1.2); me.down = clampf(v * .13, 1.4, 3.4); mv = Vector2.ZERO; shake = 1.0; enter_t = .8; Sfx.voice("ugh", me.fem, Vector3(px, me.y + 1, pz), .9); harm(clampf((v - 5) * 2.2, 4, 60)); if state == "down": me.down = 99
 
 func _door(c: Cars.Car) -> Vector2: ## 가까운 쪽 문 앞
 	var f := c.fwd(); var w: float = c.spec.W / 2 + .45; var a := Vector2(c.x + f.y * w, c.z - f.x * w); var b := Vector2(c.x - f.y * w, c.z + f.x * w); var o := Vector2(px, pz); return a if a.distance_to(o) < b.distance_to(o) else b
 
 func _enter(c: Cars.Car) -> void:
-	board = null; mv = Vector2.ZERO
+	board = null; mv = Vector2.ZERO; var drag := 0.0
 	if c.driver and c.mode in ["traffic", "police"]: # 운전자를 내리게 함
 		var f := c.fwd(); var p := people.make("cop" if c.mode == "police" and stars > 0 else "ped", c.x + f.y * 1.9, c.z - f.x * 1.9)
 		if p.kind == "cop": p.car = c; c.officer = p
 		else: p.flee = 8; p.fx = px; p.fz = pz; p.tx = p.x; p.tz = p.z
+		p.yaw = c.yaw + 1.2; p.stag = .6; p.joltv = Vector3(5, 3, 0); cars.ride_in(p, c, 1.0, true); drag = .4 # 끌려 나온다
 		crime(1.0 if c.mode == "police" else .6, "car")
 	elif c.type in ["police", "patrol"] and not c.mission: crime(1.0, "car")
 	elif c.lock and c.spec.has("cls"): c.lock = false; crime(.35, "car") # 문이 없으니 바로 시동을 건다
@@ -415,9 +420,9 @@ func _enter(c: Cars.Car) -> void:
 		return
 	if c.officer: c.officer.car = c
 	c.mode = "player"; c.driver = true; c.rev = 0; c.down = false; car = c; me.hidden = true; enter_t = .35; cam_free = .3
-	if c.spec.has("cls"): Sfx.play("cloth", .7)
-	else: Sfx.play("door_in", .9); Sfx.play("belt", .5) if c.type != "taxi" else null
-	Sfx.play("start", .5); Sfx.buzz(25, .4); hud.name_t = 3.0
+	if c.spec.has("cls"): Sfx.play("cloth", .7); Sfx.play("start", .5)
+	else: var f := c.fwd(); cars.ride_in(me, c, 1.0 if (me.x - c.x) * f.y - (me.z - c.z) * f.x > 0 else -1.0, false, drag); enter_t = Doors.IN + drag; Sfx.play("belt", .4) if c.type != "taxi" else null
+	Sfx.buzz(25, .4); hud.name_t = 3.0
 
 func _breaking(dt: float) -> void:
 	if not brk: return
@@ -473,7 +478,7 @@ func _walk(dt: float) -> void:
 	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step" if me.inside or me.y > World.land(me.x, me.z) + .4 or World.paved(me.x, me.z) else "grass", clampf(.08 + me.speed * .035, .1, .34), randf_range(.92, 1.08))
 
 func _drive(_dt: float) -> void:
-	car.st = clampf(hud.steer, -1, 1); car.thr = hud.gas; car.brake = hud.brake; car.hand = hud.hand; var lv := int(car.mod.get("nos", 0))
+	car.st = clampf(hud.steer, -1, 1); car.thr = hud.gas if me.via.is_empty() else 0.0; car.brake = hud.brake; car.hand = hud.hand; var lv := int(car.mod.get("nos", 0))
 	var was := car.boost; car.boost = hud.nos and lv > 0 and car.nos > .02 and car.thr > .1 and not car.dead; car.nos = clampf(car.nos - _dt / (1.6 + 1.1 * lv) if car.boost else car.nos + _dt / 22.0, 0, 1)
 	if car.boost and not was: Sfx.play("swing", .9, .6); shake = .35
 	if car.pop > .3 and not Rides.boat(car): _wheelie += car.speed() * _dt

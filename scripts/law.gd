@@ -163,7 +163,7 @@ func _pursuit(dt: float) -> void:
 		if d < 20 or (d < 55 and not City.blocked(c.x, c.z, game.px, game.pz, 1.5, c.y, game.me.y)): game.seen = true
 		var slow: bool = game.car == null or absf(game.car.speed()) < 4
 		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and game.state == "play":
-			var f: Vector2 = c.fwd(); var p: People.Person = game.people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p
+			var f: Vector2 = c.fwd(); var p: People.Person = game.people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p; game.cars.ride_in(p, c, 1.0, true)
 	for p in game.people.list:
 		if p.kind == "cop" and p.down <= 0 and p.inside == game.me.inside:
 			var d := Vector2(p.x - game.px, p.z - game.pz).length()

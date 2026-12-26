@@ -7,6 +7,7 @@ uniform vec4 dim = vec4(.97, 2.5, 1.45, .93); // 반폭, 반길이, 높이, 창 
 uniform vec2 scr = vec2(.37, .95); // 계기판 가운데
 uniform vec4 helm = vec4(0.0); // 핸들 가운데, 꺾은 각도 (내가 모는 차만)
 uniform float mine = -1.0;
+uniform vec4 swing = vec4(0.0); uniform float door_car = -1.0; // 앞문이 열린 각도(왼쪽, 오른쪽), 경첩의 z와 x
 uniform vec2 dial = vec2(0.0); // 속도계와 회전계 바늘 0~1
 uniform vec2 plate = vec2(.4, .65); uniform vec2 psize = vec2(.305, .155);
 uniform sampler2D marks : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -18,6 +19,7 @@ void vertex() {
 	if (kind < 7.5 || kind > 8.5) { if (kind < 7.5) { dm = hurt_at(q, hit); crush(q, m, hit); } float a = min(COLOR.a, .999) * 4.0; st = vec2(floor(a), fract(a)); }
 	if (kind > 11.5) st = vec2(1.0, 0.0);
 	if (mid > .5 && mid < 10.5 && abs(st.y - mine) < .004) { vec3 d = op - helm.xyz; if (dot(d, d) < .047) { vec3 a = vec3(0.0, -.389, .921); float s = sin(helm.w), k = cos(helm.w); q = helm.xyz + d * k + cross(a, d) * s + a * dot(a, d) * (1.0 - k); m = m * k + cross(a, m) * s + a * dot(a, m) * (1.0 - k); } }
+	if (UV2.x > .5 && door_car > 0.0 && abs(st.y - door_car) < .004) { float s_ = UV2.x < 1.5 ? 1.0 : -1.0, a_ = -s_ * (UV2.x < 1.5 ? swing.x : swing.y); vec3 h_ = vec3(s_ * swing.w, 0.0, swing.z), d_ = q - h_; float c_ = cos(a_), n_ = sin(a_); q = h_ + vec3(d_.x * c_ + d_.z * n_, d_.y, d_.z * c_ - d_.x * n_); m = vec3(m.x * c_ + m.z * n_, m.y, m.z * c_ - m.x * n_); }
 	VERTEX = q; NORMAL = m; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 //                     칠          검은 부속     크롬        고무          전조등 알    후미등 바탕        유리(멀리)   틈            번호판       그릴          등 속        방향등           바닥          시트              화면          후진등      덮개(멀리)  낮등      후미등 줄       붉은 덮개(멀리)  휠            천장
