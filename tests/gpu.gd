@@ -24,7 +24,9 @@ func _go() -> void:
 	if v != Vector2.ZERO: g.respawn(v)
 	var t := Time.get_ticks_msec(); while Time.get_ticks_msec() - t < 14000 and (Time.get_ticks_msec() - t < 4000 or C.live.values().any(func(q): return q.job >= 0)): await process_frame
 	g.set_physics_process(false); var all := {}
-	for q in root.find_children("*", "GeometryInstance3D", true, false): if q.is_visible_in_tree() and not q is Label3D: var k := kind(q); if not all.has(k): all[k] = []; all[k].append(q)
+	for q in root.find_children("*", "GeometryInstance3D", true, false):
+		if not q.is_visible_in_tree() or q is Label3D: continue
+		var k := kind(q); all[k] = all.get(k, []) + [q]
 	print("종류 ", all.keys().map(func(k): return "%s %d" % [k, all[k].size()])); var b0 := await ms(80); var S := RenderingServer; var out := []; print("%s 기준 %.1fms  드로콜 %d  삼각형 %d만" % [what, b0, S.get_rendering_info(S.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), S.get_rendering_info(S.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 10000])
 	for k in all:
 		for q in all[k]: q.visible = false
