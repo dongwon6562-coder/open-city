@@ -135,7 +135,7 @@ func _wall(k: String, o: Dictionary) -> void:
 func _solid(k: String, o: Dictionary) -> ShaderMaterial: o.tex = tex(k); return _sm("solid", o)
 
 func build(parent: Node3D) -> void:
-	Metro.plan(); Works.plan(); root = parent; _steam = null; _lawn = null
+	Metro.plan(); Works.plan(); Transit.plan(); root = parent; _steam = null; _lawn = null
 	for k in live: if live[k].job >= 0: WorkerThreadPool.wait_for_task_completion(live[k].job)
 	live.clear(); grid.clear(); pickups.clear(); _night.clear(); falling.clear(); _sig_mats.clear(); _way_col.h = 99
 	RenderingServer.global_shader_parameter_set("shade_map", World.shade_tex); RenderingServer.global_shader_parameter_set("street_map", tex("street"))

@@ -1,6 +1,6 @@
 게임 소리의 녹음 출처 (모두 저작권이 풀린 녹음. 자르고 다듬어 씀)
 
-사람 목소리, 자동차 문과 경적, 사이렌, 충돌, 유리, 발소리, 주먹, 비, 바람, 천둥, 새, 풀벌레, 짐승, 강, 농구공, 메뉴와 보상 소리
+사람 목소리, 자동차 문과 경적, 사이렌, 충돌, 유리, 발소리, 주먹, 비, 바람, 천둥, 새, 풀벌레, 짐승, 강, 농구공, 메뉴와 보상 소리, 북, 박수, 삽과 망치, 지글거림과 김
   The Designer's Choice UCS Collection, Nicholas A. Judy, CC0 1.0
   https://archive.org/details/designers-choice-complete
 권총, 산탄총
@@ -24,3 +24,10 @@
 라디오 음악
   Loyalty Freak Music, CC0 1.0  https://freemusicarchive.org/music/Loyalty_Freak_Music
   HoliznaCC0, CC0 1.0  https://freemusicarchive.org/music/holiznacc0
+거리 연주 기타
+  Brylie Christopher Oxley, CC0 1.0
+  https://archive.org/details/BrylieChristopherOxleyGuitar20180426  https://archive.org/details/BrylieChristopherOxleyGuitar20180506
+춤 음악의 드럼
+  EatMe, 108 bpm breakbeat, CC0 1.0  https://archive.org/details/108_bpm_breakbeat_to_use
+공사 장비, 버스, 구경꾼 (USC Cinema, Sunset Editorial 효과음, CC0 1.0)
+  https://archive.org/details/SSE_Library_MACHINES  https://archive.org/details/SSE_Library_VEHICLES  https://archive.org/details/SSE_Library_CROWDS

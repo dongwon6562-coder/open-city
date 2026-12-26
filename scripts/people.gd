@@ -210,7 +210,7 @@ func scare(x: float, z: float, r: float) -> void:
 	var n := 0
 	for p in list:
 		if n < 2 and p.flee <= 0 and p.kind == "ped" and p.inside == game.me.inside and p.down <= 0 and not p.hidden and Vector2(p.x - x, p.z - z).length() < minf(r, 26) and randf() < .7 and _cry.size() < 3: _cry.append([.12 + n * .45 + randf() * .3, p]); n += 1
-		if p.kind == "ped" and p.inside == game.me.inside and p.hands <= 0 and p.stop < 1000 and Vector2(p.x - x, p.z - z).length() < r and not p.duty.has("safe"): p.flee = randf_range(4, 8); p.fx = x; p.fz = z
+		if p.kind == "ped" and p.inside == game.me.inside and p.hands <= 0 and p.stop < 1000 and Vector2(p.x - x, p.z - z).length() < r and not p.duty.has("bus"): p.flee = randf_range(4, 8); p.fx = x; p.fz = z
 
 ## 쓰러진 몸을 한 걸음 계산하고, 사람의 자리를 골반에 맞춘다
 func _fallen(p: Person, dt: float) -> void:
@@ -285,7 +285,7 @@ func tick(dt: float) -> void:
 			else: p.y = lerpf(p.y, g, minf(1, 15 * dt))
 		p.stance = maxf(0, p.stance - dt); p.kick = maxf(0, p.kick - dt * 6); p.hurt_t -= dt
 		game.fight.progress(p, dt)
-		if not p.inside: _cars(p)
+		if not p.inside and not p.duty.has("bus") and not p.duty.has("in"): _cars(p)
 		p.say_t -= dt; p.hello = maxf(0, p.hello - dt); p.hands = maxf(0, p.hands - dt)
 		if p.after and p.hands <= 0: p.after = false; p.flee = 7; p.fx = game.px; p.fz = game.pz
 		if p.down > 0:
@@ -316,7 +316,7 @@ func tick(dt: float) -> void:
 func _cars(p: Person) -> void:
 	for c in game.cars.list:
 		var dx: float = p.x - c.x; var dz: float = p.z - c.z
-		if absf(dx) > 4 or absf(dz) > 4 or p.y > c.y + 1.3: continue
+		var far: float = 4.0 if c.spec.L < 7 else 6.4; if absf(dx) > far or absf(dz) > far or p.y > c.y + 1.3: continue
 		var f: Vector2 = c.fwd(); var a := dx * f.x + dz * f.y; var b := -dx * f.y + dz * f.x; var L: float = c.spec.L / 2 + .32; var W: float = c.spec.W / 2 + .32
 		if absf(a) > L or absf(b) > W: continue
 		var v: float = Vector2(c.vx, c.vz).length()

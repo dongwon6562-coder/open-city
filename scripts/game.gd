@@ -268,7 +268,8 @@ func _camera(dt: float) -> void:
 		fly_t += dt; var a := 2.32 + sin(fly_t * .035) * .3; var c := Vector3(20, 0, 60) # 바다 건너에서 본 도심
 		cam_pos = c + Vector3(cos(a) * 760, 46 + sin(fly_t * .13) * 9, sin(a) * 760); cam.position = cam_pos; cam.look_at(c + Vector3(0, 58, 0)); cam.fov = 48; return
 	if sights.view(cam, dt): return
-	var tn := _turn * (1 - exp(-32 * dt)); _turn -= tn; if car and opt.cabin: _cabin(tn, dt); return
+	var tn := _turn * (1 - exp(-32 * dt)); _turn -= tn; if street.transit.view(cam, tn): return
+	if car and opt.cabin: _cabin(tn, dt); return
 	cam_yaw = wrapf(cam_yaw - tn.x, -PI, PI); cam_pitch = clampf(cam_pitch + tn.y, -.45, 1.1)
 	var v := 0.0; var aim := fight.aiming and not car; var tgt := Vector3(px, me.y + 1.55 * me.size - me.duck * .38, pz); var want := 2.5 if aim else 4.3 if not me.inside else 3.3
 	cam_free -= dt; var hs: float = saddle.on.sp if saddle.on else 0.0
@@ -360,13 +361,13 @@ func start() -> void: _show(true); hud.fade = 3.0; state = "play"; cam_yaw = me.
 
 func nearest_car() -> Cars.Car:
 	var best: Cars.Car = null; var bd := 4.2
-	if me.inside or sights.ride: return null
+	if me.inside or sights.ride or street.transit.ride: return null
 	for c in cars.list:
 		var d := Vector2(c.x - px, c.z - pz).length()
 		if Rides.boat(c):
 			d = maxf(0, d - c.spec.L * .35)
 			if d < bd and not c.dead and absf(c.y - me.y) < 3.2 and absf(c.speed()) < 5 and c.mode != "cruise" and not (c.driver and c.mode == "police"): bd = d; best = c
-		elif d < bd and not c.dead and absf(c.y - me.y) < 1.5 and Vector2(c.vx, c.vz).length() < 9: bd = d; best = c
+		elif (d if not c.spec.has("big") else maxf(0, d - 2.6)) < bd and not c.dead and absf(c.y - me.y) < 1.5 and Vector2(c.vx, c.vz).length() < 9: bd = d; best = c
 	return best
 
 func toggle_car() -> void:
@@ -662,14 +663,14 @@ func _physics_process(dt: float) -> void:
 	City.at = 0; City.stream(px, pz); City.at = 1; City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.at = 2; City.update_lawn(cam_pos); City.at = 3; City.update_props(dt)
 	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
 	if _env_t <= 0: City.at = 4; _env_t = .5; _set_env()
-	if not cover.on.is_empty() and (car or saddle.on or state != "play" or sights.ride): cover.leave()
+	if not cover.on.is_empty() and (car or saddle.on or state != "play" or sights.ride or street.transit.ride): cover.leave()
 	if cover.on.is_empty(): me.duck = move_toward(me.duck, 0, dt * 5)
 	enter_t -= dt; Engine.time_scale = .3 if fight.slow > 0 and state == "play" else 1.0
 	if state == "play":
 		if car: _drive(dt)
 		elif saddle.on: pass
 		elif not cover.on.is_empty(): cover.tick(dt)
-		elif not sights.ride: _walk(dt)
+		elif not sights.ride and not street.transit.ride: _walk(dt)
 	elif car: car.thr = 0; car.brake = .5; car.st = 0
 	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); squad.cars(dt); City.at = 8; people.tick(dt)
 	saddle.tick(dt)

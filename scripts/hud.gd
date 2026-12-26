@@ -50,7 +50,7 @@ func comma(n: int) -> String:
 # ---------- 배치 ----------
 func sz() -> Vector2: return get_viewport_rect().size
 func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
-	if game.sights.ride: return {shop = [Vector2(sz().x - ins.z - 90, sz().y - ins.w - 120), 60.0]}
+	if game.sights.ride or game.street.transit.ride: return {shop = [Vector2(sz().x - ins.z - 90, sz().y - ins.w - 120), 60.0]}
 	var s := sz(); var r := s.x - ins.z; var b := s.y - ins.w
 	if game.car:
 		var o := {}; if int(game.car.mod.get("nos", 0)) > 0: o.nos = [Vector2(r - 436, b - 162), 42.0]
@@ -142,6 +142,7 @@ func _use() -> void:
 		elif game.shops.bay() != "": game.shops.open_bay()
 		elif game.outdoors.shore() != "": game.outdoors.use()
 		return
+	if game.street.transit.ride: game.street.use(); return
 	if game.sights.ride or game.sights.near() != "": game.sights.use(); return
 	if game.outdoors.label() != "": game.outdoors.use(); return
 	if game.hoops.label() != "": game.hoops.use(); return
@@ -156,6 +157,7 @@ func _use() -> void:
 	elif game.saddle.label() != "": game.saddle.use()
 func _use_name() -> String:
 	if game.car: return game.outdoors.label() if game.outdoors.on() else game.shops.bay() if game.shops.bay() != "" else game.outdoors.shore()
+	if game.street.transit.ride: return game.street.label()
 	if game.sights.ride: return "내리기"
 	if game.sights.near() != "": return "타기 $%d" % Sights.RIDES[game.sights.near()][1]
 	if game.outdoors.label() != "": return game.outdoors.label()
@@ -271,6 +273,8 @@ func _pad(k: String, c: Vector2, r: float) -> void:
 		"shop" when game.hoops.label() != "": # 농구공
 			draw_circle(c, 21 * s, ic, true, -1, true); for q in [Vector2(1, 0), Vector2(0, 1)]: draw_line(c - q * 21 * s, c + q * 21 * s, INK, 2.5 * s, true)
 			for q in [-1.0, 1.0]: draw_arc(c + Vector2(q * 26, 0) * s, 17 * s, PI / 2 - 1.0 + (PI if q > 0 else 0.0) - PI / 2 , PI / 2 + 1.0 + (PI if q > 0 else 0.0) - PI / 2, 14, INK, 2.5 * s, true)
+		"shop" when game.street.transit.ride or _use_name().begins_with("버스"): # 버스
+			_box(Rect2(c + Vector2(-17, -21) * s, Vector2(34, 38) * s), ic, 7); _box(Rect2(c + Vector2(-12, -14) * s, Vector2(24, 14) * s), INK, 3); for q in [-1.0, 1.0]: draw_circle(c + Vector2(q * 10, 9) * s, 3.5 * s, INK, true, -1, true); _box(Rect2(c + Vector2(q * 11 - 4, 14) * s, Vector2(8, 9) * s), ic, 2)
 		"shop" when game.car: # 스패너
 			draw_line(c + Vector2(-13, 13) * s, c + Vector2(6, -6) * s, ic, 8 * s, true); draw_arc(c + Vector2(11, -11) * s, 9 * s, -.1, 4.8, 20, ic, 6.5 * s, true); draw_circle(c + Vector2(-14, 14) * s, 6 * s, ic, true, -1, true)
 		"shop":
@@ -588,6 +592,12 @@ func _draw_map(r: Rect2) -> void:
 		var a: Vector2 = at.call(Metro.at_stop(L.st[i]).at); var b: Vector2 = at.call(Metro.at_stop(L.st[i + 1]).at)
 		for l in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])): draw_dashed_line(l[0], l[1], Color(L.col, .75), 3, 9)
 	for q in game.rooms.list: put.call(q.at, Rooms.MARK[q.k][0], Color(Rooms.MARK[q.k][1]))
+	var box := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	if mz > 3.6: for R in Transit.routes: # 버스 노선과 정류장
+		for l in R.legs:
+			var P := PackedVector2Array(); for v in l.e.p: P.append(at.call(v))
+			for u in Geometry2D.intersect_polyline_with_polygon(P, box): draw_polyline(u, Color(Color(Transit.COL[R.i]).darkened(.15), .8), 3.5, true)
+		for q in R.stops: if on.call(Transit.stops[q.id].v): draw_circle(at.call(Transit.stops[q.id].v), 4.0, Color(Transit.COL[R.i]), true, -1, true)
 	for q in Metro.stations: put.call(q.at, "M", Color(Metro.LINES[q.lines[0]].col).lightened(.25))
 	put.call(Town.fence, "장", Color("#ffb03a")); for q in World.piers: put.call(q.a, "낚", Color("#6fd3e8"))
 	for q in World.courts: put.call(q.at, "농", Color("#ff8a3a"))

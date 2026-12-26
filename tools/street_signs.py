@@ -40,4 +40,5 @@ def ad(x, c1, c2, big, small):
     text(big, (x + 20, 1250, x + 492, 1480), '#ffffff', .94); text(small, (x + 20, 1900, x + 492, 2010), '#ffffff', .8)
 ad(1024, (24, 60, 120), (240, 130, 70), 'HARBOR\nLIGHTS', 'NEW ALBUM OUT NOW'); [d.rectangle((1050 + k * 52, 1860 - h, 1092 + k * 52, 1880), fill=(16, 22, 44)) for k, h in enumerate((120, 210, 160, 300, 240, 180, 270, 140, 90))]; d.ellipse((1330, 1560, 1450, 1680), fill='#ffe2a0')
 ad(1536, (214, 60, 48), (250, 190, 90), 'SUNNY\nCOLA', 'ICE COLD. ALL DAY.'); d.rounded_rectangle((1702, 1540, 1882, 1880), 40, fill='#f6f2ea'); d.rectangle((1702, 1640, 1882, 1780), fill='#c5261f'); text('SUNNY', (1702, 1650, 1882, 1770), '#ffffff')
+for k, t in enumerate(('M1 CROSSTOWN', 'M2 HARBOR LOOP', 'M3 UPTOWN')): text(t, (1536, 976 + k * 80, 2048, 1056 + k * 80), '#ffa21c', .92, bg='#0c0b0a') # 버스 행선지
 im.resize((1024, 1024), Image.LANCZOS).save(os.path.join(os.path.dirname(__file__), '..', 'assets', 'street', 'signs.png'))

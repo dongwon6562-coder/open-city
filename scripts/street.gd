@@ -7,10 +7,10 @@ const OPEN := {dog = [9.5, 23.5], coffee = [5.5, 17.0], fruit = [7.0, 20.0]}
 ## 수레 좌표(+z가 손님 쪽): 상인 [x, z, 높이, 몸 방향], 손님 [x, z], 줄이 늘어서는 쪽
 const AT := {dog = [[.06, -.68, 0.0, 0.0], [.1, .82], 1.0], coffee = [[.46, -.02, .34, 0.0], [.46, 1.28], 1.0], fruit = [[1.52, -.02, 0.0, -.42], [1.02, 1.12], -1.0]}
 const NEAR := 88.0; const FAR := 104.0
-const SIGN := {dog = [0, 0, 768, 128], coffee = [0, 128, 768, 128], fruit = [0, 256, 768, 96], stop = [778, 14, 236, 228], slow = [778, 268, 236, 228], work = [2, 354, 252, 252], lane = [258, 354, 252, 252], closed = [512, 356, 256, 128], tips = [512, 488, 256, 120], bus = [0, 608, 256, 352], map = [256, 608, 256, 392], ad0 = [512, 608, 256, 416], ad1 = [768, 608, 256, 416]}
+const SIGN := {dog = [0, 0, 768, 128], coffee = [0, 128, 768, 128], fruit = [0, 256, 768, 96], stop = [778, 14, 236, 228], slow = [778, 268, 236, 228], work = [2, 354, 252, 252], lane = [258, 354, 252, 252], closed = [512, 356, 256, 128], tips = [512, 488, 256, 120], bus = [0, 608, 256, 352], map = [256, 608, 256, 392], ad0 = [512, 608, 256, 416], ad1 = [768, 608, 256, 416], r0 = [768, 488, 256, 40], r1 = [768, 528, 256, 40], r2 = [768, 568, 256, 40]}
 
 var game; var spots := {} ## 지금 살아 있는 자리: 자리 이름 -> Spot
-var shows: Buskers; var works: Works; var bite := {} ## 내가 먹는 중 {k, t}
+var shows: Buskers; var works: Works; var transit: Transit; var bite := {} ## 내가 먹는 중 {k, t}
 var _t := 0.0; var _ver := -1; var _still := [] ## 길에 서 있는 것들 [자리, 반지름]
 var _mm := {}; var _n := {}; var _eye := Vector3.ZERO; var _loops := {}
 
@@ -20,7 +20,7 @@ class Spot:
 
 func setup(g) -> void:
 	game = g; var m := ShaderMaterial.new(); m.shader = load("res://scripts/kit.gdshader"); var gl := ShaderMaterial.new(); gl.shader = load("res://scripts/carglass.gdshader")
-	var many := {cone = 72, drum = 48, stick = 8, barrier = 16, hotdog = 24, cup = 24, apple = 24, shelter = 16, stoppole = 16, jackham = 6, shovel = 8, paddle = 8}
+	var many := {cone = 72, drum = 48, stick = 8, barrier = 16, hotdog = 24, cup = 24, apple = 24, shelter = 16, stoppole = 16, jackham = 6, shovel = 8, paddle = 8, buswheel = 32, busdoor = 32}
 	for f in ResourceLoader.list_directory("res://assets/street"):
 		if not f.ends_with("_near.res"): continue
 		var k := f.trim_suffix("_near.res"); _mm[k] = []
@@ -30,12 +30,12 @@ func setup(g) -> void:
 			_mm[k].append(mm)
 	var tx: Texture2D = load("res://assets/street/signs.png"); var sm := Geo.mat({roughness = .5, metallic_specular = .35, albedo_texture = tx, transparency = 2, alpha_scissor_threshold = .5}); var lit := Geo.mat({roughness = .3, albedo_texture = tx, emission_enabled = true, emission_texture = tx, emission_energy_multiplier = .55})
 	for k: String in SIGN: # 세로 1m짜리 표지. 앞은 +z
-		var r: Array = SIGN[k]; var q := Geo.new(); var w: float = float(r[2]) / float(r[3]); q.quad(Vector3.ZERO, Vector3(w / 2, 0, 0), Vector3(0, .5, 0), Vector3.BACK, Color.WHITE, Vector4(r[0] / 1024.0, 1 - (r[1] + r[3]) / 1024.0, (r[0] + r[2]) / 1024.0, 1 - r[1] / 1024.0)); _mm["s_" + k] = [Geo.multi(self, q.mesh(lit if k.begins_with("ad") else sm), 16, true, false)]; _wide(_mm["s_" + k][0])
+		var r: Array = SIGN[k]; var q := Geo.new(); var w: float = float(r[2]) / float(r[3]); q.quad(Vector3.ZERO, Vector3(w / 2, 0, 0), Vector3(0, .5, 0), Vector3.BACK, Color.WHITE, Vector4(r[0] / 1024.0, 1 - (r[1] + r[3]) / 1024.0, (r[0] + r[2]) / 1024.0, 1 - r[1] / 1024.0)); _mm["s_" + k] = [Geo.multi(self, q.mesh(lit if k.begins_with("ad") or k.begins_with("r") else sm), 16, true, false)]; _wide(_mm["s_" + k][0])
 	var pit := Geo.new(); for i in 14: var a := TAU * i / 14; var b := TAU * (i + 1) / 14; var ra := .9 + .16 * sin(i * 2.7); var rb := .9 + .16 * sin(((i + 1) % 14) * 2.7); pit.tri(Vector3(cos(b) * rb, 0, sin(b) * rb), Vector3(cos(a) * ra, 0, sin(a) * ra), Vector3.ZERO, Color(.4, .4, .4))
 	for i in pit.u.size(): pit.u[i] = Vector2(6, .25)
 	_mm.pit = [Geo.multi(self, pit.mesh(m), 4, true, false)]; _wide(_mm.pit[0])
 	for k in _mm: _n[k] = [0, 0]
-	shows = Buskers.new(); shows.st = self; shows.game = g; add_child(shows); works = Works.new(); works.st = self; works.game = g; add_child(works); works.setup()
+	shows = Buskers.new(); shows.st = self; shows.game = g; add_child(shows); works = Works.new(); works.st = self; works.game = g; add_child(works); works.setup(); transit = Transit.new(); transit.st = self; transit.game = g; add_child(transit); transit.setup()
 
 func _wide(mm: MultiMesh) -> void: mm.custom_aabb = AABB(Vector3(-6000, -20, -8000), Vector3(12000, 640, 12000))
 
@@ -100,11 +100,12 @@ func drive(p: People.Person, dt: float) -> bool:
 		else: p.duty.erase("fix"); p.act = {}
 		return false
 	if p.duty.has("fix") and S and S.shut: p.act = {}; p.sit = 0; p.hop = 0; return p.duty.get("hold", false)
-	if p.stop > 0 and p.stop < 1000 and p.duty.k != "eat": p.stop -= dt; p.speed = 0; return true
+	if p.stop > 0 and p.stop < 1000 and p.duty.k not in ["eat", "ride"]: p.stop -= dt; p.speed = 0; return true
 	match p.duty.k:
 		"vend": _vend(p, S, dt)
 		"line": return _in_line(p, S, dt)
 		"eat": return _eat(p, dt)
+		"wait", "ride": return transit.drive(p, dt)
 		"show", "crowd": return shows.drive(p, dt)
 		"work": works.act(p, dt)
 	return true
@@ -115,7 +116,7 @@ func tick(dt: float) -> void:
 	_t -= dt
 	if _t <= 0: _t = .25; _scan()
 	for id in spots: _serve(spots[id], dt)
-	shows.tick(dt); works.tick(dt); _me(dt)
+	shows.tick(dt); works.tick(dt); transit.tick(dt); _me(dt)
 
 func _scan() -> void:
 	for e: Dictionary in City.posts:
@@ -128,7 +129,7 @@ func _scan() -> void:
 	for id in spots:
 		var S: Spot = spots[id]; _still.append([S.to(0, .2), .95])
 		for p in S.line: _still.append([Vector2(p.x, p.z), .32])
-	shows.scan(); works.scan()
+	shows.scan(); works.scan(); transit.scan()
 	for p: People.Person in game.people.list: if p.duty.get("k", "") == "crowd" and p.speed < .1: _still.append([Vector2(p.x, p.z), .32])
 
 ## 앞에 서 있는 사람과 수레를 비켜 간다
@@ -235,9 +236,9 @@ func bite_(p: People.Person, t: float, dt: float) -> void:
 func _me(dt: float) -> void:
 	var me: People.Person = game.me
 	if bite.is_empty():
-		if me.act and not shows.mine: me.act = {}
+		if me.act and not shows.mine and not transit.ride: me.act = {}
 		return
-	if game.car or game.state != "play" or me.inside or me.down > 0 or bite.t > 11 or game.saddle.on or game.sights.ride: game.health = minf(game.shops.max_hp, game.health + bite.left); bite = {}; me.act = {}; return
+	if game.car or game.state != "play" or me.inside or me.down > 0 or transit.ride or bite.t > 11 or game.saddle.on or game.sights.ride: game.health = minf(game.shops.max_hp, game.health + bite.left); bite = {}; me.act = {}; return
 	bite.t += dt; var n := minf(bite.left, FOOD[bite.k][2] / 9.0 * dt); bite.left -= n; game.health = minf(game.shops.max_hp, game.health + n)
 	if game.fight.weapon != "fist" or me.aim or me.stance > 0: me.act = {}; return
 	bite_(me, bite.t, dt)
@@ -249,9 +250,11 @@ func near() -> Spot:
 	return null
 func label() -> String:
 	if game.state != "play" or game.me.down > 0 or game.stars > 0 or game.me.inside or game.car: return ""
+	if transit.label() != "" or transit.ride: return transit.label()
 	var S := near(); if S: return "" if S.mine or bite else "%s $%d" % [FOOD[S.k][0], FOOD[S.k][1]]
 	return shows.label()
 func use() -> void:
+	if transit.ride or transit.label() != "": transit.use(); return
 	var S := near(); if S == null: shows.use(); return
 	var f: Array = FOOD[S.k]; if S.mine or bite: return
 	if game.cash < f[1]: game.hud.toast("돈이 모자라요"); return
@@ -278,7 +281,7 @@ func pose() -> void:
 	sound("grill", snd if sd < 700 else null, .32, 2.2)
 	for p: People.Person in game.people.list: if p.duty.get("k", "") == "eat" and p.act and p.flee <= 0 and p.duty.t < 24: _food(p.duty.f, palm(p, 0), p.yaw)
 	if bite and game.me.act: _food(bite.k, palm(game.me, 0), game.me.yaw)
-	shows.pose(); works.pose()
+	shows.pose(); works.pose(); transit.pose()
 	for k in _mm: for i in _mm[k].size(): _mm[k][i].visible_instance_count = _n[k][i]
 func _food(k: String, v: Vector3, yaw: float) -> void:
 	match k:

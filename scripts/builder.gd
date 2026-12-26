@@ -228,6 +228,7 @@ func _streets() -> void:
 			if own(p): for side: float in [1.0, -1.0]: _slot(e, s, side, q + (0 if side > 0 else 2), hash(Vector3i(e.i, q, int(side))) & 0xffffff)
 			q += 1
 	if not lite: for z in Works.zones: if own(z.v): Works.build(self, z)
+	if not lite: for q in Transit.stops: if own(q.v): Transit.build(self, q)
 	if not lite: for n in World.nodes.size(): if World.sig[n] and own(World.nodes[n]): _signals(n)
 
 ## 길가 한 칸(9m): 가로등, 나무, 세운 차, 물건 가운데 무엇을 놓을까
@@ -235,14 +236,15 @@ func _slot(e: World.Edge, s: float, side: float, q: int, seed: int) -> void:
 	var f := e.dir(s); var nn := Vector2(-f.y, f.x) * side; var c: Vector2 = e.at(s)[0] + nn * (e.w + 6.0); var D := World.district(c.x, c.y); var o: Vector2 = e.at(s)[0] + nn * (e.w + 1.0)
 	if World.sdf(o.x, o.y) < .4 or not World.dry(c.x, c.y): return
 	if D == "wild": _rural(e, s, side, q, seed); return
-	_at(e, s, side, seed); var S := side; var r := R(); var r2 := R(); var r3 := R()
-	if q % 4 == 0: _lamps.append([0.0, S * (HR + .7), PI if S > 0 else 0.0])
+	_at(e, s, side, seed); var S := side; var r := R(); var r2 := R(); var r3 := R(); var bs := Transit.near_stop(o)
+	if bs < 7.5: pass # 버스 정류장 자리
+	elif q % 4 == 0: _lamps.append([0.0, S * (HR + .7), PI if S > 0 else 0.0])
 	elif q % 4 and D in ["tower", "mid", "beach"] and r3 / .62 >= .62 and r3 / .62 < .68: pass # 노점 자리에는 나무를 심지 않는다
 	elif r < (.8 if D in ["row", "tower", "mid"] else .35): _trees.append([0.0, S * (HR + 1.3), 0 if D != "beach" else 1])
 	if lite: end(); return
-	if r2 < (.5 if D in ["row", "mid", "old", "beach"] else .22): # 세워 둔 차: 우측통행 방향
+	if bs > 21 and r2 < (.5 if D in ["row", "mid", "old", "beach"] else .22): # 세워 둔 차: 우측통행 방향
 		var v := w2(4.3, S * 6.75); if World.on_way(v.x, v.y, 90.0).is_empty() and not Works.inside(v): park_spots.append({x = 4.3, z = S * 6.75, yaw = PI / 2 if S > 0 else -PI / 2})
-	if q % 4 and r3 < (.62 if D in ["tower", "old", "mid", "beach"] else .3): _item(D, S, q, r3 / .62 if D in ["tower", "old", "mid", "beach"] else .3 + r3 / .3 * .5, seed)
+	if bs > 7.5 and q % 4 and r3 < (.62 if D in ["tower", "old", "mid", "beach"] else .3): _item(D, S, q, r3 / .62 if D in ["tower", "old", "mid", "beach"] else .3 + r3 / .3 * .5, seed)
 	if D == "old" and q % 3 == 0: _pole(e, s, side)
 	end()
 
@@ -320,17 +322,11 @@ func _signals(n: int) -> void:
 func _item(D: String, s: float, q: int, k: float, seed: int) -> void:
 	var wood := Color("#9a6f48"); var iron := Color("#434b50"); var T := [0.0]; var at := func(t: float, o: float) -> Vector2: return Vector2(t - T[0], s * o)
 	var put := func(t: float, o: float, y: float, l: float, h: float, w: float, c: Color, m := "plain") -> void: var v: Vector2 = at.call(t, o); _b(m, v.x, v.y).box(v.x, y, v.y, l, h, w, c)
-	if k < .16: # 벤치
+	if k < .24: # 벤치
 		T[0] = 36.5
 		for e in 3: put.call(36.5, 9.0 + e * .17, .6, 1.8, .05, .13, wood)
 		for e in 2: put.call(36.5, 8.86, .78 + e * .17, 1.8, .11, .05, wood)
 		for e in [-.75, .75]: put.call(36.5 + e, 9.17, .15, .07, .45, .5, iron); put.call(36.5 + e, 8.84, .6, .06, .5, .05, iron)
-	elif k < .24: # 버스 정류장
-		T[0] = 45.0
-		for e in [-1.9, 1.9]: put.call(45.0 + e, 9.9, .15, .1, 2.5, .1, iron)
-		put.call(45.0, 9.5, 2.6, 4.4, .12, 1.7, Color("#3d6f8c")); put.call(45.0, 9.9, .9, 3.7, 1.5, .04, Color("#a9c4cc")); put.call(45.0, 9.55, .55, 2.6, .07, .42, wood)
-		for e in [-1.0, 1.0]: put.call(45.0 + e, 9.6, .15, .08, .4, .3, iron)
-		put.call(48.3, 8.8, .15, .08, 2.9, .08, iron); put.call(48.3, 8.8, 2.5, .6, .6, .06, Color("#2f6fb0")); box_col(0, s * 9.9, 4.0, .2, 2.5)
 	elif k < .33: # 신문 판매함
 		for e in 2: var c: Color = Color(pick(["#c9372c", "#2f62a8", "#e0a43a"])) if e else Color("#2f7d58"); var u := -.3 + e * .62; put.call(u, 9.0, .15, .08, .5, .1, iron, "prop"); put.call(u, 9.0, .6, .5, .75, .45, c, "prop"); put.call(u, 9.0, 1.35, .5, .1, .3, c.darkened(.2), "prop"); _road_sign(at.call(u, 9.24), Vector2(0, s), 1.08, .2, .13, Rect2(256, 744, 256, 128))
 		box_col(0, s * 9.0, 1.0, .5, 1.6)

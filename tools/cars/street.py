@@ -181,7 +181,63 @@ def shelter():
     o += [box(2.5, .05, .09, SPR, .012, 2, (.25, .60, -.50 + k * .105)) for k in range(4)] + [box(2.5, .09, .035, SPR, .01, 2, (.25, .78 + k * .12, -.60 - k * .015)) for k in range(2)] + [box(.05, .42, .40, BLK, .01, 1, (.25 + s * 1.1, .37, -.36)) for s in (-1, 0, 1)] + [box(3.6, .02, .10, LMP, .004, 1, (0, 2.475, .02))]
     return join(*o)
 def stoppole(): return join(cyl((0, .1, 0), (0, 2.95, 0), .032, GAL, 12), box(.16, .02, .16, GAL, .004, 1, (0, .16, 0)), box(.46, .62, .03, BLU, .012, 2, (.0, 2.60, 0)), box(.30, .46, .035, BLK, .01, 2, (0, 1.52, 0)))
-ALL = dict(dogcart=dogcart, coffeecart=coffeecart, fruitstand=fruitstand, hotdog=hotdog, cup=cup, apple=apple, guitar=guitar, amp=amp, mic=mic, case=case_, buckets=buckets, stick=stick, boombox=boombox, mat=mat_, tiphat=tiphat, cone=cone_, drum=drum_, barrier=barrier, arrowboard=arrowboard, arrowlamps=arrowlamps, compressor=compressor, jackham=jackham, shovel=shovel, paddle=paddle, pipes=pipes, heap=heap, digbase=digbase, dighouse=dighouse, digboom=digboom, digstick=digstick, digbucket=digbucket, shelter=shelter, stoppole=stoppole)
+# ---------- 버스 ----------
+BZ = dict(front=2.5, rear=-3.2, L=5.3, W=1.25); DOORS_ = ((3.62, 4.78), (-1.32, -.12)) # 앞바퀴, 뒷바퀴, 반길이, 반폭, 오른쪽(-x) 문 두 개
+def bus():
+    """길이 10.6m 저상 버스. +z가 앞, 오른쪽(-x)에 문. 어느 회사 차도 닮지 않게 새로 그렸다"""
+    W = 1.25; o = []; zf = lambda x: 5.30 - .20 * (abs(x) / W) ** 2.6; zr = lambda x: -5.30 + .10 * (abs(x) / W) ** 4
+    def low(s, a, b, mat, y0=.28, y1=1.10, off=0.0, th=.05): # 바퀴 자리를 둥글게 도려낸 아랫판
+        P = [(a, y1), (a, y0)]
+        for c in (-3.2, 2.5):
+            if a < c < b: P += [(c + math.cos(t) * .60, max(.50 + math.sin(t) * .60, y0)) for t in np.linspace(math.pi + .37 if y0 < .3 else math.pi, -.37 if y0 < .3 else 0, 15) if .50 + math.sin(t) * .60 < y1]
+        return slab(P + [(b, y0), (b, y1)], s * (W - .025 + off), th, mat, 0)
+    for s in (-1, 1):
+        cut = [(-5.22, 5.10)] if s > 0 else [(-5.22, -1.36), (-.08, 3.58), (4.82, 5.10)]
+        for a, b in cut:
+            o += [low(s, a, b, WHT), low(s, a, b, BLU, .28, .62, .004)] if b - a > 1 else [box(.05, .82, b - a, WHT, 0, 1, (s * (W - .025), .69, (a + b) / 2))]
+            o += [box(.05, .36, b - a, WHT, 0, 1, (s * (W - .025), 2.46, (a + b) / 2)), box(.012, 1.20, b - a - .02, GLS, 0, 1, (s * (W - .012), 1.69, (a + b) / 2)), box(.03, .05, b - a, BLK, 0, 1, (s * (W - .018), 1.115, (a + b) / 2)), box(.03, .05, b - a, BLK, 0, 1, (s * (W - .018), 2.265, (a + b) / 2))]
+            n = max(1, round((b - a) / 1.42)); o += [box(.045, 1.18, .085, BLK, 0, 1, (s * (W - .026), 1.69, a + (b - a) * k / n + (.043 if k == 0 else -.043 if k == n else 0))) for k in range(n + 1)]
+            if b - a > 2: o += [box(.02, .035, b - a - .1, BLK, 0, 1, (s * (W - .03), 1.86, (a + b) / 2))]
+        o += [slab([(-5.21, 1.09), (-5.21, .63), (-3.84, .63), (-3.84, 1.09)], s * (W + .003), .006, BLU, 0), slab([(-4.10, 1.09), (-4.62, .63), (-4.44, .63), (-3.92, 1.09)], s * (W + .003), .006, YEL, 0)]
+        if s < 0:
+            for a, b in DOORS_: o += [box(.07, .36, b - a + .08, WHT, 0, 1, (-(W - .035), 2.46, (a + b) / 2)), box(.06, 2.0, .05, BLK, .01, 1, (-(W - .03), 1.29, a - .02)), box(.06, 2.0, .05, BLK, .01, 1, (-(W - .03), 1.29, b + .02)), box(.34, .02, b - a, YEL, .004, 1, (-(W - .20), .352, (a + b) / 2))]
+        for c in (-3.2, 2.5): # 바퀴 집
+            o += [shell([[(s * x, .50 + math.sin(t) * .62, c + math.cos(t) * .62) for t in np.linspace(math.pi + .35, -.35, 13)] for x in (.66, 1.23)], BLK, .004), slab([(c + math.cos(t) * .62, .50 + math.sin(t) * .62) for t in np.linspace(math.pi + .35, -.35, 13)], s * .66, .02, BLK, 0)]
+    roof = [(1.248, 2.63), (1.235, 2.76), (1.17, 2.88), (1.02, 2.955), (.70, 2.99), (.35, 3.0)]; prof = roof + [(0, 3.0)] + [(-x, y) for x, y in roof[::-1]]
+    o.append(shell([[(x, y, z if abs(z) < 5 else math.copysign(1, z) * (abs(zf(x) if z > 0 else zr(x)) - (y - 2.63) * .16)) for x, y in prof] for z in (-5.3, -4.9, -2.5, 0, 2.5, 4.9, 5.3)], WHT, .012)); o.append(box(2.42, .02, 10.2, FCRM, 0, 1, (0, 2.70, -.05)))
+    o += [box(1.5, .20, 2.3, WHT, .06, 3, (0, 3.08, -2.2)), box(1.3, .02, 1.9, DRK, .005, 1, (0, 3.185, -2.2)), box(1.2, .14, 1.2, WHT, .05, 3, (0, 3.05, 1.8))]
+    X = np.linspace(-W, W, 15); front = lambda y0, y1, m, d=0.0, th=.03, k=0.0: shell([[(x, y, zf(x) + d - k * (y - 1.0)) for x in X] for y in np.linspace(y0, y1, 3)], m, th)
+    o += [front(.30, 1.04, WHT), front(.30, .52, BLK, .035, .05), front(1.04, 2.44, GLS, -.005, .01, .05), front(2.44, 2.90, BLK, -.07, .02, .0), front(.52, .60, BLU, .012, .01), box(.05, 1.40, .05, BLK, .01, 1, (0, 1.74, 5.27), rx=.03)]
+    for s in (-1, 1): # 등, 거울, 와이퍼
+        z = zf(s * .92); o += [box(.40, .17, .06, BLK, .03, 3, (s * .90, .78, z + .005), ry=s * .18), *[move(lathe([(-.02, 0), (-.02, .06), (.012, .062), (.018, .05), (.014, 0)], [CHR, CHR, LMP, LMP], 20), (s * (.82 + k * .15), .78, zf(s * (.82 + k * .15)) + .028), ry=-math.pi / 2) for k in range(2)], box(.09, .06, .04, ORG, .01, 1, (s * 1.07, .78, zf(1.07) + .02), ry=s * .3), tube([(s * 1.20, 2.42, 5.10), (s * 1.42, 2.46, 5.34), (s * 1.44, 2.26, 5.38)], .018, BLK, 8), box(.20, .36, .09, BLK, .03, 3, (s * 1.45, 2.06, 5.38)), box(.17, .32, .01, CHR, .01, 1, (s * 1.45, 2.06, 5.33)), tube([(s * .25, 1.05, 5.31), (s * .72, 1.09, 5.29), (s * .98, 1.72, 5.18)], .009, BLK, 5)]
+        o += [box(.05, .52, .13, BLK, .015, 2, (s * 1.20, 1.36, -5.215)), box(.03, .20, .11, RED, .01, 1, (s * 1.20, 1.24, -5.255)), box(.03, .12, .11, ORG, .01, 1, (s * 1.20, 1.46, -5.255)), box(.24, .09, .02, RED, .01, 1, (s * .92, .58, -5.31))]
+    back = lambda y0, y1, m, d=0.0, th=.03: shell([[(x, y, zr(x) - d) for x in X] for y in (y0, (y0 + y1) / 2, y1)], m, th)
+    o += [back(.36, 2.66, WHT), back(.36, .62, BLK, .03, .05), back(1.62, 2.36, BLK, .012, .01), box(1.7, .62, .02, BLK, .02, 2, (0, 1.02, -5.315))] + [box(1.62, .02, .03, DRK, .004, 1, (0, .78 + k * .06, -5.325)) for k in range(9)] + [box(.34, .16, .01, WHT, .004, 1, (0, .54, -5.355)), box(.34, .16, .01, WHT, .004, 1, (0, .42, 5.355))]
+    o += [shell([[(x, y, zr(x) + (y - 2.63) * .16) for x, y in prof], [(x, 2.60, zr(x)) for x, _ in prof]], WHT, .02), shell([[(x, y - .01, zf(x) - (y - 2.63) * .16 - .08) for x, y in prof], [(x, 2.60, zf(x) - .08) for x, _ in prof]], BLK, .02)]
+    # 실내: 바닥, 뒤쪽 높은 바닥, 의자, 기둥
+    o += [box(2.40, .05, 7.4, CON, 0, 1, (0, .325, 1.42)), box(2.40, .05, 2.95, CON, 0, 1, (0, .735, -3.74)), box(2.40, .42, .04, BLK, 0, 1, (0, .53, -2.27)), box(2.40, .02, .06, YEL, 0, 1, (0, .765, -2.30)), box(2.3, .04, 9.9, BLK, 0, 1, (0, .24, 0))]
+    def seat(x, z, y): return [box(.41, .07, .42, FBLU, .025, 2, (x, y + .44, z)), box(.41, .60, .06, FBLU, .025, 2, (x, y + .76, z - .22), rx=-.14), box(.05, .42, .30, GAL, .01, 1, (x, y + .21, z))]
+    for z in (1.45, .66, -.13, -.92, -1.71):
+        for x in (.97, .53): o += seat(x, z, .35)
+        o += [tube([(.31, .84, z - .20), (.30, 1.36, z - .27), (.31, 2.66, z - .27)], .016, YEL, 8)]
+    for z in (1.45, .66):
+        for x in (-.97, -.53): o += seat(x, z, .35)
+        o.append(tube([(-.31, .84, z - .20), (-.30, 1.36, z - .27), (-.31, 2.66, z - .27)], .016, YEL, 8))
+    for z in (-2.85, -3.60, -4.35):
+        for x in (-.97, -.53, .53, .97): o += seat(x, z, .76)
+    for k in range(5): o += seat(-.92 + k * .46, -4.98, .76)
+    for x in (-.36, .36): o += [tube([(x, 2.46, 3.3), (x, 2.46, -4.7)], .015, YEL, 8), *[tube([(x, 2.45, 2.9 - k * .52), (x, 2.24, 2.9 - k * .52)], .008, BLK, 5) for k in range(14)], box(.16, .02, 8.4, LMP, 0, 1, (x * 2.3, 2.685, -.6))]
+    o += [tube([(-1.02, .36, z), (-1.02, 2.68, z)], .016, YEL, 8) for z in (3.52, -.02, -1.42)] + [box(.02, .95, .75, GLS, 0, 1, (-1.0, 1.25, 3.1))]
+    # 운전석
+    o += [box(.50, .10, .48, BLK, .03, 2, (.68, .86, 4.05)), box(.50, .74, .10, BLK, .03, 2, (.68, 1.26, 3.80), rx=-.12), box(.40, .46, .40, BLK, .02, 1, (.68, .58, 4.05)), box(1.15, .50, .42, BLK, .06, 3, (.62, 1.0, 4.88)), box(.44, .02, .22, DRK, .01, 1, (.68, 1.262, 4.80), rx=.35), move(lathe([(math.cos(t) * .015, .235 + math.sin(t) * .015) for t in np.linspace(0, TAU, 7)], BLK, 28), (.68, 1.20, 4.50), ry=-math.pi / 2, rx=-.95), cyl((.68, 1.20, 4.50), (.68, .98, 4.70), .03, BLK, 8), box(1.05, 1.15, .03, FCRM, .01, 1, (.68, .95, 3.62)), box(1.05, .95, .012, GLS, 0, 1, (.68, 2.0, 3.62)), box(.26, .95, .22, INOX, .02, 2, (-.22, .84, 4.52)), box(.20, .10, .20, BLK, .02, 2, (-.22, 1.36, 4.52))]
+    return join(*o)
+def busdoor():
+    """문짝 하나: 원점이 문틀 쪽 아래, +z로 .57m"""
+    return join(box(.045, 1.94, .055, BLK, .01, 1, (0, 1.0, .03)), box(.045, 1.94, .055, BLK, .01, 1, (0, 1.0, .545)), box(.045, .07, .52, BLK, .01, 1, (0, .07, .287)), box(.045, .07, .52, BLK, .01, 1, (0, 1.94, .287)), box(.01, 1.82, .47, GLS, 0, 1, (0, 1.0, .287)), tube([(-.03, .75, .09), (-.06, .80, .09), (-.06, 1.30, .09), (-.03, 1.35, .09)], .012, YEL, 6))
+def buswheel():
+    """바깥이 +x"""
+    return join(lathe([(-.14, .30), (-.15, .40), (-.14, .47), (-.11, .50), (.11, .50), (.14, .47), (.15, .40), (.13, .30), (.12, .29)], RUB, 40), lathe([(.13, .305), (.12, .285), (.03, .27), (.02, .17), (.09, .15), (.10, .12), (.16, .10), (.165, 0)], [INOX] * 7, 32), *[cyl((.02, .215 * math.cos(TAU * k / 10), .215 * math.sin(TAU * k / 10)), (.05, .215 * math.cos(TAU * k / 10), .215 * math.sin(TAU * k / 10)), .016, CHR, 6) for k in range(10)], lathe([(-.14, .30), (-.14, 0)], BLK, 24))
+ALL = dict(bus=bus, busdoor=busdoor, buswheel=buswheel, dogcart=dogcart, coffeecart=coffeecart, fruitstand=fruitstand, hotdog=hotdog, cup=cup, apple=apple, guitar=guitar, amp=amp, mic=mic, case=case_, buckets=buckets, stick=stick, boombox=boombox, mat=mat_, tiphat=tiphat, cone=cone_, drum=drum_, barrier=barrier, arrowboard=arrowboard, arrowlamps=arrowlamps, compressor=compressor, jackham=jackham, shovel=shovel, paddle=paddle, pipes=pipes, heap=heap, digbase=digbase, dighouse=dighouse, digboom=digboom, digstick=digstick, digbucket=digbucket, shelter=shelter, stoppole=stoppole)
 if __name__ == "__main__":
     import bake; dst = sys.argv[-1]; os.makedirs(dst, exist_ok=True)
     for n in sys.argv[1:-1]:

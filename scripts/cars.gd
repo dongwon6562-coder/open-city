@@ -10,6 +10,7 @@ const TYPES := {
 	van = {name = "다나름 밴", L = 5.2, W = 2.05, max = 28.0, acc = 8.5, hp = 150.0, h = 2.15, m = 2.1, gp = 28.0, soft = 1.5, turn = .86, snd = "dsl"},
 	suv = {name = "레인저 SUV", L = 5.0, W = 2.02, max = 33.0, acc = 10.0, hp = 150.0, h = 1.84, wr = 1.14, m = 2.1, gp = 30.0, soft = 1.5, turn = .9, snd = "i4"},
 	truck = {name = "일꾼 픽업", L = 5.75, W = 2.08, max = 30.0, acc = 9.5, hp = 170.0, h = 1.98, wr = 1.22, m = 2.4, gp = 28.0, soft = 1.35, turn = .86, rwd = true, snd = "dsl"},
+	bus = {big = true, name = "시내버스", L = 10.6, W = 2.5, max = 23.0, acc = 5.5, hp = 420.0, h = 3.0, m = 9.0, gp = 24.0, soft = 1.2, turn = .60, snd = "dsl"},
 	police = {name = "순찰차", L = 5.0, W = 1.96, max = 41.0, acc = 15.0, hp = 150.0, h = 1.45, m = 1.7, gp = 40.0, soft = .8, turn = 1.08, rwd = true, snd = "v8"},
 	moto = {cls = "bike", name = "제비 스포츠", L = 2.06, W = .56, max = 54.0, acc = 23.0, hp = 60.0, h = 1.12, m = .4, gp = 41.0, soft = .6, turn = 1.32, snd = "bike"},
 	cruiser = {cls = "bike", name = "들소 크루저", L = 2.34, W = .70, max = 43.0, acc = 15.0, hp = 80.0, h = 1.15, m = .55, gp = 34.0, soft = .8, turn = 1.05, snd = "chop"},
@@ -24,6 +25,7 @@ const PAINT := ["#f1f1ee", "#f1f1ee", "#e4e2da", "#16181b", "#16181b", "#c3c7ca"
 class Car:
 	var e: World.Edge = null; var dr := 1.0; var s := 0.0; var ne: World.Edge = null; var nd := 1.0; var leg := 0; var lane := 6.1; var cruise := 1.0; var slowt := 0.0; var jam := 0.0 ## 달리는 길, 방향(1이면 a에서 b로), 길 위의 거리, 다음 길과 방향, 교차로 안인가, 고속도로 차로, 성격(빠르기 배율)
 	var bank := 0.0 ## 길이 옆으로 기운 만큼
+	var bus := {} ## 노선을 도는 버스면 그 상태 (transit.gd)
 	var type := "sedan"; var spec: Dictionary; var color := Color.WHITE
 	var x := 0.0; var y := 0.0; var z := 0.0; var yaw := 0.0; var pitch := 0.0; var roll := 0.0
 	var vx := 0.0; var vy := 0.0; var vz := 0.0; var w := 0.0; var steer := 0.0; var spin := 0.0
@@ -73,7 +75,8 @@ func setup(g) -> void:
 		for e in ["near", "far", "tiny"]: var a: ArrayMesh = get_.call("w_%s_%s" % [k, e]); a.surface_set_material(0, wm); _wh[k].append(Geo.multi(self, a, CAP * 4 if k in ["five", "ten", "six", "steel"] else 64, true, false))
 	var dm := ShaderMaterial.new(); dm.shader = load("res://scripts/driver.gdshader")
 	for k in DRIVERS: var a: ArrayMesh = get_.call("driver_" + k); a.surface_set_material(0, dm); _dr[k] = Geo.multi(self, a, 24, false, false); var d: MultiMesh = _dr[k]; d.instance_count = 0; d.use_custom_data = true; d.instance_count = 24
-	_ground(); rides = Rides.new(); add_child(rides); rides.setup(g, skin, _glass)
+	_mm.bus = [[], [], [], []]; _ms.bus = Geo.multi(self, BoxMesh.new(), 1, false, false); _ms.bus.visible_instance_count = 0 # 그림은 transit.gd
+	info.bus = {zf = 2.5, zr = -3.2, track = 1.09, r = .5, wheel = "steel", seat = [.68, .93, 4.02], sw = [.68, 1.20, 4.50], dash = 1.26}; _ground(); rides = Rides.new(); add_child(rides); rides.setup(g, skin, _glass)
 var rides: Rides
 
 func _many(m: Mesh, n := CAP, shadow := false) -> MultiMesh:
@@ -170,8 +173,8 @@ func step(c: Car, dt: float) -> void:
 		var up: bool = c.hand and c.thr > .5 and vf > 2.5 and c.grounded and not c.down and s.acc > 10; c.pop = lerpf(c.pop, (.62 if up else -.10 if c.brake > .9 and vf > 14 and s.acc > 20 else 0.0), minf(1, (3.2 if up else 6.0) * dt))
 	c.bobv += (-c.bob * 120 - c.bobv * 9 / s.soft) * dt; c.bob = clampf(c.bob + c.bobv * dt, -.16, .12)
 	# 벽 충돌
-	var rad := .92 if not bike else .42
-	for o in ([s.L / 2 - .9, 0.0, -s.L / 2 + .9] if not bike else [s.L / 2 - .35, -s.L / 2 + .35]):
+	var rad := .92 if not bike else .42; if s.has("big"): rad = 1.15
+	for o in [] if c.bus else SPAN_BIG if s.has("big") else ([s.L / 2 - .9, 0.0, -s.L / 2 + .9] if not bike else [s.L / 2 - .35, -s.L / 2 + .35]):
 		var ox: float = f.x * o; var oz: float = f.y * o
 		for h in City.hits(c.x + ox, c.z + oz, rad, c.y + .3):
 			var k: City.Col = h[3]; var vn: float = c.vx * h[0] + c.vz * h[1]
@@ -231,15 +234,15 @@ func hurt(c: Car, d: float) -> void:
 	c.hp -= d
 	if c.hp <= 0: c.hp = 0; c.dead = true; c.burn = 0; game.car_dead(c)
 
-const SPAN_AT := [1.35, 0.0, -1.35]; const SPAN_BIKE := [.55, -.55]; const SPAN_BOAT := [1.6, 0.0, -1.6]
+const SPAN_AT := [1.35, 0.0, -1.35]; const SPAN_BIG := [4.2, 2.1, 0.0, -2.1, -4.2]; const SPAN_BIKE := [.55, -.55]; const SPAN_BOAT := [1.6, 0.0, -1.6]
 func collide_pairs() -> void:
 	for a in list.size():
 		var A := list[a]
 		for b in range(a + 1, list.size()):
 			var B := list[b]; var dx := B.x - A.x; var dz := B.z - A.z
-			if absf(dx) > 6 or absf(dz) > 6 or absf(A.y - B.y) > 1.4: continue
-			var fa := A.fwd(); var fb := B.fwd(); var la := SPAN_AT if not A.spec.has("cls") else SPAN_BIKE if A.spec.cls == "bike" else SPAN_BOAT; var lb := SPAN_AT if not B.spec.has("cls") else SPAN_BIKE if B.spec.cls == "bike" else SPAN_BOAT
-			var R: float = (.95 if not A.spec.has("cls") else .42 if A.spec.cls == "bike" else A.spec.W / 2) + (.95 if not B.spec.has("cls") else .42 if B.spec.cls == "bike" else B.spec.W / 2)
+			var big := 11.0 if A.spec.has("big") or B.spec.has("big") else 6.0; if absf(dx) > big or absf(dz) > big or absf(A.y - B.y) > 1.4: continue
+			var fa := A.fwd(); var fb := B.fwd(); var la := SPAN_BIG if A.spec.has("big") else SPAN_AT if not A.spec.has("cls") else SPAN_BIKE if A.spec.cls == "bike" else SPAN_BOAT; var lb := SPAN_BIG if B.spec.has("big") else SPAN_AT if not B.spec.has("cls") else SPAN_BIKE if B.spec.cls == "bike" else SPAN_BOAT
+			var R: float = (1.2 if A.spec.has("big") else .95 if not A.spec.has("cls") else .42 if A.spec.cls == "bike" else A.spec.W / 2) + (1.2 if B.spec.has("big") else .95 if not B.spec.has("cls") else .42 if B.spec.cls == "bike" else B.spec.W / 2)
 			for p: float in la:
 				for q: float in lb:
 					var ax: float = fa.x * p; var az: float = fa.y * p; var bx: float = fb.x * q; var bz: float = fb.y * q
@@ -267,6 +270,7 @@ static func end_node(e: World.Edge, dr: float) -> int: return e.b if dr > 0 else
 
 ## 다음 길 고르기. 고속도로와 진출입로에서는 앞으로 이어지는 길만
 func _pick_next(c: Car) -> void:
+	if c.bus: game.street.transit.pick(c); return
 	var n := end_node(c.e, c.dr); var o := []; var d0: Vector2 = lane_at(c.e, c.dr, c.e.len, 0)[1]; c.ne = null
 	var land: bool = c.e.k == "hw" and World.ends(n)
 	for i: int in World.adj[n]:
@@ -301,6 +305,7 @@ func drive_lane(c: Car, dt: float) -> void:
 	var turn := 0.0
 	var wz: Dictionary = Works.by.get(e.i, {}) # 공사 구역: 반대 차로로 비켜 가고, 신호수가 세우면 선다
 	if wz: var g: Array = game.street.works.gate(c, wz, q, look, off); off = g[0]; if not flee: cruise = minf(cruise, g[1])
+	if c.bus: var bp: Array = game.street.transit.pace(c, q, look, off); off = bp[0]; cruise = minf(cruise, bp[1])
 	if not c.ne: # 지도 끝이나 막다른 곳
 		var edge := 12.0
 		if left < 45 + edge and Vector2(c.x - game.px, c.z - game.pz).length() > 40 and not game.on_screen(c.x, c.z): c.gone = true; return
@@ -326,16 +331,16 @@ func drive_lane(c: Car, dt: float) -> void:
 		var bend: float = absf(lane_at(e, c.dr, q, 0)[1].angle_to(lane_at(e, c.dr, minf(q + 12 + absf(v) * 1.2, stop_at), 0)[1])); if bend > .25: cruise = minf(cruise, lerpf(17.0, 7.0, clampf((bend - .25) / 1.0, 0, 1)) * (1.4 if flee else 1.0) * (1.5 if e.k == "hw" else 1.0))
 	c.ignore -= dt; c.slowt -= dt
 	if not flee and c.ignore <= 0: # 앞에 있는 것 피하기
-		var f := c.fwd(); var hw := e.k == "hw"; var reach := 5.5 + absf(v) * (.9 if not hw else 1.1); var hit: Car = null; var stop := false
+		var f := c.fwd(); var hw := e.k == "hw"; var mine: float = (c.spec.L - 5) * .5 if c.spec.has("big") else 0.0; var reach := 5.5 + mine + absf(v) * (.9 if not hw else 1.1); var hit: Car = null; var stop := false
 		for o in list:
 			if o == c or absf(o.x - c.x) > 40 or absf(o.z - c.z) > 40 or absf(o.y - c.y) > 3: continue
 			var dx := o.x - c.x; var dz := o.z - c.z; var a := dx * f.x + dz * f.y
-			if a > 1 and a < reach and absf(-dx * f.y + dz * f.x) < 1.75: hit = o; stop = true; break
+			var more := 0.0 if not o.spec.has("big") else 2.8 * absf(f.dot(o.fwd())); if a > 1 + mine and a < reach + more and absf(-dx * f.y + dz * f.x) < 1.75 + (2.8 - more if more else 0.0): hit = o; stop = true; break
 		if not stop and not hw:
 			for p in game.people.list:
-				if p.hidden or absf(p.x - c.x) > 12 or absf(p.z - c.z) > 12 or absf(p.y - c.y) > 3: continue
+				if p.hidden or p.duty.has("bus") or absf(p.x - c.x) > 14 or absf(p.z - c.z) > 14 or absf(p.y - c.y) > 3: continue
 				var dx: float = p.x - c.x; var dz: float = p.z - c.z; var a := dx * f.x + dz * f.y
-				if a > 1 and a < reach and absf(-dx * f.y + dz * f.x) < 1.5: stop = true; break
+				if a > 1 + mine and a < reach and absf(-dx * f.y + dz * f.x) < 1.5 and not (c.bus and _on_walk(e, c.s, p)): stop = true; break
 		if stop:
 			cruise = minf(cruise, maxf(0, Vector2(hit.vx, hit.vz).dot(f) - 1)) if hit and hw and Vector2(hit.x - c.x, hit.z - c.z).length() > 8 else 0.0; c.wait += dt; c.honk -= dt
 			if hw and c.wait > .8 and c.slowt <= 0: c.slowt = 4; c.lane = 6.1 if c.lane < 4 else 2.7 # 옆 차로로 비킨다
@@ -343,6 +348,9 @@ func drive_lane(c: Car, dt: float) -> void:
 			if c.wait > 7: c.ignore = 2.5; c.wait = 0
 		else: c.wait = 0
 	_throttle(c, cruise, v, dt)
+
+## 인도 위에 서 있나. 정류장으로 비스듬히 붙는 버스는 기다리는 사람 앞에서 멈칫하지 않는다
+func _on_walk(e: World.Edge, s: float, p) -> bool: var a := e.at(s); return absf((Vector2(p.x, p.z) - a[0]).cross(a[1])) > e.w - .15
 
 func _throttle(c: Car, want: float, v: float, dt: float) -> void:
 	c.hand = false
@@ -533,6 +541,12 @@ func draw(night: float) -> void:
 			rides.draw(c, n[c.type], ns, wn, away, seen, night)
 			if seen and c.spec.cls == "bike" and si < CAP: _blob.set_instance_transform(si, Transform3D(Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis.from_scale(Vector3(1.0 if not c.down else 1.7, 1, c.spec.L * 1.3)), Vector3(c.x, City.ground(c.x, c.z, c.y) + .04, c.z))); si += 1
 			if seen and night > .05 and c.driver and not c.dead and c.spec.cls == "bike" and bi < CAP: _beam.set_instance_transform(bi, Transform3D(Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis.from_scale(Vector3(4.5, 1, 14)), Vector3(c.x, c.y + .09, c.z) + Basis(Vector3.UP, c.yaw) * Vector3(0, 0, 7.6))); bi += 1
+			continue
+		if c.spec.has("big"):
+			if not seen: continue
+			var G := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch); if si < CAP: _blob.set_instance_transform(si, Transform3D(G * Basis.from_scale(Vector3(4.3, 1, 14.0)), o + Vector3(0, .04, 0))); si += 1
+			if night > .05 and c.driver and not c.dead and bi < CAP: _beam.set_instance_transform(bi, Transform3D(G * Basis.from_scale(Vector3(8, 1, 17)), o + G * Vector3(0, .09, 13.6))); bi += 1
+			var who_: String = "hero" if c == game.car else DRIVERS[1 + absi(c.get_instance_id() % 60) % 4]; var db: int = dn[who_]; if (c.driver or c == game.car) and not c.dead and db < 24 and away < 60: _dr[who_].set_instance_transform(db, Transit._T(c) * Transform3D(Basis(), Vector3(info.bus.seat[0], info.bus.seat[1], info.bus.seat[2]))); _dr[who_].set_instance_custom_data(db, game.me.top if c == game.car else Color("#33475f")); dn[who_] = db + 1
 			continue
 		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll + c.bank); var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive), o + Vector3(0, c.bob - .035 * int(c.mod.get("low", 0)), 0)); var pk := Rides.pack(c)
 		if away < 75: var ks: int = ns[c.type]; ns[c.type] += 1; _ms[c.type].set_instance_transform(ks, T); _ms[c.type].set_instance_custom_data(ks, pk)
