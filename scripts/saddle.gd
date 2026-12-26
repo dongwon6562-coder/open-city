@@ -99,7 +99,7 @@ func tick(dt: float) -> void: ## 매 순간. 탄 동안에는 사람 대신 말�
 	me.x = b.x; me.z = b.z; me.y = b.y; me.yaw = b.yaw; me.speed = 0; me.air = false; _lean = lerpf(_lean, clampf(b.sp / TOP[3], 0, 1), minf(1, dt * 4)); _steps(b, dt); _trample(b)
 func _move(b: Animals.Beast, dt: float) -> void:
 	var f := Vector2(sin(b.yaw), cos(b.yaw)); var x0 := b.x; var z0 := b.z; b.x += f.x * b.sp * dt; b.z += f.y * b.sp * dt; var hit_ := 0.0
-	for o: float in [.72, -.55]: # 가슴과 엉덩이
+	for o: float in [.72, -.55, .08]: # 가슴, 엉덩이, 배
 		for q in City.hits(b.x + f.x * o * b.size, b.z + f.y * o * b.size, .34, b.y + .45):
 			b.x += q[0] * q[2]; b.z += q[1] * q[2]; if o > 0: hit_ = maxf(hit_, -(q[0] * f.x + q[1] * f.y))
 	if City.solid_at(b.x, b.z, b.y + .9, false) and not City.solid_at(x0, z0, b.y + .9, false): b.x = x0; b.z = z0; b.sp = minf(b.sp, 1.0) # 두 벽 사이에 끼어 밀려 들어갈 때
