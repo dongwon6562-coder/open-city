@@ -394,18 +394,18 @@ func _manage(dt: float) -> void:
 	_t -= dt
 	if _t > 0: return
 	_t = .2
-	var n := 0
+	var n := 0; var busy := 0
 	for p in list:
 		var d := Vector2(p.x - game.px, p.z - game.pz).length()
 		if p.inside: continue
 		if p.kind == "ped":
-			if p.duty.has("fix"): continue
+			if p.duty.has("fix"): busy += 1; continue
 			n += 1
 			if p.bag == 0 and d > 110 or p.bag == 0 and (d > 60 and not game.on_screen(p.x, p.z)): p.gone = true
 		if p.kind == "cop" and d > 160 and p.car: p.gone = true; p.car.officer = null
 	list = list.filter(func(q): return not q.gone)
 	if not game.folk: return
-	var want: int = roundi(game.ped_max * game.folk.busy())
+	var want: int = roundi(game.ped_max * game.folk.busy()); want -= mini(busy * 2 / 3, want / 3) # 상인과 공연하는 사람이 있으면 지나가는 사람을 조금 줄인다
 	if n >= want: return
 	for _q in (want - n if game.folk.moved() else 3 if n < want / 2 else 1): if not game.folk.spawn_one(): game.folk.errand()
 

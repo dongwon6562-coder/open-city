@@ -12,7 +12,7 @@ const SIGN := {dog = [0, 0, 768, 128], coffee = [0, 128, 768, 128], fruit = [0, 
 var game; var spots := {} ## 지금 살아 있는 자리: 자리 이름 -> Spot
 var shows: Buskers; var works: Works; var transit: Transit; var bite := {} ## 내가 먹는 중 {k, t}
 var _t := 0.0; var _ver := -1; var _still := [] ## 길에 서 있는 것들 [자리, 반지름]
-var _mm := {}; var _n := {}; var _eye := Vector3.ZERO; var _loops := {}
+var _mm := {}; var _n := {}; var _eye := Vector3.ZERO; var _planes: Array[Plane] = []; var _node := {}; var _loops := {}
 
 class Spot:
 	var k := ""; var T := Transform3D(); var yaw := 0.0; var seed := 0; var who: People.Person = null; var line: Array[People.Person] = []; var step := 0; var t := 0.0; var mine := false; var next := 0.0; var item := Transform3D(); var show := false; var shut := false; var d := {}
@@ -26,7 +26,7 @@ func setup(g) -> void:
 		var k := f.trim_suffix("_near.res"); _mm[k] = []
 		for e in ["near", "far"]:
 			var a: ArrayMesh = load("res://assets/street/%s_%s.res" % [k, e]); a.surface_set_material(0, m); if a.get_surface_count() > 1: a.surface_set_material(1, gl)
-			var mm := Geo.multi(self, a, many.get(k, 6), true, e == "far" or k in ["hotdog", "cup", "apple"]); _wide(mm); if e == "near": (get_child(-1) as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			var mm := Geo.multi(self, a, many.get(k, 6), true, k not in ["hotdog", "cup", "apple"] and (e == "near" or k in ["bus", "shelter", "dogcart", "coffeecart", "fruitstand", "digbase", "dighouse"])); _wide(mm)
 			_mm[k].append(mm)
 	var tx: Texture2D = load("res://assets/street/signs.png"); var sm := Geo.mat({roughness = .5, metallic_specular = .35, albedo_texture = tx, transparency = 2, alpha_scissor_threshold = .5}); var lit := Geo.mat({roughness = .3, albedo_texture = tx, emission_enabled = true, emission_texture = tx, emission_energy_multiplier = .55})
 	for k: String in SIGN: # 세로 1m짜리 표지. 앞은 +z
@@ -34,6 +34,7 @@ func setup(g) -> void:
 	var pit := Geo.new(); for i in 14: var a := TAU * i / 14; var b := TAU * (i + 1) / 14; var ra := .9 + .16 * sin(i * 2.7); var rb := .9 + .16 * sin(((i + 1) % 14) * 2.7); pit.tri(Vector3(cos(b) * rb, 0, sin(b) * rb), Vector3(cos(a) * ra, 0, sin(a) * ra), Vector3.ZERO, Color(.4, .4, .4))
 	for i in pit.u.size(): pit.u[i] = Vector2(6, .25)
 	_mm.pit = [Geo.multi(self, pit.mesh(m), 4, true, false)]; _wide(_mm.pit[0])
+	for c in get_children(): if c is MultiMeshInstance3D: _node[c.multimesh] = c; c.visible = false; c.multimesh.visible_instance_count = 0
 	for k in _mm: _n[k] = [0, 0]
 	shows = Buskers.new(); shows.st = self; shows.game = g; add_child(shows); works = Works.new(); works.st = self; works.game = g; add_child(works); works.setup(); transit = Transit.new(); transit.st = self; transit.game = g; add_child(transit); transit.setup()
 
@@ -41,6 +42,9 @@ func _wide(mm: MultiMesh) -> void: mm.custom_aabb = AABB(Vector3(-6000, -20, -80
 
 ## 물건 하나를 이번 화면에 그린다
 func put(k: String, T: Transform3D, c := Color(1, 1, 1, .7)) -> void:
+	if T.origin.distance_squared_to(_eye) > 196: # 화면 밖의 먼 물건은 건너뛴다 (가까운 것은 그림자가 보일 수 있다)
+		var r := 6.5 if k == "bus" else 3.0
+		for pl in _planes: if pl.distance_to(T.origin) > r: return
 	var L: Array = _mm[k]; var i := 1 if L.size() > 1 and T.origin.distance_squared_to(_eye) > 420 else 0; var m: MultiMesh = L[i]; var n: int = _n[k][i]
 	if n < m.instance_count: m.set_instance_transform(n, T); m.set_instance_color(n, c); _n[k][i] = n + 1
 func sign_(k: String, T: Transform3D, h: float) -> void: put("s_" + k, T.scaled_local(Vector3.ONE * h))
@@ -264,7 +268,7 @@ func use() -> void:
 # ---------- 그리기 ----------
 ## 사람을 그린 바로 뒤에 부른다: 손에 든 것은 손을 따라간다
 func pose() -> void:
-	_eye = game.cam.global_position; for k in _n: _n[k][0] = 0; _n[k][1] = 0
+	_eye = game.cam.global_position; _planes = game.cam.get_frustum(); for k in _n: _n[k][0] = 0; _n[k][1] = 0
 	var snd = null; var sd := 1e9
 	for id in spots:
 		var S: Spot = spots[id]; var T := S.T; var up := Transform3D(Basis(), Vector3(0, .02, 0)); T = T * up
@@ -282,7 +286,9 @@ func pose() -> void:
 	for p: People.Person in game.people.list: if p.duty.get("k", "") == "eat" and p.act and p.flee <= 0 and p.duty.t < 24: _food(p.duty.f, palm(p, 0), p.yaw)
 	if bite and game.me.act: _food(bite.k, palm(game.me, 0), game.me.yaw)
 	shows.pose(); works.pose(); transit.pose()
-	for k in _mm: for i in _mm[k].size(): _mm[k][i].visible_instance_count = _n[k][i]
+	for k in _mm: for i in _mm[k].size():
+		var c: int = _n[k][i]; if _mm[k][i].visible_instance_count == c: continue
+		_mm[k][i].visible_instance_count = c; _node[_mm[k][i]].visible = c > 0 # 없는 물건은 그리기 목록에서도 뺀다
 func _food(k: String, v: Vector3, yaw: float) -> void:
 	match k:
 		"dog": put("hotdog", Transform3D(Basis(Vector3.UP, yaw + .5) * Basis(Vector3.RIGHT, -.15), v + Vector3(0, .02, 0)))

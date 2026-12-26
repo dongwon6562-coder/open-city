@@ -85,6 +85,6 @@ func show() -> void:
 func scare() -> void:
 	var S = g.street
 	for v in [Vector2(0, -60), Vector2(0, -170), X.stops[10].v]:
-		g.hour = 13; g.respawn(v + Vector2(3, 3)); await wait(420); var n: int = g.people.list.filter(func(p): return not p.duty.is_empty()).size(); g.people.scare(g.px, g.pz, 40.0); await wait(120); var m: int = g.people.list.filter(func(p): return not p.duty.is_empty() and not p.duty.has("bus") and p.flee <= 0).size()
-		await wait(1200); var k: int = g.people.list.filter(func(p): return not p.duty.is_empty()).size(); ok(n > 0 and m < n, "%s 일하던 사람 %d → 총소리 뒤 %d → 20초 뒤 %d" % [v.round(), n, m, k])
+		g.hour = 13; g.respawn(v + Vector2(3, 3)); await wait(420); var L: Array = g.people.list.filter(func(p): return p.duty.get("k", "ride") != "ride" and Vector2(p.x - g.px, p.z - g.pz).length() < 38); var n := L.size(); g.people.scare(g.px, g.pz, 40.0); await wait(120); var m: int = L.filter(func(p): return not p.duty.is_empty() and p.flee <= 0).size()
+		await wait(1200); var k: int = g.people.list.filter(func(p): return not p.duty.is_empty()).size(); ok(m == 0, "%s 일하던 사람 %d → 총소리 뒤 %d → 20초 뒤 %d" % [v.round(), n, m, k])
 		g.hour = 1; await wait(300); print("  밤 1시: 일하는 사람 ", g.people.list.filter(func(p): return p.duty.get("k", "") in ["vend", "show", "crowd", "wait"]).size())
