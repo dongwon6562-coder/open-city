@@ -377,7 +377,7 @@ func pose() -> void:
 		var h := Geo.new(); h.body([[-.345, .014, .022], [-.325, .029, .038], [-.28, .033, .043], [-.24, .028, .033], [-.21, .026, .029]], Color.WHITE, 2.4, 12)
 		for e in [[a.mesh(_sleeve), "a"], [b.mesh(_sleeve), "b"], [h.mesh(_palm), "h"], [game.people._m.pistol.mesh, "g"]]: var i := MeshInstance3D.new(); i.mesh = e[0]; i.name = e[1]; _arm.add_child(i)
 	_arm.visible = show_; if not show_: return
-	_sleeve.albedo_color = me.top.darkened(.12); _palm.albedo_color = me.skin
+	_sleeve.albedo_color = me.top.darkened(.28).lerp(Color(.35, .33, .32), .15); (_arm.get_node("a") as Node3D).visible = not game.opt.cabin; _palm.albedo_color = me.skin
 	var y := me.ay; var k := me.kick * me.kick; var o := _window(c, y); var f := Vector3(sin(y), .10 * k, cos(y)).normalized(); var s := 1.0 if angle_difference(c.yaw, y) > -.35 else -1.0; var L := Vector3(cos(c.yaw), 0, -sin(c.yaw)) * s # 창 쪽
 	var sh := o - L * .20 - Vector3(sin(c.yaw), 0, cos(c.yaw)) * .16 - Vector3(0, .02, 0); var to := o + L * .05 + f * (.30 - .05 * k) + Vector3(0, .05, 0); var r := Figure.reach(sh, to, L * .5 - Vector3.UP, .30, .285); var fo: Transform3D = r[1]
 	(_arm.get_node("a") as Node3D).global_transform = r[0]; for n in ["b", "h"]: (_arm.get_node(n) as Node3D).global_transform = fo
