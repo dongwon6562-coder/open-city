@@ -7,6 +7,7 @@ func _init() -> void:
 		if not f.ends_with(".v"): continue
 		var n := f.get_basename()
 		if n.begins_with("r_"): _ride(src, n); continue
+		if n.begins_with("k_"): _kit(src, n); continue
 		var v := FileAccess.get_file_as_bytes(src + f).to_float32_array(); var io := FileAccess.get_file_as_bytes(src + n + ".i").to_int32_array(); var ig := FileAccess.get_file_as_bytes(src + n + ".g").to_int32_array(); var wheel := n.begins_with("w_"); var say := n
 		# 가까운 것(불투명 + 유리), 먼 것(한 장), 그림자
 		var near := ArrayMesh.new(); _add(near, v, io, .003 if not wheel else .008)
@@ -21,6 +22,7 @@ func _init() -> void:
 			plates[n] = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2]
 		print(say)
 	for k in info: if plates.has(k): info[k].plate = plates[k]
+	if info.is_empty(): quit(); return
 	_mounts(info, src)
 	var w := FileAccess.open("res://assets/cars/cars.json", FileAccess.WRITE); w.store_string(JSON.stringify(info)); w.close(); quit()
 
@@ -31,6 +33,14 @@ func _ride(src: String, n: String) -> void:
 	for k in want:
 		var me := ArrayMesh.new(); _add(me, v, io, .002 if k == "near" else -minf(want[k], full), 0 if k in ["near", "mid"] else 2 if k == "shadow" else 1); if ig.size() and k in ["near", "mid"]: _add(me, v, ig, .002)
 		ResourceSaver.save(me, "res://assets/cars/%s_%s.res" % [name, k], ResourceSaver.FLAG_COMPRESS); say += "  %s %d" % [k, me.surface_get_array_index_len(0) / 3]
+	print(say)
+
+## 거리의 물건(street.py): 가까운 것과 먼 것
+func _kit(src: String, n: String) -> void:
+	DirAccess.make_dir_recursive_absolute("res://assets/street"); var name := n.substr(2); var v := FileAccess.get_file_as_bytes(src + n + ".v").to_float32_array(); var io := FileAccess.get_file_as_bytes(src + n + ".i").to_int32_array(); var ig := FileAccess.get_file_as_bytes(src + n + ".g").to_int32_array(); var say := name
+	for k in ["near", "far"]:
+		var me := ArrayMesh.new(); _add(me, v, io, .0015 if k == "near" else -maxf(300, io.size() / 3 * .16), 0 if k == "near" else 1); if ig.size(): _add(me, v, ig, .002)
+		ResourceSaver.save(me, "res://assets/street/%s_%s.res" % [name, k], ResourceSaver.FLAG_COMPRESS); say += "  %s %d" % [k, me.surface_get_array_index_len(0) / 3]
 	print(say)
 
 ## 날개와 지붕 짐이 놓일 자리 [y, z, 반폭]: 차체 위에서 내려다본 높이를 읽는다

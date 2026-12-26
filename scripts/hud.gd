@@ -147,6 +147,7 @@ func _use() -> void:
 	if game.hoops.label() != "": game.hoops.use(); return
 	if game.wayside.label() != "": game.wayside.use(); return
 	if game.animals.label() != "": game.animals.use(); return
+	if game.street.label() != "": game.street.use(); return
 	if game.saddle.near() != null and game.saddle.label() != "": game.saddle.use(); return
 	if game.rooms.cur: game.rooms.use()
 	elif not game.rooms.near_door().is_empty(): game.rooms.enter(game.rooms.near_door())
@@ -162,6 +163,7 @@ func _use_name() -> String:
 	if game.wayside.label() != "": return game.wayside.label()
 	if game.saddle.on: return ""
 	if game.animals.label() != "": return game.animals.label()
+	if game.street.label() != "": return game.street.label()
 	if game.saddle.near() != null and game.saddle.label() != "": return game.saddle.label()
 	if game.rooms.cur: return Rooms.LABEL.get(game.rooms.can(), "")
 	if not game.rooms.near_door().is_empty(): return "들어가기"

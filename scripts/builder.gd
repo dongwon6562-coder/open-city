@@ -8,7 +8,7 @@ const HR := 8.0; const CH := World.CH
 static var stop := false
 var root := Node3D.new(); var core := false; var lite := false; var ck := Vector2i.ZERO
 var bounds := Rect2(); var box := AABB(Vector3(World.HX, -20, World.HZ), Vector3(World.SPAN + 900, 560, World.SPAN + 900))
-var cols: Array = []; var grid := {}; var ramps := []; var park_spots := []; var vents: Array[Vector3] = []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var lamp_props := []; var spins := []; var signs := []
+var cols: Array = []; var grid := {}; var ramps := []; var park_spots := []; var vents: Array[Vector3] = []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var lamp_props := []; var spins := []; var signs := []; var posts := [] ## 거리의 자리 {k, x, z, yaw}: 노점, 공연, 정류장 (street.gd)
 var _rng := RandomNumberGenerator.new(); var _dr := RandomNumberGenerator.new() ## 소품만 따로 뽑아서 간단한 모양과 자세한 모양의 배치가 같게
 var _batches := {}; var _lamps := []; var _trees := []; var _bushes := []; var _sigs := []; var _bins := []; var _hyd := []; var _trash := Geo.new(); var sites: Sites
 
@@ -22,7 +22,7 @@ var F := Transform3D.IDENTITY; var _yaw := 0.0; var _in := false; var _mark := {
 const TAN := ["glass", "office", "brick", "deco", "shop", "deck", "asphalt"] ## 노멀맵을 쓰는 재질
 
 func begin(x: float, z: float, yaw: float, y: float, seed := 0) -> void:
-	F = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y - .15, z)); _yaw = yaw; _in = true; _mark = {}; _ls = [_trees.size(), _bins.size(), _hyd.size(), park_spots.size(), vents.size(), subs.size(), carts.size(), _lamps.size()]
+	F = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y - .15, z)); _yaw = yaw; _in = true; _mark = {}; _ls = [_trees.size(), _bins.size(), _hyd.size(), park_spots.size(), vents.size(), subs.size(), carts.size(), _lamps.size(), posts.size()]
 	if seed: _rng.seed = seed; _dr.seed = seed + 5
 
 func w2(x: float, z: float) -> Vector2: var v := F * Vector3(x, 0, z); return Vector2(v.x, v.z)
@@ -43,6 +43,7 @@ func end() -> void:
 	for q in range(_ls[4], vents.size()): var v := w2(vents[q].x, vents[q].z); vents[q] = Vector3(v.x, World.land(v.x, v.y) + .04 if vents[q].y < 2 else F.origin.y + vents[q].y, v.y)
 	for q in range(_ls[5], subs.size()): subs[q] = w2(subs[q].x, subs[q].y)
 	for q in range(_ls[6], carts.size()): carts[q] = w2(carts[q].x, carts[q].y)
+	for q in range(_ls[8], posts.size()): var e: Dictionary = posts[q]; var v := w2(e.x, e.z); e.x = v.x; e.z = v.y; e.yaw += _yaw
 	for q in range(_ls[7], _lamps.size()): var v := w2(_lamps[q][0], _lamps[q][1]); _lamps[q] = [v.x, v.y, _lamps[q][2] + _yaw]
 
 func _b(m: String, x: float, z: float) -> Geo:
@@ -226,6 +227,7 @@ func _streets() -> void:
 			s = a + q * gap; var p: Vector2 = e.at(s)[0]
 			if own(p): for side: float in [1.0, -1.0]: _slot(e, s, side, q + (0 if side > 0 else 2), hash(Vector3i(e.i, q, int(side))) & 0xffffff)
 			q += 1
+	if not lite: for z in Works.zones: if own(z.v): Works.build(self, z)
 	if not lite: for n in World.nodes.size(): if World.sig[n] and own(World.nodes[n]): _signals(n)
 
 ## 길가 한 칸(9m): 가로등, 나무, 세운 차, 물건 가운데 무엇을 놓을까
@@ -235,10 +237,11 @@ func _slot(e: World.Edge, s: float, side: float, q: int, seed: int) -> void:
 	if D == "wild": _rural(e, s, side, q, seed); return
 	_at(e, s, side, seed); var S := side; var r := R(); var r2 := R(); var r3 := R()
 	if q % 4 == 0: _lamps.append([0.0, S * (HR + .7), PI if S > 0 else 0.0])
+	elif q % 4 and D in ["tower", "mid", "beach"] and r3 / .62 >= .62 and r3 / .62 < .68: pass # 노점 자리에는 나무를 심지 않는다
 	elif r < (.8 if D in ["row", "tower", "mid"] else .35): _trees.append([0.0, S * (HR + 1.3), 0 if D != "beach" else 1])
 	if lite: end(); return
 	if r2 < (.5 if D in ["row", "mid", "old", "beach"] else .22): # 세워 둔 차: 우측통행 방향
-		var v := w2(4.3, S * 6.75); if World.on_way(v.x, v.y, 90.0).is_empty(): park_spots.append({x = 4.3, z = S * 6.75, yaw = PI / 2 if S > 0 else -PI / 2})
+		var v := w2(4.3, S * 6.75); if World.on_way(v.x, v.y, 90.0).is_empty() and not Works.inside(v): park_spots.append({x = 4.3, z = S * 6.75, yaw = PI / 2 if S > 0 else -PI / 2})
 	if q % 4 and r3 < (.62 if D in ["tower", "old", "mid", "beach"] else .3): _item(D, S, q, r3 / .62 if D in ["tower", "old", "mid", "beach"] else .3 + r3 / .3 * .5, seed)
 	if D == "old" and q % 3 == 0: _pole(e, s, side)
 	end()
@@ -337,7 +340,7 @@ func _item(D: String, s: float, q: int, k: float, seed: int) -> void:
 		box_col(0, s * 9.2, 3.2, .8, .7)
 	elif k < .55: for e in 4: put.call(-2.25 + e * 1.5, 8.55, .15, .14, .75, .14, Color("#c9a63a") if D == "fact" else iron)
 	elif k < .62 and D in ["tower", "old", "mid"] and seed % 3 == 0: _subway(at, 0, 0.0, 9.65, seed); T[0] = 0.0
-	elif k < .68 and D in ["tower", "mid", "beach"]: _cart(at, 0, int(s), 0.0)
+	elif k < .68 and D in ["tower", "mid", "beach"]: _cart(at, int(s), 0.0, seed)
 	elif k < .74: _mailbox(at, put, s)
 	elif k < .84: _bins.append(at.call(0.0, HR + 1.1)); _hyd.append(at.call(2.4, HR + .75))
 	else: _post(at, s, 2.6, Rect2(4, 580, 120, 156) if q % 2 else Rect2(132, 580, 120, 156))
@@ -694,16 +697,10 @@ func _subway(at: Callable, ax: int, t0: float, o0: float, k: int) -> void:
 	var tp := c + al * L + Vector3.UP * 2.1; pb.box(tp.x, 1.98, tp.z, .06 if not ax else W * 2, .5, W * 2 if not ax else .06, Color("#121416"))
 	for f in [1.0, -1.0]: _road_sign(Vector2(tp.x, tp.z) + Vector2(al.x, al.z) * .045 * f, Vector2(al.x, al.z) * f, 2.23, W - .03, .22, Rect2(0, 876 + k % 2 * 64, 256, 64))
 
-## 핫도그 수레와 줄무늬 파라솔
-func _cart(at: Callable, ax: int, s: int, t0: float) -> void:
-	var v: Vector2 = at.call(t0, HR + 1.25); carts.append(v); var g := _b("prop", v.x, v.y); var W := Vector3(.8, 0, 1.7) if ax else Vector3(1.7, 0, .8); var st := Color("#b9c0c2"); g.box(v.x, .55, v.y, W.x, .55, W.z, st); g.box(v.x, 1.1, v.y, W.x + .1, .05, W.z + .1, Color("#dfe4e5")); g.box(v.x, .72, v.y, W.x + .02, .22, W.z + .02, Color("#c8372d"))
-	var al := Vector3(0, 0, 1) if ax else Vector3(1, 0, 0); var ac := Vector3(1, 0, 0) if ax else Vector3(0, 0, 1); var c := Vector3(v.x, 0, v.y)
-	for e: float in [-.55, .55]: for f: float in [-.42, .42]: var p := c + al * e + ac * f + Vector3.UP * .4; for h in 12: var a0 := TAU * h / 12; var a1 := TAU * (h + 1) / 12; _rod(g, p + (al * cos(a0) + Vector3.UP * sin(a0)) * .23, p + (al * cos(a1) + Vector3.UP * sin(a1)) * .23, .028, Color("#1b1d20")); if h % 3 == 0: _rod(g, p, p + (al * cos(a0) + Vector3.UP * sin(a0)) * .23, .014, Color("#8c9296"))
-	for q in 3: var p := c + al * (-.5 + q * .28); g.box(p.x, 1.15, p.z, .2, .12, .2, Color(["#c8372d", "#e0b23c", "#5f8a4a"][q]))
-	g.box(v.x + al.x * .5, 1.15, v.y + al.z * .5, .5, .22, .5, st.darkened(.2)); g.body([[1.1, .03, .03, v.x, v.y], [2.5, .03, .03, v.x, v.y]], Color("#d8d8d4"), 2, 6)
-	for q in 10: var a0 := TAU * q / 10; var a1 := TAU * (q + 1) / 10; var tp := c + Vector3.UP * 2.75; var p0 := c + Vector3(cos(a0) * 1.25, 2.3, sin(a0) * 1.25); var p1 := c + Vector3(cos(a1) * 1.25, 2.3, sin(a1) * 1.25); var col := Color("#e0b23c") if q % 2 else Color("#24457a"); g.tri(p1, p0, tp, col); g.tri(p0, p1, tp, col.darkened(.35)); g.quad((p0 + p1) / 2 - Vector3.UP * .09, (p0 - p1) / 2, Vector3.UP * .09, Vector3(cos(a0 + .3), 0, sin(a0 + .3)), col.darkened(.1))
-	for f: float in [1.0, -1.0]: _road_sign(v + Vector2(ac.x, ac.z) * .425 * f, Vector2(ac.x, ac.z) * f, .83, .8, .11, Rect2(256, 876, 256, 40))
-	box_col(v.x, v.y, W.x, W.z, 1.4)
+## 노점: 부딪히는 자리만 만들고, 수레와 사람은 street.gd가 그린다. 손님은 건물 쪽(+z)에 선다
+func _cart(at: Callable, s: int, t0: float, seed: int) -> void:
+	var v: Vector2 = at.call(t0, HR + 1.25); var k: String = ["dog", "coffee", "fruit"][seed / 7 % 3]; if k == "coffee": v = at.call(t0, HR + .95)
+	carts.append(v); posts.append({k = k, x = v.x, z = v.y, yaw = 0.0 if s > 0 else PI, seed = seed}); var W: Vector2 = {dog = Vector2(1.74, .8), coffee = Vector2(2.3, 1.36), fruit = Vector2(2.4, .95)}[k]; box_col(v.x, v.y, W.x, W.y, 1.4 if k != "coffee" else 2.4)
 
 func _ramp(x: float, z: float, dx: float, dz: float) -> void:
 	var l := 13.0; var w := 5.5; var h := 2.7

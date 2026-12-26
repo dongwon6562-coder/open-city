@@ -19,7 +19,7 @@ class Prop:
 
 var grid := {}
 var ramps := []; var park_spots := []; var pickups := []; var falling: Array[Prop] = []
-var lamp_props := []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var vents: Array[Vector3] = [] ## 가로등, 지하철 입구, 수레 자리, 김이 나는 맨홀. 지금 불러온 조각들의 것
+var lamp_props := []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var posts := []; var vents: Array[Vector3] = [] ## 가로등, 지하철 입구, 수레 자리, 김이 나는 맨홀. 지금 불러온 조각들의 것
 var signal_t := 0.0
 var root: Node3D; var shared := {}
 var live := {} ## 조각 번호 -> {full, lite, job, want}
@@ -135,7 +135,7 @@ func _wall(k: String, o: Dictionary) -> void:
 func _solid(k: String, o: Dictionary) -> ShaderMaterial: o.tex = tex(k); return _sm("solid", o)
 
 func build(parent: Node3D) -> void:
-	Metro.plan(); root = parent; _steam = null; _lawn = null
+	Metro.plan(); Works.plan(); root = parent; _steam = null; _lawn = null
 	for k in live: if live[k].job >= 0: WorkerThreadPool.wait_for_task_completion(live[k].job)
 	live.clear(); grid.clear(); pickups.clear(); _night.clear(); falling.clear(); _sig_mats.clear(); _way_col.h = 99
 	RenderingServer.global_shader_parameter_set("shade_map", World.shade_tex); RenderingServer.global_shader_parameter_set("street_map", tex("street"))
@@ -212,10 +212,10 @@ func _part(b: Builder) -> void:
 
 ## 지금 불러온 조각들의 물건 목록을 다시 모은다
 func _refresh() -> void:
-	ver += 1; ramps = []; park_spots = []; lamp_props = []; subs = []; carts = []; vents = []; spins = []
+	ver += 1; ramps = []; park_spots = []; lamp_props = []; subs = []; carts = []; posts = []; vents = []; spins = []
 	for k in live:
 		var b: Builder = live[k].full
-		if b: ramps += b.ramps; park_spots += b.park_spots; lamp_props += b.lamp_props; subs += b.subs; carts += b.carts; vents += b.vents; spins += b.spins
+		if b: ramps += b.ramps; park_spots += b.park_spots; lamp_props += b.lamp_props; subs += b.subs; carts += b.carts; posts += b.posts; vents += b.vents; spins += b.spins
 
 var _soon := []; var _old := [] ## 나누어 나타날 조각 [칸, 조각, 숨긴 것들], 나누어 지울 것들
 func _swap(e: Dictionary) -> void: if e.lite: e.lite.root.visible = e.full == null

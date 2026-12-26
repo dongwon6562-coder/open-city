@@ -299,6 +299,8 @@ func drive_lane(c: Car, dt: float) -> void:
 	for _q in 2: var a := e.at(c.s); c.s = clampf(c.s + (pos - a[0]).dot(a[1]), 0, e.len)
 	var q := c.s if c.dr > 0 else e.len - c.s; var stop_at := e.len - cut_of(e, 1 if c.dr > 0 else 0); var cruise := e.pace() * c.cruise * (1.65 if flee and e.k != "hw" else 1.0); var t: Vector2; var left := stop_at - q; var off := _off(c, e); var n := end_node(e, c.dr)
 	var turn := 0.0
+	var wz: Dictionary = Works.by.get(e.i, {}) # 공사 구역: 반대 차로로 비켜 가고, 신호수가 세우면 선다
+	if wz: var g: Array = game.street.works.gate(c, wz, q, look, off); off = g[0]; if not flee: cruise = minf(cruise, g[1])
 	if not c.ne: # 지도 끝이나 막다른 곳
 		var edge := 12.0
 		if left < 45 + edge and Vector2(c.x - game.px, c.z - game.pz).length() > 40 and not game.on_screen(c.x, c.z): c.gone = true; return

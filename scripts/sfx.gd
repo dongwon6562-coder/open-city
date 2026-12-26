@@ -3,8 +3,8 @@ extends Node
 
 const DIR := "res://assets/snd/"
 ## 한 소리의 여러 버전: 같은 소리가 되풀이되지 않게 번갈아 쓴다
-const MANY := {shot = 4, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, grass = 4, hit = 4, thunder = 3, swing = 4, cloth = 3, coin = 3, ugh = 6, yell = 5, scream = 4, yellw = 3, screamw = 3, cough = 4, laugh = 3, dog = 3, crow = 2, gull = 2, cow = 2, hoof = 6, neigh = 3, ball = 4}
-const ONCE := ["shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky", "rim", "swish"]
+const MANY := {shot = 4, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, grass = 4, hit = 4, thunder = 3, swing = 4, cloth = 3, coin = 3, ugh = 6, yell = 5, scream = 4, yellw = 3, screamw = 3, cough = 4, laugh = 3, dog = 3, crow = 2, gull = 2, cow = 2, hoof = 6, neigh = 3, ball = 4, clap = 2, shovel = 3, hammer = 3}
+const ONCE := ["shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky", "rim", "swish", "saw", "busair", "busding"]
 ## 엔진 녹음마다 다섯 구간의 회전수(공회전 = 1), 차 소리마다 [쓸 녹음, 높이, 끝까지 밟았을 때의 회전수]
 const AT := {v6 = [1.0, 1.528, 1.938, 2.3, 3.216], v8 = [1.0, 1.312, 1.601, 2.163, 2.77], mt = [1.0, 1.606, 2.182, 2.534, 3.167], bo = [1.0, 1.229, 1.652, 1.914, 2.453]}
 const TONE := {i4 = ["v6", 1.16, 4.5], dsl = ["v6", .8, 3.5], v8 = ["v8", 1.0, 4.3], bike = ["mt", 1.2, 3.7], chop = ["mt", .82, 2.9], scoot = ["mt", 1.6, 2.7], jet = ["bo", 1.5, 2.5], out = ["bo", 1.05, 2.4], tug = ["bo", .55, 1.8]}
