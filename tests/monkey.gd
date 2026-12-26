@@ -1,5 +1,5 @@
 extends SceneTree
-## 아무 버튼이나 누르며 오래 놀아 보고 이상한 일을 찾는다: godot --headless --path . --fixed-fps 60 -s tests/monkey.gd -- [씨앗] [놀이 초] [horse: 말을 자주 태운다]
+## 아무 버튼이나 누르며 오래 놀아 보고 이상한 일을 찾는다: godot --headless --path . --fixed-fps 60 -s tests/monkey.gd -- [씨앗] [놀이 초] [horse: 말을 자주 태운다 | guns: 총을 들고 경찰과 싸운다]
 var g; var h; var C; var W; var rng := RandomNumberGenerator.new(); var seen := {}; var last := []; var slow := []
 func _initialize() -> void: _go.call_deferred()
 func touch(i: int, p: Vector2, on := true) -> void:
@@ -39,7 +39,13 @@ func _go() -> void:
 			did("이동%d" % k); g.respawn(p); at = p; g.hour = rng.randf() * 24; if rng.randf() < .3: g.weather.set_kind(["clear", "rain", "fog"][rng.randi() % 3], true)
 			if not C.hits(g.px, g.pz, .3, g.me.y + .5).is_empty(): odd("옮긴 자리가 막혀 있음", str(k))
 			if rng.randf() < .5: var c = g.cars.make(["sedan", "sport", "truck", "taxi", "van"][rng.randi() % 5], g.px + 3, g.pz, rng.randf() * TAU, "park"); c.y = C.ground(c.x, c.z)
-			if a.size() > 2 and C.hits(g.px + 1.2, g.pz, .8, g.me.y + .5).is_empty(): await physics_frame; var b = g.animals.make(1, g.px + 1.2, g.pz, rng); b.herd = {}; b.pal = 99.0; b.d = 1.2; if rng.randf() < .8: g.saddle.mount(b)
+			if a.has("guns"):
+				g.health = 100.0; g.fight.give("pistol", 60); if not g.car and not g.saddle.on: g.fight.weapon = "pistol"
+				if not g.me.inside: g._set_stars(3 + rng.randi() % 2); g.heat = g.stars
+				if not g.me.inside: for q in 6:
+					var v := Vector2(g.px + rng.randf_range(-14, 14), g.pz + rng.randf_range(-14, 14)); var y: float = C.ground(v.x, v.y, g.me.y); if C.hits(v.x, v.y, .4, y + .5).size() or C.solid_at(v.x, v.y, y + .9, false) or C.blocked(g.px, g.pz, v.x, v.y, 1.0, g.me.y, y): continue
+					g.people.make(["foe", "cop"][q % 2], v.x, v.y).weapon = "pistol"
+			if a.has("horse") and C.hits(g.px + 1.2, g.pz, .8, g.me.y + .5).is_empty(): await physics_frame; var b = g.animals.make(1, g.px + 1.2, g.pz, rng); b.herd = {}; b.pal = 99.0; b.d = 1.2; if rng.randf() < .8: g.saddle.mount(b)
 			still = 0; continue
 		if act <= 0 and g.state == "play":
 			act = rng.randf_range(.1, .9); var r := rng.randf()
@@ -58,6 +64,8 @@ func _go() -> void:
 		var m = g.me; if not (is_finite(g.px) and is_finite(g.pz) and is_finite(m.y) and is_finite(g.cam.position.x) and is_finite(g.cam_yaw)): odd("숫자가 아님"); break
 		if g.saddle.on and (g.car or m.inside or m.hidden or m.via or absf(m.y - g.saddle.on.y) > 1.5): odd("말 위에서 이상함", str([g.car != null, m.inside, m.hidden, m.via, m.y - g.saddle.on.y]))
 		if not g.saddle.on and m.ride and not g.car: odd("내렸는데 탄 자세")
+		if m.hid and (g.cover.on.is_empty() or g.car or g.saddle.on): odd("숨지 않았는데 숨은 자세")
+		for p in g.people.list: if not p.sq.is_empty() and p.down <= 0 and not p.inside and C.solid_at(p.x, p.z, p.y + .9, false): odd("총 든 사람이 벽 속", "%s %s %.1f %.1f" % [p.kind, p.sq.st, p.x, p.z])
 		if m.hidden and not g.car and not g.sights.ride and not g.metro.cur: odd("차 없이 안 보임")
 		if g.car and (g.car.y < W.SEA - 6 or g.car.y < C.ground(g.car.x, g.car.z, g.car.y) - 1.5): odd("차가 땅 밑", "%.1f / %.1f" % [g.car.y, C.ground(g.car.x, g.car.z, g.car.y)])
 		if not g.car and not m.inside and not g.sights.ride and m.y < C.ground(g.px, g.pz, m.y) - 1.0: odd("사람이 땅 밑", "%.1f / %.1f" % [m.y, C.ground(g.px, g.pz, m.y)])

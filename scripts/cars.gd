@@ -31,7 +31,7 @@ class Car:
 	var hp := 100.0; var air := 0.0; var grounded := true; var dead := false; var burn := 0.0; var skid := false
 	var mode := "park" # park, traffic, police, flee, player
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
-	var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0 ## 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
+	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0 ## 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
 	func fix() -> void: hp = spec.hp; dmg = Color(0, 0, 0, 0)
 	func speed() -> float: return vx * sin(yaw) + vz * cos(yaw)

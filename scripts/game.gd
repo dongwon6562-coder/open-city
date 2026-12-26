@@ -6,7 +6,7 @@ const SHOP_COST := 100
 
 var cars: Cars
 var people: People
-var fight: Fight
+var fight: Fight; var cover: Cover; var squad: Squad
 var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var saddle: Saddle; var shops: Shops
 var weather: Weather
 var jobs: Jobs
@@ -52,7 +52,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.far = 3600; cam.near = .15; add_child(cam); cam.current = true
 	cars = Cars.new(); add_child(cars); cars.setup(self)
 	people = People.new(); add_child(people); people.setup(self)
-	fight = Fight.new(); add_child(fight); fight.setup(self)
+	fight = Fight.new(); add_child(fight); fight.setup(self); cover = Cover.new(); cover.game = self; add_child(cover); squad = Squad.new(); squad.game = self; add_child(squad)
 	weather = Weather.new(); add_child(weather); weather.setup(self)
 	missions = Missions.all()
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
@@ -270,7 +270,7 @@ func _camera(dt: float) -> void:
 	if sights.view(cam, dt): return
 	var tn := _turn * (1 - exp(-32 * dt)); _turn -= tn; if car and opt.cabin: _cabin(tn, dt); return
 	cam_yaw = wrapf(cam_yaw - tn.x, -PI, PI); cam_pitch = clampf(cam_pitch + tn.y, -.45, 1.1)
-	var v := 0.0; var aim := fight.aiming and not car; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 2.5 if aim else 4.3 if not me.inside else 3.3
+	var v := 0.0; var aim := fight.aiming and not car; var tgt := Vector3(px, me.y + 1.55 * me.size - me.duck * .38, pz); var want := 2.5 if aim else 4.3 if not me.inside else 3.3
 	cam_free -= dt; var hs: float = saddle.on.sp if saddle.on else 0.0
 	if saddle.on: tgt = Vector3(px, me.y + 2.05, pz); want = 4.9 + hs * .09
 	if car:
@@ -284,7 +284,7 @@ func _camera(dt: float) -> void:
 	if _off.length() > 14: _off = Vector3.ZERO
 	_off *= exp(-5 * dt); _cy = lerpf(_cy, tgt.y, 1 - exp(-(14 if car else 9 if saddle.on else 18) * dt)) if absf(_cy - tgt.y) < 2.5 else tgt.y; tgt.y = _cy; _was_tgt = tgt; tgt += _off
 	var f := Vector2(sin(cam_yaw), cos(cam_yaw))
-	var cp := cos(cam_pitch); var back := Vector3(-f.x * cp, sin(cam_pitch), -f.y * cp); _side = lerpf(_side, 0.0 if car else .62 if aim else .42, minf(1, 7 * dt)); var side := Vector3(-f.y, 0, f.x) * _side; var d := want
+	var cp := cos(cam_pitch); var back := Vector3(-f.x * cp, sin(cam_pitch), -f.y * cp); _side = lerpf(_side, 0.0 if car else (.62 if aim else .42) * cover.shoulder(), minf(1, 7 * dt)); var side := Vector3(-f.y, 0, f.x) * _side; var d := want
 	var n := 10 if not me.inside else 26 # 실내 벽은 얇아서 촘촘히 본다
 	for i in range(1, n + 1): # 벽 뒤로 넘어가지 않게
 		var q := tgt + side + back * (want * i / n)
@@ -370,6 +370,7 @@ func nearest_car() -> Cars.Car:
 	return best
 
 func toggle_car() -> void:
+	cover.leave()
 	if saddle.on: saddle.toggle(); return
 	if state != "play" or enter_t > 0: return
 	if board: board = null; return
@@ -436,10 +437,11 @@ func _breaking(dt: float) -> void:
 		Sfx.play("glass", .9); c.alarm = 9; for q in 6: puff(Vector3(c.x, c.y + 1.1, c.z), Vector3(randf() - .5, randf() * .5, randf() - .5) * 4, .06, 0, .35, Color(1.6, 2, 2.2))
 	law.crime(.4 if not pick else .2, "car"); toggle_car()
 
-func do_punch() -> void: if not saddle.on and not hoops.act(): fight.attack()
+func do_punch() -> void: if fight.riding() or not hoops.act(): fight.attack()
 
 func do_jump() -> void:
 	if saddle.on: saddle.jump(); return
+	if not cover.on.is_empty(): cover.leave(); return
 	if not hoops.act(): jump_t = .18
 func _jump() -> void:
 	if car or me.air or me.down > 0 or state != "play": return
@@ -515,11 +517,12 @@ func _nearest(o: Vector2, k: String) -> Vector2:
 	for p in rooms.list: if p.k == k and World.out(p.at.x, p.at.y) and p.at.distance_to(me) < o.distance_to(me): o = p.at + p.street * 2.5
 	return o
 func respawn(at: Vector2) -> void:
+	cover.leave(); me.duck = 0.0
 	snap_eye = true; sights.leave(); hud.fade = maxf(hud.fade, 2.0) # 새 자리를 부르는 동안 덜컥거리는 것을 어둠으로 가린다
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car.boost = false; car = null
 	saddle.clear(); me.ride = {}
-	mv = Vector2.ZERO; board = null; me.via = {}; me.rag = null; me.rise = 0; enter_t = 0; _off = Vector3.ZERO; me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
+	mv = Vector2.ZERO; board = null; me.via = {}; me.rag = null; me.rise = 0; enter_t = 0; _off = Vector3.ZERO; me.hidden = false; me.down = 0; me.fall = 0; me.vy = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
 
 # ---------- 수배 ----------
 func crime(k: float, tag := "fight") -> void: law.crime(k, tag)
@@ -659,13 +662,16 @@ func _physics_process(dt: float) -> void:
 	City.at = 0; City.stream(px, pz); City.at = 1; City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.at = 2; City.update_lawn(cam_pos); City.at = 3; City.update_props(dt)
 	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
 	if _env_t <= 0: City.at = 4; _env_t = .5; _set_env()
+	if not cover.on.is_empty() and (car or saddle.on or state != "play" or sights.ride): cover.leave()
+	if cover.on.is_empty(): me.duck = move_toward(me.duck, 0, dt * 5)
 	enter_t -= dt; Engine.time_scale = .3 if fight.slow > 0 and state == "play" else 1.0
 	if state == "play":
 		if car: _drive(dt)
 		elif saddle.on: pass
+		elif not cover.on.is_empty(): cover.tick(dt)
 		elif not sights.ride: _walk(dt)
 	elif car: car.thr = 0; car.brake = .5; car.st = 0
-	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); City.at = 8; people.tick(dt)
+	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); squad.cars(dt); City.at = 8; people.tick(dt)
 	saddle.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
@@ -680,7 +686,7 @@ func _physics_process(dt: float) -> void:
 			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 	hurt_t -= dt
 	if hurt_t < 0 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)
-	City.at = 14; _camera(dt); _tick_fx(dt); City.at = 15; cars.draw(night); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw()
+	City.at = 14; _camera(dt); _tick_fx(dt); City.at = 15; cars.draw(night); fight.pose(); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw()
 	_marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
 
 func _world(dt: float) -> void:

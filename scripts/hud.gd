@@ -54,12 +54,14 @@ func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 	var s := sz(); var r := s.x - ins.z; var b := s.y - ins.w
 	if game.car:
 		var o := {}; if int(game.car.mod.get("nos", 0)) > 0: o.nos = [Vector2(r - 436, b - 162), 42.0]
+		if game.fight.can_ride(): o.punch = [Vector2(r - 78, b - 372), 54.0]
 		if _use_name() != "": o.shop = [Vector2(r - 206, b - 330), 54.0]
 		return o.merged({gas = [Vector2(r - 78, b - 92), 74.0], brake = [Vector2(r - 236, b - 66), 58.0], hand = [Vector2(r - 214, b - 206), 50.0], car = [Vector2(r - 70, b - 258), 48.0], horn = [Vector2(r - 330, b - 176), 38.0], radio = [Vector2(r - 330, b - 268), 34.0], view = [Vector2(r - 424, b - 60), 34.0]}).merged(_arrows())
-	if game.saddle.on: return {jump = [Vector2(r - 86, b - 84), 66.0], car = [Vector2(r - 90, b - 236), 52.0]}
+	if game.saddle.on: return {jump = [Vector2(r - 86, b - 84), 66.0], car = [Vector2(r - 90, b - 236), 52.0]}.merged({punch = [Vector2(r - 232, b - 70), 58.0]} if game.fight.can_ride() else {})
 	var d := {punch = [Vector2(r - 86, b - 84), 66.0], jump = [Vector2(r - 226, b - 62), 54.0]}
 	d.guard = [Vector2(r - 74, b - 226), 48.0]
 	if game.fight.owned.size() > 1: d.weapon = [Vector2(r - 336, b - 56), 42.0]
+	if game.cover.can(): d.cover = [Vector2(r - 318, b - 322), 44.0]
 	if _use_name() != "": d.shop = [Vector2(r - 330, b - 178), 56.0]
 	if game.folk.helpable(): d.help = [Vector2(r - 206, b - 300), 52.0]
 	elif game.law.near_ped():
@@ -94,6 +96,7 @@ func _input(e: InputEvent) -> void:
 			KEY_SPACE: if not game.car: game.do_jump()
 			KEY_J: game.do_punch()
 			KEY_Q: game.fight.cycle()
+			KEY_C: if game.cover.can(): game.cover.toggle()
 			KEY_B: if not menu and not shop: _use()
 			KEY_H: if game.folk.helpable(): game.folk.help(game.folk.helpable())
 			KEY_T: if game.law.near_ped(): game.law.greet(game.law.near_ped())
@@ -117,6 +120,7 @@ func _down(i: int, p: Vector2) -> void:
 				"car": game.toggle_car()
 				"punch": game.do_punch()
 				"jump": game.do_jump()
+				"cover": game.cover.toggle()
 				"weapon": game.fight.cycle()
 				"shop": touches.erase(i); _use()
 				"help": if game.folk.helpable(): game.folk.help(game.folk.helpable())
@@ -196,6 +200,7 @@ func _process(dt: float) -> void:
 			"nos": ns = true
 			"guard": gd = true
 			"punch": fr = true
+	if fr and game.car and gas > .3 and g == 0 and b == 0: g = 1 # 가스에서 엄지를 떼어 쏘는 동안 달리던 힘을 지킨다
 	if not held: _base = Vector2(ins.x + 128, sz().y - ins.w - 122); _knob = _base
 	var kx := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 	var ky := float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
@@ -255,6 +260,8 @@ func _pad(k: String, c: Vector2, r: float) -> void:
 			var q := -1.0 if k == "left" else 1.0; draw_polyline(PackedVector2Array([c + Vector2(-9 * q, -20) * s, c + Vector2(11 * q, 0) * s, c + Vector2(-9 * q, 20) * s]), ic, 9 * s, true)
 		"guard" when game.fight.is_gun(game.fight.weapon): # 조준
 			draw_arc(c, 17 * s, 0, TAU, 32, ic, 4 * s, true); for q in 4: var v := Vector2.from_angle(q * PI / 2); draw_line(c + v * 9 * s, c + v * 26 * s, ic, 4 * s, true)
+		"cover": # 벽 뒤에 웅크린 사람
+			draw_line(c + Vector2(13, -22) * s, c + Vector2(13, 22) * s, ic, 9 * s, true); draw_circle(c + Vector2(-6, -9) * s, 7 * s, ic); draw_polyline(PackedVector2Array([c + Vector2(-9, 2) * s, c + Vector2(-13, 14) * s, c + Vector2(0, 12) * s, c + Vector2(-2, 22) * s]), ic, 7 * s, true)
 		"jump": draw_line(c + Vector2(0, 20) * s, c + Vector2(0, -16) * s, ic, 8 * s, true); draw_polyline(PackedVector2Array([c + Vector2(-16, -4) * s, c + Vector2(0, -20) * s, c + Vector2(16, -4) * s]), ic, 8 * s, true)
 		"shop" when game.shops.near().get("k", "") == "job": draw_colored_polygon(PackedVector2Array([c + Vector2(-13, -20) * s, c + Vector2(20, 0) * s, c + Vector2(-13, 20) * s]), ic)
 		"shop" when _use_name() in ["낚시하기", "거두기", "챔질!", "감기", "놓아주기"]: # 낚싯바늘
@@ -293,9 +300,15 @@ func _gun_icon(w: String, c: Vector2, s: float, ic: Color) -> void:
 ## 조준점: 쏘면 벌어지고, 맞으면 X가 겹친다
 func _cross(s: Vector2) -> void:
 	var f: Fight = game.fight
-	if game.car or not f.is_gun(f.weapon) or not (f.aiming or game.me.stance > 0): return
-	var c := s / 2; if f.lock: c = game.cam.unproject_position(Vector3(f.lock.x, f.lock.y + 1.25, f.lock.z))
-	var k: float = 9 + f.bloom * 26; var col := RED if f.lock and f.lock.kind == "foe" else PAPER
+	var on := f.riding()
+	if not f.is_gun(f.weapon) or not (game.me.aim if on else f.aiming or game.me.stance > 0): return
+	var c := s / 2
+	if on:
+		var y: float = game.me.ay; var w := Vector3(game.px + sin(y) * 30, game.me.y + 1.5, game.pz + cos(y) * 30); if f.carlock: w = Vector3(f.carlock.x, f.carlock.y + .9, f.carlock.z)
+		if game.cam.is_position_behind(w): return
+		c = game.cam.unproject_position(w)
+	if f.lock: c = game.cam.unproject_position(Vector3(f.lock.x, f.lock.y + 1.25, f.lock.z))
+	var k: float = 9 + f.bloom * 26; var col := RED if f.lock and f.lock.kind == "foe" or f.carlock else PAPER
 	for q in 4: var v := Vector2.from_angle(q * PI / 2); draw_line(c + v * k, c + v * (k + 11), Color(INK, .7), 5, true); draw_line(c + v * k, c + v * (k + 10), col, 2.5, true)
 	if f.mark > 0: for q in 4: var v := Vector2.from_angle(q * PI / 2 + PI / 4); draw_line(c + v * 7, c + v * 17, Color(RED if f.mark_ko else PAPER, clampf(f.mark * 5, 0, 1)), 4, true)
 
@@ -319,9 +332,10 @@ func _ammo() -> void:
 	var pd := _pads()
 	if pd.has("shop"): _tag(pd.shop[0] + Vector2(0, -68), _use_name(), 19)
 	if pd.has("talk"): for e in [["talk", "인사"], ["threat", "위협"]]: _tag(pd[e[0]][0] + Vector2(0, -52), e[1], 17)
+	if pd.has("cover"): _tag(pd.cover[0] + Vector2(0, -54), "숨기" if game.cover.on.is_empty() else "나가기", 17)
 	_law_marks()
 	if pd.has("punch") and f.is_gun(f.weapon):
-		var c: Vector2 = pd.punch[0]; _t(txt, c + Vector2(0, 58), "장전 중" if f.reload > 0 else "%d / %d" % [f.mag[f.weapon], f.ammo[f.weapon]], 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+		var c: Vector2 = pd.punch[0]; _t(txt, c + Vector2(0, 58 if pd.punch[1] > 60 else 48), "장전 중" if f.reload > 0 else "%d / %d" % [f.mag[f.weapon], f.ammo[f.weapon]], 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if f.hits_row > 2: _t(big, Vector2(sz().x * .72, sz().y * .3), "%d연속" % f.hits_row, 40, Color(SUNC, clampf(f.hits_t, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _law_marks() -> void:

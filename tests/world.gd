@@ -35,7 +35,8 @@ func frames(n: int) -> void: for i in n: await process_frame
 func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); var out: String = a[0]; var C = root.get_node("City"); g.auto_quality = false
-	await frames(5); g.start(); g.weather.set_kind(a[3] if a.size() > 3 else "clear", true); g.weather.tick(.01); g.hour = float(a[2]) if a.size() > 2 else 15.0; g._set_env()
+	await frames(5); g.start(); g.weather.set_kind(a[3] if a.size() > 3 else "clear", true); g.weather.tick(.01); if a.has("norain"): g.weather._drops.layers = 0
+	g.hour = float(a[2]) if a.size() > 2 else 15.0; g._set_env()
 	if out == "-":
 		var B = load("res://scripts/builder.gd"); var W = load("res://scripts/world.gd"); var worst := {}; var tot := {}; var n := 0
 		for x in 20: for z in 20:
