@@ -1,0 +1,45 @@
+extends SceneTree
+## 움직임을 필름처럼 여러 장으로 찍는다: godot --path . -s tests/motion.gd -- 폴더 장면,장면… (fall, car, faint, rise, hit, gun, long, load)
+class Fake extends Node3D:
+	var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0; var me = null
+const D := 1.0 / 60
+var g: Fake; var pp; var y0 := 0.0
+func _initialize() -> void: run.call_deferred()
+func run() -> void:
+	var a := OS.get_cmdline_user_args(); g = Fake.new(); root.add_child(g); pp = load("res://scripts/people.gd").new(); g.add_child(pp); pp.setup(g); pp.step = D
+	var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color("#9db4c8"); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color("#aebccb"); e.environment.ambient_light_energy = .8; e.environment.tonemap_mode = Environment.TONE_MAPPER_ACES; g.add_child(e)
+	var l := DirectionalLight3D.new(); l.rotation = Vector3(-.75, .6, 0); l.light_energy = 1.05; l.shadow_enabled = true; l.directional_shadow_max_distance = 14; g.add_child(l)
+	var f := MeshInstance3D.new(); f.mesh = PlaneMesh.new(); f.mesh.size = Vector2(40, 40); g.add_child(f); y0 = root.get_node("City").ground(0, 0); f.position.y = y0
+	g.cam = Camera3D.new(); g.add_child(g.cam); g.cam.fov = 15.5; var Fi = load("res://scripts/figure.gd"); while not Fi._wait.is_empty() or Fi._asked != "": Fi.pump(); OS.delay_msec(1)
+	for w in a[1].split(","): await film(w, a[0])
+	quit()
+func film(w: String, out: String) -> void:
+	pp.list.clear(); seed(5); var n := 4; var ps := []
+	for k in n:
+		var p = pp.make("player" if k == 0 else "ped", 0, 0); p.x = (k - 1.5) * 1.75; p.z = 0; p.y = y0; p.base = y0; p.inside = true; p.speed = 0; p.yaw = [PI / 2, .6, PI / 2, PI][k] if w not in ["gun", "long", "load"] else [PI / 2, .4, -PI / 2, 2.6][k]; p.yaw0 = p.yaw; ps.append(p); p.phase0 = k; p.seed = .2 + k * .2
+	var marks := [0, 5, 12, 20, 30, 45, 80, 130] if w in ["fall", "car", "faint"] else [0, 8, 18, 28, 38, 48, 58, 75] if w == "rise" else [0, 3, 6, 10, 15, 22, 30, 45] if w == "hit" else [0, 4, 8, 14, 20, 26, 34, 44]
+	var sheet := Image.create(1400, 200 * marks.size(), false, Image.FORMAT_RGB8); var row := 0; g.cam.position = Vector3(0, y0 + 2.4, 11); g.cam.look_at(Vector3(0, y0 + .85, 0))
+	for q in 20: pp.draw()
+	if w == "rise": for k in n: pp.knock(ps[k], [3.0, -5.0, -3.0, 6.0][k], [0.0, 2.0, 1.0, 0.0][k], .9); ps[k].down = 9
+	if w == "rise": for q in 170: for p in ps: p.down -= D; pp._fallen(p, D)
+	if w == "rise": pp.draw(); for p in ps: p.down = 1.14
+	for t in 140:
+		if t == 1:
+			for k in n:
+				match w:
+					"fall": pp.knock(ps[k], [-6.0, -5.0, 6.0, 1.0][k], [0.0, 2.0, 1.0, -6.0][k], .9)
+					"car": pp.knock(ps[k], [11.0, -9.0, 14.0, 8.0][k] , [0.0, 2.0, 0.0, -6.0][k], 1.0, true)
+					"faint": ps[k].ko = true; pp.knock(ps[k], [-2.5, 1.0, 3.0, 0.5][k], [0.0, -2.0, 1.0, -2.0][k], .9)
+					"hit": pp.jar(ps[k], [Vector2(-1, 0), Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1)][k], [5.0, 8.0, 7.0, 9.0][k], [-1.0, 1.0, .5, 1.2][k]); ps[k].stag = .42
+		for k in n:
+			var p = ps[k]
+			if w in ["gun", "long", "load"]:
+				p.weapon = "pistol" if w == "gun" or w == "load" and k < 2 else "shotgun"; p.aim = t > 0 and w != "load" or w == "load" and k in [0, 2]; p.stance = 1.0; p.kick = maxf(0, p.kick - D * 6); if t == 20 and w != "load": p.kick = 1; p.joltv.x -= 1.5 if w == "gun" else 3.0
+				if w == "load": p.rel = t / 48.0 if t < 48 else -1.0
+			p.stag = maxf(0, p.stag - D)
+			if p.rag: p.down -= D; pp._fallen(p, D)
+			if p.rag and p.down <= 0: p.rag = null; p.rise = 0
+		pp.draw()
+		if t in marks: await process_frame; await RenderingServer.frame_post_draw; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(0, 60, 1400, 200), Vector2i(0, row * 200)); row += 1
+		if row == marks.size(): break
+	sheet.save_png("%s/m_%s.png" % [out, w])

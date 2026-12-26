@@ -91,7 +91,7 @@ func _fire() -> void:
 		if ammo[weapon] > 0: reload = w.load; Sfx.play("reload")
 		else: cool = .4; Sfx.play("tap", 1, .6); game.hud.toast("총알이 없어요. 무기점에서 살 수 있어요")
 		return
-	mag[weapon] -= 1; cool = w.cd; me.stance = 3; me.kick = 1
+	mag[weapon] -= 1; cool = w.cd; me.stance = 3; me.kick = 1; me.joltv += Vector3(-1.1, randf_range(-.6, .6), 0) * (1.0 if weapon == "pistol" else 2.6)
 	pick_lock(w.r)
 	me.yaw = atan2(lock.x - me.x, lock.z - me.z) if lock else game.cam_yaw
 	shoot(me, me.yaw + randf_range(-1, 1) * w.spread * (.35 if aiming else 1.0 + bloom), w.r, w.dmg, lock); bloom = minf(1, bloom + (.35 if weapon == "pistol" else .9)); game._turn += Vector2(randf_range(-.004, .004), -(.012 if weapon == "pistol" else .035)); Sfx.buzz(30 if weapon == "pistol" else 70, .6 if weapon == "pistol" else 1.0)
@@ -102,7 +102,7 @@ func _fire() -> void:
 	if not _lawful() and not me.inside: game.law.crime(.4, "shot")
 
 func _lawful() -> bool: return in_fight() and (game.active >= 0 or not game.job.is_empty()) or (lock != null and lock.kind == "thief")
-func _muzzle(p: People.Person) -> Vector3: return Vector3(p.x + sin(p.yaw) * .75 - cos(p.yaw) * .1, p.y + 1.42 * p.size, p.z + cos(p.yaw) * .75 + sin(p.yaw) * .1)
+func _muzzle(p: People.Person) -> Vector3: var l := .72 if p.weapon != "shotgun" else 1.1; return Vector3(p.x + sin(p.yaw) * l - cos(p.yaw) * .05, p.y + 1.47 * p.size, p.z + cos(p.yaw) * l + sin(p.yaw) * .05)
 
 func _tracer(a: Vector3, yaw: float, l: float, dy := 0.0) -> void:
 	if _tr.size() < 24: _tr.append([a, yaw, l, .07, dy])
@@ -166,10 +166,11 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 		var a := minf(armor, dmg * .7); armor -= a; game.harm(dmg - a); hits_row = 0; Sfx.play("hit", 1, .85); game.shake = minf(.7, game.shake + .25); v.at = 0
 		bleed(at, d, 3)
 		if game.state != "play": return
+		game.people.jar(v, d, 4.5 if not gun else 6.0, _side(src))
 		if heavy: game.people.knock(v, d.x * 6, d.y * 6, .8); v.down = 1.3
 		elif not gun: v.stag = .28; v.kx = d.x * 2.5; v.kz = d.y * 2.5
 		return
-	var ped := v.kind == "ped"; v.hp -= dmg; v.stag = .42 if not v.boss else .18; v.at = 0; v.kx = d.x * 3; v.kz = d.y * 3; v.hurt_t = 4; v.cool = maxf(v.cool, .35)
+	game.people.jar(v, d, (clampf(3.5 + dmg * .17, 4, 10)) * (.6 if v.boss else 1.0), _side(src)); var ped := v.kind == "ped"; v.hp -= dmg; v.stag = .42 if not v.boss else .18; v.at = 0; v.kx = d.x * 3; v.kz = d.y * 3; v.hurt_t = 4; v.cool = maxf(v.cool, .35)
 	if src == game.me: hits_row += 1; hits_t = 2.5; mark = .25; mark_ko = v.hp <= 0; if not gun: slow = maxf(slow, .045 if dmg < 20 else .08); Sfx.buzz(25, .6 if dmg < 20 else 1.0)
 	Sfx.voice("ugh" if v.hp > 0 else "scream" if gun else "yell", v.fem, Vector3(v.x, v.y + 1.6, v.z), .8)
 	bleed(at, d, 9 if gun or dmg > 30 else 4)
@@ -187,6 +188,9 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 		game.people.scare(v.x, v.z, 14)
 		if src == game.me and randf() < .3: v.kind = "foe"; v.grudge = 16; v.weapon = "fist"; v.flee = 0
 		else: v.flee = 8; v.fx = src.x; v.fz = src.z
+
+## 어느 손으로 쳤나: 맞은 몸이 반대쪽으로 돈다
+func _side(src: People.Person) -> float: return {jab = -1.0, foe_jab = -1.0, cross = 1.0, bat1 = 1.2, bat2 = 1.4, foe_bat = 1.2}.get(src.atk if src.at > 0 else "", randf_range(-.6, .6))
 
 func knock_out(v: People.Person, push: Vector2, src = null) -> void:
 	v.ko = true; game.people.knock(v, push.x, push.y, .9); v.down = 11; v.at = 0; v.stance = 0
@@ -243,7 +247,7 @@ func foe(p: People.Person, dt: float) -> void:
 			p.shot_t -= dt; go = Vector2.ZERO
 			if p.shot_t <= 0:
 				var mv: float = game.me.speed if not game.car else 8.0; var miss := .03 + mv * .012 + l * .0015
-				p.kick = 1; shoot(p, atan2(d.x, d.y) + randf_range(-miss, miss) * 1.6, 30, 8.0 * p.skill, tg); _bang(p, l)
+				p.kick = 1; p.joltv.x -= 1.4; shoot(p, atan2(d.x, d.y) + randf_range(-miss, miss) * 1.6, 30, 8.0 * p.skill, tg); _bang(p, l)
 	else:
 		p.aim = false; var busy := 0
 		for q in game.people.list: if q.kind == "foe" and q != p and q.token: busy += 1
@@ -291,6 +295,7 @@ func tick(dt: float) -> void:
 	if g:
 		me.stance = 2; pick_lock(6.0)
 		if lock: me.yaw = lerp_angle(me.yaw, atan2(lock.x - me.x, lock.z - me.z), minf(1, 14 * dt))
+	me.rel = 1 - reload / float(WEAPONS[weapon].load) if reload > 0 and is_gun(weapon) else -1.0; me.pump = sin(clampf((.62 - cool) / .4, 0, 1) * PI) if weapon == "shotgun" and cool > .2 else 0.0
 	if reload > 0:
 		reload -= dt
 		if reload <= 0: _refill(weapon)
