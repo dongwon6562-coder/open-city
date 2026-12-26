@@ -18,6 +18,9 @@
 - 신고와 강도 검사: `godot --headless --path . --fixed-fps 60 -s tests/crime.gd -- law` (rob0~4, loud, car도 가능, 뒤에 씨앗)
 - 주민, 기억, 방, 지하철 검사: `godot --headless --path . --fixed-fps 60 -s tests/folk.gd -- day` (arrive, mem, snatch, rooms, metro도 가능, 뒤에 씨앗) / 안쪽 화면: `godot --path . -s tests/inside.gd -- 출력폴더 sub` (bar0, home0 같은 자리 이름)
 - 할 거리 검사: `godot --headless --path . --fixed-fps 60 -s tests/life.gd -- estate` (chase 헬기와 경찰 보트, hoops 농구, duel 1대1, fish 낚시, memory 동네 평판). 코드는 `scripts/estate.gd, chase.gd, hoops.gd, fish.gd, folk.gd`
+- 동물: 모양은 `tools/animals`의 `sculpt.py`(거리장으로 빚음) → `raw.py` → `pack.gd` → `assets/animals`. 움직임은 `scripts/animals.gd`, 털과 걸음은 `scripts/animal.gdshader`. 검사: `godot --headless --path . --fixed-fps 60 -s tests/animals.gd -- pen` (deer, dog, harm, roam)
+- 들어가는 방 검사: `godot --headless --path . --fixed-fps 60 -s tests/rooms.gd`. 가구는 Poly Haven의 CC0 자료를 줄인 것(출처 `assets/rooms/CREDITS.txt`, 만드는 법 `tools/rooms`)
+- 시작과 끊김 재기(화면이 있는 컴퓨터에서): `godot --path . --rendering-method mobile -s tests/boot.gd` 시작 준비, `tests/gpu.gd -- town` 종류별 그리는 시간(wood, farm), `tests/cost.gd -- drive` 달릴 때(walk, wood)
 - 운전 검사: `godot --headless --path . --fixed-fps 60 -s tests/drive.gd` / 사람만 빨리 찍기: `godot --path . -s tests/people.gd -- 출력폴더 heads` (close, walk, run, fight, idle, wear)
 - 고속도로와 다리 검사: `godot --headless --path . --fixed-fps 60 -s tests/roads.gd -- hw` (drive, flee, race, traffic, doors, chase, sights도 가능, 뒤에 씨앗)
 - 넓은 도시 화면: `godot --path . -s tests/world.gd -- 출력폴더 plaza,span 21.5`(장면 이름은 파일 앞부분) / 달리면서 프레임 시간: 장면 자리에 `loop` 또는 `town` / 조각 만드는 시간: `-- -`

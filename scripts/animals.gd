@@ -207,6 +207,8 @@ func _leash(b: Beast, dt: float) -> float:
 	if l > 6: b.x += v.x; b.z += v.y; b.y = p.y; return 0
 	var want := 0.0 if l < .12 and p.speed < .1 else minf(p.speed + (l - .1) * 2.0, 6.5); if p.speed < .1 and l < .5: want = 0.0
 	b.sp = move_toward(b.sp, maxf(0, want), dt * 6); if l > .05 and b.sp > .05: b.x += v.x / l * minf(l, b.sp * dt); b.z += v.y / l * minf(l, b.sp * dt); b.yaw = lerp_angle(b.yaw, atan2(v.x, v.y) if l > .5 else p.yaw, minf(1, dt * 6))
+	if b.d < 60:
+		for q in City.hits(b.x, b.z, .18, b.y + .4): b.x += q[0] * q[2]; b.z += q[1] * q[2] # 난간과 가로수를 비껴간다
 	return b.sp
 
 # ---------- 할 일 ----------
