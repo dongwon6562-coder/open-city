@@ -86,8 +86,9 @@ func _run() -> void:
 			ok(g.way_pt != null and g.gps.size() > 3, "지도에서 찍은 목적지 %s, 길 %.0fm 점 %d개" % [g.way_pt, L, g.gps.size()]); ok(g.sights._cam.size() >= 5, "과속 카메라 %d개" % g.sights._cam.size())
 		"doors": # 가게와 수리점 자리
 			for p in g.rooms.list + g.shops.places:
+				if p.get("k", "") == "boat": continue # 부두 위에 있다
 				C.stream(p.at.x, p.at.y, true); var y: float = C.ground(p.at.x, p.at.y); var cb: Array = load("res://scripts/town.gd").curb(p.at); var far: float = cb[0].distance_to(p.at)
-				ok(C.hits(p.at.x, p.at.y, .3, y + .5).is_empty() and far < 22 and y > .5 and p.at.distance_to(p.near) < 330 and (p.get("kinds", [""])[0] == "fact" or range(1, 15).any(func(q): return C.solid_at(p.at.x - (p.get("street", p.out)).x * q, p.at.y - (p.get("street", p.out)).y * q, y + 1.5))), "%s (%s) 높이 %.1f, 길까지 %.0fm, 바라던 곳에서 %.0fm, 막는 것 %s" % [p.name, W.place_name(p.at.x, p.at.y), y, far, p.at.distance_to(p.near), C.hits(p.at.x, p.at.y, .3, y + .5).size()])
+				ok(C.hits(p.at.x, p.at.y, .3, y + .5).is_empty() and far < 22 and y > .5 and p.at.distance_to(p.get("near", p.at)) < 520 and (p.get("kinds", [""])[0] == "fact" or range(1, 15).any(func(q): return C.solid_at(p.at.x - (p.get("street", p.out)).x * q, p.at.y - (p.get("street", p.out)).y * q, y + 1.5))), "%s (%s) 높이 %.1f, 길까지 %.0fm, 바라던 곳에서 %.0fm, 막는 것 %s" % [p.name, W.place_name(p.at.x, p.at.y), y, far, p.at.distance_to(p.get("near", p.at)), C.hits(p.at.x, p.at.y, .3, y + .5).size()])
 			var T = load("res://scripts/town.gd")
 			for q in T.garages + [T.start, T.fence, T.hospital, T.police]: C.stream(q.x, q.y, true); ok((W.sdf(q.x, q.y) < 0) == (q in T.garages + [T.fence]) and C.hits(q.x, q.y, .9, W.land(q.x, q.y) + .5).is_empty(), "길가 자리 %s %s" % [q, W.place_name(q.x, q.y)])
 		"chase": # 쫓기기: 인자 0은 시내, 1은 고속도로

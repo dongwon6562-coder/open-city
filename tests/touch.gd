@@ -12,6 +12,7 @@ func wait(n: int) -> void: for i in n: await physics_frame; await process_frame
 func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json")
 	g = load("res://main.tscn").instantiate(); root.add_child(g); h = g.hud; g.auto_quality = false; await wait(5)
+	while g.ready_k < 1: await wait(1) # 준비가 끝나야 시작 버튼이 나온다
 	h._draw_title(); touch(0, h._btn[0][0].get_center()); touch(0, Vector2.ZERO, false); ok(g.state == "play", "시작 버튼"); await wait(3)
 	var C = root.get_node("City"); var W = load("res://scripts/world.gd"); var e = null
 	for q in W.edges: if q.k == "main" and q.len > 150 and absf(q.at(q.len / 2)[0].x) < 300 and absf(q.at(q.len / 2)[0].y) < 400 and (e == null or q.len > e.len): e = q
