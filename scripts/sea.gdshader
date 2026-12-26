@@ -26,7 +26,7 @@ void fragment() {
 		vec2 h = normalize(r.xz); float t = 14.0; float hit = 0.0; vec4 sm = vec4(0.0);
 		for (int i = 0; i < 9; i++) { vec2 q = at + h * t; if (max(abs(q.x), abs(q.y)) > 1490.0) break; sm = textureLod(shade_map, (q / 2.5 + 600.5) / 1201.0, 0.0); float over = sm.b * 255.0 - t * el; if (over > 0.0 && sm.b * 255.0 > sm.g * 127.5 + 3.0) { hit = smoothstep(0.0, 5.0, over); break; } t *= 1.62; }
 		if (hit > 0.0) { vec2 q = at + h * t; float y = t * el; float id = floor((abs(h.x) > abs(h.y) ? q.y : q.x) / 7.0); float w = h21(vec2(id, floor(y / 9.0))); vec3 lamp = mix(vec3(1.0, .70, .36), mix(vec3(.55, .8, 1.0), vec3(1.0, .3, .4), step(.6, h21(vec2(id, 4.0)))), step(.80, h21(vec2(id, 9.0))));
-			sky = mix(sky, mix(sky_hor * mix(vec3(.20, .19, .18), vec3(.34, .33, .32), w), vec3(.008, .009, .014) + lamp * (step(.55, w) * w * .30 + smoothstep(12.0, 0.0, y) * .32), night_k), hit); }
+			sky = mix(sky, mix(sky_hor * mix(vec3(.20, .19, .18), vec3(.34, .33, .32), w), vec3(.008, .009, .014) + lamp * (step(.70, w) * w * .30 + smoothstep(12.0, 0.0, y) * .32), night_k), hit); }
 	}
 	float lum = dot(sky_hor, vec3(.33)); float sh = exp(-max(dep, 0.0) * .55); vec3 body = mix(vec3(.008, .026, .033), vec3(.075, .105, .085), sh); body = mix(vec3(.128, .112, .088), body, smoothstep(-.02, .55, dep)); F *= smoothstep(-.05, .30, dep) * .85 + .15; body += vec3(.006, .022, .020) * clamp((a.b - .5) * 1.6, 0.0, 1.0) * (1.0 - flat_);
 	// 물거품: 물가에서 밀려왔다 빠지는 띠, 바람이 센 날의 흰 물마루

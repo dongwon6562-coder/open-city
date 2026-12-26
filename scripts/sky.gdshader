@@ -28,7 +28,7 @@ void sky() {
 			for (int i = 1; i <= (AT_CUBEMAP_PASS ? 1 : 3); i++) s += clamp((puff(q + to * float(i), lod + 1.0) - lo) / (1.0 - lo), 0.0, 1.0) * (AT_CUBEMAP_PASS ? 3.0 : 1.0);
 			float T = exp(-s * 1.5 - thick * .5); vec3 amb = mix(hz, top, .35) * mix(.92, .62, thick);
 			vec3 day = amb * mix(1.0, .95, cloud) + sun_col * T * (.62 + .55 * pow(d, 8.0)) * (1.0 - cloud * .93); day *= 1.0 - .30 * cloud * (thick - .5);
-			vec3 nite = mix(hz, top, .4) * .8 + sun_col * T * .045 * (1.0 - cloud) + glow * .045 * (.6 + thick); a *= mix(1.0, seen, .85 - .5 * cloud) * .97; c = mix(c, mix(day, nite, night), a); veil = max(veil, a);
+			vec3 nite = mix(hz, top, .4) * .8 + sun_col * T * .045 * (1.0 - cloud) + glow * .030 * (.6 + thick); a *= mix(1.0, seen, .85 - .5 * cloud) * .97; c = mix(c, mix(day, nite, night), a); veil = max(veil, a);
 		}
 	}
 	if (!AT_CUBEMAP_PASS) {
