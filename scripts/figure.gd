@@ -83,7 +83,7 @@ static func look(p) -> Array:
 
 ## 오토바이나 배에 탄 몸: [골반, 가슴, 허리]. q = cars.json의 자리(seat, lean)
 static func seat_pose(q: Dictionary, R: Rig) -> Array:
-	var a: float = q.lean; var H := Transform3D(Basis(Vector3.RIGHT, a * .55 - .08), Vector3(q.seat[0], q.seat[1] + (.085 if not q.has("wheels") and not q.has("up") else 0.0), q.seat[2]))
+	var a: float = q.lean; var H := Transform3D(Basis(Vector3.RIGHT, a * .55 - .08), Vector3(q.seat[0], q.seat[1] + (.085 if not q.has("wheels") and not q.has("up") and not q.has("horse") else 0.0), q.seat[2]))
 	var t2 := Transform3D(Basis(Vector3.RIGHT, a), H * R.waist); var wt := Transform3D(Basis(Vector3.RIGHT, a * .8), t2.origin); t2.origin = wt * R.chest; return [H, t2, wt]
 ## 두 마디 팔을 손 자리로 뻗는다: [위팔, 아래팔]
 static func reach(sh: Vector3, g: Vector3, pole0: Vector3, L1: float, L2: float) -> Array:

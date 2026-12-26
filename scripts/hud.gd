@@ -56,6 +56,7 @@ func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 		var o := {}; if int(game.car.mod.get("nos", 0)) > 0: o.nos = [Vector2(r - 436, b - 162), 42.0]
 		if _use_name() != "": o.shop = [Vector2(r - 206, b - 330), 54.0]
 		return o.merged({gas = [Vector2(r - 78, b - 92), 74.0], brake = [Vector2(r - 236, b - 66), 58.0], hand = [Vector2(r - 214, b - 206), 50.0], car = [Vector2(r - 70, b - 258), 48.0], horn = [Vector2(r - 330, b - 176), 38.0], radio = [Vector2(r - 330, b - 268), 34.0], view = [Vector2(r - 424, b - 60), 34.0]}).merged(_arrows())
+	if game.saddle.on: return {jump = [Vector2(r - 86, b - 84), 66.0], car = [Vector2(r - 90, b - 236), 52.0]}
 	var d := {punch = [Vector2(r - 86, b - 84), 66.0], jump = [Vector2(r - 226, b - 62), 54.0]}
 	d.guard = [Vector2(r - 74, b - 226), 48.0]
 	if game.fight.owned.size() > 1: d.weapon = [Vector2(r - 336, b - 56), 42.0]
@@ -142,10 +143,12 @@ func _use() -> void:
 	if game.hoops.label() != "": game.hoops.use(); return
 	if game.wayside.label() != "": game.wayside.use(); return
 	if game.animals.label() != "": game.animals.use(); return
+	if game.saddle.near() != null and game.saddle.label() != "": game.saddle.use(); return
 	if game.rooms.cur: game.rooms.use()
 	elif not game.rooms.near_door().is_empty(): game.rooms.enter(game.rooms.near_door())
 	elif not game.shops.near().is_empty(): game.shops.open(game.shops.near())
 	elif game.outdoors.shore() != "": game.outdoors.use()
+	elif game.saddle.label() != "": game.saddle.use()
 func _use_name() -> String:
 	if game.car: return game.outdoors.label() if game.outdoors.on() else game.shops.bay() if game.shops.bay() != "" else game.outdoors.shore()
 	if game.sights.ride: return "내리기"
@@ -153,10 +156,12 @@ func _use_name() -> String:
 	if game.outdoors.label() != "": return game.outdoors.label()
 	if game.hoops.label() != "": return game.hoops.label()
 	if game.wayside.label() != "": return game.wayside.label()
+	if game.saddle.on: return ""
 	if game.animals.label() != "": return game.animals.label()
+	if game.saddle.near() != null and game.saddle.label() != "": return game.saddle.label()
 	if game.rooms.cur: return Rooms.LABEL.get(game.rooms.can(), "")
 	if not game.rooms.near_door().is_empty(): return "들어가기"
-	var np: Dictionary = game.shops.near(); return game.outdoors.shore() if np.is_empty() else "시작" if np.k == "job" else "들어가기"
+	var np: Dictionary = game.shops.near(); return (game.outdoors.shore() if game.outdoors.shore() != "" else game.saddle.label()) if np.is_empty() else "시작" if np.k == "job" else "들어가기"
 
 func _up(i: int) -> void:
 	if touches.has(i) and touches[i].role == "map" and menu and touches.size() == 1 and touches[i].far < 12: map_tap(touches[i].pos)
@@ -234,7 +239,7 @@ func _pad(k: String, c: Vector2, r: float) -> void:
 				var pts := PackedVector2Array(); for a in 9: pts.append(c + Vector2(-20 + a * 5, sin(a * .8) * 9 - 9 + q * 18) * s)
 				draw_polyline(pts, ic, 6 * s, true)
 		"car":
-			if game.car: _box(Rect2(c + Vector2(-20, -22) * s, Vector2(22, 44) * s), Color(ic, .5), 4); draw_line(c + Vector2(-4, 0) * s, c + Vector2(24, 0) * s, ic, 6 * s, true); draw_polyline(PackedVector2Array([c + Vector2(14, -11) * s, c + Vector2(25, 0) * s, c + Vector2(14, 11) * s]), ic, 6 * s, true)
+			if game.car or game.saddle.on: _box(Rect2(c + Vector2(-20, -22) * s, Vector2(22, 44) * s), Color(ic, .5), 4); draw_line(c + Vector2(-4, 0) * s, c + Vector2(24, 0) * s, ic, 6 * s, true); draw_polyline(PackedVector2Array([c + Vector2(14, -11) * s, c + Vector2(25, 0) * s, c + Vector2(14, 11) * s]), ic, 6 * s, true)
 			else:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-17, -4) * s, c + Vector2(-10, -20) * s, c + Vector2(10, -20) * s, c + Vector2(17, -4) * s]), ic); _box(Rect2(c + Vector2(-26, -5) * s, Vector2(52, 20) * s), ic, 6)
 				for q in [-15, 15]: draw_circle(c + Vector2(q, 16) * s, 7 * s, ic); draw_circle(c + Vector2(q, 16) * s, 3 * s, INK)

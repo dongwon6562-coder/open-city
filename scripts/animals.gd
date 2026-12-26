@@ -11,14 +11,15 @@ const REACH := 240.0
 class Beast:
 	var k := 0; var x := 0.0; var y := 0.0; var z := 0.0; var yaw := 0.0; var sp := 0.0; var amp := 0.0; var ph := 0.0; var graze := 0.0; var hp := 1.0; var size := 1.0; var pat := 0.0; var col := Color.WHITE; var tilt := 0.0; var fall := 0.0; var dead := false; var side := 1.0
 	var st := "graze"; var t := 0.0; var tx := 0.0; var tz := 0.0; var fx := 0.0; var fz := 0.0; var herd: Dictionary; var own = null; var pal := 0.0; var gone := false; var d := 0.0; var bark := 0.0; var skip := 0; var acc := 0.0; var down := 0.0
-var game; var list: Array[Beast] = []; var herds := {}; var _mm := []; var _mi := []; var _t := 0.0; var _n := 0; var _rest := {}; var _cord := ImmediateMesh.new(); var _cm: StandardMaterial3D; var pets := 0
+var game; var list: Array[Beast] = []; var herds := {}; var _mm := []; var _mi := []; var _t := 0.0; var _n := 0; var _rest := {}; var _cord := ImmediateMesh.new(); var _cm: StandardMaterial3D; var pets := 0; var piv := [] ## 짐승마다 관절 자리
 
 func setup(g) -> void:
 	game = g; var sh: Shader = load("res://scripts/animal.gdshader")
 	for k in KIND.size():
 		var m := ShaderMaterial.new(); m.shader = sh; var ms := []; for L in 3: ms.append(load("res://assets/animals/%s%d.res" % [KIND[k], L]))
-		var v: PackedFloat32Array = ms[0].get_meta("piv"); var piv := PackedVector2Array(); for i in 9: piv.append(Vector2(v[i * 2], v[i * 2 + 1]))
-		m.set_shader_parameter("piv", piv); m.set_shader_parameter("tall", SPEC[k][8]); m.set_shader_parameter("down_n", SPEC[k][6]); m.set_shader_parameter("down_h", SPEC[k][7]); m.set_shader_parameter("kind", float([0, 1, 2, 2, 3][k])); _mm.append([]); _mi.append([])
+		var v: PackedFloat32Array = ms[0].get_meta("piv"); var pv := PackedVector2Array(); for i in 9: pv.append(Vector2(v[i * 2], v[i * 2 + 1]))
+		piv.append(pv)
+		m.set_shader_parameter("piv", pv); m.set_shader_parameter("tall", SPEC[k][8]); m.set_shader_parameter("down_n", SPEC[k][6]); m.set_shader_parameter("down_h", SPEC[k][7]); m.set_shader_parameter("kind", float([0, 1, 2, 2, 3][k])); _mm.append([]); _mi.append([])
 		for L in 3:
 			var q := MultiMesh.new(); q.transform_format = MultiMesh.TRANSFORM_3D; q.use_colors = true; q.use_custom_data = true; q.mesh = ms[L]; q.instance_count = 32; q.visible_instance_count = 0
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = q; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-6500, -100, -6500), Vector3(13000, 700, 13000)); mi.visible = false; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if L < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _mm[k].append(q); _mi[k].append(mi)
@@ -77,7 +78,7 @@ func _roam(c: Vector2i, me: Vector2) -> void:
 ## 이 자리에서 난 큰 소리나 위험
 func spook(x: float, z: float, r: float, all := true) -> void:
 	for b in list:
-		if b.dead or b.own != null or Vector2(b.x - x, b.z - z).length() > r or b.st == "run" and b.t > 2: continue
+		if b.dead or b.own != null or b.st in ["ridden", "heel", "wait"] and (b.st == "ridden" or r < 60) or Vector2(b.x - x, b.z - z).length() > r or b.st == "run" and b.t > 2: continue
 		_run(b, x, z)
 		if all and b.herd.size(): for o in b.herd.l: if not o.dead and o.st != "run": _run(o, x, z)
 func _run(b: Beast, x: float, z: float) -> void: b.st = "run"; b.fx = x; b.fz = z; b.t = randf_range(3.5, 6.5) if b.k != DOG else 3.0; b.acc = randf() * .3
@@ -95,7 +96,8 @@ func tick(dt: float) -> void:
 	var me := Vector2(game.px, game.pz); var any := false; _n += 1
 	for b in list:
 		if b.gone: any = true; continue
-		b.d = Vector2(b.x, b.z).distance_to(me); var ev := 1 if b.d < 60 else 3 if b.d < 130 else 6
+		b.d = Vector2(b.x, b.z).distance_to(me); if b.d > 330 and b.herd.is_empty() and b.own == null: b.gone = true; any = true; continue
+		var ev := 1 if b.d < 60 else 3 if b.d < 130 else 6
 		if (_n + b.skip) % ev == 0: _step(b, dt * ev, me)
 	if any: list = list.filter(func(b): return not b.gone)
 func _step(b: Beast, dt: float, me: Vector2) -> void:
@@ -103,6 +105,7 @@ func _step(b: Beast, dt: float, me: Vector2) -> void:
 	if b.dead: b.fall = minf(1, b.fall + dt * 2.4); b.amp = move_toward(b.amp, 0, dt * 2); b.graze = move_toward(b.graze, 0, dt * 3); return
 	if b.down > 0: b.down -= dt; b.fall = minf(1, b.fall + dt * 4) if b.down > .5 else maxf(0, b.fall - dt * 2.5); b.amp = 0; _up(b)
 	elif b.own != null: want = _leash(b, dt)
+	elif b.st == "ridden": pass # saddle.gd가 몬다
 	else:
 		_sense(b, dt, me); var to := Vector2(b.tx - b.x, b.tz - b.z); var l := to.length()
 		match b.st:
@@ -124,28 +127,34 @@ func _step(b: Beast, dt: float, me: Vector2) -> void:
 				if b.t <= 0:
 					b.st = "look"; b.t = randf_range(2, 5)
 					if not b.herd.is_empty() and not b.herd.pen: b.herd.c = Vector2(b.x, b.z)
+			"wait": if b.d > 5 and b.d < 40 and absf(game.me.speed) < .2 and randf() < dt * .05: b.st = "look"; b.t = 4.0; b.pal = 1e6 # 주인을 기다린다
+			"heel": # 불러서 달려오는 내 말
+				var v := me - Vector2(b.x, b.z); l = v.length(); b.yaw = rotate_toward(b.yaw, atan2(v.x, v.y), dt * 3.5); want = 0.0 if l < 2.4 else clampf((l - 1.5) * 1.1, 1.2, S[4]); if l < 2.4 or b.t <= 0: b.st = "wait"; b.t = 9e9
 			"come": # 반가워하며 다가오는 개
 				var v := me - Vector2(b.x, b.z); l = v.length(); b.yaw = lerp_angle(b.yaw, atan2(v.x, v.y), minf(1, dt * 6)); want = 0.0 if l < 1.5 else minf(S[4], (l - 1.2) * 1.6); if b.t <= 0: _wander(b)
-	if b.own == null:
+	if b.own == null and b.st != "ridden":
 		b.sp = move_toward(b.sp, want, dt * (9 if b.st == "run" else 4)); if b.sp > .02: _go(b, dt)
 	var run := smoothstep(S[3] * 1.6, S[4] * .75, b.sp); var amp := 0.0 if b.sp < .05 else lerpf(.24 + .10 * minf(1, b.sp / S[3]), .72, run)
-	b.amp = move_toward(b.amp, amp, dt * 2.2); b.ph = fmod(b.ph + b.sp * dt / maxf(.3, 2.0 * S[0] * b.size * maxf(b.amp, .2) / lerpf(.62, .30, run)), 1.0); b.graze = move_toward(b.graze, head if b.sp < .1 else 0.0, dt * .8)
-	if b.d < 130: # 땅을 딛는다
+	var fly: bool = b.st == "ridden" and game.saddle.air; if fly: amp = .62
+	b.amp = move_toward(b.amp, amp, dt * 2.2); if not fly: b.ph = fmod(b.ph + b.sp * dt / maxf(.3, 2.0 * S[0] * b.size * maxf(b.amp, .2) / lerpf(.62, .30, run)), 1.0); b.graze = move_toward(b.graze, head if b.sp < .1 else 0.0, dt * .8)
+	if fly: b.tilt = lerpf(b.tilt, clampf(game.saddle.vy * .055, -.38, .38), minf(1, dt * 7))
+	elif b.d < 130: # 땅을 딛는다
 		var L: float = S[1] * .5; var f := Vector2(sin(b.yaw), cos(b.yaw)) * L; var y0 := City.ground(b.x + f.x, b.z + f.y, b.y + .3); var y1 := City.ground(b.x - f.x, b.z - f.y, b.y + .3); b.y = lerpf(b.y, (y0 + y1) / 2, minf(1, dt * 14)); b.tilt = lerpf(b.tilt, atan2(y0 - y1, L * 2), minf(1, dt * 8))
 	else: b.y = City.ground(b.x, b.z, b.y + .3)
-	if b.sp > .02 or b.d < 4: _keep(b)
+	if (b.sp > .02 or b.d < 4) and b.st != "ridden": _keep(b)
 	_bump(b, me)
 func _up(b: Beast) -> void: if b.down <= 0: b.fall = 0; _run(b, game.px, game.pz)
 func _sense(b: Beast, dt: float, me: Vector2) -> void: # 플레이어를 알아챈다
 	if game.me.inside or b.st == "run": return
-	var v: float = absf(game.car.speed()) if game.car else game.me.speed
+	var v: float = absf(game.car.speed()) if game.car else game.saddle.on.sp * .5 if game.saddle.on else game.me.speed
+	if b.st in ["ridden", "heel", "wait"]: return
 	match b.k:
 		DEER, STAG:
 			var r := (62.0 if v > 6 else 30.0) if game.car else 34.0 if v > 4 else 20.0 if v > .5 else 9.0
 			if b.d < r: spook(me.x, me.y, r)
 			elif b.d < r * 1.8 and b.st != "look": b.st = "look"; b.t = randf_range(2, 4)
 		COW, HORSE:
-			if b.d < (13.0 if v > 5 else 0.0) or b.k == HORSE and not b.herd.get("pen", false) and b.d < (45.0 if game.car and v > 6 else 11.0): _run(b, me.x, me.y); b.t *= .7
+			if b.d < (13.0 if v > 5 and b.pal <= 0 else 0.0) or b.k == HORSE and b.pal <= 0 and not b.herd.get("pen", false) and b.d < (45.0 if game.car and v > 6 else 16.0 if v > 2.3 else 0.0): _run(b, me.x, me.y); b.t *= .7
 			elif b.d < 5.5 and b.st not in ["look", "run"]: b.st = "look"; b.t = randf_range(3, 6)
 			if b.k == COW and b.d < 70 and b.bark <= 0: if b.bark > -90 and b.bark < 0 and randf() < .5: Sfx.at("cow", Vector3(b.x, b.y + 1.3, b.z), .6, randf_range(.9, 1.08), 9)
 			if b.bark <= 0: b.bark = randf_range(25, 80)
@@ -177,7 +186,7 @@ func _keep(b: Beast) -> void:
 	for q in City.hits(b.x, b.z, SPEC[b.k][2] * b.size + .05, b.y + .7): b.x += q[0] * q[2]; b.z += q[1] * q[2]
 func _bump(b: Beast, me: Vector2) -> void:
 	var S: Array = SPEC[b.k]; var f := Vector2(sin(b.yaw), cos(b.yaw)); var L: float = S[1] * b.size * .62; var W: float = S[2] * b.size
-	if b.d < 3 and not game.car and not game.me.inside and not b.dead and absf(game.me.y - b.y) < 1.5: # 사람은 짐승을 돌아간다
+	if b.d < 3 and b != game.saddle.on and not game.car and not game.me.inside and not b.dead and absf(game.me.y - b.y) < 1.5: # 사람은 짐승을 돌아간다
 		var v := me - Vector2(b.x, b.z); var a := clampf(v.dot(f), -L, L); var q := v - f * a; var l := q.length(); var r := W + .28
 		if l < r and l > .001:
 			if b.k == DOG: b.x -= q.x / l * (r - l); b.z -= q.y / l * (r - l)
@@ -190,7 +199,7 @@ func _bump(b: Beast, me: Vector2) -> void:
 		var heavy := 1.0 if b.k < DEER else .4 if b.k < DOG else .1; if b.own != null: b.own = null
 		if v > 5: hit(b, v * 16, c.x, c.z)
 		else: _run(b, c.x, c.z)
-		if b.st == "come": continue
+		if b.st in ["come", "ridden"]: continue
 		b.x += cf.x * .5; b.z += cf.y * .5; c.vx *= 1 - .6 * heavy; c.vz *= 1 - .6 * heavy; if v > 5: game.cars.hurt(c, v * 1.6 * heavy); Sfx.at("bump", Vector3(b.x, b.y + .6, b.z), .9, .8)
 		if c == game.car and v > 9: game.harm(v * .5 * heavy); game.shake = maxf(game.shake, .5 * heavy)
 
@@ -213,18 +222,19 @@ func _leash(b: Beast, dt: float) -> float:
 
 # ---------- 할 일 ----------
 func near() -> Beast:
-	if game.state != "play" or game.car or game.me.inside or game.me.down > 0 or game.stars > 0 or game.me.speed > 5: return null
+	if game.state != "play" or game.car or game.saddle.on or game.me.inside or game.me.down > 0 or game.stars > 0 or game.me.speed > 5: return null
 	var best: Beast = null; var bd := 2.1
-	for b in list: if b.d < 3 and not b.dead and b.down <= 0 and b.st != "run" and b.k in [COW, HORSE, DOG] and b.pal <= 0: var f := Vector2(sin(b.yaw), cos(b.yaw)) * float(SPEC[b.k][1]) * .5; var l := minf(b.d, Vector2(b.x + f.x - game.px, b.z + f.y - game.pz).length()); if l < bd: bd = l; best = b
+	for b in list: if b.d < 3 and not b.dead and b.down <= 0 and b.st != "run" and b.k in [COW, HORSE, DOG] and b.pal <= 0 and (b.k != HORSE or not b.herd.get("pen", false)): var f := Vector2(sin(b.yaw), cos(b.yaw)) * float(SPEC[b.k][1]) * .5; var l := minf(b.d, Vector2(b.x + f.x - game.px, b.z + f.y - game.pz).length()); if l < bd: bd = l; best = b
 	return best
 func label() -> String: return "쓰다듬기" if near() != null else ""
 func use() -> void:
 	var b := near(); if b == null: return
 	game.me.yaw = atan2(b.x - game.px, b.z - game.pz); b.pal = 60.0 if b.k != DOG else 90.0; b.col.a = 1.0; pets += 1; game.health = minf(game.shops.max_hp, game.health + 5)
 	if b.k == DOG and b.own == null: b.st = "come"; b.t = 90.0; game.hud.toast("개가 한동안 따라다녀요")
-	else: b.st = "look"; b.t = 6.0; game.hud.toast(["소가 천천히 눈을 깜빡여요", "말이 고개를 끄덕여요", "", "", "개가 꼬리를 흔들어요"][b.k])
+	else: b.st = "look"; b.t = 6.0; game.hud.toast(["소가 천천히 눈을 깜빡여요", "말이 마음을 열었어요. 이제 탈 수 있어요" if b.k == HORSE else "", "", "", "개가 꼬리를 흔들어요"][b.k])
 	if b.k == DOG and b.own is People.Person: b.own.stop = maxf(b.own.stop, 3.0); game.folk.feel(b.own, .6, "gift")
 	Sfx.at("dog" if b.k == DOG else "cloth", Vector3(b.x, b.y + .5, b.z), .5, 1.15, 8)
+func cam_far(v: Vector3) -> float: return v.distance_to(game.cam_pos)
 func clear() -> void: for b in list: b.gone = true
 
 # ---------- 그리기 ----------

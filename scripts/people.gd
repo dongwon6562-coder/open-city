@@ -615,7 +615,7 @@ func draw() -> void:
 				th = Transform3D(H.basis * Basis(Vector3.BACK, out0) * Basis(Vector3.RIGHT, a), hip); sh = th * Transform3D(Basis(Vector3.RIGHT, kn), Vector3(0, -R.l1[q], 0)); ft = sh * Transform3D(Basis(Vector3.RIGHT, -.35 if kick and q == 1 else .3), Vector3(0, -R.l2[q], 0))
 			else:
 				var ik := leg(hip, at, Basis(Vector3.UP, pyaw * .5 + ry * .5), R.l1[q], R.l2[q]); th = ik[0]; sh = ik[1]; ft = Transform3D(Basis(Vector3.UP, ry) * Basis(Vector3.RIGHT, fp), sh * Vector3(0, -R.l2[q], 0))
-			if rq: var ik := leg(hip, Vector3(sd * rq.foot[0], rq.foot[1] + ank, rq.foot[2]), Basis(Vector3.UP, sd * (.3 if not rq.has("up") else .1)), R.l1[q], R.l2[q]); th = ik[0]; sh = ik[1]; fp = 0; ft = Transform3D(Basis(Vector3.UP, sd * .1), sh * Vector3(0, -R.l2[q], 0))
+			if rq: var f9: Vector3 = rq.feet[q] + Vector3(0, ank, 0) if rq.has("feet") else Vector3(sd * rq.foot[0], rq.foot[1] + ank, rq.foot[2]); var ik := leg(hip, f9, Basis(Vector3.UP, sd * (.55 if rq.has("horse") else .3 if not rq.has("up") else .1)), R.l1[q], R.l2[q]); th = ik[0]; sh = ik[1]; fp = 0; ft = Transform3D(Basis(Vector3.UP, sd * .1), sh * Vector3(0, -R.l2[q], 0))
 			if rw > 0:
 				th = Transform3D(_mix(th.basis, rp.th[q], rw), hip); sh = Transform3D(_mix(sh.basis, rp.sh[q], rw), th * Vector3(0, -R.l1[q], 0)); var fb: Basis = rp.sh[q] * Basis(Vector3.RIGHT, .45); var toe: Vector3 = (base.basis * fb).z; if toe.y < -.25: fb = fb * Basis(Vector3.RIGHT, clampf((toe.y + .25) * 1.1, -.7, 0))
 				ft = Transform3D(_mix(ft.basis, fb, rw), sh * Vector3(0, -R.l2[q], 0))
@@ -665,7 +665,7 @@ func draw() -> void:
 				var wh := hold if q == 0 or long_ or aw > 0 else 0.0; hg -= (hg - cv * R.arm[q]).normalized() * .055 # 손목은 손바닥보다 뒤에 있다
 				var rr := Figure.reach(cv * R.arm[q], hg, t2.basis * Vector3(sd * (.55 if long_ else .75), -1, -.1), R.up[q], R.fore[q]); ar.basis = _mix(ar.basis, rr[0].basis, wh); fo = Transform3D(_mix(fo.basis, rr[1].basis, wh), ar * Vector3(0, -R.up[q], 0))
 			if rq: # 손은 핸들에 붙어 있고 핸들과 같이 돈다
-				var hg := Vector3(sd * rq.hand[0] + rq.get("hx", 0.0), rq.hand[1], rq.hand[2]); if rq.has("tilt"): hg = base.affine_inverse() * (p.ride.F as Transform3D) * hg
+				var hg: Vector3 = Vector3(sd * rq.hand[0] + rq.get("hx", 0.0), rq.hand[1], rq.hand[2]) if not rq.has("hands") else rq.hands[q]; if rq.has("tilt"): hg = base.affine_inverse() * (p.ride.F as Transform3D) * hg
 				cv = t2 * Transform3D(Basis(Vector3.BACK, sd * .04), R.clav[q]); var rr := Figure.reach(cv * R.arm[q], hg, Vector3(sd * (.9 if rq.has("wheels") else .5), -.7, -.25), R.up[q], R.fore[q]); ar = rr[0]; fo = rr[1]
 			if vk >= 0: # 바깥 손은 문을 잡고, 앉으면 두 손이 핸들로 간다
 				var C := base.affine_inverse() * Transform3D(Basis(Vector3.UP, p.via.c.yaw), Vector3(p.via.c.x, p.via.c.y, p.via.c.z)); var sw: Array = Cars.info[p.via.c.type].sw; var wg := smoothstep(.75, 1.0, vk); var wd := smoothstep(.0, .5, vo) * (1 - wg) * (1.0 if sd == p.via.side or vk < .25 and sd != p.via.side and vo < .99 and not p.via.out else 0.0); var ww := maxf(wg, wd)

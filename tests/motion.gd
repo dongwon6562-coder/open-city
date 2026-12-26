@@ -1,7 +1,8 @@
 extends SceneTree
-## 움직임을 필름처럼 여러 장으로 찍는다: godot --path . -s tests/motion.gd -- 폴더 장면,장면… (fall, car, faint, rise, hit, gun, long, load, cloth)
+## 움직임을 필름처럼 여러 장으로 찍는다: godot --path . -s tests/motion.gd -- 폴더 장면,장면… (fall, car, faint, rise, hit, gun, long, load, cloth, mount, horse)
 class Fake extends Node3D:
-	var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0; var me = null
+	var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0; var me = null; var animals; var saddle; var cam_pos := Vector3.ZERO; var quality := 2; var car = null; var state := "play"; var mv := Vector2.ZERO; var board = null; var cam_free := 0.0; var fight = {lock = null}; var opt = {cabin = false}; var hud = self
+	func toast(_s: String) -> void: pass
 const D := 1.0 / 60
 var g: Fake; var pp; var y0 := 0.0
 func _initialize() -> void: run.call_deferred()
@@ -11,7 +12,9 @@ func run() -> void:
 	var l := DirectionalLight3D.new(); l.rotation = Vector3(-.75, .6, 0); l.light_energy = 1.05; l.shadow_enabled = true; l.directional_shadow_max_distance = 14; g.add_child(l)
 	var f := MeshInstance3D.new(); f.mesh = PlaneMesh.new(); f.mesh.size = Vector2(40, 40); g.add_child(f); y0 = root.get_node("City").ground(0, 0); f.position.y = y0
 	g.cam = Camera3D.new(); g.add_child(g.cam); g.cam.fov = 15.5; var Fi = load("res://scripts/figure.gd"); while not Fi._wait.is_empty() or Fi._asked != "": Fi.pump(); OS.delay_msec(1)
-	for w in a[1].split(","): await film(w, a[0])
+	for w in a[1].split(","):
+		if w in ["mount", "horse"]: await horse(w, a[0])
+		else: await film(w, a[0])
 	quit()
 func film(w: String, out: String) -> void:
 	pp.list.clear(); seed(5); var n := 4; var ps := []
@@ -44,3 +47,17 @@ func film(w: String, out: String) -> void:
 		if t in marks: await process_frame; await RenderingServer.frame_post_draw; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(0, 60, 1400, 200), Vector2i(0, row * 200)); row += 1
 		if row == marks.size(): break
 	sheet.save_png("%s/m_%s.png" % [out, w])
+
+var a_big := OS.get_environment("BIG").to_int()
+func horse(w: String, out: String) -> void: ## 말에 오르는 모습(mount), 걷기와 달리기(horse): 옆과 뒤에서
+	pp.list.clear(); root.get_node("Sfx").enabled = false; var A = load("res://scripts/animals.gd").new(); g.animals = A; g.add_child(A); A.setup(g); var S = load("res://scripts/saddle.gd").new(); g.saddle = S; g.add_child(S); S.setup(g)
+	g.me = pp.make("player", 1.0, 0); g.me.inside = false; g.me.y = y0; g.me.base = y0; var r := RandomNumberGenerator.new(); r.seed = 3; var b = A.make(1, 0, 0, r); b.herd = {}; b.yaw = 0; b.y = y0; b.graze = 0; b.pal = 9; b.size = 1; S.mount(b)
+	var sheet := Image.create(1400, 1240, false, Image.FORMAT_RGB8); g.cam.fov = 24.0 if a_big == 0 else 11.0
+	for k in 8:
+		var a: float = 1.95 if w == "mount" or k % 2 == 0 else 3.6; g.cam.position = Vector3(sin(a) * 9, y0 + 2.2, cos(a) * 9); g.cam.look_at(Vector3(0, y0 + 1.3, 0)); g.cam_pos = g.cam.position
+		if w == "mount": S.t = [.06, .18, .3, .42, .54, .66, .8, 1.0][k]
+		else: S.t = 1.0; var i := k / 2; b.sp = [1.7, 4.4, 13.0, 13.0][i]; b.amp = [.33, .45, .72, .72][i]; b.ph = [.1, .3, .15, .65][i]; S._lean = b.sp / 13.0
+		for q in 6: g.me.ride = {}; S.pose(); pp.draw()
+		for q in 2: await process_frame
+		await RenderingServer.frame_post_draw; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(525, 0, 350, 310), Vector2i(k % 4 * 350, k / 4 * 310))
+	sheet.crop(1400, 620); sheet.save_png("%s/m_%s.png" % [out, w])

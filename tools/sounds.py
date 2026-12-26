@@ -118,6 +118,13 @@ def ride():
             x = load(f'{SRC}/usc/{n}.flac', a=a, n=b - a); y = hp(flat(x, track(x)), 30); z = weave(y, 2.6, .42, .09); z = np.interp(np.arange(0, len(z) - 1, sh), np.arange(len(z)), z); at.append(turn(z, 36 if (k, i) == ('bo', 1) else 62)); save(f'{k}{i}', z, level=.2, q=5)
         print(k, '회전수', [round(float(q), 1) for q in at], '비율', [round(float(q / at[0]), 3) for q in at])
 
+## 말: USC 영화 학교 옛 효과음(CC0). 발굽은 한 번 디딜 때마다 하나씩
+def horse():
+    x = hp(load(f'{SRC}/horse/trot.flac', a=8, n=16), 60); h = sorted(hits(x, .2, .3), key=lambda i: -np.abs(x[i:i + 2000]).max())[2:]; print('발굽', len(h))
+    for i in range(6): save(f'hoof{i}', cut(x, h[i], .2, .09), .8)
+    a = load(f'{SRC}/horse/whinny.flac'); b = load(f'{SRC}/horse/whinny2.flac')
+    for i, (y, t, n) in enumerate([(a, .6, 1.6), (a, 3.5, 1.9), (b, 6.9, 1.9)]): save(f'neigh{i}', fade(lp(hp(y[int(t * S):int((t + n) * S)], 180), 9000), .03, .3), .8)
+
 ## 사람 목소리
 def pit(x, k): return signal.resample_poly(x, 100, int(100 * k))
 def voice():
@@ -202,5 +209,5 @@ def world():
     amb('beach', load(f'{SRC}/ny/aporee_62758_72199.mp3', 2), 28, .15)
     amb('park', hp(tdc('Ambiences_3', ch=2), 180), 28, .13); amb('night', hp(tdc('Ambiences_13', ch=2), 200), 20, .12)
 
-what = sys.argv[2:] or ['guns', 'cars', 'engine', 'ride', 'play', 'body', 'world', 'voice', 'ui', 'country', 'radio']
+what = sys.argv[2:] or ['guns', 'cars', 'engine', 'ride', 'horse', 'play', 'body', 'world', 'voice', 'ui', 'country', 'radio']
 for w in what: globals()[w]()

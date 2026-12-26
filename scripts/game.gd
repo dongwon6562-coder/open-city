@@ -7,7 +7,7 @@ const SHOP_COST := 100
 var cars: Cars
 var people: People
 var fight: Fight
-var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var shops: Shops
+var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var saddle: Saddle; var shops: Shops
 var weather: Weather
 var jobs: Jobs
 var law: Law
@@ -62,7 +62,7 @@ func _ready() -> void:
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
-	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self)
+	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false)
 
 # ---------- 저장 ----------
@@ -369,6 +369,7 @@ func nearest_car() -> Cars.Car:
 	return best
 
 func toggle_car() -> void:
+	if saddle.on: saddle.toggle(); return
 	if state != "play" or enter_t > 0: return
 	if board: board = null; return
 	if car and Rides.boat(car): # 배에서는 뭍이나 부두 가까이에서만 내린다
@@ -434,9 +435,11 @@ func _breaking(dt: float) -> void:
 		Sfx.play("glass", .9); c.alarm = 9; for q in 6: puff(Vector3(c.x, c.y + 1.1, c.z), Vector3(randf() - .5, randf() * .5, randf() - .5) * 4, .06, 0, .35, Color(1.6, 2, 2.2))
 	law.crime(.4 if not pick else .2, "car"); toggle_car()
 
-func do_punch() -> void: if not hoops.act(): fight.attack()
+func do_punch() -> void: if not saddle.on and not hoops.act(): fight.attack()
 
-func do_jump() -> void: if not hoops.act(): jump_t = .18
+func do_jump() -> void:
+	if saddle.on: saddle.jump(); return
+	if not hoops.act(): jump_t = .18
 func _jump() -> void:
 	if car or me.air or me.down > 0 or state != "play": return
 	jump_t = 0; me.vy = 5.5; me.air = true; Sfx.play("cloth", .5); board = null
@@ -514,7 +517,7 @@ func respawn(at: Vector2) -> void:
 	snap_eye = true; sights.leave(); hud.fade = maxf(hud.fade, 2.0) # 새 자리를 부르는 동안 덜컥거리는 것을 어둠으로 가린다
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car.boost = false; car = null
-	me.ride = {}
+	saddle.clear(); me.ride = {}
 	mv = Vector2.ZERO; board = null; me.via = {}; me.rag = null; me.rise = 0; enter_t = 0; _off = Vector3.ZERO; me.hidden = false; me.down = 0; me.fall = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
 
 # ---------- 수배 ----------
@@ -658,9 +661,11 @@ func _physics_process(dt: float) -> void:
 	enter_t -= dt; Engine.time_scale = .3 if fight.slow > 0 and state == "play" else 1.0
 	if state == "play":
 		if car: _drive(dt)
+		elif saddle.on: pass
 		elif not sights.ride: _walk(dt)
 	elif car: car.thr = 0; car.brake = .5; car.st = 0
 	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); City.at = 8; people.tick(dt)
+	saddle.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
 	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
@@ -674,7 +679,7 @@ func _physics_process(dt: float) -> void:
 			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 	hurt_t -= dt
 	if hurt_t < 0 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)
-	City.at = 14; _camera(dt); _tick_fx(dt); City.at = 15; cars.draw(night); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw()
+	City.at = 14; _camera(dt); _tick_fx(dt); City.at = 15; cars.draw(night); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw()
 	_marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
 
 func _world(dt: float) -> void:
