@@ -49,15 +49,19 @@ func toggle() -> void: ## 내리기. 달리는 중에는 뛰어내린다
 		side = s; t = 0; out = true; on.sp = 0; Sfx.play("cloth", .6, .9); return
 	game.hud.toast("여기는 좁아서 내릴 수 없어요")
 func _end() -> void: # 땅에 섰다
-	var me: People.Person = game.me; var b := on; var v := _stand(b, side); on = null; me.ride = {}; me.x = v.x; me.z = v.y; me.y = City.ground(v.x, v.y, b.y + .3); me.yaw = b.yaw - PI / 2 * side; me.yaw0 = me.yaw; me.sv = 0; b.st = "wait"; b.t = 9e9; b.pal = 1e6; game.px = me.x; game.pz = me.z; Sfx.play("step", .5)
+	var me: People.Person = game.me; var b := on; var v := _stand(b, side); on = null; me.ride = {}; _place(v, b); me.y = City.ground(me.x, me.z, b.y + .3); me.yaw = b.yaw - PI / 2 * side; me.yaw0 = me.yaw; me.sv = 0; b.st = "wait"; b.t = 9e9; b.pal = 1e6; game.px = me.x; game.pz = me.z; Sfx.play("step", .5)
 ## 떨어진다. hurt가 참이면 다친다
 func drop(v: float, hurt := true) -> void:
 	if on == null: return
-	var b := on; var me: People.Person = game.me; var f := Vector2(sin(b.yaw), cos(b.yaw)); clear(); me.x = b.x + cos(b.yaw) * .5; me.z = b.z - sin(b.yaw) * .5; me.y = b.y + .6; me.yaw = b.yaw; game.mv = Vector2.ZERO; game.px = me.x; game.pz = me.z
+	var b := on; var me: People.Person = game.me; var f := Vector2(sin(b.yaw), cos(b.yaw)); clear(); _place(Vector2(b.x + cos(b.yaw) * .5, b.z - sin(b.yaw) * .5), b); me.y = b.y + .6; me.yaw = b.yaw; game.mv = Vector2.ZERO; game.px = me.x; game.pz = me.z
 	if me.down <= 0: game.people.knock(me, f.x * v, f.y * v, .9); me.down = clampf(1.2 + v * .1, 1.3, 2.8)
 	game.shake = maxf(game.shake, .5); Sfx.at("fall", Vector3(me.x, me.y, me.z), .8)
 	if hurt: game.harm(clampf(v * 1.4, 3, 25)); if game.state == "down": me.down = 99
 	if not b.dead: b.st = "wait"; b.t = 9e9; game.animals._run(b, me.x, me.z)
+func _place(v: Vector2, b: Animals.Beast) -> void: # 벽 속에 떨어지지 않게
+	for _i in 3: for q in City.hits(v.x, v.y, .32, b.y + .5): v += Vector2(q[0], q[1]) * q[2]
+	if City.hits(v.x, v.y, .3, b.y + .5).size() or City.solid_at(v.x, v.y, b.y + .9, false): v = Vector2(b.x, b.z)
+	game.me.x = v.x; game.me.z = v.y
 func clear() -> void: ## 상태만 비운다 (다시 태어날 때, 쓰러질 때)
 	if on == null: return
 	if not on.dead: on.st = "wait"; on.t = 9e9
@@ -98,6 +102,7 @@ func _move(b: Animals.Beast, dt: float) -> void:
 	for o: float in [.72, -.55]: # 가슴과 엉덩이
 		for q in City.hits(b.x + f.x * o * b.size, b.z + f.y * o * b.size, .34, b.y + .45):
 			b.x += q[0] * q[2]; b.z += q[1] * q[2]; if o > 0: hit_ = maxf(hit_, -(q[0] * f.x + q[1] * f.y))
+	if City.solid_at(b.x, b.z, b.y + .9, false) and not City.solid_at(x0, z0, b.y + .9, false): b.x = x0; b.z = z0; b.sp = minf(b.sp, 1.0) # 두 벽 사이에 끼어 밀려 들어갈 때
 	var p := Vector2(b.x, b.z) + f * .8
 	if City.ground(p.x, p.y, b.y + .4) < -.35 or absf(p.x) > World.SPAN / 2 - 26 or absf(p.y) > World.SPAN / 2 - 26: # 깊은 물 앞에서 멈춘다
 		b.x = x0; b.z = z0; b.sp = minf(b.sp, .8) if b.sp < 7 else b.sp * .5; return

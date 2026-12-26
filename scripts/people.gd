@@ -681,7 +681,7 @@ func draw() -> void:
 				var cw := "tote" if p.bag == 2 else p.carry
 				if cw != "" and p.down <= 0 and p.stag <= 0 and p.hands <= 0 and not sat and p.kind in ["ped", "thief"]: _put(cw, Transform3D(base.basis * Basis(Vector3.RIGHT, c1 * .22 * mv), base * fo * Vector3(0, -.32, 0)), p.carryc if p.bag != 2 else Color("#b8322c"))
 			if q == 0 and (p.pose == 4 and p.pw > .4 or p.call > 0 and p.flee <= 0 and p.down <= 0): _put("tel", base * fo, Color.WHITE)
-			if q == 0 and p.weapon != "fist" and _m.has(p.weapon) and not p.wave: _put(p.weapon, base * (fo if hold <= 0 else gt if hold > .99 else Transform3D(_mix(fo.basis, gt.basis, hold), fo.origin.lerp(gt.origin, hold))))
+			if q == 0 and p.weapon != "fist" and not rq.has("horse") and _m.has(p.weapon) and not p.wave: _put(p.weapon, base * (fo if hold <= 0 else gt if hold > .99 else Transform3D(_mix(fo.basis, gt.basis, hold), fo.origin.lerp(gt.origin, hold))))
 		n += 1
 	for b in _body:
 		if b.get("t", 0) != _tick and b.lod != -1:

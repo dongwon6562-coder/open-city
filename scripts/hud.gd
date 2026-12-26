@@ -320,8 +320,8 @@ func _ammo() -> void:
 	if pd.has("shop"): _tag(pd.shop[0] + Vector2(0, -68), _use_name(), 19)
 	if pd.has("talk"): for e in [["talk", "인사"], ["threat", "위협"]]: _tag(pd[e[0]][0] + Vector2(0, -52), e[1], 17)
 	_law_marks()
-	if not game.car and f.is_gun(f.weapon):
-		var c: Vector2 = _pads().punch[0]; _t(txt, c + Vector2(0, 58), "장전 중" if f.reload > 0 else "%d / %d" % [f.mag[f.weapon], f.ammo[f.weapon]], 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	if pd.has("punch") and f.is_gun(f.weapon):
+		var c: Vector2 = pd.punch[0]; _t(txt, c + Vector2(0, 58), "장전 중" if f.reload > 0 else "%d / %d" % [f.mag[f.weapon], f.ammo[f.weapon]], 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if f.hits_row > 2: _t(big, Vector2(sz().x * .72, sz().y * .3), "%d연속" % f.hits_row, 40, Color(SUNC, clampf(f.hits_t, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _law_marks() -> void:

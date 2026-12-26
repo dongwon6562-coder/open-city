@@ -81,7 +81,7 @@ func _next_house() -> void:
 		if g.is_empty(): continue
 		var v: Vector2 = g.p + g.n * (g.e.w - 1.6); var L := _len(World.route(game.px, game.pz, v.x, v.y, false, game.me.y))
 		if L > 750: continue
-		game.target = v; full = 16 + L / 11.0; game.timer = full; game.gps_t = 0; return
+		game.target = v; full = 19 + L / 11.0; game.timer = full; game.gps_t = 0; return
 
 static func _len(p: PackedVector2Array) -> float:
 	var L := 0.0; for i in p.size() - 1: L += p[i].distance_to(p[i + 1])

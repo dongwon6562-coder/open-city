@@ -285,7 +285,7 @@ func tick(dt: float) -> void:
 	if hits_t <= 0: hits_row = 0
 	var me: People.Person = game.me; me.weapon = weapon
 	if queued > 0 and me.at <= .1 and me.stag <= 0 and me.down <= 0: attack()
-	aiming = game.hud.guard and is_gun(weapon) and not game.car and me.down <= 0 and game.state == "play"
+	aiming = game.hud.guard and is_gun(weapon) and not game.car and not game.saddle.on and me.down <= 0 and game.state == "play"
 	if aiming: # 버튼을 누르고 있으면 겨눈다. 가까운 표적 쪽으로 시점이 살짝 끌린다
 		me.stance = 1.0; pick_lock(WEAPONS[weapon].r)
 		if lock and game.opt.assist > 0: game.cam_yaw = lerp_angle(game.cam_yaw, atan2(lock.x - me.x, lock.z - me.z), (1.6 if game.opt.assist == 1 else 3.6) * dt)
