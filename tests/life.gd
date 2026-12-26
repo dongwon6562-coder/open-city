@@ -9,7 +9,7 @@ func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); W = load("res://scripts/world.gd"); C = root.get_node("City"); root.disable_3d = true
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await wait(4); g.start(); await wait(4)
 	var a := OS.get_cmdline_user_args()
-	for k in ["estate", "chase", "hoops", "duel", "fish", "memory"]: if a.is_empty() or k in a: await call(k)
+	for k in ["estate", "chase", "hoops", "duel", "fish", "memory"]: if a.is_empty() or k in a: g.clear_stars(); g.state = "play"; g.car = null; g.me.hidden = false; g.me.down = 0.0; g.health = 100.0; await call(k) # 앞 검사에서 쓰러졌어도 새로
 	print("결과 ", "모두 통과" if bad == 0 else "%d개 실패" % bad); quit(bad)
 func to(v: Vector2) -> void: g.respawn(v); g.me.down = 0; await wait(3)
 func estate() -> void:

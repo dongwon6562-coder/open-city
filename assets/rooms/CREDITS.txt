@@ -1,0 +1,17 @@
+실내 가구와 물건, 바닥과 벽 사진
+https://polyhaven.com (CC0 1.0, 출처 표시 의무 없음. 고마운 마음으로 적는다)
+가구: ArmChair_01, BarberShopChair_01, CashRegister_01, Chandelier_01, ClassicConsole_01, ClassicNightstand_01, GothicBed_01, Ottoman_01,
+SchoolChair_01, Sofa_01, Ukulele_01, WetFloorSign_01, WoodenTable_01, bananas, binder_notebook, book_encyclopedia_set_01, boombox, bull_head,
+cardboard_box_01, carrot_cake, ceiling_fan, ceramic_vase_01, chess_set, classic_laptop, coffee_table_round_01, croissant, dartboard,
+decorative_book_set_01, desk_lamp_arm_01, dining_chair_02, dining_table, drawer_cabinet, electric_stove, fancy_picture_frame_01,
+fancy_picture_frame_02, fire_alarm, food_apple_01, gaming_console, hamburger_buns, hand_truck, hanging_industrial_lamp, hanging_picture_frame_02,
+horse_statue_01, industrial_microscope, industrial_wall_lamp, lemon, long_life_food, marble_bust_01, medical_box, metal_office_desk, metal_stool_01,
+metal_tool_chest, metal_trash_can, mid_century_lounge_chair, modern_arm_chair_01, modern_ceiling_lamp_01, modern_coffee_table_01,
+modern_wooden_cabinet, old_bed_frame, ornate_mirror_01, painted_wooden_bench, painted_wooden_cabinet, painted_wooden_chair_01,
+plastic_monobloc_chair_01, potted_plant_01, potted_plant_02, potted_plant_04, round_wooden_table_01, round_wooden_table_02, russian_food_cans_01,
+security_camera_01, side_table_01, sofa_02, sofa_03, standing_chalkboard_01, steel_frame_shelves_01, steel_frame_shelves_03,
+strawberry_chocolate_cake, tea_set_01, television_02, throw_pillows_01, vintage_cabinet_01, vintage_electric_kettle, vintage_grandfather_clock_01,
+vintage_microwave, wine_barrel_01, wine_bottles_01, wooden_bookshelf_worn, wooden_crate_01, wooden_display_shelves_01, wooden_stool_01,
+wooden_table_02, worn_metal_rack
+재질: tools/rooms/pack.py의 목록
+tools/rooms/extract.py와 pack.py가 게임에 맞게 줄이고 한 장으로 모았다. 상자, 책등, 포스터, 메뉴판, 화면의 그림과 상표는 tools/rooms/labels.py로 지어낸 것이다.

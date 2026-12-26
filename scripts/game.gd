@@ -346,7 +346,7 @@ func _warm_up() -> void:
 	if _warm_n == per + 1: _show(true); _calm = 0; _shown = now # 이제 도시를 그린다
 	if _warm_n > per + 2: _calm = _calm + 1 if now - _last < 90 else 0 # 처음 몇 화면은 무거우니 잔잔해질 때까지 기다린다
 	_last = now; ready_k = minf(.99, _warm_n / float(per) * .7 if _warm_n <= per else .7 + .02 * _calm)
-	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 9000): _warm.queue_free(); _warm = null; _list = []; Geo.made = null; lit = 0; ready_k = 1.0
+	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000): _warm.queue_free(); _warm = null; _list = []; Geo.made = null; lit = 0; ready_k = 1.0
 var _calm := 0; var _shown := 0; var _last := 0
 
 ## 도시를 그릴지, 준비용 모양만 그릴지

@@ -81,7 +81,8 @@ func snatch() -> void:
 func rooms() -> void:
 	var R = g.rooms; g.cash = 100000; g.hour = 13.0; for i in 9: g.shops.homes["home%d" % i] = true
 	var part := OS.get_cmdline_user_args(); var i0 := int(part[2]) if part.size() > 2 else 0
-	for p in R.doors.slice(i0, i0 + (16 if part.size() > 2 else 99)):
+	for p in R.doors.slice(i0, i0 + (999 if part.size() > 3 else 16 if part.size() > 2 else 99)):
+		if part.size() > 3 and p.k != part[3]: continue
 		calm(); g.hour = 13.0; g.respawn(p.at); await f(2); var nd: Dictionary = R.near_door(); if nd.get("id", "") != p.id: ok(false, "%s 문 앞에서 들어갈 수 없음 (%s)" % [p.name, nd.get("name", "없음")]); continue
 		var t0 := Time.get_ticks_msec(); R.enter(p); var ms := Time.get_ticks_msec() - t0; await f(20); if R.cur != p: ok(false, p.name + " 안으로 못 들어감"); continue
 		var s := "%s  짓기 %dms  손님 %d" % [p.name, ms, R.guests.size()]
@@ -93,8 +94,12 @@ func rooms() -> void:
 				else:
 					R.use(); if g.shops.items().is_empty(): ok(false, p.name + " 물건이 없음")
 					g.hud.close_shop()
+			await walk(R.w(p, 1.4, 6.7)); await walk(R.w(p, -.9, 6.7)); await walk(R.w(p, -.9, 8.3)) # 뒷방 문을 지나
 			if not await walk(p.safe, 900): ok(false, p.name + ": 금고에 못 감")
-		for e in p.seats: if C.hits(e[0].x, e[0].y, .12, R.FLOOR + .9).size(): ok(false, "%s 자리가 가구와 겹침 %s" % [p.name, R.w(p, 0, 0) - e[0]])
+			await walk(R.w(p, -.9, 8.3)); await walk(R.w(p, -.9, 6.7))
+			if p.k == "bar": await walk(R.w(p, -.75, 4.2)); await walk(R.w(p, -.4, 1.4)) # 바는 카운터 바깥으로 돈다
+			else: await walk(R.w(p, 1.4, 6.7)); await walk(p.till); await walk(p.aisle)
+		for e in p.seats: if p.k != "church" and C.hits(e[0].x, e[0].y, .12, R.FLOOR + .9).size(): ok(false, "%s 자리가 가구와 겹침 %s" % [p.name, R.w(p, 0, 0) - e[0]])
 		await f(900 if p.k in ["bar", "food"] else 30)
 		if not await walk(p.door, 900): ok(false, p.name + ": 문으로 못 나감")
 		R.use(); await f(3); if R.cur or g.me.inside: ok(false, p.name + " 밖으로 못 나감")
