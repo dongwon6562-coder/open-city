@@ -739,22 +739,23 @@ func _instances() -> void:
 		if not cells.has(k): cells[k] = []
 		cells[k].append([t[0], t[1], u if t[2] < 2 else -.45 + u * .1])
 	# 먼 나무는 조각마다 한 묶음으로 그리고, 가까운 칸(50m)의 것은 treefar.gdshader가 칸 가운데까지의 거리로 숨긴다
-	var far_ := [null, null, null, null]; var fn := [0, 0, 0, 0]; for k: Vector3i in cells: fn[k.z] += cells[k].size()
-	for v in 4: if fn[v]: far_[v] = _grove(S.low[v], fn[v], box, false)
-	var lo_y := INF; var hi_y := -INF; fn = [0, 0, 0, 0]
+	# 네 가지 나무가 모두 네모 한 장이라, 종류와 크기를 색 칸(g, b, a)에 넘겨 한꺼번에 그린다
+	var lo: MultiMesh = null; var fn := 0; for k: Vector3i in cells: fn += cells[k].size()
+	if fn: lo = _grove(S.low[0], fn, box, false)
+	var lo_y := INF; var hi_y := -INF; fn = 0
 	for k: Vector3i in cells:
 		var list: Array = cells[k]; var ab := box; var y := 0.0; if not lite: y = snappedf(World.land(k.x * 50 + 25, k.y * 50 + 25), 8.0); ab = AABB(Vector3(k.x * 50 - 6, y - 32, k.y * 50 - 6), Vector3(62, 84, 62))
-		var lo: MultiMesh = far_[k.z]; var mm: MultiMesh = null
+		var mm: MultiMesh = null; var kin: Vector2 = S.kin[k.z]
 		if not lite: mm = _grove(S.tree[k.z], list.size(), ab, true); root.get_child(-1).visibility_range_end = NEARTREE
 		for q in list.size():
 			var x: float = list[q][0]; var z: float = list[q][1]; var u: float = list[q][2]; var by := World.sdf(x, z) < 6; var u2 := fposmod(u * 13.7, 1.0); var s := (.72 + u * .22) if by else (.55 + u * .6 if k.z > 1 else .7 + u * .42)
-			var T := Transform3D(Basis(Vector3.UP, u * 40).scaled(Vector3(s, s * (.92 + u2 * .2), s)), Vector3(x, World.land(x, z) - .12, z)); var L: Array = LEAF[k.z / 2]; var c := Color(L[posmod(int(u * 7919), L.size())]); c.a = .15 + .3 * u2 if k.z > 1 else maxf(0.0, u2 * 1.5 - .5) * .9; var i: int = fn[k.z]; fn[k.z] = i + 1; lo.set_instance_transform(i, T); lo.set_instance_custom_data(i, c); lo.set_instance_color(i, Color(-1.0 if lite else y + 10.0, 0, 0)); lo_y = minf(lo_y, T.origin.y); hi_y = maxf(hi_y, T.origin.y)
+			var T := Transform3D(Basis(Vector3.UP, u * 40).scaled(Vector3(s, s * (.92 + u2 * .2), s)), Vector3(x, World.land(x, z) - .12, z)); var L: Array = LEAF[k.z / 2]; var c := Color(L[posmod(int(u * 7919), L.size())]); c.a = .15 + .3 * u2 if k.z > 1 else maxf(0.0, u2 * 1.5 - .5) * .9; var i := fn; fn = i + 1; lo.set_instance_transform(i, T); lo.set_instance_custom_data(i, c); lo.set_instance_color(i, Color(-1.0 if lite else y + 10.0, k.z, kin.x, kin.y)); lo_y = minf(lo_y, T.origin.y); hi_y = maxf(hi_y, T.origin.y)
 			if lite: continue
 			mm.set_instance_transform(q, T); mm.set_instance_custom_data(q, c); circle_col(x, z, .3 if k.z != 1 else .6, T.origin.y + 5)
 			if World.sdf(x, z) < 4:
 				_shade(x, z, .5, .5, .7, T.origin.y + .1, .45)
 				if k.z < 2: for e in 2: _litter(x + _dr.randf_range(-1.6, 1.6), z + _dr.randf_range(-1.6, 1.6), .75 + _dr.randf() * .4)
-	if not lite: for v in 4: if far_[v]: far_[v].custom_aabb = AABB(Vector3(ck.x * CH - 20, lo_y - 3, ck.y * CH - 20), Vector3(CH + 40, hi_y - lo_y + 45, CH + 40))
+	if not lite and lo: lo.custom_aabb = AABB(Vector3(ck.x * CH - 20, lo_y - 3, ck.y * CH - 20), Vector3(CH + 40, hi_y - lo_y + 45, CH + 40))
 	if lite: return
 	for t in 2: # 화단과 산울타리의 덤불
 		var list := _bushes.filter(func(e): return hash(e[0]) % 3 / 2 == t); if list.is_empty(): continue
@@ -793,10 +794,10 @@ func _instances() -> void:
 static func make_shared() -> Dictionary:
 	var S := {}
 	# 나무: 실물 스캔을 줄인 그물(tools/trees.py). 0, 1 활엽수, 2, 3 침엽수
-	S.tree = []; S.low = []; var fm := City._sm("tree", {tex = load("res://assets/trees/cards.webp")}); var lm := City._sm("treefar", {tex = load("res://assets/trees/far.webp"), tex_n = load("res://assets/trees/far_n.webp")})
+	S.tree = []; S.low = []; S.kin = []; var fm := City._sm("tree", {tex = load("res://assets/trees/cards.webp")}); var lm := City._sm("treefar", {tex = load("res://assets/trees/far.webp"), tex_n = load("res://assets/trees/far_n.webp")})
 	for t in 4:
 		var n: String = ["oak", "elm", "fira", "firb"][t]; var me: ArrayMesh = load("res://assets/trees/%s.res" % n).duplicate(); me.surface_set_material(0, Geo.mat({albedo_texture = City.tex("bark" if t < 2 else "bark_pine"), normal_enabled = true, normal_texture = City.tex("bark_n" if t < 2 else "bark_pine_n"), uv1_triplanar = true, uv1_scale = Vector3.ONE * .9})); me.surface_set_material(1, fm); S.tree.append(me)
-		var lo: ArrayMesh = load("res://assets/trees/%s_far.res" % n).duplicate(); lo.surface_set_material(0, lm); S.low.append(lo)
+		var lo: ArrayMesh = load("res://assets/trees/%s_far.res" % n).duplicate(); lo.surface_set_material(0, lm); S.low.append(lo); var z: Vector3 = lo.get_aabb().size; var z0: Vector3 = S.low[0].get_aabb().size; S.kin.append(Vector2(z.x / z0.x, z.y / z0.y))
 	var g := Geo.new(); g.body([[0, .12, .12], [6.4, .07, .07]], Color("#3f4242"), 2, 6); g.box(0, 6.35, .9, .1, .1, 2, Color("#3f4242"))
 	var bg := Geo.new(); bg.box(0, 6.25, 1.6, .3, .12, .8, Color.WHITE)
 	City._bulb_mat = Geo.mat({shading_mode = 0})
