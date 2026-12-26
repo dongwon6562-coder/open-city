@@ -1,4 +1,3 @@
-# metal-check 브랜치에 올리면 Mac의 Metal로 화면을 찍고, 서명 없이 iOS 빌드가 되는지 본다.
 name: Metal check
 on:
   push:
@@ -6,22 +5,29 @@ on:
 permissions:
   contents: read
 jobs:
-  shots:
-    runs-on: macos-26
-    timeout-minutes: 20
+  prep:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: |
-          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip
-          unzip -q g.zip; ls -d *.app; G=Godot.app/Contents/MacOS/Godot
-          $G --headless --import 2>&1 | grep -i error || true
-          mkdir -p shots shots/wide shots/night shots/wet
-          perl -e 'alarm 90; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/shots.gd -- "$PWD/shots" fight 2>&1 | tail -40 || true
-          for s in loop town wood burb port farm; do perl -e 'alarm 70; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
-          for s in start,plaza,span coast,hwend,isle1 old,hill,mid; do perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wide" $s 2>&1 | grep -v at: | tail -8 || true; done
-          perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/night" plaza,onspan,sky,hw,start 21.5 2>&1 | grep -v at: | tail -8 || true
-          perl -e 'alarm 60; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/world.gd -- "$PWD/shots/wet" start,mid,old 21.5 rain 2>&1 | grep -v at: | tail -8 || true
-          for s in farm mount peak town lake s1 s4 s11 p0 x-1900,-900,1.2 x1700,-1500,-1 over; do perl -e 'alarm 45; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/country.gd -- $s "$PWD/shots" 2>&1 | grep -v at: | tail -4 || true; done
-          ls -la shots
+          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip; unzip -q g.zip; rm g.zip
+          ./Godot_v4.8-stable_linux.x86_64 --headless --import 2>&1 | grep -i error || true
+          tar cf imp.tar .godot
       - uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots, retention-days: 3 }
+        with: { name: imp, path: imp.tar, retention-days: 1, compression-level: 1 }
+  shots:
+    needs: prep
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: imp }
+      - run: |
+          tar xf imp.tar; rm imp.tar; mkdir -p shots; H=$PWD
+          git fetch -q --depth 1 origin game; git worktree add -q ../old FETCH_HEAD; cp -R .godot ../old/.godot
+          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip; unzip -q g.zip -d ..; rm g.zip; G=$H/../Godot.app/Contents/MacOS/Godot
+          set +e; for r in $(seq 6); do for D in $H $H/../old; do cd $D; for how in world:town,13 world:town,21; do A=${how#*:}; A=${A//,/ }; if [ ${how%%:*} = world ]; then A="$H/shots/$(basename $D) $A"; fi; perl -e 'alarm 150; exec @ARGV' $G --path . --rendering-method mobile --audio-driver Dummy --resolution 1280x592 -s tests/${how%%:*}.gd -- $A > o.txt 2>&1; RC=$?; echo "판 $(basename $D) $how $r 끝=$RC fence=$(grep -c 'waiting for fence' o.txt)"; grep -vE "^ *at|WARN|^ERROR|Leaked" o.txt | cut -c1-330 | awk '/멈칫/ {k = ($2 + 0 >= 130); if (k) print; next} /하던 일/ {if (k) print; next} {print}' | head -60 | grep -E '달리기|멈칫|하던 일|Assert' | sed 's/^/| /'; done; done; done; true
+      - uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.os }}", path: shots, retention-days: 3 }
