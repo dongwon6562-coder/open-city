@@ -118,14 +118,19 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 		if q == p or q.hidden or q.ko or q.down > .8 or (p.kind == "foe" and q.kind == "foe") or q.ally and p == game.me or q == game.npc: continue
 		var d := Vector2(q.x, q.z) - o; var a := d.dot(f)
 		if a > .3 and a < best and absf(d.cross(f)) < (.62 if q == aim else .38): best = a; who = q
+	for q in (game.animals.list if not p.inside else []):
+		var d := Vector2(q.x, q.z) - o; var a := d.dot(f)
+		if a > .3 and a < best and not q.dead and absf(d.cross(f)) < Animals.SPEC[q.k][1] * .4: best = a; who = q
 	for c in (game.cars.list if not p.inside else []):
 		var d := Vector2(c.x, c.z) - o; var a := d.dot(f); var side := absf(f.cross(c.fwd())); var w := lerpf(c.spec.W, c.spec.L, side) / 2
 		if a > 1 and a - 1 < best and absf(d.cross(f)) < w: best = a - 1; who = c
+	if not p.inside: game.animals.spook(p.x, p.z, 90)
 	var m := _muzzle(p); _tracer(m, yaw, best); _flash.position = m; _flash.light_energy = 3; _flash.visible = true
 	game.puff(m, Vector3(f.x, .2, f.y) * 2, .32, .4, .07, Color(3.5, 2.4, .9))
 	var h := m + Vector3(f.x, 0, f.y) * (best - .6)
 	if p == game.me and p.inside: game.rooms.smash(h.x, h.z, 1.6); if game.rooms.cur and f.angle_to(game.rooms.cur.cam - o) < .16 and f.angle_to(game.rooms.cur.cam - o) > -.16: game.rooms.smash(game.rooms.cur.cam.x, game.rooms.cur.cam.y, 1, true)
 	if who is People.Person: damage(who, dmg * (clampf(1.35 - best / r, .25, 1.0) if r < 25 else 1.0), p, dmg > 50 and best < 8, true)
+	elif who is Animals.Beast: game.animals.hit(who, dmg, p.x, p.z)
 	elif who is Cars.Car:
 		game.cars.hurt(who, dmg * .45); for q in 4: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 5, .1, 0, .25, Color(3, 2, .8))
 		Sfx.at("ping", Vector3(who.x, who.y + .8, who.z), .7, randf_range(.9, 1.2))

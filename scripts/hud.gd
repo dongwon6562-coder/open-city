@@ -141,6 +141,7 @@ func _use() -> void:
 	if game.outdoors.label() != "": game.outdoors.use(); return
 	if game.hoops.label() != "": game.hoops.use(); return
 	if game.wayside.label() != "": game.wayside.use(); return
+	if game.animals.label() != "": game.animals.use(); return
 	if game.rooms.cur: game.rooms.use()
 	elif not game.rooms.near_door().is_empty(): game.rooms.enter(game.rooms.near_door())
 	elif not game.shops.near().is_empty(): game.shops.open(game.shops.near())
@@ -152,6 +153,7 @@ func _use_name() -> String:
 	if game.outdoors.label() != "": return game.outdoors.label()
 	if game.hoops.label() != "": return game.hoops.label()
 	if game.wayside.label() != "": return game.wayside.label()
+	if game.animals.label() != "": return game.animals.label()
 	if game.rooms.cur: return Rooms.LABEL.get(game.rooms.can(), "")
 	if not game.rooms.near_door().is_empty(): return "들어가기"
 	var np: Dictionary = game.shops.near(); return game.outdoors.shore() if np.is_empty() else "시작" if np.k == "job" else "들어가기"

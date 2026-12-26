@@ -7,7 +7,7 @@ const SHOP_COST := 100
 var cars: Cars
 var people: People
 var fight: Fight
-var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var shops: Shops
+var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var shops: Shops
 var weather: Weather
 var jobs: Jobs
 var law: Law
@@ -62,7 +62,7 @@ func _ready() -> void:
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
-	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self)
+	sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false)
 
 # ---------- 저장 ----------
@@ -337,14 +337,17 @@ func _warm_up() -> void:
 				i = MultiMeshInstance3D.new(); i.multimesh = mm
 			i.cast_shadow = 1 if e[2] else 0; i.layers = WARM_L; _list.append(i)
 		_warm_n = 0
-	# 불빛 없음 → 전조등과 가로등 → 총구 불빛 → 둘 다. 불빛 수마다 셰이더가 따로다
-	var per := ceili(_list.size() / float(WARM_N)); var step := _warm_n / per; lit = mini(step, 3); if _warm_n % per == 0: _lamp_t = 0.0
+	# 불빛은 켜지 않는다. 불빛 수마다의 셰이더까지 한꺼번에 만들면 오히려 10초씩 밀렸다(엔진이 뒤에서 만든다)
+	var per := ceili(_list.size() / float(WARM_N))
 	for i in _list.size(): # 차례가 된 것만 장면에 넣는다. 넣기만 해도 준비가 시작되기 때문이다
-		var on: bool = step < 4 and i / WARM_N == _warm_n % per; if on and not _list[i].is_inside_tree(): _warm.add_child(_list[i])
+		var on: bool = i / WARM_N == _warm_n; if on and not _list[i].is_inside_tree(): _warm.add_child(_list[i])
 		_list[i].visible = on
-	_warm_n += 1; ready_k = minf(.99, _warm_n / float(per * 4 + 12))
-	if step >= 4: _show(true) # 이제 도시를 그린다. 열두 화면이면 자리가 잡힌다
-	if _warm_n >= per * 4 + 12: _warm.queue_free(); _warm = null; _list = []; Geo.made = null; lit = 0; ready_k = 1.0
+	_warm_n += 1; var now := Time.get_ticks_msec()
+	if _warm_n == per + 1: _show(true); _calm = 0; _shown = now # 이제 도시를 그린다
+	if _warm_n > per + 2: _calm = _calm + 1 if now - _last < 90 else 0 # 처음 몇 화면은 무거우니 잔잔해질 때까지 기다린다
+	_last = now; ready_k = minf(.99, _warm_n / float(per) * .7 if _warm_n <= per else .7 + .02 * _calm)
+	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 9000): _warm.queue_free(); _warm = null; _list = []; Geo.made = null; lit = 0; ready_k = 1.0
+var _calm := 0; var _shown := 0; var _last := 0
 
 ## 도시를 그릴지, 준비용 모양만 그릴지
 var _hide := []
@@ -655,7 +658,7 @@ func _physics_process(dt: float) -> void:
 	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); City.at = 8; people.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); hoops.tick(dt); wayside.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:
