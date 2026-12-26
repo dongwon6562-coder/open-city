@@ -226,7 +226,8 @@ func spawn_one() -> bool:
 
 ## 주민의 모습. 같은 사람은 언제나 같은 모습이다
 func body(id: int, kind: String, v: Vector2) -> People.Person:
-	var keep := randi(); seed(id * 7919 + 13); var s := souls[id]; var p: People.Person = game.people.make(kind, v.x, v.y); game.people.dress(p, s); seed(keep); p.id = id; p.yaw = randf() * TAU
+	var keep := randi(); seed(id * 7919 + 13); var s := souls[id]; var p: People.Person = game.people.make(kind, v.x, v.y); game.people.dress(p, s); if kind == "ped": Closet.dress(p, World.district(v.x, v.y), game.weather.rain, game.hour)
+	seed(keep); p.id = id; p.yaw = randf() * TAU
 	var m: Dictionary = mem.get(id, {}); if m.size(): p.met = m.get("a", false)
 	return p
 
@@ -378,7 +379,7 @@ func revenge(id: int) -> bool:
 	if v == Vector2.INF: return false
 	var m: Dictionary = mem[id]; var n := 2 + int(m.l <= -8); gang = game.fight.spawn(v, n, {w = ["bat", "fist", "fist"] if m.l > -8 else ["bat", "pistol", "bat"], hp = 46.0, skill = .95, r = 1.6}); var boss: People.Person = gang[0]; dress_as(boss, id)
 	var fam := s.name.get_slice(" ", 1); game.law.say(boss, {hit = "나 때린 거 기억하지? 오늘 갚아 준다!", run = "차로 치고 달아나더니, 여기 있었네!", rob = "내 돈 내놔!"}.get(m.y, "우리 식구를 건드리고 무사할 줄 알았어?")); boss.say_t = 4.5; Sfx.play("star", .8); game.hud.toast("%s 집안이 앙갚음하러 왔어요" % fam); m.l += 2.5; m.t = game.clock; return true
-func dress_as(p: People.Person, id: int) -> void: var keep := randi(); seed(id * 7919 + 13); game.people.dress(p, souls[id]); seed(keep); p.umb = false; p.carry = ""
+func dress_as(p: People.Person, id: int) -> void: var keep := randi(); seed(id * 7919 + 13); game.people.dress(p, souls[id]); Closet.dress(p, World.district(p.x, p.z), game.weather.rain, game.hour); seed(keep); p.umb = false; p.carry = ""
 func invite(id: int) -> void:
 	var s := souls[id]; date = {id = id, at = _door_of(s), left = 260.0, p = null}; _talked["g%d" % id] = game.clock; game.target = date.at; game.gps_t = 0; Sfx.play("coin", .7); game.hud.toast("%s: 줄 게 있어요. 잠깐 우리 집 앞으로 올래요?" % s.name)
 func _door_of(s: Soul) -> Vector2: var v := at(s.home); var e := World.near(v.x, v.y); var c := Vector2(e.x, e.z); return c + (v - c).normalized() * (e.e.w + 1.9)

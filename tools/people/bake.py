@@ -128,11 +128,15 @@ def lay(key,path,box,mode='lum'):
     return LAY[key]
 def garment(part,s,spec,off=0,cut=None):
     """옷 한 벌에서 덩어리 몇 개를 골라 넣기. spec=(폴더, {덩어리번호들:(부위, 층이름, 방식)})"""
-    path,groups=spec; V=S[s]['V']; v,t,f,src,dele=fit(path,V*10); v=v*.1; h=fit(path,S[s]['H']*10)[0]*.1; k=comps(len(v),f); N=normals(v,f); W=skw(src,WT)
+    path,groups=spec[:2]; bib=len(spec)>2; V=S[s]['V']; v,t,f,src,dele=fit(path,V*10); v=v*.1; h=fit(path,S[s]['H']*10)[0]*.1; k=comps(len(v),f); N=normals(v,f); W=skw(src,WT)
     if off: v=v+N*off*(ss(.86,.98,v[:,1])[:,None] if off<0 else 1)
+    if 'kimono' in path: # 넉넉한 소매가 앞섶까지 끌고 가지 않게: 몸통 쪽은 가슴과 허리만 따라간다
+        arms=[i for i in range(7,NB) if i not in(11,12,13,14,15,16,23,24,25,26)]; x=np.abs(v[:,0]); keep=ss(.14,.215,x-.05*ss(1.42,1.3,v[:,1])); cut_=W[:,arms]*(1-keep)[:,None]; W=W.copy(); W[:,arms]-=cut_; W[:,1]+=cut_.sum(1)
+    if 'kimono' in path: v=v+N*.016*(1-ss(.86,1.0,v[:,1]))[:,None] # 외투 자락은 바지에서 넉넉히 띄운다
+    if bib: v=v-N*.018 # 외투 속: 앞섶 사이로 보이는 만큼만
     fat=((h-v)*N).sum(1); cus=np.c_[fat,v]
     for ids,(slot,key,mode) in groups.items():
-        F=[q for q in f if (ids==() or k[q[0][0]] in ids) and (cut is None or np.mean([v[c[0]][1] for c in q])>cut)]
+        F=[q for q in f if (ids==() or k[q[0][0]] in ids) and (not bib or (lambda m:abs(m[0])<.088 and m[1]>1.1)(np.mean([v[c[0]] for c in q],0))) and (cut is None or (lambda y:cut[0]<y<cut[1])(np.mean([v[c[0]][1] for c in q])))]
         u=np.array([t[c[1]] for q in F for c in q]); u=np.c_[u[:,0],1-u[:,1]]; bx=(u.min(0)-.004,u.max(0)+.004); L=lay(key,path if os.path.isdir(path) else os.path.dirname(path),bx,mode)
         part.add(v-N*.008 if key.startswith('sock') else v,N,t,F,W,cus,L[0],slot,lambda U,b=L[2]:(U-b[0])/(b[1]-b[0]))
     return set(dele)
@@ -144,7 +148,7 @@ def grid(p,P,W,layer,slot,flip=False,closed=False):
     N=normals(V,F)
     if closed: N=N.reshape(A_,B_,3); N[:,0]=N[:,-1]=(N[:,0]+N[:,-1]); N=N.reshape(-1,3); N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
     p.add(V,N,T,F,W(V),np.c_[np.zeros(len(V)),V],layer,slot)
-def hoodie(p,s):
+def hoodie(p,s,strap=True,pocket=True):
     """주인공: 뒤로 늘어진 모자, 앞주머니, 끈, 배낭 끈"""
     from scipy.interpolate import LinearNDInterpolator
     G=np.concatenate(p.P); GN=np.concatenate(p.N); GW=np.concatenate(p.W); tr=cKDTree(G); W=lambda V:GW[tr.query(V)[1]]; pl=lay('plain','plain',(np.zeros(2),np.ones(2)),'plain')[0]; nk=S[s]['B'][14,:,3]; ch=np.zeros((1,NB)); ch[0,1]=1; WC=lambda V:np.repeat(ch,len(V),0)
@@ -155,9 +159,10 @@ def hoodie(p,s):
     for e in(0,-1): P[e]=P[e].mean(0)+(P[e]-P[e].mean(0))*.25
     grid(p,P,WC,pl,TOP,True,True)
     fr=GN[:,2]>.15; Z=LinearNDInterpolator(G[fr][:,:2],G[fr][:,2]); y0=S[s]['B'][13,1,3]
-    u=np.linspace(-1,1,17); v=np.linspace(0,1,9); Q=np.array([[(a*(.135-.05*max(0,b-.35)/.65),y0-.045+.17*b,0) for a in u] for b in v]); Q[...,2]=np.nan_to_num(Z(Q[...,0],Q[...,1]),nan=.1)+.011; Q[0,:,2]-=.012; Q[-1,:,2]-=.012; Q[:,0,2]-=.007; Q[:,-1,2]-=.007; grid(p,Q,W,pl,TOP)
+    u=np.linspace(-1,1,17); v=np.linspace(0,1,9); Q=np.array([[(a*(.135-.05*max(0,b-.35)/.65),y0-.045+.17*b,0) for a in u] for b in v]); Q[...,2]=np.nan_to_num(Z(Q[...,0],Q[...,1]),nan=.1)+.011; Q[0,:,2]-=.012; Q[-1,:,2]-=.012; Q[:,0,2]-=.007; Q[:,-1,2]-=.007; grid(p,Q,W,pl,TOP) if pocket else None
     for sd in(-1,1):
         L=np.array([[(sd*(.022+.004*b)+x*.0035,nk[1]-.045-.13*b-.01*(sd>0)*b,0) for x in(-1,0,1)] for b in np.linspace(0,1,12)]); L[...,2]=np.nan_to_num(Z(L[...,0],L[...,1]),nan=.1)+np.array([.004,.009,.004]); grid(p,L[::-1],W,pl,INNER)
+        if not strap: continue
         x0=sd*.105; m=np.abs(G[:,0]-x0)<.022; cy=nk[1]-.16; yz=G[m][:,1:]-[cy,0]; an=np.arctan2(yz[:,0],yz[:,1]); r=np.hypot(*yz.T); aa=np.linspace(-.95,np.pi+.5,34); rr=np.array([np.max(r[np.abs(an-a)<.16]) if (np.abs(an-a)<.16).any() else np.nan for a in np.where(aa>np.pi,aa-2*np.pi,aa)]); ok=~np.isnan(rr); rr=np.interp(aa,aa[ok],rr[ok]); rr=np.convolve(np.pad(rr,2,'edge'),np.ones(5)/5,'valid')
         St=np.array([[(x0+x*.019,cy+np.sin(a)*(q+.012-.01*(abs(x)==1)),np.cos(a)*(q+.012-.01*(abs(x)==1))) for x in(-1,-.85,.85,1)] for a,q in zip(aa,rr)]); grid(p,St,W,lay('strap','strap',(np.zeros(2),np.ones(2)),'rgb')[0],ASIS)
 def wisps(nm,v,n,f):
@@ -194,15 +199,15 @@ def main_mesh():
         for nm,(sex,parts,hide) in TOPS.items():
             if s not in sex: continue
             p=Part(); de=set()
-            for g in parts: de|=garment(p,s,g,OFF.get(nm,.003))
-            if nm=='hood': hoodie(p,s)
+            for g in parts: de|=garment(p,s,g,OFF.get(nm,.003),CUT.get(nm))
+            if nm in('hood','hoodp','rain'): hoodie(p,s,nm=='hood',nm!='rain')
             de|=set(np.where(hide(V,WT,S[s]))[0]) if hide else set()
             p.add(V,N,BT,[q for q in TF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); p.done(f'{s}_top_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta,[BO])
         for nm,(sex,parts,cut,hide) in BOTTOMS.items():
             if s not in sex: continue
             p=Part(); de=set()
-            for i,g in enumerate(parts): de|=garment(p,s,g,-.007 if i==0 else 0,cut if i==0 else None)
-            if cut: de={i for i in de if V[i][1]>cut+.03 or V[i][1]<.12}
+            for i,g in enumerate(parts): de|=garment(p,s,g,-.007 if i==0 else 0,(cut if isinstance(cut,tuple) else (cut,9)) if cut and i==0 else None)
+            if cut and not isinstance(cut,tuple): de={i for i in de if V[i][1]>cut+.03 or V[i][1]<.12}
             de|=set(np.where(hide(V,WT,S[s]))[0]) if hide else set()
             p.add(V,N,BT,[q for q in LF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); lift=-min(x[:,1].min() for x in p.P); p.done(f'{s}_bot_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta,[BO]); rigs.setdefault('lift',{})[f'{s}_{nm}']=float(lift)
         # 머리카락이 닿는 자리(두피)와 수염 자리
@@ -284,6 +289,15 @@ def cloth():
             h=np.asarray(Image.fromarray((np.clip(L,0,1)*255).astype('u1')).filter(ImageFilter.GaussianBlur(1.2))).astype('f4')/255; gx=np.gradient(h,axis=1); gy=np.gradient(h,axis=0); nx=np.clip(.5-gx*4,0,1); ny=np.clip(.5+gy*4,0,1)
         sheet.paste(Image.fromarray((np.stack([nx,ny,np.clip(L,0,1)],-1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC))); print(k,i,mode,bool(nf),bool(ao))
     sheet.save(DST+'cloth.webp',quality=90,method=2); print('옷감',n)
+def gear():
+    """머리에 쓰는 것: 모자와 안경을 머리뼈 자리(figure.gd의 Rig.hat)에 맞춰 놓고 점, 법선, 밝기, 면으로"""
+    R=S['m']['R']; B=S['m']['B'][2,:,3]; e=(np.array(R['eye0'])+np.array(R['eye1']))/2-[0,.14,.078]; o={}
+    for nm,(path,mode) in GEAR.items():
+        v,t,f,_,_=fit(path,S['m']['V']*10); v=v*.1-B-e+[0,.014 if nm=='cloche' else 0,0]; N=normals(v,f); L=np.ones(len(v)); d=pic(path)
+        if mode=='lum' and d:
+            a=lum(np.asarray(Image.open(d).convert('RGB')).astype('f4')/255); h,w=a.shape; k={c[0]:c[1] for q in f for c in q}; L=np.array([a[int((1-t[k[i]][1])%1*(h-1)),int(t[k[i]][0]%1*(w-1))] if i in k else 0 for i in range(len(v))]); L=np.clip(L/max(np.median(L),.02),.25,1.3)
+        tri=[(q[0][0],q[j][0],q[j+1][0]) for q in f for j in range(1,len(q)-1)]; o[nm]=[v.round(5).ravel().tolist(),N.round(4).ravel().tolist(),L.round(3).tolist(),np.array(tri).ravel().tolist()]; print(nm,len(v),len(tri))
+    json.dump(o,open(OUT+'gear.json','w'))
 HX=(.6345,.18,.9995,.8675) # 피부 그림에서 머리 자리
 def skins():
     n=len(SKINS); w,h=768,1408; f=Image.new('RGB',(w*n,h)); bw,bh=512,672; bd=Image.new('RGB',(bw*n,bh)); mean=[]
@@ -317,5 +331,5 @@ def hair():
         L=np.where(al>.05,np.clip(L/max(m,.02)*.5,0,1),np.clip(blur(L/max(m,.02)*.5*al)/np.maximum(blur(al),.02),0,1)); sh.paste(Image.fromarray((np.stack([L,L,L,al],-1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC)))
     sh.save(DST+'hair.webp',quality=88,method=2,exact=True); print('머리',HK)
 if __name__=='__main__':
-    for k,f in (('cloth',cloth),('skin',skins),('hair',hair)):
+    for k,f in (('gear',gear),('cloth',cloth),('skin',skins),('hair',hair)):
         if k in sys.argv: f()

@@ -9,11 +9,11 @@ class Person:
 	var tx := 0.0; var tz := 0.0; var flee := 0.0; var fx := 0.0; var fz := 0.0
 	var e: World.Edge = null; var en := 0; var q := 1.0; var s := 0.0; var did := ""; var was := 0.0 ## 걷는 길, 지나온 교차로, 그쪽에서 본 옆, 길 위의 거리, 하던 일
 	var down := 0.0; var fall := 0.0; var kx := 0.0; var kz := 0.0; var punch := 0.0; var air := false; var walk := 1.4; var hp := 60.0; var car = null; var wave := false
-	var top := Color.WHITE; var legs := Color.WHITE; var skin := Color.WHITE; var hair := Color.WHITE; var size := 1.0; var cap := false; var jacket := false; var kit := false; var bare := false; var shades := false; var hat := ""; var umb := false; var rainy := 1.0; var umbc := Color.WHITE; var inner := Color.WHITE; var kitc := Color.WHITE; var hatc := Color.WHITE; var shoes := Color("#23211f")
+	var top := Color.WHITE; var legs := Color.WHITE; var skin := Color.WHITE; var hair := Color.WHITE; var size := 1.0; var cap := false; var jacket := false; var kit := false; var bare := false; var shades := false; var specs := false; var hat := ""; var umb := false; var rainy := 1.0; var umbc := Color.WHITE; var inner := Color.WHITE; var kitc := Color.WHITE; var hatc := Color.WHITE; var shoes := Color("#23211f")
 
 	var long := false: ## 긴 머리 여성인가
 		set(v): long = v; fem = v; style = "hairl" if v else "hair"
-	var fem := false; var style := "hair"; var shape := Vector4.ZERO; var beard := 0.0; var iris := 0.0; var cheer := 0.0; var mood := Vector4.ZERO; var mood2 := Vector4.ZERO; var feel := ""; var feel_t := 0.0; var gaze := Vector2.ZERO; var blink := randf() * 4; var hd := Vector2.ZERO # 얼굴
+	var fem := false; var style := "hair"; var shape := Vector4.ZERO; var beard := 0.0; var iris := 0.0; var cheer := 0.0; var mood := Vector4.ZERO; var mood2 := Vector4.ZERO; var feel := ""; var feel_t := 0.0; var mate: Person = null; var nod := 0.0; var pushed := 0; var brush := 0.0; var gaze := Vector2.ZERO; var blink := randf() * 4; var hd := Vector2.ZERO # 얼굴
 	var sv := 0.0; var yaw0 := 0.0; var bank := 0.0 # 동작
 	var acc := 0.0; var turn := 0.0; var still := 0.0; var pose := 0; var pw := 0.0; var from := Vector3.INF; var hs := Vector3.ZERO; var hv := Vector3.ZERO ## 속도를 바꾸는 중(몸이 기운다), 도는 빠르기, 서 있은 시간, 서 있는 자세와 그 정도, 지난 자리, 머리카락 쏠림과 그 빠르기
 	var ft := [[Vector2(1e6, 0), 0.0, -1.0, Vector2.ZERO, 0.0], [Vector2(1e6, 0), 0.0, -1.0, Vector2.ZERO, 0.0]] ## 땅을 디딘 두 발: 자리, 방향, 옮기는 중(0~1, 아니면 -1), 옮기기 전 자리와 방향
@@ -27,7 +27,7 @@ class Person:
 	var hoop := {}; var hop := 0.0 ## 농구: {m 자세(drib, two, up, wide), at 공의 자리}, 뛰어오른 높이
 	var duty := {}; var act := {}; var hand := [Transform3D(), Transform3D(), Transform3D()] ## 거리에서 맡은 일(street.gd가 움직인다), 그 몸짓 {r l 손 자리, pr pl 팔꿈치 쪽, lean twist drop hx roll, look, fist}, 두 손목과 가슴의 자리
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
-	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
+	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var wear := ["", ""]; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
 	var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
 	var id := -1; var why := ""; var dest := -1; var plan := []; var goal := {}; var seen := 0.0; var tries := 0; var base := Rooms.FLOOR; var sit := 0.0; var way := []; var cut := Vector4.ZERO; var skirt := Color.WHITE; var carry := ""; var carryc := Color.WHITE; var bag := 0 ## 1 가방을 뺏긴 사람, 2 가방을 든 도둑
@@ -88,6 +88,8 @@ func setup(g) -> void:
 	var tel := Geo.new(); tel.box(0, -.355, .02, .072, .15, .009, Color("#15171b")); tel.box(0, -.355, .0255, .066, .138, .002, Color("#9fb6c9"))
 	for e in [["tel", tel, 1, hold], ["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["helm", helm, 1, hold], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["hard", hard, 1, hold], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]]:
 		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["shades", "pistol", "tel"])
+	for e in [["cloche", cloth], ["fedora", cloth], ["specs", hm]]: # 구워 둔 모자와 안경
+		var gm: ArrayMesh = load("res://assets/people/gear_%s.res" % e[0]).duplicate(); gm.surface_set_material(0, e[1]); _m[e[0]] = Geo.multi(self, gm, CAP, true, e[0] != "specs")
 	Figure.boot()
 	for i in CAP:
 		var sk2 := RenderingServer.skeleton_create(); RenderingServer.skeleton_allocate_data(sk2, Figure.N); var mis: Array[MeshInstance3D] = []
@@ -476,7 +478,7 @@ func draw() -> void:
 			for i in CAP: if _body[i].get("own") == null: p.slot = i; _body[i].own = p; break
 			if p.slot < 0: continue
 		var R: Figure.Rig = Figure.rigs["f" if p.long else "m"]; var B: Dictionary = _body[p.slot]; var rest_on: bool = B.lod == 2 and B.get("t", 0) == _tick - 1 and (_tick + p.slot) % 2 == 0; B.t = _tick
-		var key := [p.kind, p.long, p.jacket, p.bare, p.kit, p.cut.z > 0, p.cut.w > 0, p.style, p.cap, p.hat, p.job, p.old, p.skin.v, p.seed, p.face, p.mane]
+		var key := [p.kind, p.long, p.jacket, p.bare, p.kit, p.cut.z > 0, p.cut.w > 0, p.style, p.cap, p.hat, p.job, p.old, p.skin.v, p.seed, p.face, p.mane, p.wear[0], p.wear[1]]
 		if p.worn != key: p.worn = key; p.outfit = Figure.look(p)
 		var lift: float = Figure.info.rigs.lift[(p.outfit[2] as String).replace("_bot_", "_")]; var HIP := R.hip + lift; var ank := R.ank + lift
 		var still := p.stag > 0 or p.down > 0; p.sv = lerpf(p.sv, 0.0 if still else p.speed, 1 - exp(-11.0 * dt)); if absf(p.sv - p.speed) > 7: p.sv = p.speed
@@ -560,6 +562,9 @@ func draw() -> void:
 			var to := Vector2(game.px - p.x, game.pz - p.z); var l := to.length(); var ay := angle_difference(p.yaw, atan2(to.x, to.y))
 			if l < (9.0 if p.hello > 0 or p.say_t > 0 or p.stance > 0 or p.hands > 0 or p.kind != "ped" else 3.6) and absf(ay) < 1.9 and l > .2: want = Vector2(clampf(ay, -1.05, 1.05), .1 * p.hands)
 		want.x += clampf(p.turn * .13, -.55, .55) # 고개가 먼저 돈다
+		if p.mate and p.kind != "player" and not dn: # 이야기하는 상대의 얼굴을 본다
+			if p.mate.gone or p.mate.down > 0: p.mate = null
+			else: var tm2 := Vector3(p.mate.x - p.x, (p.mate.y + 1.6 * p.mate.size) - (p.y + 1.6 * p.size), p.mate.z - p.z); want = Vector2(clampf(angle_difference(p.yaw, atan2(tm2.x, tm2.z)), -1.1, 1.1), clampf(atan2(tm2.y, Vector2(tm2.x, tm2.z).length()), -.4, .4) - p.nod); if p.duty.is_empty() and p.stop <= 0 and p.hands <= 0: p.mate = null
 		if p.say_t > 0: want += Vector2(sin(t0 * 2.3) * .07, sin(t0 * 3.7) * .06)
 		if p.pose == 4: want = want.lerp(Vector2(.08, -.52), p.pw)
 		if ready: want = Vector2.ZERO
@@ -573,7 +578,7 @@ func draw() -> void:
 		if near or B.get("who") != p:
 			B.who = p; p.blink -= dt; if p.blink < -.16: p.blink = randf_range(1.6, 5.0); p.gaze = Vector2(randf_range(-.8, .8), randf_range(-.4, .3)) if randf() < .6 else Vector2.ZERO
 			var m := _mood(p, tm); var mk := 1 - exp(-(24.0 if p.say_t > 0 else 11.0) * dt); p.mood = p.mood.lerp(m[0], mk); p.mood2 = p.mood2.lerp(m[1], mk); var md := p.mood; if p.blink < 0: md.x = maxf(md.x, sin(-p.blink / .16 * PI))
-			var g2 := (want - p.hd) * 2.0 + p.gaze * idle; var qh := hd.basis.get_rotation_quaternion()
+			var g2 := (want - p.hd) * 2.0 + p.gaze * idle * (.3 if p.mate else 1.0); var qh := hd.basis.get_rotation_quaternion()
 			B.mis[0].set_instance_shader_parameter("mood", md); B.mis[0].set_instance_shader_parameter("mood2", p.mood2); B.mis[0].set_instance_shader_parameter("headq", Vector4(qh.x, qh.y, qh.z, qh.w))
 			B.g2 = Vector2(clampf(g2.x, -1, 1), clampf(g2.y, -1, 1))
 		var g3: Vector2 = B.get("g2", Vector2.ZERO); for q in 2: bone.call(25 + q, hd * Transform3D(Basis(Vector3.UP, g3.x * .42) * Basis(Vector3.RIGHT, -g3.y * .3), R.eye[q]))
@@ -591,6 +596,7 @@ func draw() -> void:
 		elif rq and rq.has("wheels"): _put("helm", bh, Color("#1c1f25") if p.top.get_luminance() > .12 else Color("#c9ccd0"))
 		elif p.hat != "": _put(p.hat, bh, p.hatc)
 		if p.shades and not mine0: _put("shades", bh)
+		elif p.specs and not mine0 and not rq: _put("specs", bh, Color("#1b1a1c"))
 		_stand(p, dt, tm, mv < .1 and not (plant or act or sat or still or rq or p.air or p.down > 0 or hold > 0 or p.hands > 0 or p.flee > 0 or p.wave or p.umb or p.rod or hm != "" or p.carry != "" or p.bag == 2 or p.call > 0 or p.hello > 0 or p.say_t > 0 or p.weapon != "fist" or p.kind == "cop"))
 		var gone := Vector2(p.x - p.from.x, p.z - p.from.z) if p.from != Vector3.INF else Vector2(9, 9); p.from = Vector3(p.x, p.y, p.z); var plants: bool = B.lod < 2 and not rq and not sat and not act.has("feet"); var bi := base.affine_inverse()
 		if p.speed < .05 and (not still or cr > 0) and gone.length() < 2: p.ft[0][0] += gone; p.ft[1][0] += gone # 움직이는 바닥(지하철) 위에서는 발도 같이 간다

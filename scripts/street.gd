@@ -11,7 +11,7 @@ const SIGN := {dog = [0, 0, 768, 128], coffee = [0, 128, 768, 128], fruit = [0, 
 
 var game; var spots := {} ## 지금 살아 있는 자리: 자리 이름 -> Spot
 var shows: Buskers; var works: Works; var transit: Transit; var bite := {} ## 내가 먹는 중 {k, t}
-var _t := 0.0; var _ver := -1; var _still := [] ## 길에 서 있는 것들 [자리, 반지름]
+var chats: Chats; var _clock := 0.0; var _t := 0.0; var _ver := -1; var _still := [] ## 길에 서 있는 것들 [자리, 반지름]
 var _mm := {}; var _n := {}; var _eye := Vector3.ZERO; var _planes: Array[Plane] = []; var _node := {}; var _loops := {}
 
 class Spot:
@@ -36,6 +36,7 @@ func setup(g) -> void:
 	_mm.pit = [Geo.multi(self, pit.mesh(m), 4, true, false)]; _wide(_mm.pit[0])
 	for c in get_children(): if c is MultiMeshInstance3D: _node[c.multimesh] = c; c.visible = false; c.multimesh.visible_instance_count = 0
 	for k in _mm: _n[k] = [0, 0]
+	chats = Chats.new(); chats.st = self; chats.game = g
 	shows = Buskers.new(); shows.st = self; shows.game = g; add_child(shows); works = Works.new(); works.st = self; works.game = g; add_child(works); works.setup(); transit = Transit.new(); transit.st = self; transit.game = g; add_child(transit); transit.setup()
 
 func _wide(mm: MultiMesh) -> void: mm.custom_aabb = AABB(Vector3(-6000, -20, -8000), Vector3(12000, 640, 12000))
@@ -98,6 +99,7 @@ func walk(p: People.Person, to: Vector2, yaw: float, dt: float, sp := 1.35, near
 func drive(p: People.Person, dt: float) -> bool:
 	var S = p.duty.get("spot"); p.umb = false
 	if p.flee > 0 or p.call > 0 or p.kind != "ped":
+		if p.duty.k == "chat": chats.leave(p); return false
 		p.sit = 0; p.hop = 0
 		if not p.duty.has("fix"): release(p)
 		elif S: S.shut = true
@@ -112,6 +114,7 @@ func drive(p: People.Person, dt: float) -> bool:
 		"wait", "ride": return transit.drive(p, dt)
 		"show", "crowd": return shows.drive(p, dt)
 		"work": works.act(p, dt)
+		"chat": return chats.drive(p, dt)
 	return true
 
 func live_(v: Vector2, r: float) -> bool: return not game.me.inside and v.distance_to(Vector2(game.px, game.pz)) < r
@@ -120,7 +123,7 @@ func tick(dt: float) -> void:
 	_t -= dt
 	if _t <= 0: _t = .25; _scan()
 	for id in spots: _serve(spots[id], dt)
-	shows.tick(dt); works.tick(dt); transit.tick(dt); _me(dt)
+	shows.tick(dt); works.tick(dt); transit.tick(dt); _clock += dt; chats.tick(dt); _me(dt)
 
 func _scan() -> void:
 	for e: Dictionary in City.posts:
@@ -134,7 +137,7 @@ func _scan() -> void:
 		var S: Spot = spots[id]; _still.append([S.to(0, .2), .95])
 		for p in S.line: _still.append([Vector2(p.x, p.z), .32])
 	shows.scan(); works.scan(); transit.scan()
-	for p: People.Person in game.people.list: if p.duty.get("k", "") == "crowd" and p.speed < .1: _still.append([Vector2(p.x, p.z), .32])
+	for p: People.Person in game.people.list: if p.duty.get("k", "") in ["crowd", "chat"] and p.speed < .1: _still.append([Vector2(p.x, p.z), .32])
 
 ## 앞에 서 있는 사람과 수레를 비켜 간다
 func dodge(p: People.Person, d: Vector2) -> Vector2:

@@ -73,6 +73,8 @@ static func look(p) -> Array:
 	else:
 		a = "fsuit" if p.jacket else ("cami" if r < .25 and not p.old else "ftee") if p.bare else "blouse" if p.job == "suit" or r < .45 else "knit" if r < .8 else "ftee"
 		b = ("pencil" if p.job == "suit" or p.jacket or r < .45 else "long") if p.cut.w > 0 else "fshorts" if p.cut.z > 0 and not p.jacket else "fsuit" if a == "fsuit" else "fjeans" if fmod(r * 7, 1) < .65 else "wool"
+	if p.wear[0] != "": a = p.wear[0] # 날씨와 동네에 맞춰 고른 옷 (closet.gd)
+	if p.wear[1] != "": b = p.wear[1]
 	var h: String = p.style
 	if p.cap or p.hat != "": h = "bob" if h == "bob" and p.long else "hairl" if p.long else "buzz"
 	var hs: Array = HAIR.get(h, [""]); var hn: String = hs[int(r * 313) % hs.size()]

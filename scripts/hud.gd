@@ -348,7 +348,7 @@ func _law_marks() -> void:
 	for p in game.people.list:
 		if p.hidden or p.down > 0 or p.inside != game.me.inside: continue
 		var h := Vector3(p.x, p.y + 2.05 * p.size, p.z)
-		if not (p.call > 0 or p.say_t > 0) or game.cam.is_position_behind(h) or Vector2(p.x - game.px, p.z - game.pz).length() > 40: continue
+		if not (p.call > 0 or p.say_t > 0 and p.say != "") or game.cam.is_position_behind(h) or Vector2(p.x - game.px, p.z - game.pz).length() > 40: continue
 		var v: Vector2 = game.cam.unproject_position(h)
 		if p.call > 0:
 			_box(Rect2(v.x - 46, v.y - 34, 92, 28), Color(RED, .9), 10); _t(txt, v + Vector2(0, -13), "신고 %d초" % ceili(p.call), 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)

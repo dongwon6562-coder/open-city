@@ -35,5 +35,12 @@ func _init() -> void:
 					for g in 3: a[Mesh.ARRAY_CUSTOM1 + g] = big[g]; fl |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << (Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT + g * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
 			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl)
 		var to := "res://assets/people/%s_%d.res" % k; ResourceSaver.save(me, to, ResourceSaver.FLAG_COMPRESS); var z := FileAccess.get_file_as_bytes(to).size(); tot += z; size[k[1]] = size.get(k[1], 0) + z
+	# 모자와 안경: 머리에 붙는 소품
+	var gj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src + "gear.json"))
+	for k: String in gj:
+		var a := []; a.resize(Mesh.ARRAY_MAX); var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var g: Array = gj[k]
+		for i in g[2].size(): P.append(Vector3(g[0][i * 3], g[0][i * 3 + 1], g[0][i * 3 + 2])); N.append(Vector3(g[1][i * 3], g[1][i * 3 + 1], g[1][i * 3 + 2])); C.append(Color(g[2][i], g[2][i], g[2][i]))
+		var ix := PackedInt32Array(); for i in range(0, g[3].size(), 3): ix.append_array([int(g[3][i]), int(g[3][i + 2]), int(g[3][i + 1])])
+		a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_INDEX] = ix; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); ResourceSaver.save(me, "res://assets/people/gear_%s.res" % k, ResourceSaver.FLAG_COMPRESS)
 	var out := {rigs = m.rigs, faces = m.faces, layers = m.layers, tone = JSON.parse_string(FileAccess.get_file_as_string(src + "skin.json"))}; var w := FileAccess.open("res://assets/people/people.json", FileAccess.WRITE); w.store_string(JSON.stringify(out)); w.close()
 	print("그물 ", by.size(), "개 ", tot / 1048576.0, "MB ", size); quit()

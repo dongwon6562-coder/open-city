@@ -12,10 +12,11 @@ func run() -> void:
 	for w in a[1].split(","): await shot(w, a, g, pp, y0)
 	quit()
 func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
+	if w.begins_with("chat"): await chat(w, a, g, pp, y0); return
 	if w in ["steps", "stand"]: await steps(w, a, g, pp, y0); return
 	pp.list.clear(); seed(int(a[2]) if a.size() > 2 else 7); var n := 8; var gap := .95
 	if w in ["heads", "close"]: n = 6 if w == "heads" else 3; gap = .42 if w == "heads" else .36
-	if w in ["full", "jobs", "props", "props2"]: n = 6; gap = .72
+	if w in ["full", "jobs", "props", "props2", "wm", "wm2", "wf", "wf2"] or (w as String).begins_with("st_"): n = 6; gap = .72
 	var moods := {moods = ["calm", "smile", "laugh", "angry", "yell", "sad"], moods2 = ["fear", "shock", "pain", "doubt", "talk", "out"]}
 	var cast: Array = {moods = ["m0", "f0", "m5", "m9", "m3", "f4"], moods2 = ["f1", "m1", "m4", "f5", "f2", "m7"], men = ["hero", "m0", "m1", "m2", "m3", "m4"], men2 = ["m5", "m6", "m7", "m8", "m9", "hero"], women = ["f0", "f1", "f2", "f3", "f4", "f8"], women2 = ["f5", "f6", "f7", "f0", "f1", "f2"]}.get(w, []); var manes := {hm = ["short01", "short02", "side", "short04", "afro", "short01"], hf = ["bangs", "blunt", "long01", "pony", "braid", "bun"], hf2 = ["waves", "curlbob", "afro", "bun", "blunt", "waves"]}; if manes.has(w): cast = ["hero", "m0", "m2", "m9", "m3", "m5"] if w == "hm" else ["f0", "f1", "f2", "f4", "f8", "f3"]
 	if cast.size(): n = 6; gap = .3 if not moods.has(w) else .235
@@ -42,6 +43,11 @@ func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 					5: p.sit = .5
 			"wear": # 몸집, 무늬, 치마, 반바지, 가방
 				p.kind = "ped"; p.kit = false; p.yaw = [.3, -.4, .9, PI / 2, 0, -.6, PI / 2, .5][k]; p.speed = 1.3 if k in [2, 3, 6] else 0.0; p.phase = k * 1.1; p.jacket = k == 4; p.bare = k in [0, 5, 7]; p.cut = Vector4([1.2, -1, 0, 0, .8, 0, .3, .6][k], [3, 1, 0, 0, 0, 4, 2, 5][k], [0, .62, .62, .62, 0, .47, 0, .47][k], [0, 1, 1, 1, 0, 0, 0, 0][k]); p.skirt = Color(["#23262c", "#6b3a42", "#c9b48c", "#38506e"][k % 4]); p.carry = ["", "tote", "", "paper", "case", "", "case", ""][k]; p.carryc = Color(["#c9b48c", "#6b4a30"][k % 2]); if k in [1, 2, 3]: p.long = true; p.style = "hairl"
+			"st_tower", "st_row", "st_beach", "st_fact", "st_rain", "st_night", "st_sub": # 동네와 날씨에 맞춘 옷
+				var so = load("res://scripts/folk.gd").Soul.new(); so.fem = k % 2 == 1; so.old = k == 5; so.job = ["회계사", "비서", "교사", "사진가", "용접공", "교사", "교사", "교사"][k]; p.kind = "ped"; p.kit = false; pp.dress(p, so); p.kind = "ped"; load("res://scripts/closet.gd").dress(p, {st_rain = "mid", st_night = "mid"}.get(w, (w as String).substr(3)), 1.0 if w == "st_rain" else 0.0, 22.0 if w == "st_night" else 13.0); p.yaw = randf_range(-.6, .6); p.carry = ""; p.speed = 0
+			"wm", "wm2", "wf", "wf2": # 새 옷
+				var W: Array = {wm = [["coat", "wool"], ["rain", "rboot"], ["hoodp", "jeans"], ["denim", "denim"], ["dsuit", "suit3"], ["jacket", "rboot"]], wf = [["coat", "fjeans"], ["rain", "rboot"], ["hoodp", "legg"], ["shift", "bare"], ["sun", "bare2"], ["flap", "bare2"]], wf2 = [["jacket", "fjeans"], ["knit", "skater"], ["ftee", "legg"], ["coat", "bare"], ["blouse", "skater"], ["hoodp", "fjeans"]], wm2 = [["coat", "suit"], ["coat", "jeans"], ["rain", "jeans"], ["hoodp", "shorts"], ["dsuit", "suit3"], ["denim", "denim"]]}[w]
+				p.kind = "ped"; p.kit = false; p.long = w[1] == "f"; p.cut = Vector4(0, 0, 0, 1.0 if W[k][1] == "skater" else 0.0); p.skirt = p.legs; p.wear = W[k]; p.hat = ["fedora", "", "", "", "", ""][k] if not p.long else ["cloche", "", "", "", "", ""][k]; p.hatc = p.top.darkened(.5); p.specs = k in [2, 3]; p.carry = ""; p.yaw = [.3, -.4, .5, -.3, .4, 2.6][k]; p.speed = 1.3 if k in [1, 4] else 0.0; p.phase = 1.2
 			"fight":
 				p.yaw = PI / 2 - .5; p.stance = 2; var mv: String = ["", "jab", "cross", "kick", "bat1", "", "", ""][k]
 				if mv != "": var m: Dictionary = load("res://scripts/fight.gd").MOVES[mv]; p.atk = mv; p.ad = m.d; p.at = m.d - m.h; if mv == "bat1": p.weapon = "bat"
@@ -51,7 +57,7 @@ func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 	var C: Camera3D = g.cam
 	if w in ["heads", "close"]: C.position = Vector3(0, y0 + 1.72, 1.6 if w == "close" else 3.0); C.fov = 14 if w == "close" else 24; C.look_at(Vector3(0, y0 + 1.67, 0))
 	elif cast.size(): C.position = Vector3(0, y0 + 1.66, 2.6); C.fov = 13 if not moods.has(w) else 11.5; C.look_at(Vector3(0, y0 + 1.62, 0))
-	elif w in ["full", "jobs", "props", "props2"]: C.position = Vector3(0, y0 + 1.2, 4.6); C.fov = 28; C.look_at(Vector3(0, y0 + .9, 0))
+	elif w in ["full", "jobs", "props", "props2", "wm", "wm2", "wf", "wf2"] or (w as String).begins_with("st_"): C.position = Vector3(0, y0 + 1.2, 4.6); C.fov = 28; C.look_at(Vector3(0, y0 + .9, 0))
 	else: C.position = Vector3(0, y0 + 1.3, 9); C.fov = 25; C.look_at(Vector3(0, y0 + .95, 0))
 	if OS.has_environment("ZOOM"): var zq := OS.get_environment("ZOOM").split_floats(","); C.position = Vector3(zq[0], y0 + zq[1], 1.3); C.fov = zq[2]; C.look_at(Vector3(zq[0], y0 + zq[1], 0)) # 자리 하나를 크게
 	for q in 25:
@@ -85,3 +91,16 @@ func steps(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 
 func _soul(k: int):
 	var S = load("res://scripts/folk.gd"); var o = S.Soul.new(); o.fem = k % 2 == 1; o.old = k == 5; o.job = [S.SUIT[0], S.SUIT[1], S.HARD[0], "간호사", "요리사", ""][k]; return o
+
+## 마주 서서 이야기하는 네 쌍: chat0 손짓 앞 넷, chat1 뒤 넷, chat2와 chat3은 새 외투를 입고
+func chat(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
+	pp.list.clear(); seed(11); var K := [["open", "", "arms", "smile"], ["wide", "laugh", "rest", "laugh"], ["chop", "yell", "hips", "angry"], ["chest", "sad", "rest", "sad"], ["one", "smile", "arms", ""], ["point", "angry", "hips", "doubt"], ["close", "shock", "arms", "doubt"], ["open", "smile", "rest", "laugh"]].slice(4 * (int(w[4]) % 2), 4 * (int(w[4]) % 2) + 4); var H = load("res://scripts/chats.gd"); var S = load("res://scripts/street.gd"); pp.step = 1.0 / 30; var L := []
+	for i in 4:
+		var c := Vector2(i * 1.75 - 2.6, 0); var two := []
+		for q in 2: var p = pp.make("ped", c.x + (.5 if q else -.5), 0); p.y = y0; p.yaw = (-PI / 2 + .45) if q else PI / 2 - .45; p.yaw0 = p.yaw; p.carry = ""; p.wear = [["coat", "rain", "coat", "hoodp"][i], "wool"] if int(w[4]) > 1 else p.wear; two.append(p); L.append([p, K[i][q * 2], K[i][q * 2 + 1], q == 0])
+		two[0].mate = two[1]; two[1].mate = two[0]
+	for q in 60:
+		for e in L: var p = e[0]; p.say_t = 1.0 if e[3] else 0.0; p.feel = e[2]; p.duty = {k = "chat"}; S.ease_(p, H.hands(p, e[1], q / 30.0 + 1, e[3]), 1.0 / 30)
+		pp.draw()
+	g.cam.position = Vector3(0, y0 + 1.35, 6); g.cam.fov = 21; g.cam.look_at(Vector3(0, y0 + 1.15, 0)); pp.draw(); for q in 3: await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(a[0] + "/p_" + w + ".png"); pp.step = -1
