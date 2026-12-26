@@ -518,7 +518,7 @@ func _nearest(o: Vector2, k: String) -> Vector2:
 	for p in rooms.list: if p.k == k and World.out(p.at.x, p.at.y) and p.at.distance_to(me) < o.distance_to(me): o = p.at + p.street * 2.5
 	return o
 func respawn(at: Vector2) -> void:
-	cover.leave(); me.duck = 0.0
+	cover.leave(); me.duck = 0.0; street.transit.quit()
 	snap_eye = true; sights.leave(); hud.fade = maxf(hud.fade, 2.0) # 새 자리를 부르는 동안 덜컥거리는 것을 어둠으로 가린다
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car.boost = false; car = null

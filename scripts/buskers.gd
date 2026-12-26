@@ -89,7 +89,8 @@ func tick(dt: float) -> void:
 		if S.next <= 0:
 			S.next = randf_range(2.5, 6); if S.line.size() < 5 + S.seed % 4:
 				var o := Vector2(S.T.origin.x, S.T.origin.z)
-				for p: People.Person in game.people.list: if st.free_(p) and Vector2(p.x, p.z).distance_to(o) < 20: _join(S, p); break
+				var n := S.line.size(); for p: People.Person in game.people.list: if st.free_(p) and Vector2(p.x, p.z).distance_to(o) < (20 if n > 2 else 34): _join(S, p); break
+				if n < 3 and S.line.size() == n and not game.on_screen(o.x, o.y): _join(S, null) # 지나가는 사람이 없는 곳
 		if S.d.get("clap", 0.0) > 0: S.d.clap -= dt
 	if mine: _dance_me(dt)
 

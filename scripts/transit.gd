@@ -234,8 +234,9 @@ func _off(c: Cars.Car) -> void:
 	for v in [Vector3(-2.2, 0, -.72), Vector3(-2.2, 0, 4.2), Vector3(-2.4, 0, 1.5), Vector3(2.4, 0, 1.5), Vector3(0, 0, -6.4)]:
 		var o := _world(c, v); if City.hits(o.x, o.z, .34, c.y + .6).is_empty() or v.z < -6: me.x = o.x; me.z = o.z; me.y = City.ground(o.x, o.z, c.y); break
 	game.px = me.x; game.pz = me.z; me.yaw = c.yaw - PI / 2; Sfx.play("step", .6); game._was_car = false
+func quit() -> void: if ride: ride = {}; game.me.duty = {}; game.me.act = {}; game.me.sit = 0; game.me.hop = 0
 func _riding(dt: float) -> void:
-	var b: Dictionary = ride.b; var me: People.Person = game.me; if b.c == null: ride = {}; me.duty = {}; me.act = {}; me.sit = 0; me.hop = 0; return
+	var b: Dictionary = ride.b; var me: People.Person = game.me; if b.c == null: quit(); return
 	if me.down > 0 or game.state != "play": _off(b.c); return
 	ride.t += dt; _seat(me, b.c, ride.seat); me.y = City.ground(me.x, me.z, b.c.y); me.hop = _world(b.c, Vector3(0, FLOOR + SEATS[ride.seat][2], SEATS[ride.seat][1])).y - me.y; me.act = {r = Street.h(me, -.12, -.42, .28), l = Street.h(me, .12, -.42, .28), fist = .5, w = 1.0}; game.px = me.x; game.pz = me.z
 	var s := _next(b); if b.dwell <= 0 and s.at != ride.told and ride.t > 3: ride.told = s.at; game.hud.toast("다음 정류장: %s" % stops[s.id].name)

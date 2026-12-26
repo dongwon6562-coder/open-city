@@ -70,7 +70,7 @@ func _run() -> void:
 							tot += 1; still += 1 if absf(c.speed()) < .3 else 0
 							if W.on_way(c.x, c.z, c.y).is_empty(): if c.y < .2: fell += 1
 							if W.on_way(c.x, c.z, c.y).is_empty() and W.sdf(c.x, c.z) > .8: off += 1
-					var pp: Array = g.people.list.filter(func(p): return p.kind == "ped"); peds = maxi(peds, pp.size())
+					var pp: Array = g.people.list.filter(func(p): return p.kind == "ped" and not p.duty.has("bus")); peds = maxi(peds, pp.size())
 					for p in pp: pn += 1; road += 1 if W.on_way(p.x, p.z, p.y).is_empty() and W.sdf(p.x, p.z) < -.5 else 0; stuck += 1 if p.sv < .2 else 0
 				ok(tot > 0 and fell == 0 and off <= tot * .02 and still < tot * .45 and (peds > 5 or t[2] > 5) and road <= pn * .2, "%s: 차 %s, 멈춰 있던 비율 %d%%, 떨어진 차 %d, 길 밖 %d/%d, 사람 %d, 차도 위 %d%%, 부서진 차 %d, 내 높이 %.1f" % [t[0], mx, still * 100 / maxi(1, tot), fell, off, tot, peds, road * 100 / maxi(1, pn), g.cars.list.filter(func(c): return c.dead).size(), g.me.y])
 		"sights": # 볼거리, 놀이기구, 지도에서 목적지 찍기
