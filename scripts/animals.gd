@@ -84,7 +84,7 @@ func spook(x: float, z: float, r: float, all := true) -> void:
 func _run(b: Beast, x: float, z: float) -> void: b.st = "run"; b.fx = x; b.fz = z; b.t = randf_range(3.5, 6.5) if b.k != DOG else 3.0; b.acc = randf() * .3
 func hit(b: Beast, dmg: float, x: float, z: float) -> void:
 	if b.dead: return
-	b.hp -= dmg; spook(x, z, 70)
+	b.hp -= dmg; spook(x, z, 70); if b == game.saddle.on and dmg > 60 and b.hp > 0: game.saddle.drop(4.0)
 	if b.hp > 0: return
 	if b.k == DOG: b.hp = SPEC[DOG][5]; b.down = 3.0; Sfx.at("dog", Vector3(b.x, b.y + .4, b.z), .7, 1.5, 8); return # 개는 넘어졌다가 일어나 달아난다
 	b.dead = true; b.st = "dead"; b.sp = 0; Sfx.at("fall", Vector3(b.x, b.y + .5, b.z), 1, .75)
@@ -194,11 +194,11 @@ func _bump(b: Beast, me: Vector2) -> void:
 	if b.d > 160: return
 	for c: Cars.Car in game.cars.list:
 		var dx := b.x - c.x; var dz := b.z - c.z; if absf(dx) > 5 or absf(dz) > 5 or absf(b.y - c.y) > 2: continue
-		var cf: Vector2 = c.fwd(); var a := dx * cf.x + dz * cf.y; var s := -dx * cf.y + dz * cf.x; if absf(a) > c.spec.L / 2 + W + .15 or absf(s) > c.spec.W / 2 + W + .1: continue
+		var cf: Vector2 = c.fwd(); var a := dx * cf.x + dz * cf.y; var s := -dx * cf.y + dz * cf.x; var e := absf(cf.dot(f)) * L * .7; if absf(a) > c.spec.L / 2 + W + .15 + e or absf(s) > c.spec.W / 2 + W + .1: continue
 		var v := Vector2(c.vx, c.vz).length(); if b.dead or b.fall > 0 or v < 2.5: continue
 		var heavy := 1.0 if b.k < DEER else .4 if b.k < DOG else .1; if b.own != null: b.own = null
 		if v > 5: hit(b, v * 16, c.x, c.z)
-		else: _run(b, c.x, c.z)
+		elif b.st != "ridden": _run(b, c.x, c.z)
 		if b.st in ["come", "ridden"]: continue
 		b.x += cf.x * .5; b.z += cf.y * .5; c.vx *= 1 - .6 * heavy; c.vz *= 1 - .6 * heavy; if v > 5: game.cars.hurt(c, v * 1.6 * heavy); Sfx.at("bump", Vector3(b.x, b.y + .6, b.z), .9, .8)
 		if c == game.car and v > 9: game.harm(v * .5 * heavy); game.shake = maxf(game.shake, .5 * heavy)

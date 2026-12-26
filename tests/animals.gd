@@ -28,7 +28,10 @@ func pen() -> void:
 		stuck += buried()
 	ok(kinds.size() == 2, "소와 말이 모두 있음"); ok(moved > 20, "돌아다님 %.0fm" % moved); ok(esc == 0, "울타리 밖으로 나간 것 %d" % esc); ok(stuck == 0, "벽에 낀 것 %d" % stuck); ok(float_ == 0, "땅에서 뜬 것 %d" % float_)
 	A.spook(g.px, g.pz, 80); await wait(400); var l: Array = A.list.filter(func(b): return b.k < 2 and b.herd.get("pen", false)); ok(l.all(func(b): return b.d > 140 or A._in(b.herd, b.x, b.z)), "놀라도 울타리 안에 있음"); ok(buried() == 0, "놀라서 벽에 낀 것 %d" % buried()); l.sort_custom(func(p, q): return p.d < q.d)
-	l = l.filter(func(q): return q.k == 0); var b = l[0]; g.me.down = 0.0; g.me.x = b.x + .5; g.me.z = b.z; g.px = g.me.x; g.pz = g.me.z; await wait(8); ok(A.label() == "쓰다듬기", "쓰다듬기 %s %.1f %s %.1f" % [b.st, b.d, [g.car, g.me.inside, g.me.down, g.stars, b.pal, b.down, b.k, b.dead], g.me.speed]); A.use(); await wait(3); ok(l.any(func(q): return q.pal > 0) and A.pets == 1, "쓰다듬음"); ok(Vector2(b.x - g.me.x, b.z - g.me.z).length() > .4, "몸을 뚫고 지나가지 않음")
+	for n in [2, 3, 4, 5, 6, 7, 8]:
+		l = A.list.filter(func(q): return q.k == 0 and q.herd.get("pen", false) and q.d < 60)
+		if l.is_empty(): await to(spot(side("pasture", n), 26))
+	var b = l[0]; g.me.down = 0.0; g.me.x = b.x + .5; g.me.z = b.z; g.px = g.me.x; g.pz = g.me.z; await wait(8); ok(A.label() == "쓰다듬기", "쓰다듬기 %s %.1f %s %.1f" % [b.st, b.d, [g.car, g.me.inside, g.me.down, g.stars, b.pal, b.down, b.k, b.dead], g.me.speed]); A.use(); await wait(3); ok(l.any(func(q): return q.pal > 0) and A.pets == 1, "쓰다듬음"); ok(Vector2(b.x - g.me.x, b.z - g.me.z).length() > .4, "몸을 뚫고 지나가지 않음")
 func deer() -> void:
 	var n := 0; var ran := 0; var sum := 0
 	for a in range(-20, 21):

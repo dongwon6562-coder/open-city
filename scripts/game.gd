@@ -271,17 +271,18 @@ func _camera(dt: float) -> void:
 	var tn := _turn * (1 - exp(-32 * dt)); _turn -= tn; if car and opt.cabin: _cabin(tn, dt); return
 	cam_yaw = wrapf(cam_yaw - tn.x, -PI, PI); cam_pitch = clampf(cam_pitch + tn.y, -.45, 1.1)
 	var v := 0.0; var aim := fight.aiming and not car; var tgt := Vector3(px, me.y + 1.55 * me.size, pz); var want := 2.5 if aim else 4.3 if not me.inside else 3.3
-	cam_free -= dt
+	cam_free -= dt; var hs: float = saddle.on.sp if saddle.on else 0.0
+	if saddle.on: tgt = Vector3(px, me.y + 2.05, pz); want = 4.9 + hs * .09
 	if car:
 		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + (.35 if not Rides.bike(car) else .08), pz); want = (6.3 if not Rides.bike(car) else 4.1) + car.spec.L * .22 + absf(v) * .035
 		_back_t = _back_t + dt if v < -2 else 0.0
 		if opt.follow and cam_free <= 0 and absf(v) > 2 and (v > 0 or _back_t > .9): # 잠깐 후진할 때는 돌지 않는다
 			var to := atan2(car.vx, car.vz) + clampf(car.w * .16, -.22, .22) if v > 0 else car.yaw + PI
 			cam_yaw = lerp_angle(cam_yaw, to, minf(1, (1.5 + absf(v) * .09) * dt * clampf(-cam_free * 2.5, .15, 1))); cam_pitch = lerpf(cam_pitch, .17, 1.8 * dt)
-	elif cam_free <= -1 and me.speed > 2.5 and absf(hud.stick.x) > .25 and not aim: cam_yaw -= hud.stick.x * .9 * dt
-	if _was_car != (car != null): _off = _was_tgt - tgt; _was_car = car != null; _cy = tgt.y # 타고 내릴 때 화면이 튀지 않게
+	elif cam_free <= -1 and (me.speed > 2.5 or hs > 2.5) and absf(hud.stick.x) > .25 and not aim: cam_yaw -= hud.stick.x * .9 * dt
+	if _was_car != (car != null or saddle.on != null): _off = _was_tgt - tgt; _was_car = car != null or saddle.on != null; _cy = tgt.y # 타고 내릴 때 화면이 튀지 않게
 	if _off.length() > 14: _off = Vector3.ZERO
-	_off *= exp(-5 * dt); _cy = lerpf(_cy, tgt.y, 1 - exp(-(14 if car else 18) * dt)) if absf(_cy - tgt.y) < 2.5 else tgt.y; tgt.y = _cy; _was_tgt = tgt; tgt += _off
+	_off *= exp(-5 * dt); _cy = lerpf(_cy, tgt.y, 1 - exp(-(14 if car else 9 if saddle.on else 18) * dt)) if absf(_cy - tgt.y) < 2.5 else tgt.y; tgt.y = _cy; _was_tgt = tgt; tgt += _off
 	var f := Vector2(sin(cam_yaw), cos(cam_yaw))
 	var cp := cos(cam_pitch); var back := Vector3(-f.x * cp, sin(cam_pitch), -f.y * cp); _side = lerpf(_side, 0.0 if car else .62 if aim else .42, minf(1, 7 * dt)); var side := Vector3(-f.y, 0, f.x) * _side; var d := want
 	var n := 10 if not me.inside else 26 # 실내 벽은 얇아서 촘촘히 본다
@@ -293,7 +294,7 @@ func _camera(dt: float) -> void:
 	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
 	cam.position = cam_pos + j; cam.look_at(tgt + side + (Vector3(f.x * cp, -sin(cam_pitch), f.y * cp) * 20 if aim else Vector3(f.x, 0, f.y) * 3))
 	if tipsy > .5: var tk := clampf((tipsy - .5) / 4, 0, 1); var tt := Time.get_ticks_msec() * .001; cam.rotate_object_local(Vector3.BACK, sin(tt * 1.1) * .09 * tk); cam.rotate_object_local(Vector3.UP, sin(tt * .7) * .05 * tk) # 취하면 흔들린다
-	cam.fov = lerpf(cam.fov, 18.0 if wayside.scope > 0 else 47.0 if aim else 62 + clampf(absf(v) - 14, 0, 30) * .55 + (9.0 if car and car.boost else 0.0) + (5.0 if not car and me.speed > 6.6 else 0.0), (11 if aim else 3) * dt)
+	cam.fov = lerpf(cam.fov, 18.0 if wayside.scope > 0 else 47.0 if aim else 62 + clampf(absf(v) - 14, 0, 30) * .55 + (9.0 if car and car.boost else 0.0) + (5.0 if not car and me.speed > 6.6 else 0.0) + clampf(hs - 5, 0, 8) * .9, (11 if aim else 3) * dt)
 
 ## 운전석에서 본 화면. 고개는 차를 따라가고, 손을 떼면 다시 앞을 본다
 func _cabin(tn: Vector2, dt: float) -> void:

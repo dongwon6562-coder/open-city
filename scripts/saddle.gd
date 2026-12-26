@@ -9,7 +9,7 @@ const SEAT := 1.63 ## 앉았을 때 엉덩이 관절의 높이
 const FEET := [[.25, .42], [.75, .56], [.0, .0], [.5, .12]] ## 발마다 땅에 닿는 순간 [걷기, 달리기]
 var game; var on: Animals.Beast = null; var mine: Animals.Beast = null ## 지금 탄 말, 마지막으로 탄 말
 var t := 1.0; var out := false; var side := 1.0; var vy := 0.0; var air := false; var told := false; var jumps := 0
-var _tack: MeshInstance3D; var _head: MeshInstance3D; var _rein := ImmediateMesh.new(); var _ph := 0.0; var _lean := 0.0; var _bank := 0.0; var _from := 0.0; var _call := 0.0; var _puff := 0.0
+var _tack: MeshInstance3D; var _head: MeshInstance3D; var _rein := ImmediateMesh.new(); var _ph := 0.0; var _lean := 0.0; var _bank := 0.0; var _from := 0.0; var _call := 0.0; var _puff := 0.0; var _leap := 0.0 ## 뛰어넘는 동안 지키는 속도
 
 func setup(g) -> void:
 	game = g; var m := Geo.mat({roughness = .62, metallic_specular = .4, vertex_color_is_srgb = true})
@@ -65,8 +65,8 @@ func clear() -> void: ## 상태만 비운다 (다시 태어날 때, 쓰러질 �
 
 # ---------- 몰기 ----------
 func jump() -> void:
-	if on == null or t < 1 or air or on.sp < 1.2: return
-	vy = 6.4; air = true; jumps += 1; Sfx.at("hoof", Vector3(on.x, on.y, on.z), .9, .8, 6); Sfx.play("cloth", .5)
+	if on == null or t < 1 or air: return
+	_leap = maxf(on.sp, 4.6); vy = 6.4; air = true; jumps += 1; Sfx.at("hoof", Vector3(on.x, on.y, on.z), .9, .8, 6); Sfx.play("cloth", .5)
 func tick(dt: float) -> void: ## 매 순간. 탄 동안에는 사람 대신 말이 움직인다
 	_call -= dt; if mine != null and mine.gone: mine = null
 	if on == null: return
@@ -86,11 +86,11 @@ func tick(dt: float) -> void: ## 매 순간. 탄 동안에는 사람 대신 말�
 		var rate := lerpf(2.7, 1.45, clampf(b.sp / TOP[3], 0, 1)); var tw := clampf(da * 3.2, -rate, rate); if l <= .12: tw = 0.0
 		b.yaw = wrapf(b.yaw + tw * dt, -PI, PI); _bank = lerpf(_bank, clampf(-tw * b.sp * .013, -.16, .16), minf(1, dt * 5)); b.sp = move_toward(b.sp, want, dt * (5.2 if want > b.sp else 8.5 if l > .12 else 7.0))
 	else:
-		vy -= 14 * dt; b.y += vy * dt
+		vy -= 14 * dt; b.y += vy * dt; b.sp = move_toward(b.sp, _leap, dt * 30)
 	_move(b, dt); if on == null: return
 	var gy := City.ground(b.x, b.z, b.y + .4)
 	if air and vy < 0 and b.y <= gy: air = false; b.y = gy; var hard := -vy; vy = 0; game.shake = maxf(game.shake, .12); for q in 2: Sfx.at("hoof", Vector3(b.x, gy, b.z), .9, .75 + q * .1, 6); if hard > 11: game.animals.hit(b, (hard - 11) * 25, b.x, b.z); drop(5.0)
-	elif not air and gy < b.y - .75: air = true; vy = 0 # 둑에서 뛰어내린다
+	elif not air and gy < b.y - .75: air = true; vy = 0; _leap = b.sp # 둑에서 뛰어내린다
 	if on == null: return
 	me.x = b.x; me.z = b.z; me.y = b.y; me.yaw = b.yaw; me.speed = 0; me.air = false; _lean = lerpf(_lean, clampf(b.sp / TOP[3], 0, 1), minf(1, dt * 4)); _steps(b, dt); _trample(b)
 func _move(b: Animals.Beast, dt: float) -> void:
@@ -106,7 +106,8 @@ func _move(b: Animals.Beast, dt: float) -> void:
 		var cf: Vector2 = c.fwd()
 		for o: float in [.8, -.6]:
 			var v := Vector2(b.x + f.x * o - c.x, b.z + f.y * o - c.z); var a := v.dot(cf); var s := v.x * cf.y - v.y * cf.x; var L: float = c.spec.L / 2 + .32 - absf(a); var W: float = c.spec.W / 2 + .32 - absf(s); if L <= 0 or W <= 0: continue
-			var n := cf * signf(a) if L < W else Vector2(cf.y, -cf.x) * signf(s); b.x += n.x * minf(L, W); b.z += n.y * minf(L, W); if o > 0: hit_ = maxf(hit_, -n.dot(f))
+			var n := cf * signf(a) if L < W else Vector2(cf.y, -cf.x) * signf(s); if Vector2(c.vx, c.vz).dot(n) > 2.5: break
+			b.x += n.x * minf(L, W); b.z += n.y * minf(L, W); if o > 0: hit_ = maxf(hit_, -n.dot(f))
 	if hit_ > .55: # 부딪히면 선다. 힘껏 달리다 정면으로 들이받으면 떨어진다
 		var v := b.sp; b.sp = minf(b.sp, 1.0)
 		if v > 8.5 and hit_ > .8 and not air: Sfx.at("neigh", Vector3(b.x, b.y + 1.7, b.z), .8, 1.1, 14); drop(v * .5)
