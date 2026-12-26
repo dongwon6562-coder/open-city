@@ -167,7 +167,7 @@ func build(parent: Node3D) -> void:
 	var nt := NoiseTexture2D.new(); nt.width = 256; nt.height = 256; nt.seamless = true; nt.as_normal_map = true; nt.bump_strength = 3; nt.generate_mipmaps = true
 	var fn := FastNoiseLite.new(); fn.frequency = .02; nt.noise = fn
 	water_mat.normal_enabled = true; water_mat.normal_texture = nt; water_mat.normal_scale = .5; water_mat.uv1_scale = Vector3(130, 130, 1)
-	sea_mat = ShaderMaterial.new(); sea_mat.shader = load("res://scripts/sea.gdshader"); sea_mat.set_shader_parameter("ripple", nt); _sea = _put(root, null, sea_mat); var wp := PlaneMesh.new(); wp.size = Vector2(18000, 18000); _sea.mesh = wp; _sea.position = Vector3(World.MID.x, World.SEA, World.MID.y)
+	sea_mat = ShaderMaterial.new(); sea_mat.shader = load("res://scripts/sea.gdshader"); sea_mat.set_shader_parameter("wave", tex("wave")); var bd := Image.create_from_data(World.HN, World.HN, false, Image.FORMAT_RF, World.hgt.to_byte_array()); bd.resize(World.HN / 2, World.HN / 2, Image.INTERPOLATE_BILINEAR); bd.convert(Image.FORMAT_RH); sea_mat.set_shader_parameter("bed", ImageTexture.create_from_image(bd)); sea_mat.set_shader_parameter("area", Vector4(World.HX, World.HZ, World.HN * World.HS, World.HN * World.HS)); _sea = _put(root, null, sea_mat); var wp := PlaneMesh.new(); wp.size = Vector2(18000, 18000); _sea.mesh = wp; _sea.position = Vector3(World.MID.x, World.SEA, World.MID.y)
 	_sky_ring = Node3D.new(); root.add_child(_sky_ring)
 	var g := Geo.new()
 	var fr := RandomNumberGenerator.new(); fr.seed = 5; var lg := Geo.new()

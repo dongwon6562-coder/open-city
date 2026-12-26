@@ -92,12 +92,12 @@ func found() -> int: return City.pickups.filter(func(p): return p.got).size()
 func _environment() -> void:
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_split_1 = .2; sun.directional_shadow_blend_splits = true; sun.directional_shadow_max_distance = 130; sun.shadow_bias = .06; sun.shadow_normal_bias = 1.6; sun.shadow_opacity = .92; add_child(sun)
 	env = Environment.new(); env.background_mode = Environment.BG_SKY
-	sky = ShaderMaterial.new(); sky.shader = load("res://scripts/sky.gdshader")
+	sky = ShaderMaterial.new(); sky.shader = load("res://scripts/sky.gdshader"); sky.set_shader_parameter("clouds", City.tex("cloud"))
 	var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL; env.sky = s
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = .45; # 하늘 쪽 면은 푸르고 땅 쪽 면은 어둡게
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.4; env.tonemap_agx_contrast = 1.45 # 사진기처럼 밝은 곳이 부드럽게 바랜다
-	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12
+	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12; env.fog_aerial_perspective = .55
 	env.glow_enabled = true; env.glow_intensity = .6; env.glow_bloom = .04; env.glow_hdr_threshold = 1.0
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.0
 	for q in 4: var l := OmniLight3D.new(); l.omni_range = 13; l.omni_attenuation = .9; l.light_color = Color("#ffcf8f"); l.shadow_enabled = false; l.visible = false; add_child(l); _lamps.append(l)
@@ -106,16 +106,16 @@ func _environment() -> void:
 
 # 시각, 하늘 위, 지평선, 해 색, 해 세기, 주변광 색, 주변광 세기, 밤 정도
 const DAY := [
-	[0.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#7086c4", .8, 1.0],
-	[5.0, "#16224e", "#4a4a6e", "#8fa8ff", .35, "#7f89bc", .75, 1.0],
-	[6.3, "#3a5a98", "#f0a888", "#ffb27a", .9, "#a89ab8", .6, .45],
-	[7.6, "#4a86c0", "#e2d4c0", "#ffdcb4", 1.8, "#b4c6e0", 1.0, 0.0],
-	[12.5, "#3578bd", "#c2d6e2", "#fff3e2", 2.15, "#b2c8e2", 1.05, 0.0],
-	[16.5, "#3f7ab6", "#d6d4cc", "#ffe0bc", 2.1, "#b4c4de", 1.05, 0.0],
-	[18.0, "#40609c", "#eeb084", "#ffab6c", 1.8, "#aab0d0", .9, .3],
-	[19.0, "#304468", "#c08c7c", "#ff8a5c", .55, "#7f78aa", .55, .85],
-	[20.2, "#101a40", "#33365e", "#8fa8ff", .4, "#7086c4", .8, 1.0],
-	[24.0, "#0a1230", "#1c2b4a", "#8fa8ff", .4, "#7086c4", .8, 1.0]]
+	[0.0, "#060a18", "#10172a", "#a9bcec", .24, "#6a769c", .62, 1.0],
+	[5.0, "#101a3c", "#3a3f60", "#a9bcec", .24, "#767f9f", .62, 1.0],
+	[6.3, "#33548f", "#e8a585", "#ffa468", .9, "#a59cb8", .55, .45],
+	[7.6, "#3f7cba", "#dccbb4", "#ffd2a0", 1.9, "#aec2e0", .85, 0.0],
+	[12.5, "#2b6bb4", "#b9d0e0", "#fff1de", 2.3, "#a9c2e2", .92, 0.0],
+	[16.5, "#3572b2", "#cfd0c8", "#ffdcb0", 2.2, "#aec0de", .92, 0.0],
+	[18.0, "#40659a", "#f0b684", "#ffa866", 1.9, "#a3a8cc", .75, .25],
+	[19.0, "#263c60", "#b88874", "#ff8a58", .5, "#75739f", .48, .8],
+	[20.2, "#0a1126", "#1f2540", "#a9bcec", .24, "#6a769c", .62, 1.0],
+	[24.0, "#060a18", "#10172a", "#a9bcec", .24, "#6a769c", .62, 1.0]]
 
 func _set_env() -> void:
 	var i := 0
@@ -124,18 +124,18 @@ func _set_env() -> void:
 	var c := func(k: int) -> Color: return Color(a[k]).lerp(Color(b[k]), t)
 	night = lerpf(a[7], b[7], t)
 	var day := hour > 5.6 and hour < 19.6; var ang := (hour - 5.6) / 14.0 * PI
-	var dir := Vector3(cos(ang) * .85, maxf(sin(ang) * .95, .13), .5).normalized() if day else Vector3(-.45, .75, .4).normalized()
+	var dir := Vector3(cos(ang) * .85, maxf(sin(ang) * .95, .13), .5).normalized() if day else Vector3(-.5, .52, .45).normalized()
 	sun.look_at_from_position(dir * 100, Vector3.ZERO); sun.light_color = c.call(3); sun.light_energy = lerpf(a[4], b[4], t)
 	env.ambient_light_color = c.call(5); env.ambient_light_energy = lerpf(a[6], b[6], t)
 	var hz: Color = c.call(2)
 	env.fog_light_color = hz
 	sky.set_shader_parameter("top", c.call(1)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("sun_col", c.call(3) if day else Color("#cfd9ff")); sky.set_shader_parameter("sun_dir", dir); sky.set_shader_parameter("stars", night); sky.set_shader_parameter("drift", hour * .4)
-	var cl := weather.cloud; var fg := weather.fog; var grey := Color(.62, .66, .72).lerp(Color(.07, .085, .13), night)
+	var cl := weather.cloud; var fg := weather.fog; var grey := Color(.60, .635, .68).lerp(Color(.075, .078, .10), night)
 	var tp: Color = c.call(1).lerp(grey * .75, cl * .85); hz = hz.lerp(grey, maxf(cl * .8, fg * .9)); sun.light_energy *= 1 - .82 * cl; sun.light_color = sun.light_color.lerp(Color.WHITE, cl * .6); env.ambient_light_color = env.ambient_light_color.lerp(Color(.8, .85, .95), cl * .5); env.ambient_light_energy *= 1 + cl * .55 * (1 - night)
 	if me and me.inside: env.ambient_light_color = Color("#e8e4da"); env.ambient_light_energy = .36; sun.light_energy = 0
 	env.ambient_light_sky_contribution = 0.0 if me and me.inside else .45
 	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(2300, 120, fg); env.fog_density = lerpf(.78, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
-	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", night * (1 - maxf(cl, fg)))
+	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", smoothstep(.7, 1.0, night) * (1 - maxf(cl, fg))); sky.set_shader_parameter("night", night)
 	City.set_night(night)
 	for e in [["sky_top", tp.lerp(hz, fg * .8)], ["sky_hor", hz]]: var q: Color = e[1].srgb_to_linear(); RenderingServer.global_shader_parameter_set(e[0], Vector3(q.r, q.g, q.b))
 

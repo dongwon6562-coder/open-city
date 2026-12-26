@@ -3,18 +3,22 @@ extends Node3D
 ## 날씨: 맑음, 흐림, 비, 폭풍우, 안개. 하늘, 젖은 길, 미끄러움, 소리, 우산까지 함께 바뀐다
 
 # 구름, 비, 안개, 어두움
-const KINDS := {clear = [0.0, 0.0, 0.0], cloud = [.75, 0.0, .12], rain = [1.0, .65, .3], storm = [1.0, 1.0, .42], fog = [.55, 0.0, 1.0]}
+const KINDS := {clear = [0.0, 0.0, 0.0], cloud = [.75, 0.0, .12], rain = [1.0, .65, .48], storm = [1.0, 1.0, .62], fog = [.55, 0.0, 1.0]}
 const NAMES := {clear = "맑음", cloud = "흐림", rain = "비", storm = "폭풍우", fog = "안개"}
 const FLOW := {clear = ["cloud", "cloud", "fog"], cloud = ["clear", "rain", "rain", "clear"], rain = ["cloud", "storm", "cloud"], storm = ["rain"], fog = ["clear", "cloud"]}
 
 var game; var kind := "clear"; var left := 150.0; var cloud := 0.0; var rain := 0.0; var fog := 0.0; var wet := 0.0; var bolt := 0.0; var _bolt_t := 8.0; var _thunder := -1.0
-var _drops: MultiMesh; var _seed := PackedVector3Array(); var _splash: MultiMesh
+var _drops: MeshInstance3D; var _rm: ShaderMaterial; var _eye := Vector3.ZERO; var _ev := Vector3.ZERO; var _seed := PackedVector3Array(); var _splash: MultiMesh
 
 func setup(g) -> void:
 	game = g
-	var d := Geo.new(); d.quad(Vector3.ZERO, Vector3(.007, 0, 0), Vector3(0, .42, 0), Vector3.BACK, Color.WHITE); d.quad(Vector3.ZERO, Vector3(0, 0, .007), Vector3(0, .42, 0), Vector3.RIGHT, Color.WHITE)
-	_drops = Geo.multi(self, d.mesh(Geo.mat({shading_mode = 0, transparency = 1, cull_mode = 2, albedo_color = Color(.78, .86, .95, .34), disable_fog = true})), 420, false, false); _drops.visible_instance_count = 0
-	for i in 420: _seed.append(Vector3(randf(), randf(), randf()))
+	var d := Geo.new()
+	for i in 4200:
+		var c := Color(randf(), randf(), randf(), randf()); var k := d.p.size()
+		for e in [Vector2(-1, -.5), Vector2(1, -.5), Vector2(1, .5), Vector2(-1, .5)]: d.p.append(Vector3.ZERO); d.n.append(Vector3.UP); d.u.append(e); d.c.append(c)
+		d.i.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+	_rm = ShaderMaterial.new(); _rm.shader = load("res://scripts/rain.gdshader"); _drops = MeshInstance3D.new(); _drops.mesh = d.mesh(_rm); _drops.custom_aabb = AABB(Vector3.ONE * -20000, Vector3.ONE * 40000); _drops.cast_shadow = 0; _drops.visible = false; add_child(_drops)
+	for i in 90: _seed.append(Vector3(randf(), randf(), randf()))
 	var s := Geo.new(); s.flat(0, 0, 0, 1, 1, Color.WHITE)
 	_splash = Geo.multi(self, s.mesh(Geo.mat({shading_mode = 0, transparency = 1, albedo_texture = City.tex("glow"), albedo_color = Color(.8, .88, .95, .4)})), 90, false, false); _splash.visible_instance_count = 0
 
@@ -38,14 +42,12 @@ func tick(dt: float) -> void:
 	if _thunder > 0:
 		_thunder -= dt
 		if _thunder <= 0: Sfx.play("thunder", randf_range(.6, 1), randf_range(.8, 1.1))
-	# 빗줄기: 카메라 둘레 상자 안에서 되풀이된다
-	var n := 0 if game.me.inside else int(420 * rain * [.4, .7, 1.0][game.quality]); _drops.visible_instance_count = n
-	if n:
-		var t := Time.get_ticks_msec() * .001; var c: Vector3 = game.cam_pos; var B := Basis(Vector3.BACK, .1)
-		for i in n:
-			var q := _seed[i]; var x := c.x + fposmod(q.x * 24 - c.x, 24) - 12; var z := c.z + fposmod(q.z * 24 - c.z, 24) - 12; var y := c.y + fposmod(q.y * 14 - t * (15 + q.x * 3) - c.y, 14) - 5
-			_drops.set_instance_transform(i, Transform3D(B, Vector3(x, y, z)))
-		var m := mini(90, n / 4); _splash.visible_instance_count = m
+	RenderingServer.global_shader_parameter_set("rain_k", rain)
+	var cv: Vector3 = (game.cam_pos - _eye) / maxf(dt, .001); _eye = game.cam_pos; _ev = _ev.lerp(cv.limit_length(22), 1 - exp(-6 * dt)) if cv.length() < 90 else Vector3.ZERO
+	var n: float = 0.0 if game.me.inside else rain * [.35, .65, 1.0][game.quality]; _drops.visible = n > .01
+	if _drops.visible:
+		var t := Time.get_ticks_msec() * .001; _rm.set_shader_parameter("amount", n); _rm.set_shader_parameter("eye", _ev * .8); _rm.set_shader_parameter("wind", Vector3(1.2 + 3.0 * rain * rain, 0, .8))
+		var m := int(90 * n); _splash.visible_instance_count = m
 		for i in m:
 			var life := fposmod(t * 2.6 + _seed[i].x * 7, 1.0); var k := floorf(t * 2.6 + _seed[i].x * 7); var x: float = game.px + (fposmod(sin(k * 12.9 + i * 78.2) * 437.5, 1) - .5) * 20; var z: float = game.pz + (fposmod(sin(k * 39.3 + i * 11.1) * 918.3, 1) - .5) * 20
 			_splash.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (.05 + life * .3) * (1 - life * .4)), Vector3(x, City.ground(x, z) + .05, z)))
