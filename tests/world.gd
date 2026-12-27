@@ -30,7 +30,7 @@ func _span(side: float, lat: float) -> Array:
 	var c: Vector3 = load("res://scripts/sights.gd")._over("bridge", Vector2(-600, 100)); var w = W.near(c.x, c.z, c.y, true).e.way; var a: Array = w.at(w.length() * .22); var b: Array = w.at(w.length() * .8); var n: Vector2 = Vector2(-a[1].y, a[1].x)
 	if side: return [Vector3(a[0].x + n.x * 90, 9 - W.land(a[0].x + n.x * 90, a[0].y + n.y * 90), a[0].y + n.y * 90), Vector3(b[0].x, 20 - W.land(b[0].x, b[0].y), b[0].y)]
 	return [Vector3(a[0].x + n.x * lat, a[2] + 2.2 - W.land(a[0].x, a[0].y), a[0].y + n.y * lat), Vector3(b[0].x, b[2] + 4 - W.land(b[0].x, b[0].y), b[0].y)]
-## 한 가지씩 빼고 달려서 무엇이 화면을 멈추는지 찾는다: 다섯 번째 값. nolamp(가로등과 전조등 빛) noglow nosky noshade small(작은 화면) noppl nocar
+## 한 가지씩 빼고 달려서 무엇이 화면을 멈추는지 찾는다: 다섯 번째 값. nolamp(가로등과 전조등 빛) noglow nosky noshade small(작은 화면) noppl nocar nohud dark(밤인데 불빛 끔) lit(낮인데 불빛 켬)
 func _without(a: Array) -> void:
 	if a.has("nolamp"): for l in g._lamps + [g._head]: l.set("omni_range", .01); l.set("spot_range", .01)
 	if a.has("noglow"): g.env.glow_enabled = false
@@ -39,6 +39,9 @@ func _without(a: Array) -> void:
 	if a.has("small"): root.scaling_3d_scale = .3
 	if a.has("noppl"): g.people.visible = false
 	if a.has("nocar"): g.cars.visible = false
+	if a.has("nohud"): g.hud.hide()
+	if a.has("dark"): RenderingServer.frame_pre_draw.connect(func(): root.get_node("City").set_night(0.0)) # 밤인데 불빛은 끔
+	if a.has("lit"): RenderingServer.frame_pre_draw.connect(func(): root.get_node("City").set_night(1.0)) # 낮인데 불빛은 켬
 func a_dir(a: Array) -> Vector2: return a[1]
 func frames(n: int) -> void: for i in n: await process_frame
 func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
@@ -63,7 +66,7 @@ func _run() -> void:
 		await frames(6); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, a[1]]); quit(); return
 	if a[1] in ["loop", "town", "wood", "burb", "port", "farm"]: # 실제로 달리면서 프레임 시간을 잰다 (Mac에서 속도 확인)
 		_without(a); var vp_ := root.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp_, true)
-		var K = g.cars; g.hud.visible = true; g.shops.max_hp = 1e9; g.health = 1e9; var ts: Array[float] = []; var e = null
+		var K = g.cars; g.hud.visible = not a.has("nohud"); g.shops.max_hp = 1e9; g.health = 1e9; var ts: Array[float] = []; var e = null
 		var o0: Vector2 = {wood = Vector2(-2300, -6000), burb = Vector2(-1650, -700), port = Vector2(620, -6720), farm = Vector2(2900, -1750)}.get(a[1], Vector2.ZERO)
 		for q in W.edges: if q.k == ("hw" if a[1] == "loop" else "main") and q.len > (200 if a[1] in ["loop", "town"] else 90) and (e == null or q.at(q.len / 2)[0].distance_to(o0) < e.at(e.len / 2)[0].distance_to(o0)): e = q
 		var l = K.lane_at(e, 1.0, 40, 3.0); g.respawn(l[0]); await frames(30); var c = K.make("sport", l[0].x, l[0].y, 0, "flee"); var gone := 0.0; var idle := 0.0; var was_ := []; c.x = l[0].x; c.z = l[0].y; c.y = e.y_at(40); c.yaw = atan2(l[1].x, l[1].y); g.me.x = c.x; g.me.z = c.z; g.me.y = c.y; g.px = c.x; g.pz = c.z; K.join_lane(c); g.car = c; g.me.hidden = true; c.driver = true; c.mission = true; var t0 := Time.get_ticks_msec(); var tl := Time.get_ticks_usec(); var tri := 0; var dc := 0
