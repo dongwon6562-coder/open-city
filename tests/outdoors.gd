@@ -19,6 +19,12 @@ func _run() -> void:
 			if g.cash > cash: got += 1; cash = g.cash
 			if got >= 3: break
 		ok(got >= 2, "물고기 %d마리 종류 %d" % [got, O.kinds()]); O._end()
-	for f in O.fires: g.respawn(f[0] + Vector2(3, 0)); await wait(20); var h: float = g.hour; g.health = 40; ok(O.label() != "", "쉬는 곳 " + O.label()); O.use(); await wait(5); ok(g.health > 90 and g.hour != h, "쉬고 나서 %.1f시" % g.hour)
+	var C = root.get_node("City")
+	for f in O.fires:
+		var to: Vector2 = f[0] + Vector2(3, 0) # 바위나 의자가 없는 쪽에 선다
+		for k in 8:
+			var v: Vector2 = f[0] + Vector2.from_angle(k * TAU / 8) * 3; C.stream(v.x, v.y, true)
+			if C.hits(v.x, v.y, .34, C.ground(v.x, v.y) + .5).is_empty() and not C.solid_at(v.x, v.y, C.ground(v.x, v.y) + .9, false): to = v; break
+		g.respawn(to); await wait(20); var h: float = g.hour; g.health = 40; ok(O.label() != "", "쉬는 곳 " + O.label()); O.use(); await wait(5); ok(g.health > 90 and g.hour != h, "쉬고 나서 %.1f시" % g.hour)
 	g.respawn(Vector2(620, -6720)); await wait(10); var at: Vector2 = g._nearest(load("res://scripts/town.gd").hospital, "clinic"); ok(at.distance_to(Vector2(620, -6720)) < 400, "가까운 의원 %s" % at)
 	print("끝남 실패 %d" % bad); quit()
