@@ -160,16 +160,17 @@ func _pursuit(dt: float) -> void:
 			if d < 130 and not City.blocked(c.x, c.z, game.px, game.pz, 1.8, c.y, game.me.y): game.seen = true
 			if d < 8.5 and game.car and Rides.boat(game.car) and absf(game.car.speed()) < 3.5: near = true
 			continue
-		if d < 20 or (d < 55 and not City.blocked(c.x, c.z, game.px, game.pz, 1.5, c.y, game.me.y)): game.seen = true
+		if d < 20 and absf(c.y - game.me.y) < 4 or (d < 55 and not City.blocked(c.x, c.z, game.px, game.pz, 1.5, c.y, game.me.y)): game.seen = true
 		var slow: bool = game.car == null or absf(game.car.speed()) < 4
 		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and game.state == "play":
 			var f: Vector2 = c.fwd(); var p: People.Person = game.people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p; game.cars.ride_in(p, c, 1.0, true)
 	for p in game.people.list:
 		if p.kind == "cop" and p.down <= 0 and p.inside == game.me.inside:
 			var d := Vector2(p.x - game.px, p.z - game.pz).length()
-			if d < 40: game.seen = true
-			if d < (3.0 if game.car else 1.8) and (game.car == null or absf(game.car.speed()) < 3): near = true
+			if d < 40 and (absf(p.y - game.me.y) < 3 or not City.blocked(p.x, p.z, game.px, game.pz, 1.5, p.y, game.me.y)): game.seen = true
+			if d < (3.0 if game.car else 1.8) and absf(p.y - game.me.y) < 1.8 and (game.car == null or absf(game.car.speed()) < 3): near = true
 	if game.chase.sees(): game.seen = true
+	if game.moves.sunk(): game.seen = false # 물속에서는 보이지 않는다
 	if near: game.bust += dt / 1.9
 	else: game.bust = maxf(0, game.bust - dt * .8)
 	if game.bust >= 1 and game.state == "play": game.go_down("체포됐다")

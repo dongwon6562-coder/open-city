@@ -57,6 +57,10 @@ func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 		if game.fight.can_ride(): o.punch = [Vector2(r - 78, b - 372), 54.0]
 		if _use_name() != "": o.shop = [Vector2(r - 206, b - 330), 54.0]
 		return o.merged({gas = [Vector2(r - 78, b - 92), 74.0], brake = [Vector2(r - 236, b - 66), 58.0], hand = [Vector2(r - 214, b - 206), 50.0], car = [Vector2(r - 70, b - 258), 48.0], horn = [Vector2(r - 330, b - 176), 38.0], radio = [Vector2(r - 330, b - 268), 34.0], view = [Vector2(r - 424, b - 60), 34.0]}).merged(_arrows())
+	if game.me.mo: # 물속, 사다리, 넘는 중
+		var o := {jump = [Vector2(r - 86, b - 214), 60.0]} if game.moves.swims(game.me) else {jump = [Vector2(r - 86, b - 84), 60.0]} if game.me.mo.k == "ladder" else {}
+		if game.moves.swims(game.me): o.guard = [Vector2(r - 86, b - 76), 60.0]; if game.nearest_car(): o.car = [Vector2(r - 226, b - 120), 56.0]
+		return o
 	if game.saddle.on: return {jump = [Vector2(r - 86, b - 84), 66.0], car = [Vector2(r - 90, b - 236), 52.0]}.merged({punch = [Vector2(r - 232, b - 70), 58.0]} if game.fight.can_ride() else {})
 	var d := {punch = [Vector2(r - 86, b - 84), 66.0], jump = [Vector2(r - 226, b - 62), 54.0]}
 	d.guard = [Vector2(r - 74, b - 226), 48.0]
@@ -146,6 +150,7 @@ func _use() -> void:
 	if game.sights.ride or game.sights.near() != "": game.sights.use(); return
 	if game.outdoors.label() != "": game.outdoors.use(); return
 	if game.hoops.label() != "": game.hoops.use(); return
+	if game.moves.label() != "": game.moves.use(); return
 	if game.wayside.label() != "": game.wayside.use(); return
 	if game.animals.label() != "": game.animals.use(); return
 	if game.street.label() != "": game.street.use(); return
@@ -162,6 +167,7 @@ func _use_name() -> String:
 	if game.sights.near() != "": return "타기 $%d" % Sights.RIDES[game.sights.near()][1]
 	if game.outdoors.label() != "": return game.outdoors.label()
 	if game.hoops.label() != "": return game.hoops.label()
+	if game.moves.label() != "": return game.moves.label()
 	if game.wayside.label() != "": return game.wayside.label()
 	if game.saddle.on: return ""
 	if game.animals.label() != "": return game.animals.label()
@@ -187,7 +193,7 @@ func _notification(w: int) -> void:
 func _process(dt: float) -> void:
 	_toast_t -= dt; _title_t -= dt; name_t -= dt
 	if menu or shop or game.state == "title": queue_redraw(); return
-	var s := Vector2.ZERO; var g := 0.0; var b := 0.0; var h := false; var ns := false; var held := false; var gd := false; var fr := false; var run := false; var ax := 0.0
+	var s := Vector2.ZERO; var g := 0.0; var b := 0.0; var h := false; var ns := false; var held := false; var gd := false; var fr := false; var ju := false; var run := false; var ax := 0.0
 	for k in touches:
 		var t: Dictionary = touches[k]
 		match t.role:
@@ -204,12 +210,13 @@ func _process(dt: float) -> void:
 			"nos": ns = true
 			"guard": gd = true
 			"punch": fr = true
+			"jump": ju = true
 	if fr and game.car and gas > .3 and g == 0 and b == 0: g = 1 # 가스에서 엄지를 떼어 쏘는 동안 달리던 힘을 지킨다
 	if not held: _base = Vector2(ins.x + 128, sz().y - ins.w - 122); _knob = _base
 	var kx := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 	var ky := float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
 	if kx or ky: s = Vector2(kx, ky).normalized() * (.5 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)
-	stick = s; guard = gd or Input.is_physical_key_pressed(KEY_K); fire = fr or Input.is_physical_key_pressed(KEY_J)
+	up = ju or Input.is_physical_key_pressed(KEY_SPACE); stick = s; guard = gd or Input.is_physical_key_pressed(KEY_K); fire = fr or Input.is_physical_key_pressed(KEY_J)
 	sprint = run or Input.is_physical_key_pressed(KEY_CTRL)
 	var a := clampf((absf(s.x) - .07) / .88, 0, 1); steer = signf(s.x) * pow(a, 1.45) if kx == 0 else kx # 조금 밀면 살살, 끝까지 밀면 확
 	if ax != 0: steer = ax
@@ -224,6 +231,7 @@ func open_menu() -> void:
 func close_menu() -> void: menu = false; get_tree().paused = false; queue_redraw()
 
 # ---------- 그리기 도구 ----------
+var up := false ## 위로 단추를 누르고 있나
 func _t(f: Font, p: Vector2, s: String, size: int, c := PAPER, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, sh := true) -> void:
 	if al == HORIZONTAL_ALIGNMENT_CENTER and w < 0: w = 1200; p.x -= 600
 	elif al == HORIZONTAL_ALIGNMENT_RIGHT and w < 0: w = 900; p.x -= 900
@@ -262,6 +270,7 @@ func _pad(k: String, c: Vector2, r: float) -> void:
 		"radio": draw_line(c + Vector2(-6, 16) * s, c + Vector2(-6, -18) * s, ic, 5 * s, true); draw_line(c + Vector2(-6, -18) * s, c + Vector2(18, -24) * s, ic, 7 * s, true); draw_line(c + Vector2(18, -24) * s, c + Vector2(18, 10) * s, ic, 5 * s, true); disc(c + Vector2(-14, 16) * s, 9 * s, ic); disc(c + Vector2(10, 11) * s, 9 * s, ic)
 		"left", "right":
 			var q := -1.0 if k == "left" else 1.0; strip(PackedVector2Array([c + Vector2(-9 * q, -20) * s, c + Vector2(11 * q, 0) * s, c + Vector2(-9 * q, 20) * s]), ic, 9 * s, true)
+		"guard" when game.me.mo: draw_line(c + Vector2(0, -20) * s, c + Vector2(0, 16) * s, ic, 8 * s, true); strip(PackedVector2Array([c + Vector2(-16, 4) * s, c + Vector2(0, 20) * s, c + Vector2(16, 4) * s]), ic, 8 * s, true)
 		"guard" when game.fight.is_gun(game.fight.weapon): # 조준
 			ring(c, 17 * s, 0, TAU, 32, ic, 4 * s, true); for q in 4: var v := Vector2.from_angle(q * PI / 2); draw_line(c + v * 9 * s, c + v * 26 * s, ic, 4 * s, true)
 		"cover": # 벽 뒤에 웅크린 사람
@@ -488,6 +497,7 @@ func _minimap() -> void:
 	elif game.way_pt != null: put.call(game.way_pt.x, game.way_pt.y, Color("#d86bff"), 8.0, true)
 	var f := Vector2(0, -1).rotated(yaw - game.me.yaw); var sd := f.orthogonal(); poly(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
 	ring(c, R + 6, PI * .5, PI * .5 + TAU * clampf(game.health / game.shops.max_hp, 0, 1), 32, Color("#7fd46a") if game.health > 35 else RED, 5, true)
+	if game.moves.air < .995: ring(c, R + 19, PI * .5, PI * .5 + TAU * game.moves.air, 32, Color("#7fd3ff") if game.moves.air > .25 or (Time.get_ticks_msec() / 250) % 2 else RED, 5, true) # 남은 숨
 	if game.fight.armor > 1: ring(c, R + 12, PI * .5, PI * .5 + TAU * game.fight.armor / 100, 32, Color("#5aa9ff"), 4, true)
 	_t(txt, Vector2(c.x, c.y + R + 36), City.place_name(game.px, game.pz, game.me.y), 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 

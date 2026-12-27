@@ -8,7 +8,7 @@ const CH := World.CH
 class Col: ## 네모(돌아가 있을 수 있다)나 원
 	var y0 := -5.0; var h := 0.0 ## 아래와 위의 절대 높이
 	var x0 := 0.0; var x1 := 0.0; var z0 := 0.0; var z1 := 0.0 ## 감싸는 네모
-	var r := 0.0; var cx := 0.0; var cz := 0.0; var hx := 0.0; var hz := 0.0; var co := 1.0; var si := 0.0; var off := false; var prop: Prop = null
+	var r := 0.0; var cx := 0.0; var cz := 0.0; var hx := 0.0; var hz := 0.0; var co := 1.0; var si := 0.0; var off := false; var prop: Prop = null; var par := 0.0; var host: Col = null; var kids: Array[Col] = [] ## 옥상 난간의 높이, 옥상 위의 물건(옥상에 선 사람만 부딪힌다)
 	static func rect(x: float, z: float, w: float, d: float, yaw: float, lo: float, hi: float) -> Col:
 		var k := Col.new(); k.cx = x; k.cz = z; k.hx = w / 2; k.hz = d / 2; k.co = cos(yaw); k.si = sin(yaw); k.y0 = lo; k.h = hi
 		var ex := absf(k.co) * k.hx + absf(k.si) * k.hz; var ez := absf(k.si) * k.hx + absf(k.co) * k.hz; k.x0 = x - ex; k.x1 = x + ex; k.z0 = z - ez; k.z1 = z + ez; return k
@@ -19,7 +19,7 @@ class Prop:
 
 var grid := {}
 var ramps := []; var park_spots := []; var pickups := []; var falling: Array[Prop] = []
-var lamp_props := []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var posts := []; var vents: Array[Vector3] = []; var screens := []; var fronts := [] ## 가로등, 지하철 입구, 수레 자리, 김이 나는 맨홀. 지금 불러온 조각들의 것
+var lamp_props := []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var posts := []; var vents: Array[Vector3] = []; var ladders := []; var screens := []; var fronts := [] ## 가로등, 지하철 입구, 수레 자리, 김이 나는 맨홀. 지금 불러온 조각들의 것
 var signal_t := 0.0
 var root: Node3D; var shared := {}
 var live := {} ## 조각 번호 -> {full, lite, job, want}
@@ -84,11 +84,32 @@ func way_out(x: float, z: float, y: float) -> Vector2:
 			if hits(v.x, v.y, .34, y + .5).is_empty() and not solid_at(v.x, v.y, y + .9, false): return v
 	return Vector2(x, z)
 
+## 발밑에서 딛고 설 수 있는 네모(지붕, 담, 짐칸). 얇은 것 위에는 서지 못한다
+func stand(x: float, z: float, y: float) -> Col:
+	var list = grid.get(Vector2i(floori(x / CELL), floori(z / CELL))); var best: Col = null
+	if list == null: return null
+	for k: Col in list:
+		if k.off or k.r > 0 or k.h > y + .55 or k.y0 > y or x < k.x0 or x > k.x1 or z < k.z0 or z > k.z1 or best and k.h <= best.h or minf(k.hx, k.hz) < .3: continue
+		if _within(k, x, z): best = k
+	if best: for e in best.kids: if e.h <= y + .55 and e.h > best.h and _within(e, x, z) and minf(e.hx, e.hz) >= .3: return e
+	return best
+func _within(k: Col, x: float, z: float) -> bool: var ax := x - k.cx; var az := z - k.cz; return absf(ax * k.co - az * k.si) < k.hx and absf(ax * k.si + az * k.co) < k.hz
+## 옥상 위의 물건과 난간에 막히기. hits와 같은 목록에 덧붙인다
+func gear(on: Col, x: float, z: float, r: float, y: float, out: Array) -> void:
+	for k in on.kids:
+		if y > k.h or y < k.y0: continue
+		var ax := x - k.cx; var az := z - k.cz; var lx := ax * k.co - az * k.si; var lz := ax * k.si + az * k.co; var ox := absf(lx) - k.hx; var oz := absf(lz) - k.hz
+		if ox > r or oz > r: continue
+		if ox > oz: var s := signf(lx); out.append([k.co * s, -k.si * s, r - ox, k])
+		else: var s := signf(lz); out.append([k.si * s, k.co * s, r - oz, k])
+func fence(on: Col, p: Vector2, r := .62) -> Vector2:
+	var ax := p.x - on.cx; var az := p.y - on.cz; var lx := clampf(ax * on.co - az * on.si, r - on.hx, on.hx - r); var lz := clampf(ax * on.si + az * on.co, r - on.hz, on.hz - r); return Vector2(on.cx + lx * on.co + lz * on.si, on.cz - lx * on.si + lz * on.co)
+
 func solid_at(x: float, z: float, y: float, deck := true) -> bool:
 	var list = grid.get(Vector2i(floori(x / CELL), floori(z / CELL)))
 	if list != null:
 		for k: Col in list:
-			if k.r > 0 or y >= k.h or y <= k.y0 or x < k.x0 or x > k.x1 or z < k.z0 or z > k.z1: continue
+			if k.off or k.r > 0 or y >= k.h or y <= k.y0 or x < k.x0 or x > k.x1 or z < k.z0 or z > k.z1: continue
 			var ax := x - k.cx; var az := z - k.cz
 			if absf(ax * k.co - az * k.si) < k.hx and absf(ax * k.si + az * k.co) < k.hz: return true
 	if not deck: return false
@@ -220,10 +241,10 @@ func _part(b: Builder) -> void:
 
 ## 지금 불러온 조각들의 물건 목록을 다시 모은다
 func _refresh() -> void:
-	ver += 1; screens = []; fronts = []; ramps = []; park_spots = []; lamp_props = []; subs = []; carts = []; posts = []; vents = []; spins = []
+	ver += 1; screens = []; fronts = []; ramps = []; park_spots = []; lamp_props = []; subs = []; carts = []; posts = []; vents = []; spins = []; ladders = []
 	for k in live:
 		var b: Builder = live[k].full
-		if b: screens += b.screens; fronts += b.fronts; ramps += b.ramps; park_spots += b.park_spots; lamp_props += b.lamp_props; subs += b.subs; carts += b.carts; posts += b.posts; vents += b.vents; spins += b.spins
+		if b: screens += b.screens; fronts += b.fronts; ramps += b.ramps; park_spots += b.park_spots; lamp_props += b.lamp_props; subs += b.subs; carts += b.carts; posts += b.posts; vents += b.vents; spins += b.spins; ladders += b.ladders
 
 var _soon := []; var _old := [] ## 나누어 나타날 조각 [칸, 조각, 숨긴 것들], 나누어 지울 것들
 func _swap(e: Dictionary) -> void: if e.lite: e.lite.root.visible = e.full == null

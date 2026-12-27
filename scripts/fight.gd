@@ -327,9 +327,9 @@ func cop_gun(p: People.Person, l: float, dt: float) -> bool:
 func tick(dt: float) -> void:
 	combo_t -= dt; cool -= dt; hits_t -= dt; slow = maxf(0, slow - dt / maxf(Engine.time_scale, .1)); mark -= dt; bloom = maxf(0, bloom - dt * 2.2); queued -= dt
 	if hits_t <= 0: hits_row = 0
-	_swap(); var me: People.Person = game.me; me.weapon = weapon; var on_ := riding(); ride_aim -= dt
+	_swap(); var me: People.Person = game.me; me.weapon = weapon if me.mo.is_empty() else "fist"; var on_ := riding(); ride_aim -= dt
 	if queued > 0 and me.at <= .1 and me.stag <= 0 and me.down <= 0: attack()
-	aiming = game.hud.guard and is_gun(weapon) and not on_ and me.down <= 0 and game.state == "play"
+	aiming = me.mo.is_empty() and game.hud.guard and is_gun(weapon) and not on_ and me.down <= 0 and game.state == "play"
 	if aiming: # 버튼을 누르고 있으면 겨눈다. 가까운 표적 쪽으로 시점이 살짝 끌린다
 		me.stance = 1.0; pick_lock(WEAPONS[weapon].r)
 		if lock and game.opt.assist > 0: game.cam_yaw = lerp_angle(game.cam_yaw, atan2(lock.x - me.x, lock.z - me.z), (1.6 if game.opt.assist == 1 else 3.6) * dt)

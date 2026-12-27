@@ -27,6 +27,7 @@ class Person:
 	var hoop := {}; var hop := 0.0 ## 농구: {m 자세(drib, two, up, wide), at 공의 자리}, 뛰어오른 높이
 	var vox: AudioStreamPlayer3D; var vox_k := ""; var vox_t := 0.0; var groan := 1.0 ## 지금 내는 목소리와 남은 시간, 다음에 앓을 때까지
 	var duty := {}; var act := {}; var hand := [Transform3D(), Transform3D(), Transform3D()] ## 거리에서 맡은 일(street.gd가 움직인다), 그 몸짓 {r l 손 자리, pr pl 팔꿈치 쪽, lean twist drop hx roll, look, fist}, 두 손목과 가슴의 자리
+	var mo := {}; var roof := false; var wet := false; var jam := 0.0 ## 넘고 오르고 헤엄치는 중(moves.gd), 지붕도 딛는가, 막혀 있은 시간
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
 	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var wear := ["", ""]; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
 	var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
@@ -197,7 +198,9 @@ const RISE := 1.15 ## 일어나는 데 걸리는 시간
 ## 넘어뜨린다. car: 자동차에 치여 다리부터 떠오른다
 func knock(p: Person, vx: float, vz: float, f := 1.0, car := false) -> void:
 	if p.down > 0 and not p.ko: return
+	if p.mo: game.moves.hit(p)
 	p.at = 0; p.stag = 0; p.down = 5 + randf() * 3; p.kx = vx * .55 * f; p.kz = vz * .55 * f; p.vy = 2.5 * f; p.air = true; p.fall = 0; p.rise = 0
+	if p.mo: p.air = false; p.vy = 0; return
 	if p.rag == null and _rags() < 7: _limp(p, Vector3(p.kx, 0, p.kz), car)
 func _rags() -> int: return list.reduce(func(n: int, p: Person) -> int: return n + int(p.rag != null and not p.rag.calm()), 0)
 func _limp(p: Person, push: Vector3, car: bool) -> void:
@@ -230,7 +233,7 @@ func _follow(p: Person, dt: float) -> void:
 	if r.calm(): p.air = false; return
 	var c := r.mid(Ragdoll.HL)
 	if Vector2(c.x - p.x, c.z - p.z).length() > 2.5: p.rag = null; return # 다른 곳으로 옮겨졌다
-	var q := Vector2(c.x, c.z) if p.inside else City.keep(c.x, c.z, p.y); var off := Vector3(q.x - c.x, 0, q.y - c.z)
+	var q := Vector2(c.x, c.z) if p.inside or p == game.me else City.keep(c.x, c.z, p.y); var off := Vector3(q.x - c.x, 0, q.y - c.z)
 	if off.length() > .01: for i in 13: r.at[i] += off; r.was[i] += off * .8
 	p.x = q.x; p.z = q.y; p.air = not r.hit; p.vy = 0; var g := floor_of(p); p.y = g if g > p.y - .6 else maxf(g, c.y - .9)
 
@@ -261,14 +264,24 @@ func move(p: Person, dx: float, dz: float, sp: float, dt: float) -> void:
 	var H := City.hits(p.x, p.z, .34, p.y + .5)
 	for h in H: p.x += h[0] * h[2]; p.z += h[1] * h[2]
 	if p.inside: return
+	var mine: bool = p == game.me
+	if (mine or p.roof) and not p.air: # 옥상: 난간을 넘지 않고, 물탱크와 계단실에 막힌다
+		var on := City.stand(x0, z0, p.y); if on and on.host: on = on.host
+		if on and on.par > 0 and absf(p.y - on.h) < .6: var v := City.fence(on, Vector2(p.x, p.z)); p.x = v.x; p.z = v.y
+		if on and on.kids: var G := []; City.gear(on, p.x, p.z, .34, p.y + .5, G); for h in G: p.x += h[0] * h[2]; p.z += h[1] * h[2]
 	if (p == game.me or not H.is_empty()) and City.solid_at(p.x, p.z, p.y + .9, false): # 좁은 틈에서 한 벽이 다른 벽 속으로 밀어 넣을 때
 		if not City.solid_at(x0, z0, p.y + .9, false): p.x = x0; p.z = z0
 		else: var o := City.way_out(x0, z0, p.y); p.x = o.x; p.z = o.y # 이미 벽 속이면 가장 가까운 트인 곳으로
+	if mine or p.wet: p.x = clampf(p.x, World.X0 + 22, World.X0 + World.SPAN - 22); p.z = clampf(p.z, World.Z0 + 22, World.Z0 + World.SPAN - 22); return # 나와 나를 쫓는 경찰은 물에도 들어간다
 	var q := City.keep(p.x, p.z, p.y); p.x = q.x; p.z = q.y
 
 func _exit_tree() -> void: for b in _body: RenderingServer.free_rid(b.sk)
 
-func floor_of(p: Person) -> float: return p.base if p.inside else City.ground(p.x, p.z, p.y)
+func floor_of(p: Person) -> float:
+	if p.inside: return p.base
+	var g := City.ground(p.x, p.z, p.y)
+	if p.kind == "player" or p.roof: var k := City.stand(p.x, p.z, p.y); if k: return maxf(g, k.h)
+	return g
 
 func tick(dt: float) -> void:
 	Throat.tick(game, dt)
@@ -280,13 +293,20 @@ func tick(dt: float) -> void:
 	for p in list:
 		if p.via: _via(p, dt)
 		if p.hidden: continue
+		if p.mo and p.down > 0 and p.mo.k != "float": game.moves.hit(p)
+		if p.mo and (p.down <= 0 or p.mo.k == "float"): game.moves.run(p, dt); p.down = maxf(0, p.down - dt); p.say_t -= dt; p.hurt_t -= dt; continue
 		var g := floor_of(p)
+		if (p.kind == "player" or p.roof or p.wet) and not p.inside and p.y < World.SEA - 1.12 and g < Moves.DEEP:
+			var out_ := p.down > 50; game.moves.enter_water(p, maxf(-p.vy, 0))
+			if out_: p.mo = {k = "float", t = 0.0}
+			else: p.down = 0
+		if p.mo: continue
 		if p.rag: pass
 		elif p.air:
 			p.vy -= 14 * dt; p.y += p.vy * dt
 			if p.y <= g:
 				if p == game.me and p.down <= 0: Sfx.play("step" if p.inside or World.paved(p.x, p.z) else "grass", clampf(-p.vy * .13, .3, 1), .85); Sfx.play("cloth", .3); game.mv *= .7; if p.vy < -8: Sfx.buzz(40, .5)
-				p.y = g; p.air = false; p.vy = 0
+				var v1 := -p.vy; p.y = g; p.air = false; p.vy = 0; if p.kind == "player" or p.roof: game.moves.land(p, v1)
 		else:
 			if p.y - g > .5: p.air = true; p.vy = 0
 			else: p.y = lerpf(p.y, g, minf(1, 15 * dt))
@@ -387,17 +407,27 @@ func _ally(p: Person, dt: float) -> void:
 func _cop(p: Person, dt: float) -> void:
 	var tx: float = game.px; var tz: float = game.pz; var c = p.car
 	if c == null:
-		if game.stars == 0: p.speed = 0; return
+		if game.stars == 0 and not p.wet: p.speed = 0; return
 	elif p.inside != game.me.inside: p.speed = 0; return
 	var back: bool = c != null and (game.stars == 0 or c.dead or Vector2(tx - p.x, tz - p.z).length() > 45 or (game.car and absf(game.car.speed()) > 9))
-	if back and not c.dead:
+	if back and c and not c.dead:
 		tx = c.x; tz = c.z
 		if Vector2(tx - p.x, tz - p.z).length() < 2.6: p.gone = true; c.officer = null; return
+	if p.wet and World.land(p.x, p.z) > .5 and not game.moves.swims(game.me): p.wet = false
+	if p.wet and game.stars == 0: var o := World.keep(p.x, p.z); tx = o.x; tz = o.y; back = true
+	var after := false # 총을 쏘려고 멈추지 않고 사다리나 물로 쫓는다
+	if not back:
+		var nt: Vector2 = game.moves.chase(p, tx, tz); if p.mo: return
+		after = nt != Vector2(tx, tz) or game.moves.swims(game.me) and p.seed < .5; tx = nt.x; tz = nt.y
 	var d := Vector2(tx - p.x, tz - p.z); var l := d.length() + .001; d /= l
 	p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); p.speed = 0
-	if not back and game.fight.cop_gun(p, l, dt): return
+	if not back and not after and game.fight.cop_gun(p, l, dt): return
 	p.hid = false; p.duck = move_toward(p.duck, 0, dt * 5)
-	if l > 1.3: p.speed = 5.4; pace(p, 5.4, dt); move(p, d.x, d.y, 5.4, dt)
+	if l > 1.3:
+		p.speed = 5.4; pace(p, 5.4, dt); var x0 := p.x; var z0 := p.z; move(p, d.x, d.y, 5.4, dt)
+		if Vector2(p.x - x0, p.z - z0).dot(d) < 5.4 * dt * .35: game.moves.stuck(p, d, dt)
+		else: p.jam = 0
+	if after and l < 45 and p.y < World.SEA + 2.2 and game.moves.swims(game.me): p.wet = true # 몇 명은 물로 따라 들어온다
 
 func _manage(dt: float) -> void:
 	_t -= dt
@@ -595,7 +625,7 @@ func draw() -> void:
 			p.cv += ((go - p.cs) * 120 - p.cv * 9) * cd; p.cs = (p.cs + p.cv * cd).limit_length(.10); var sw := Vector4(p.cs.x, p.cs.y, p.cs.z, 1.0 if p.cut.w > 0 and p.long else 0.0)
 			for k in [1, 2]: B.mis[k].set_instance_shader_parameter("mood", sw)
 		if p.kit: _put("kit", bt, p.kitc)
-		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(base.origin.x, floor_of(p) + .035 if not rq else -60.0, base.origin.z)))
+		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(base.origin.x, floor_of(p) + .035 if not rq and not p.mo else -60.0, base.origin.z)))
 		if p.cap and not rq: _put("cap", bh, Color("#1d2f4d"))
 		if mine0: pass
 		elif rq and rq.has("wheels"): _put("helm", bh, Color("#1c1f25") if p.top.get_luminance() > .12 else Color("#c9ccd0"))

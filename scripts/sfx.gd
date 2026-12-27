@@ -19,7 +19,7 @@ var next := 0
 var next3 := 0
 var enabled := true
 var _last := {}
-var _low: AudioEffectLowPassFilter
+var _low: AudioEffectLowPassFilter; var under := false ## 물속이면 소리가 먹먹하다
 var _verb: AudioEffectReverb
 var _muf := 20000.0
 var _throat: AudioEffectLowPassFilter ## 밟으면 트이고 떼면 먹먹해지는 배기음
@@ -98,7 +98,7 @@ func heli(at: Vector3, on: bool, dop := 1.0) -> void:
 
 ## 주변 소리의 울림과 먹먹함. tight = 높은 건물 사이인 정도, cover = 0 바깥, 1 차 안, 2 가게 안
 func space(tight: float, cover: int, dt: float) -> void:
-	_verb.wet = lerpf(_verb.wet, .05 + tight * .17, minf(1, dt * 2)); _muf = lerpf(_muf, [16000.0, 2600.0, 900.0][cover], minf(1, dt * 6)); _low.cutoff_hz = _muf
+	_verb.wet = lerpf(_verb.wet, .05 + tight * .17, minf(1, dt * 2)); _muf = lerpf(_muf, [16000.0, 2600.0, 900.0][cover], minf(1, dt * 6)); _low.cutoff_hz = _muf if not under else 420.0
 
 func quiet_drive() -> void:
 	for k in loops: _off(k)

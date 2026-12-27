@@ -100,8 +100,25 @@ func clear_grass(x: float, z: float, w: float, d: float) -> void:
 	for a in ceili(w) + 1: for c in ceili(d) + 1:
 		var v := Vector2(x - w / 2 + minf(a, w), z - d / 2 + minf(c, d)); if _in: v = w2(v.x, v.y)
 		bare[Vector2i(roundi(v.x), roundi(v.y))] = true
-func box_col(x: float, z: float, w: float, d: float, h: float, lo := -6.0) -> void:
-	var o := F * Vector3(x, 0, z) if _in else Vector3(x, 0, z); var yaw := _yaw if _in else 0.0; _add_col(City.Col.rect(o.x, o.z, w, d, yaw, o.y + lo, o.y + h))
+func box_col(x: float, z: float, w: float, d: float, h: float, lo := -6.0, par := 0.0) -> void:
+	var o := F * Vector3(x, 0, z) if _in else Vector3(x, 0, z); var yaw := _yaw if _in else 0.0; var k := City.Col.rect(o.x, o.z, w, d, yaw, o.y + lo, o.y + h); k.par = par; _add_col(k); if par > 0: k.kids.assign(_gear); for e in _gear: e.host = k
+	if par > 0: _gear = []
+
+## 옥상 위의 물건 하나. 다음에 놓는 건물의 충돌 네모에 딸린다
+var _gear := []; var ladders := []; var _vs := 0.0
+func _kid(x: float, z: float, w: float, d: float, lo: float, hi: float) -> void:
+	if lite: return
+	var o := F * Vector3(x, 0, z); _gear.append(City.Col.rect(o.x, o.z, w, d, _yaw, o.y + lo, o.y + hi))
+## 땅에서 옥상까지 오르는 벽 사다리. o는 벽 위의 자리, nn은 바깥쪽, y는 옥상 높이
+func ladder(o: Vector3, nn: Vector3, y: float, par: float, c: Color) -> void:
+	if lite: return
+	var foot := o + nn * .36; var g0 := gy(foot.x, foot.z) + .15; var a := Vector3(nn.z, 0, -nn.x); var g := _b("prop", foot.x, foot.z); var L := y + par + .12 - g0 - .25; var R9 := _b("rail", foot.x, foot.z)
+	for s: float in [-1.0, 1.0]:
+		var p := foot + a * s * .21; R9.box(p.x, g0 + .25, p.z, .05, L, .05, c, 0, 0, .1, .1, false)
+		for q in int(L / 3.0) + 1: var b := p - nn * .17; g.box(b.x, g0 + .8 + q * 3.0, b.z, .05 if absf(nn.x) < .5 else .36, .05, .05 if absf(nn.z) < .5 else .36, c)
+		var h := p - nn * .30; g.box(h.x, y + par + .07, h.z, .05 if absf(nn.x) < .5 else .62, .05, .05 if absf(nn.z) < .5 else .62, c)
+	for q in int((L - .1) / .3): var p := foot + Vector3.UP * (g0 + .4 + q * .3); R9.quad(p, a * .21, Vector3(0, .02, 0), nn, c.lightened(.08), Vector4(.1, .1, .1, .1)); R9.quad(p + Vector3.UP * .02 - nn * .015, a * .21, -nn * .015, Vector3.UP, c.lightened(.12), Vector4(.1, .1, .1, .1))
+	var w := F * Vector3(foot.x, g0, foot.z); var t := F * (o - nn * .95); var n := F.basis * nn; ladders.append({at = w, out = Vector2(n.x, n.z), y1 = F.origin.y + y, top = Vector2(t.x, t.z), par = par})
 
 func circle_col(x: float, z: float, r: float, h: float, prop: City.Prop = null) -> void:
 	var o := F * Vector3(x, 0, z) if _in else Vector3(x, 0, z)
@@ -202,7 +219,7 @@ func _lot_old(_j: int, w: float, d: float) -> void:
 
 const ROW := ["#8a5a46", "#9c6a52", "#7a4a3a", "#a87a60", "#b5694f", "#8f6550", "#c49a7c"]
 func _lot_row(j: int, w: float, d: float) -> void:
-	var c := _soft(ROW[(j * 3 + _dr.randi() % 2) % 7], "brick"); var h := 9.75 + (hash(World.lots[j][8]) % 2) * 3.25 + (_dr.randi() % 3) * .35; base(w, d, c.darkened(.35)); _brown(0, 0, w - .04, d, h, 0, c); box_col(0, 0, w, d, h + 1)
+	var c := _soft(ROW[(j * 3 + _dr.randi() % 2) % 7], "brick"); var h := 9.75 + (hash(World.lots[j][8]) % 2) * 3.25 + (_dr.randi() % 3) * .35; base(w, d, c.darkened(.35)); _brown(0, 0, w - .04, d, h, 0, c); box_col(0, 0, w, d, h + .15, -6.0, .5)
 
 func _lot_beach(j: int, w: float, d: float) -> void: # 낮고 밝은 색의 바닷가 가게와 모텔
 	var h := 3.7 + 3.25 * (1 + _rng.randi() % 3); var c: String = pick(["#f0c9b0", "#cfe3dd", "#f3e3b4", "#e8b8a8", "#bcd6e2", "#f4efe2"]); base(w - .1, d, Color("#b9b1a0")); _bld(0, 0, w - .2, d - .3, h, "deco" if j % 3 else "office", c, true)
@@ -479,10 +496,13 @@ func _sign(x: float, z: float, w: float, d: float, side: int, y: float, k: int) 
 	g.box(o.x - nn.x * .17, y - hw / 4 - .08, o.z - nn.z * .17, e.x, hw / 2 + .16, e.z, Color("#3a3f42"))
 	_b("sign", x, z).quad(o, a * hw, Vector3(0, hw / 4, 0), nn, Color.WHITE, uv)
 
+func _vside(side: int) -> float:
+	var s := 1.0 if R() < .5 else -1.0; if side == 0: _vs = s
+	return s
 func _vsign(x: float, z: float, w: float, d: float, side: int, y: float) -> void:
 	var nn: Vector3 = [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)][side]
 	var a := Vector3(nn.z, 0, -nn.x); var k := _rng.randi() % 32
-	var o := Vector3(x, y, z) + nn * ((w if side % 2 else d) / 2 + .85) + a * ((d if side % 2 else w) / 2 - .6) * (1 if R() < .5 else -1)
+	var o := Vector3(x, y, z) + nn * ((w if side % 2 else d) / 2 + .85) + a * ((d if side % 2 else w) / 2 - .6) * _vside(side)
 	var uv := Vector4(k % 16 / 16.0 + .002, .5 - (k / 16 + 1) / 4.0 + .001, (k % 16 + 1) / 16.0 - .002, .5 - (k / 16) / 4.0 - .001)
 	_b("sign", x, z).quad(o + a * .1, -nn * .6, Vector3(0, 2.4, 0), a, Color.WHITE, uv)
 	_b("sign", x, z).quad(o - a * .1, nn * .6, Vector3(0, 2.4, 0), -a, Color.WHITE, uv)
@@ -559,15 +579,17 @@ func _awning(x: float, z: float, w: float, d: float, side: int) -> void:
 func _roofgear(x: float, z: float, w: float, d: float, y: float, h: float, pc: Color) -> void:
 	var pb := _b("plain", x, z); var me := _b("metal", x, z)
 	pb.box(x + w * .2, y, z - d * .2, minf(4, w * .35), 2.6, minf(4, d * .35), pc); pb.box(x + w * .2, y + 2.6, z - d * .2, minf(4.4, w * .38), .18, minf(4.4, d * .38), pc.darkened(.25))
+	_kid(x + w * .2, z - d * .2, minf(4, w * .35), minf(4, d * .35), y - .5, y + 2.7)
 	pb.quad(Vector3(x + w * .2, y + 1.05, z - d * .2 + minf(4, d * .35) / 2 + .02), Vector3(.45, 0, 0), Vector3(0, 1.0, 0), Vector3.BACK, Color("#56605f"))
 	for q in 1 + _rng.randi() % 3: # 에어컨 실외기
 		var ax := x - w * .3 + R() * w * .3; var az := z + (R() - .5) * d * .6
-		me.box(ax, y + .15, az, 1.3, 1.1, .8, Color("#cfd3d0")); pb.box(ax, y, az, 1.4, .15, .9, Color("#6b7072")); pb.disc(Vector3(ax + .66, y + .7, az), .32, 1, Color("#3f4648"), 10)
+		_kid(ax, az, 1.3, .8, y - .5, y + 1.25); me.box(ax, y + .15, az, 1.3, 1.1, .8, Color("#cfd3d0")); pb.box(ax, y, az, 1.4, .15, .9, Color("#6b7072")); pb.disc(Vector3(ax + .66, y + .7, az), .32, 1, Color("#3f4648"), 10)
 	if h < 80 and R() < .72: # 나무 물탱크
 		var k := 1.0 if w > 9 else .72; var tx := x - w * .24; var tz := z + d * .24; var g := _b("plain", tx, tz); var wd := Color(["#8a6a4c", "#75583f", "#98805f"][_dr.randi() % 3]); var dk := Color("#33302d"); var y0 := y + 2.6 * k
 		g.body([[y0, 1.5 * k, 1.5 * k, tx, tz], [y0 + 3.1 * k, 1.42 * k, 1.42 * k, tx, tz]], wd, 2, 14); g.body([[y0 + 3.1 * k, 1.62 * k, 1.62 * k, tx, tz], [y0 + 4.3 * k, .08, .08, tx, tz]], Color("#4d4a44"), 2, 14)
 		for q in 4: g.body([[y0 + (.25 + q * .8) * k, 1.53 * k, 1.53 * k, tx, tz], [y0 + (.32 + q * .8) * k, 1.53 * k, 1.53 * k, tx, tz]], dk, 2, 14)
 		g.box(tx, y0 - .16, tz, 2.7 * k, .16, 2.7 * k, dk)
+		_kid(tx, tz, 2.3 * k, 2.3 * k, y - .5, y0 + 4.3 * k)
 		for s in [-1, 1]: for e in [-1, 1]: g.box(tx + s * 1.05 * k, y, tz + e * 1.05 * k, .16, 2.5 * k, .16, dk)
 		for s in [-1, 1]: _rod(g, Vector3(tx - 1.05 * k, y + .2, tz + s * 1.05 * k), Vector3(tx + 1.05 * k, y0 - .3, tz + s * 1.05 * k), .04, dk); _rod(g, Vector3(tx + s * 1.05 * k, y + .2, tz - 1.05 * k), Vector3(tx + s * 1.05 * k, y0 - .3, tz + 1.05 * k), .04, dk)
 	pb.box(x - w * .1, y, z - d * .1, .07, 3.6, .07, Color("#8a9294")); pb.box(x - w * .1, y + 3.0, z - d * .1, 1.1, .05, .05, Color("#8a9294")); pb.box(x - w * .1, y + 3.3, z - d * .1, .7, .05, .05, Color("#8a9294"))
@@ -617,7 +639,7 @@ func _bld2(x: float, z: float, w: float, d: float, h: float, style: String, tint
 	for s in [-1, 1]:
 		pb.box(x, y, z + s * (d / 2 - .15), w, .9, .3, pc); pb.box(x + s * (w / 2 - .15), y, z, .3, .9, d, pc)
 	_roofgear(x, z, w, d, y, h, pc)
-	box_col(x, z, w + (.3 if shop else 0.0), d + (.3 if shop else 0.0), y)
+	box_col(x, z, w + (.3 if shop else 0.0), d + (.3 if shop else 0.0), y, -6.0, .9); _vs = 0.0
 	if shop:
 		for s: int in _sides:
 			if R() < .8: _sign(x, z, w, d, s, 4.85, _rng.randi() % 28)
@@ -636,6 +658,7 @@ func _escape(x: float, z: float, w: float, d: float, h: float, side: int, y0: fl
 			var p0 := m + a * -1.5 * fl; var p1 := m + a * 1.2 * fl + Vector3.UP * 3.25; var mid := (p0 + p1) / 2; var half := (p1 - p0) / 2
 			g.quad(mid + nn * .2, nn * .3, half, half.cross(nn).normalized() * -fl, c, GRATE); g.quad(mid + nn * .5 + up * .8, half, up * .8, nn, c, RAIL)
 		elif q == n - 1: g.quad(m - nn * .2 + a * 1.6 * fl + Vector3.UP * 1.6, a * .22, Vector3(0, 1.6, 0), nn, c, GRATE)
+	var sd := -_vs if _vs != 0 else (1.0 if off <= 0 else -1.0); ladder(Vector3(x, 0, z) + nn * (w if side % 2 else d) / 2 + a * sd * ((d if side % 2 else w) / 2 - .27), nn, .15 + h, .9, c)
 	g.quad(o + nn * .5 + a * 1.5 + Vector3.UP * (y0 - .55), a * .22, Vector3(0, 1.1, 0), nn, c, GRATE) # 접힌 사다리
 
 ## 갈색 돌계단 주택 한 채. side는 길을 보는 쪽(0 남, 2 북)
@@ -677,7 +700,7 @@ func _tier(x: float, z: float, w: float, d: float, y0: float, y1: float, style: 
 	var pb := _b("plain", x, z); _b("roof", x, z).flat(x, y1, z, w, d, Color(ROOFS[4]), 6); var tr := _stone(t)
 	pb.box(x, y1 - .9, z, w + .5, .5, d + .5, tr); for s in [-1, 1]: pb.box(x, y1, z + s * (d / 2 - .2), w, 1.1, .4, t.darkened(.15)); pb.box(x + s * (w / 2 - .2), y1, z, .4, 1.1, d, t.darkened(.15))
 	for s in [-1, 1]: for e in [-1, 1]: pb.box(x + s * (w / 2 - .5), y0, z + e * (d / 2 - .5), 1.4, y1 - y0 + 1.6, 1.4, tr)
-	box_col(x, z, w, d, y1)
+	box_col(x, z, w, d, y1, -6.0, 1.1)
 
 ## 도로 표지판 한 장. r은 road.png 안의 자리(픽셀)
 func _road_sign(at: Vector2, n: Vector2, y: float, hw: float, hh: float, r: Rect2, m := "road") -> void:
