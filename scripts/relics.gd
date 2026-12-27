@@ -8,7 +8,7 @@ const WRECKS := [
 	{n = "작은 어선", at = Vector2(16, 1312), k = "trawler", yaw = .7, roll = .28, pitch = -.04, r = "어선의 종", pay = 1800, item = "bell", hold = Vector3(3.9, 0, 2.4), tip = "코랄 비치 앞바다에 어선이 가라앉아 있대요"},
 	{n = "수상 비행기", at = Vector2(359, 428), k = "plane", yaw = 2.1, roll = -.16, pitch = .10, r = "조종사의 나침반", pay = 2600, item = "compass", hold = Vector3(1.9, 0, 3.6), tip = "강 하류에 작은 비행기가 떨어졌는데 아무도 못 찾았대요"},
 	{n = "짐배와 컨테이너", at = Vector2(-287, 633), k = "barge", yaw = -.5, roll = .10, pitch = .02, r = "뜯지 않은 상자", pay = 3200, item = "chest", hold = Vector3(-6.0, 0, 6.6), tip = "폭풍에 짐배가 뒤집혀서 컨테이너가 바닥에 흩어졌대요"},
-	{n = "돛 세 개짜리 배", at = Vector2(-738, 668), k = "galleon", yaw = .35, roll = -.20, pitch = .03, r = "선장의 상자", pay = 30000, item = "vault", hold = Vector3(-.4, .55, .6), tip = ""},
+	{n = "돛 세 개짜리 배", at = Vector2(-738, 668), k = "galleon", yaw = .35, roll = -.20, pitch = .03, r = "선장의 상자", pay = 30000, item = "vault", hold = Vector3(-.2, .42, -1.9), tip = ""},
 	{n = "예인선", at = Vector2(496, -383), k = "tug", yaw = -1.2, roll = -.34, pitch = .06, r = "놋쇠 뱃종", pay = 2200, item = "bell", hold = Vector3(-4.0, 0, -1.5), tip = "동쪽 강에 예인선이 가라앉아서 아직 그대로래요"},
 	{n = "버려진 차들", at = Vector2(284, -827), k = "cars", yaw = .4, roll = 0.0, pitch = 0.0, r = "돈 가방", pay = 4000, item = "chest", hold = Vector3(.9, 0, 4.4), tip = "누가 밤마다 강에 차를 밀어 넣었대요. 트렁크도 안 비우고요"},
 	{n = "오래된 어선", at = Vector2(-773, 1224), k = "trawler", yaw = 2.6, roll = -.42, pitch = .08, r = "옛 잠수 투구", pay = 3600, item = "helmet", hold = Vector3(-4.2, 0, -3.0), tip = "남서쪽 바다에서 그물이 자꾸 뭔가에 걸린대요"},
@@ -202,7 +202,8 @@ func teller() -> People.Person:
 	var me: People.Person = game.me; if me.inside or game.car or me.mo or game.stars > 0: return null
 	for id in _roofs: for p in _roofs[id].p: if not p.gone and p.duty.get("k", "") == "roof" and Vector2(p.x - me.x, p.z - me.z).length() < 2.4 and absf(p.y - me.y) < 1.2 and not _hear.has(p.duty.id): return p
 	return null
-func tell(p: People.Person) -> void:
+func tell(p: People.Person) -> void: _say(p); game.hud._toast_t = 5.5
+func _say(p: People.Person) -> void:
 	_hear[p.duty.id] = 1; p.say_t = 3.0; var me := Vector2(game.px, game.pz); var best := -1; var bd := 1e9
 	for i in WRECKS.size(): if i != VAULT and not known(i) and me.distance_to(WRECKS[i].at) < bd: bd = me.distance_to(WRECKS[i].at); best = i
 	if best >= 0: rec()["mk%d" % best] = 1; game.hud.toast("“%s” 지도에 표시했어요" % WRECKS[best].tip); return
