@@ -136,6 +136,12 @@ func lung() -> float: return 120.0 if has("tank") else Moves.LUNG
 # ---------- 옥상 ----------
 ## 사다리 l로 오르는 옥상의 바닥
 func roof_of(l: Dictionary) -> City.Col: return City.stand(l.top.x, l.top.y, l.y1 + .3)
+## a에서 b까지 옥상 위로 막힘없이 걸어갈 수 있나
+func _open(k: City.Col, a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / .6)
+	for q in range(2, n + 1):
+		var v := a.lerp(b, float(q) / n); var H := []; City.gear(k, v.x, v.y, .42, k.h + .4, H); if H.size() or City.stand(v.x, v.y, k.h + .3) != k: return false
+	return true
 ## 옥상에서 사다리와 떨어진 빈 자리
 func nook(l: Dictionary, k: City.Col, far := 1.0) -> Vector3:
 	var best := Vector3.ZERO; var bd := -1e9
@@ -143,7 +149,7 @@ func nook(l: Dictionary, k: City.Col, far := 1.0) -> Vector3:
 		for b: float in [-.8, -.45, 0.0, .45, .8]:
 			var lx := a * (k.hx - 1.1); var lz := b * (k.hz - 1.1); var v := Vector2(k.cx + lx * k.co + lz * k.si, k.cz - lx * k.si + lz * k.co); var H := []; City.gear(k, v.x, v.y, .75, k.h + .4, H); if H.size(): continue
 			if City.stand(v.x, v.y, k.h + .3) != k: continue
-			var d: float = v.distance_to(l.top); var s := -absf(d - 13.0 * far); if s > bd: bd = s; best = Vector3(v.x, k.h, v.y)
+			var d: float = v.distance_to(l.top); var s := -absf(d - 13.0 * far) - (0.0 if _open(k, l.top, v) else 60.0); if s > bd: bd = s; best = Vector3(v.x, k.h, v.y)
 	return best
 func _roof_things() -> void:
 	var me := Vector2(game.px, game.pz); var live := {}; var near := []
@@ -188,8 +194,8 @@ static func _den() -> Mesh:
 func rest(p: People.Person, dt: float) -> bool:
 	p.speed = 0; p.sit = .40; p.x = p.duty.home.x; p.z = p.duty.home.z; p.y = p.duty.home.y; var me: People.Person = game.me; var t: float = game.clock * 60 + p.seed * 50; var d := Vector2(me.x - p.x, me.z - p.z); var look := Vector2(sin(t * .13) * .5, -.05)
 	if d.length() < 9 and absf(me.y - p.y) < 2: look = Vector2(clampf(angle_difference(p.yaw, atan2(d.x, d.y)), -1.1, 1.1), 0)
-	var a := {look = look, lean = -.10, r = Street.h(p, -.24, -.42, .30), l = Street.h(p, .24, -.42, .30), fist = .2}
-	if sin(t * .21) > .55: a.r = Street.mouth(p) + Vector3(-.03, -.05, .03) if sin(t * .21) > .8 else Street.h(p, -.2, -.2, .3)
+	var a := {look = look, lean = -.10, r = Vector3(-.17, .63, .30), l = Vector3(.17, .63, .30), pr = Vector3(-.8, -.4, -.4), pl = Vector3(.8, -.4, -.4), fist = .25}
+	if sin(t * .21) > .55: a.r = Street.mouth(p) + Vector3(-.03, -.52, .06) if sin(t * .21) > .8 else Vector3(-.2, .85, .32)
 	Street.ease_(p, a, dt, 5.0); return true
 ## 가까이 앉은 사람: 아직 못 들은 소문이 있으면 이야기를 들려준다
 func teller() -> People.Person:

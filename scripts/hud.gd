@@ -714,13 +714,13 @@ var book := false
 var finds := false
 ## 수집: 가라앉은 배, 지도 조각, 건진 물건
 func _finds(x: float, y: float, w: float, m: float) -> void:
-	var R: Relics = game.relics; var W := Relics.WRECKS; var hh := minf(44, (m - 330) / 8.0); _t(txt, Vector2(x, y + 20), "가라앉은 배 %d/%d   ·   보물 %d/%d" % [R.count("wr", W.size()), W.size(), R.count("rel", W.size()), W.size()], 20, SUNC, 0, -1, false)
+	var R: Relics = game.relics; var W := Relics.WRECKS; var hh := minf(44, (m - 345) / 8.0); _t(txt, Vector2(x, y + 20), "가라앉은 배 %d/%d   ·   보물 %d/%d" % [R.count("wr", W.size()), W.size(), R.count("rel", W.size()), W.size()], 20, SUNC, 0, -1, false)
 	for i in W.size():
 		var e: Dictionary = W[i]; var rr := Rect2(x, y + 32 + i * hh, w, hh - 6); var got := R.has("rel%d" % i); var saw := R.has("wr%d" % i); var kn := R.known(i); _box(rr, Color(PAPER, .1), 9); var c := rr.position + Vector2(22, rr.size.y / 2)
 		if got: disc(c, 8, SUNC, true, -1, true)
 		else: ring(c, 7, 0, TAU, 20, Color(PAPER, .75 if kn else .3), 2.5, true)
 		_t(txt, c + Vector2(20, 6), e.n if saw or kn else "???", 17, PAPER if saw or kn else Color(PAPER, .45), 0, w * .4, false)
-		_t(txt, rr.position + Vector2(w - 14, rr.size.y / 2 + 6), e.r + " 건짐" if got else ("상자를 열려면 지도가 필요해요" if i == Relics.VAULT and R.maps() < Relics.MAPS.size() else "보물이 아직 남아 있어요") if saw else "소문을 들었어요" if R.has("mk%d" % i) else "지도로 자리를 알아냈어요" if kn else "", 15, Color(PAPER, .75), HORIZONTAL_ALIGNMENT_RIGHT, w * .55, false)
+		_t(txt, rr.position + Vector2(w - 14, rr.size.y / 2 + 6), e.r + " 건짐" if got else ("상자를 열려면 지도가 필요해요" if i == Relics.VAULT and R.maps() < Relics.MAPS.size() else "보물이 아직 남아 있어요") if saw else "소문을 들었어요" if R.has("mk%d" % i) else "지도로 자리를 알아냈어요" if kn else "", 15, Color(PAPER, .75), HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		if kn or saw: _btn.append([rr, _goto.bind(e.at)])
 	var yy := y + 32 + 8 * hh + 22; _t(txt, Vector2(x, yy), "옥상의 지도 조각 %d/%d" % [R.maps(), Relics.MAPS.size()], 18, SUNC, 0, -1, false); var cw := w / 12.0
 	for i in 12: var rr := Rect2(x + i * cw, yy + 10, cw - 5, 30); var got := R.has("map%d" % i); _box(rr, Color("#d8c49a") if got else Color(PAPER, .1), 5); if got: draw_dashed_line(rr.position + Vector2(5, 22 - (i * 7) % 12), rr.end - Vector2(5, 8 + (i * 5) % 14), Color("#8a2a20"), 2.5, 5)
