@@ -17,6 +17,7 @@ func _say(p: People.Person, k: String) -> void: if randf() < .6: p.say = SAY[k].
 func tick(p: People.Person, tg: People.Person, dmg: float, dt: float) -> bool:
 	if p.sq.is_empty(): p.sq = {st = "think", t = randf() * .3, spot = {}, n = 0, ban = 0.0, path = PackedVector2Array(), pt = 0.0, tm = 0.0, lost = 0.0, shots = 0, flank = false, last = Vector2.ZERO, dodge = 0.0, cl = false, ct = 0.0}
 	var q := p.sq; var o := Vector2(p.x, p.z); var T := Vector2(tg.x, tg.z); var l := o.distance_to(T); q.t -= dt; q.ban -= dt
+	if not p.inside and City.solid_at(o.x, o.y, p.y + .9, false): o = City.way_out(o.x, o.y, p.y); p.x = o.x; p.z = o.y; q.st = "think"; q.spot = {}; q.t = 0.0 # 차에 밀리거나 거리가 바뀌어 벽 속에 남았을 때
 	if q.ban > 0 or l > 48 or l < 3.0: q.st = "think"; q.spot = {}; return drop(p, dt)
 	p.speed = 0; p.aim = false; p.weapon = p.weapon if p.weapon in ["pistol", "shotgun"] else "pistol"
 	if q.st == "think":

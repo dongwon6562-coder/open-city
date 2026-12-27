@@ -333,7 +333,7 @@ func _cars(p: Person) -> void:
 			knock(p, c.vx, c.vz, 1.0, true); Sfx.voice("yell", p.fem, Vector3(p.x, p.y + 1.5, p.z), .8); Sfx.at("fall", Vector3(p.x, p.y + .5, p.z), 1, randf_range(.9, 1.1)); game.run_over(p, c, v); continue
 		if W - absf(b) < L - absf(a): var s := signf(b) * (W - absf(b)); p.x += -f.y * s; p.z += f.x * s
 		else: var s := signf(a) * (L - absf(a)); p.x += f.x * s; p.z += f.y * s
-		if p == game.me and City.solid_at(p.x, p.z, p.y + .9, false): p.x = c.x + dx; p.z = c.z + dz # 차가 벽 속으로 밀어 넣지 않게
+		if City.solid_at(p.x, p.z, p.y + .9, false): p.x = c.x + dx; p.z = c.z + dz # 차가 벽 속으로 밀어 넣지 않게
 
 ## 실내에서 정해진 자리들을 차례로 걷는다. 끝에 닿으면 선다(또는 나간다)
 func _indoor(p: Person, dt: float) -> void:
