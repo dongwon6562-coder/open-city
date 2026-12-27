@@ -149,6 +149,7 @@ func _use() -> void:
 		return
 	if game.street.transit.ride: game.street.use(); return
 	if game.sights.ride or game.sights.near() != "": game.sights.use(); return
+	if game.relics.shark.can_push(): game.relics.shark.push(); return
 	if game.outdoors.label() != "": game.outdoors.use(); return
 	if game.hoops.label() != "": game.hoops.use(); return
 	if game.moves.label() != "": game.moves.use(); return
@@ -168,6 +169,7 @@ func _use_name() -> String:
 	if game.street.transit.ride: return game.street.label()
 	if game.sights.ride: return "내리기"
 	if game.sights.near() != "": return "타기 $%d" % Sights.RIDES[game.sights.near()][1]
+	if game.relics.shark.can_push(): return "밀쳐내기"
 	if game.outdoors.label() != "": return game.outdoors.label()
 	if game.hoops.label() != "": return game.hoops.label()
 	if game.moves.label() != "": return game.moves.label()
@@ -232,7 +234,7 @@ func open_shop() -> void: shop = true; touches.clear(); stick = Vector2.ZERO; Sf
 func close_shop() -> void: shop = false; get_tree().paused = false; game.shops.close(); queue_redraw()
 func open_menu() -> void:
 	if game.state == "title" or shop: return
-	menu = true; confirm = false; folks = false; wealth = false; tune = false; book = false; meter = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
+	menu = true; confirm = false; folks = false; wealth = false; tune = false; book = false; meter = false; todo = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
 func close_menu() -> void: menu = false; get_tree().paused = false; queue_redraw()
 
 # ---------- 그리기 도구 ----------
@@ -440,6 +442,8 @@ func _draw() -> void:
 		_box(Rect2(s.x / 2 - 120, s.y * .62, 240, 14), Color(INK, .7), 7); _box(Rect2(s.x / 2 - 120, s.y * .62, maxf(14, 240 * game.bust), 14), RED, 7); _t(txt, Vector2(s.x / 2, s.y * .62 - 10), "체포되는 중! 달아나세요", 22, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if line != "":
 		var r := Rect2(s.x / 2 - 370, s.y - ins.w - 118, 740, 108); _box(r, Color(INK, .84), 18); _t(big, r.position + Vector2(28, 38), speaker, 24, SUNC, 0, -1, false); _t(txt, r.position + Vector2(28, 78), line, 25, PAPER, 0, 684, false)
+	if game.guide.show_t > 0 and _toast_t <= 0 and _title_t <= 0: # 도움말
+		var al := clampf(minf(game.guide.show_t, Guide.LONG - game.guide.show_t) * 4, 0, 1); var w := txt.get_string_size(game.guide.text, 0, -1, 20).x + 116; var r0 := Rect2(s.x / 2 - w / 2, s.y * .26, w, 44); _box(r0, Color(INK, .78 * al), 22); _box(Rect2(r0.position + Vector2(8, 8), Vector2(66, 28)), Color(SUNC, al), 14); _t(txt, r0.position + Vector2(41, 28), "도움말", 16, Color(INK, al), HORIZONTAL_ALIGNMENT_CENTER, -1, false); _t(txt, r0.position + Vector2(88, 29), game.guide.text, 20, Color(PAPER, al), 0, -1, false)
 	if _toast_t > 0:
 		var al := clampf(_toast_t * 2, 0, 1); var w := txt.get_string_size(_toast, 0, -1, 22).x + 40; _box(Rect2(s.x / 2 - w / 2, s.y * .26, w, 42), Color(INK, .72 * al), 21); _t(txt, Vector2(s.x / 2, s.y * .26 + 29), _toast, 22, Color(PAPER, al), HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 	if _title_t > 0 and game.state == "play":
@@ -656,6 +660,7 @@ func _draw_menu() -> void:
 	if tune: _tune(x, y + 100, w, m); return
 	if book: _book(x, y + 100, w, m); return
 	if meter: _meter(x, y + 100, w, m); return
+	if todo: _todo(x, y + 100, w, m); return
 	_button(Rect2(x, y + 100, h, 62), "계속하기", close_menu, true); _button(Rect2(x + h + 14, y + 100, h, 62), "내 차 %d대" % game.shops.garage.size(), func(): close_menu(); game.shops.open_mine())
 	_button(Rect2(x, y + 176, h, 54), "소리 켜짐" if Sfx.enabled else "소리 꺼짐", func(): Sfx.enabled = not Sfx.enabled; Sfx.quiet())
 	_button(Rect2(x + h + 14, y + 176, h, 54), "라디오 켜짐" if game.opt.radio else "라디오 꺼짐", func(): game.opt.radio = not game.opt.radio; Sfx.fm = 1 if game.opt.radio else 0)
@@ -665,12 +670,22 @@ func _draw_menu() -> void:
 	else:
 		var t := (w - 24) / 3; _button(Rect2(x, y + 312, t, 54), "아는 사람 %d" % game.folk.known().size(), func(): folks = true); _button(Rect2(x + t + 12, y + 312, t, 54), "재산 %d" % (game.shops.homes.size() + game.estate.mine.size()), func(): wealth = true)
 		_button(Rect2(x + t * 2 + 24, y + 312, t, 54), "기록", func(): book = true)
-	var tips := ["왼쪽을 원 밖까지 밀면 전력질주, 버튼을 누른 채 끌어도 시점이 돌아요", "방패를 맞기 직전에 누르면 받아칠 수 있어요", "목격자가 신고해야 쫓겨요. 옷과 차를 바꾸면 못 알아봐요", "지도의 M은 지하철역이에요. 글자가 있는 곳은 대부분 걸어 들어갈 수 있어요"]
-	for i in 4: _t(txt, Vector2(x, y + 396 + i * 26), tips[i], 17, Color(PAPER, .7), 0, w, false)
+	_button(Rect2(x, y + 378, w, 54), "할 거리 찾기", func(): todo = true)
 	if game.law.feed.size(): _t(txt, Vector2(x, y + 490), "소문", 19, SUNC, 0, -1, false)
 	for i in mini(3, game.law.feed.size()): _t(txt, Vector2(x, y + 516 + i * 25), game.law.feed[i], 16, Color(PAPER, .85), 0, w, false)
 	_t(txt, Vector2(x, y + m - 74), "소리: Nicholas A. Judy, muted.io, USC Cinema, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson  ·  음악: Loyalty Freak Music, HoliznaCC0  ·  사람: MakeHuman  ·  재질, 나무, 가구: Poly Haven", 13, Color(PAPER, .5), 0, w, false)
 	_button(Rect2(x, y + m - 60, w, 50), "정말 지울까요? 한 번 더 누르면 처음부터" if confirm else "처음부터 다시 시작", _reset)
+
+var todo := false
+## 할 거리: 누르면 가장 가까운 곳까지 길을 그려 준다. 다시 누르면 그다음 가까운 곳
+func _todo(x: float, y: float, w: float, m: float) -> void:
+	var L: Array = game.guide.things(); var hh := minf(52, (m - 215) / L.size()); var me := Vector2(game.px, game.pz); _t(txt, Vector2(x, y + 18), "누르면 가까운 곳으로 길을 안내해요. 또 누르면 다음 곳", 17, Color(PAPER, .75), 0, w, false)
+	for i in L.size():
+		var e: Array = L[i]; var rr := Rect2(x, y + 32 + i * hh, w, hh - 6); var on: bool = game.guide._last == e[0] and game.way_pt != null; _box(rr, Color(PAPER, .2 if on else .1), 10); disc(rr.position + Vector2(20, rr.size.y / 2), 7, Color(e[3]), true, -1, true); var c := rr.position + Vector2(38, rr.size.y / 2 + 7)
+		_t(txt, c, e[0], 19, PAPER, 0, w * .4, false); _t(txt, c + Vector2(w * .40, 0), e[1], 15, Color(PAPER, .65), 0, w * .33, false); var o: Array = game.guide.near(e[2])
+		var d: float = me.distance_to(game.way_pt) if on else me.distance_to(o[0]) if o.size() else 0.0; _t(txt, rr.position + Vector2(w - 14, rr.size.y / 2 + 7), ("%.1fkm" % (d / 1000) if d > 950 else "%dm" % (roundi(d / 10) * 10)) if o.size() else "모두 끝냄", 17, SUNC, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
+		if o.size(): _btn.append([rr, func(): game.guide.go(e[0], e[2])])
+	_button(Rect2(x, y + m - 160, w * .5, 50), "돌아가기", func(): todo = false, true)
 
 var tune := false
 ## 조작 설정: 누를 때마다 다음 값으로 바뀐다
@@ -681,9 +696,9 @@ func _tune(x: float, y: float, w: float, _m: float) -> void:
 	var L := [["시점 속도", pct.call(game.sens), func(): game.sens = up.call(game.sens)], ["조준할 때 속도", pct.call(o.aim), func(): o.aim = up.call(o.aim)],
 		["위아래 뒤집기", "켜짐" if o.flip else "꺼짐", func(): o.flip = not o.flip], ["조준 도움", ["꺼짐", "약하게", "세게"][int(o.assist)], func(): o.assist = (int(o.assist) + 1) % 3],
 		["운전 방식", "좌우 버튼" if o.arrows else "스틱", func(): o.arrows = not o.arrows], ["시점이 차를 따라가기", "켜짐" if o.follow else "꺼짐", func(): o.follow = not o.follow],
-		["진동", "켜짐" if Sfx.haptic else "꺼짐", func(): Sfx.haptic = not Sfx.haptic; Sfx.buzz(40, .7)]]
-	for i in L.size(): _button(Rect2(x, y + i * 54, w, 48), L[i][0] + "   " + L[i][1], L[i][2])
-	_button(Rect2(x, y + L.size() * 54 + 6, w * .5, 50), "돌아가기", func(): tune = false; game.save(), true); _button(Rect2(x + w * .55, y + L.size() * 54 + 6, w * .45, 50), "속도 기록", func(): tune = false; meter = true)
+		["진동", "켜짐" if Sfx.haptic else "꺼짐", func(): Sfx.haptic = not Sfx.haptic; Sfx.buzz(40, .7)], ["도움말", "켜짐" if o.tips else "꺼짐", func(): o.tips = not o.tips]]
+	for i in L.size(): _button(Rect2(x, y + i * 50, w, 45), L[i][0] + "   " + L[i][1], L[i][2])
+	_button(Rect2(x, y + L.size() * 50 + 6, w * .5, 50), "돌아가기", func(): tune = false; game.save(), true); _button(Rect2(x + w * .55, y + L.size() * 50 + 6, w * .45, 50), "속도 기록", func(): tune = false; meter = true)
 
 func _wipe_meter() -> void:
 	if _wipe: game.meter.clear()

@@ -3,7 +3,7 @@ extends Node
 ## 아이폰에서 속도, 끊긴 곳, 꺼진 곳을 스스로 적어 둔다. 조작 설정의 "속도 기록"에서 한 화면으로 본다.
 ## 기기 안의 파일(user://meter.json)에만 남고 어디로도 보내지 않는다
 
-const VER := "1.2.4"; const PATH := "user://meter.json"; const HITCH := .12; const KEEP := 24
+const VER := "1.2.5"; const PATH := "user://meter.json"; const HITCH := .12; const KEEP := 24
 var game; var d := {} ## {v, sec, zone {이름: [초, 화면 수, 느린 화면 수]}, hitch [[ms, 곳, 시각, 비, x, z, 하던 일]], hn 끊긴 횟수, crash [[곳, 시각, 비, 분, MB]], open, now}
 var _last := 0; var _save := 0.0; var _moved := 0.0; var _px := Vector2.ZERO
 
@@ -29,13 +29,13 @@ func step(dt: float) -> void:
 	var z := zone(); if not d.zone.has(z): d.zone[z] = [0.0, 0, 0]
 	var e: Array = d.zone[z]; e[0] += dt; e[1] += 1; e[2] += 1 if dt > .034 else 0; d.sec += dt
 	if dt > HITCH and _moved < 1.45:
-		d.hn += 1; d.hitch.append([roundi(dt * 1000), place(), snappedf(game.hour, .1), wet(), roundi(game.px), roundi(game.pz), "이동 직후" if _moved > 0 else "거리 만드는 중" if City.live.values().any(func(c): return c.job >= 0) else "운전" if game.car else "버스" if game.street.transit.ride else "걷기"])
+		d.hn += 1; d.hitch.append([roundi(dt * 1000), place(), snappedf(game.hour, .1), wet(), roundi(game.px), roundi(game.pz), "이동 직후" if _moved > 0 else "거리 만드는 중" if City.live.values().any(func(c): return c.job >= 0) else "잠수" if game.moves.eye else "운전" if game.car else "버스" if game.street.transit.ride else "걷기"])
 		if d.hitch.size() > KEEP: d.hitch.sort_custom(func(a, b): return a[0] > b[0]); d.hitch.pop_back()
 	_save -= dt
 	if _save <= 0: _save = 5.0; d.open = true; d.now = [place(), snappedf(game.hour, .1), wet(), roundi(d.sec / 60), roundi((OS.get_static_memory_usage() + RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / 1048576.0)]; store()
 func wet() -> bool: return game.weather.rain > .25
 func place() -> String: return "실내" if game.me.inside else World.district_name(game.px, game.pz)
-func zone() -> String: return ("실내" if game.me.inside else ("도심" if not World.out(game.px, game.pz) else "교외") + (" 밤" if game.hour < 6 or game.hour > 19 else " 낮") + (" 비" if wet() else ""))
+func zone() -> String: return "물속" if game.moves.eye else ("실내" if game.me.inside else ("도심" if not World.out(game.px, game.pz) else "교외") + (" 밤" if game.hour < 6 or game.hour > 19 else " 낮") + (" 비" if wet() else ""))
 func _notification(w: int) -> void:
 	if not game or d.is_empty(): return
 	if w in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]: d.open = false; _save = 0; store()

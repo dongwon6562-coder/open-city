@@ -3,6 +3,7 @@ render_mode cull_disabled;
 // 가라앉은 것들: UV.x = 재질(0 녹슨 철, 1 썩은 나무, 2 바위, 3 섬유 강화 플라스틱, 4 놋쇠와 구리, 5 유리와 도자기), COLOR = 처음 칠. 위쪽 면에는 모래와 이끼가 앉는다
 #include "res://scripts/shade.gdshaderinc"
 #include "res://scripts/deep.gdshaderinc"
+#include "res://scripts/lamps.gdshaderinc"
 uniform float age = 1.0; // 1 오래 잠겨 있던 것, 0 새것
 varying vec3 op; varying vec3 wp; varying vec3 wn; varying flat float kind; varying flat vec3 sd;
 float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); vec2 u = i.xy + i.z * vec2(37.0, 17.0); float a = mix(mix(h21(u), h21(u + vec2(1, 0)), f.x), mix(h21(u + vec2(0, 1)), h21(u + vec2(1, 1)), f.x), f.y); u += vec2(37.0, 17.0); return mix(a, mix(mix(h21(u), h21(u + vec2(1, 0)), f.x), mix(h21(u + vec2(0, 1)), h21(u + vec2(1, 1)), f.x), f.y), f.z); }
@@ -23,4 +24,5 @@ void fragment() {
 	float barn = smoothstep(.72, .84, vn(q * 21.0) * .8 + d * .2) * smoothstep(.45, .7, vn(q * 1.1 + 5.0)) * age; c = mix(c, vec3(.30, .29, .24) * (.5 + .7 * d), barn * .7 * step(float(k), 3.5)); // 따개비
 	float silt = smoothstep(.55, .95, up) * smoothstep(.25, .7, b * .4 + a * .6) * age; c = mix(c, vec3(.30, .25, .17), silt * .75);
 	c *= 1.0 + 2.6 * sunnet(wp, up, night_k); ALBEDO = c; ROUGHNESS = rg; METALLIC = met; SPECULAR = sp; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

@@ -268,6 +268,7 @@ func _stroke(p: People.Person, m: Dictionary, under: bool, sp: float) -> void:
 	if under:
 		var c := .5 + .5 * sin(ph); var o := c * c; act.lean = -.05
 		act.r = Vector3(-lerpf(.14, .62, o), lerpf(1.98, 1.20, o), lerpf(.12, .10, o)); act.l = act.r * Vector3(-1, 1, 1); act.pr = Vector3(-1, -.1, .1); act.pl = Vector3(1, -.1, .1); var kk := .5 + .5 * sin(ph + 2.2); act.feet = [Vector3(-.12 - .24 * kk * kk, .10 + .30 * kk, -.05), Vector3(.12 + .24 * kk * kk, .10 + .30 * kk, -.05)]; act.look = Vector2(0, .55 * w)
+		var sh: float = sin(game.relics.shark.push_t / .45 * PI) if p == game.me and game.relics else 0.0; if sh > .01: act.r = (act.r as Vector3).lerp(Vector3(-.13, 2.0, .16), sh); act.l = (act.l as Vector3).lerp(Vector3(.13, 2.0, .16), sh)
 	else:
 		act.roll = 0.0; act.twist = sin(ph) * .42 * w; act.hip = sin(ph) * .16 * w; act.look = Vector2(0, lerpf(.05, .72, w)); var hs := []
 		for q in 2:

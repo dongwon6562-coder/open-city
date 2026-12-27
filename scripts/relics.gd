@@ -19,10 +19,10 @@ const MAPS: Array[Vector2] = [Vector2(-114.7, 157.9), Vector2(-427.7, 139.7), Ve
 ## 건지는 물건: [이름, 값, 드문 정도(클수록 흔함)]
 const HAUL := {bottle = ["유리병", 15, 30], plate = ["사기 접시", 60, 20], watch = ["손목시계", 75, 14], anchor = ["작은 닻", 90, 12], compass = ["나침반", 130, 8], coins = ["은화", 160, 7], bell = ["청동 종", 220, 4], helmet = ["잠수 투구", 480, 1]}
 const TANK := 1200; const REACH := 2.0; const SEE := 52.0
-var game; var bed: Seabed; var _w := []; var _busy := {}; var _t := 0.0; var _items := {}; var _took := {}; var _glint: MultiMesh; var _near := {}; var _tins := {}; var _roofs := {}; var _hear := {}; var _rings := []; var _was := 0; var day := 0
+var shark: Shark; var game; var bed: Seabed; var _w := []; var _busy := {}; var _t := 0.0; var _items := {}; var _took := {}; var _glint: MultiMesh; var _near := {}; var _tins := {}; var _roofs := {}; var _hear := {}; var _rings := []; var _was := 0; var day := 0
 
 func setup(g) -> void:
-	game = g; bed = Seabed.new(); add_child(bed); bed.setup(g); day = randi() % 100000
+	game = g; bed = Seabed.new(); add_child(bed); bed.setup(g); shark = Shark.new(); add_child(shark); shark.setup(g); day = randi() % 100000
 	for i in WRECKS.size(): _w.append({n = null, T = pose(i), D = {}})
 	var q := QuadMesh.new(); q.size = Vector2(1, 1); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_texture = _spark(); m.disable_fog = true; q.material = m; _glint = bed._multi(q, 12, false); _glint.visible_instance_count = 0
 
@@ -235,7 +235,7 @@ func _water(dt: float) -> void:
 func tick(dt: float) -> void:
 	_t -= dt; var me: People.Person = game.me; var m := game.moves as Moves
 	if _t <= 0: _t = .25; _wrecks(); _spread(); _roof_things()
-	bed.tick(dt); _water(dt); _near = {}; var bd := REACH; var n := 0; var c: Vector3 = game.cam.global_position
+	bed.tick(dt); shark.tick(dt); _water(dt); _near = {}; var bd := REACH; var n := 0; var c: Vector3 = game.cam.global_position
 	if m.swims(me):
 		var o := Vector3(me.x, me.y + .6, me.z) + Vector3(sin(me.yaw), 0, cos(me.yaw)) * .5
 		for id: String in _items:

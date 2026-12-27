@@ -55,7 +55,7 @@ vec3 lamps(vec3 vert, vec3 nor, vec3 view, mat4 inv_view, vec3 alb, float rough,
 #ifdef LAMP_SHADOW
 		if (min(q.x, q.y) > .5 && max(q.x, q.y) < 47.5) { ivec4 who = ivec4(texelFetch(lamp_cell, ivec2(q) + ivec2(0, 96), 0) * 255.0 + .5); if (who.x != 0) k *= lamp_shade(w, d, who); }
 #endif
-		s += lamp_hit(d, head_p.w, vec3(1.0, .814, .552) * k, n, v, gl, sp); } }
+		s += lamp_hit(d, head_p.w, (head_p.y < -.9 ? vec3(.82, .96, .88) : vec3(1.0, .814, .552)) * k, n, v, gl, sp); } }
 	return s * alb * (1.0 - metal) + sp * mix(vec3(.04), alb, metal);
 }
 // 젖은 길에 세로로 길게 늘어지는 불빛. r = 되비친 방향

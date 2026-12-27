@@ -20,11 +20,12 @@ func setup(g) -> void:
 	var G := Geo.new(); G.quad(Vector3.ZERO, Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3.BACK, Color.WHITE); var m := ShaderMaterial.new(); m.shader = load("res://scripts/motes.gdshader"); var mm := _multi(G.mesh(m), 260, true)
 	for q in 260: mm.set_instance_custom_data(q, Color(randf(), randf(), randf(), randf())); mm.set_instance_transform(q, Transform3D())
 	mm.visible_instance_count = 260; var Q := QuadMesh.new(); Q.size = Vector2(1, 1); var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/shaft.gdshader"); Q.material = sm; var sh := _multi(Q, 16, true); for q in 16: sh.set_instance_custom_data(q, Color(randf(), randf(), randf(), randf())); sh.set_instance_transform(q, Transform3D())
-	sh.visible_instance_count = 16; _murk = MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 31; sp.height = 62; sp.radial_segments = 24; sp.rings = 12; var um := ShaderMaterial.new(); um.shader = load("res://scripts/murk.gdshader"); sp.material = um; _murk.mesh = sp; _murk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_murk)
+	sh.visible_instance_count = 16; _murk = MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 31; sp.height = 62; sp.radial_segments = 24; sp.rings = 12; var um := ShaderMaterial.new(); um.shader = load("res://scripts/murk.gdshader"); sp.material = um; _murk.mesh = sp; _murk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_murk); if Geo.made != null: Geo.made.append([sp, null, false]); Geo.made.append([Wrecks.mesh("bottle"), null, false])
 	var B := SphereMesh.new(); B.radius = 1; B.height = 1.7; B.radial_segments = 10; B.rings = 5; var bm := StandardMaterial3D.new(); bm.albedo_color = Color(.75, .9, .92, .38); bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.roughness = .05; bm.metallic_specular = 1.0; bm.rim_enabled = true; B.material = bm; _bub = _multi(B, 40, false)
 
 func _multi(me: Mesh, n: int, custom: bool) -> MultiMesh:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.mesh = me; mm.instance_count = n; mm.visible_instance_count = 0; mm.custom_aabb = AABB(Vector3(-6000, -60, -6000), Vector3(12000, 120, 12000))
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.mesh = me; if Geo.made != null: Geo.made.append([me, false, false]) # 처음 물에 들어갈 때 멈칫하지 않게 미리 그려 둔다
+	mm.instance_count = n; mm.visible_instance_count = 0; mm.custom_aabb = AABB(Vector3(-6000, -60, -6000), Vector3(12000, 120, 12000))
 	var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); return mm
 
 static func _fish(k: String) -> Mesh:
@@ -120,6 +121,7 @@ func _school(S: Dictionary, c: Vector3, dt: float) -> void:
 		var h := Vector3(v.x, clampf(v.y, -.4, .4) * .6, v.z); if h.length() < .05: h = Vector3(sin(q), 0, cos(q))
 		mm.set_instance_transform(q, Transform3D(Basis.looking_at(-h.normalized()).scaled_local(Vector3.ONE * f[2] * (.8 + .4 * fposmod(q * .37, 1.0))), p))
 
+func burst(c: Vector3, n: int) -> void: for q in n: if _bubs.size() < 40: _bubs.append([c + Vector3(randf() - .5, randf() - .5, randf() - .5) * .9, randf_range(.02, .08), -randf() * .15])
 func _bubbles(dt: float) -> void:
 	_exh -= dt; var me: People.Person = game.me
 	if _exh <= 0 and game.moves.sunk(): _exh = randf_range(2.2, 3.4); Sfx.play("splash", .10, .55); for q in randi_range(5, 9): if _bubs.size() < 40: _bubs.append([Vector3(me.x + sin(me.yaw) * .85, me.y + .75, me.z + cos(me.yaw) * .85) + Vector3(randf() - .5, randf() * .4, randf() - .5) * .3, randf_range(.012, .05), -q * .05])
