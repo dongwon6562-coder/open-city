@@ -112,12 +112,12 @@ func _kid(x: float, z: float, w: float, d: float, lo: float, hi: float) -> void:
 ## 땅에서 옥상까지 오르는 벽 사다리. o는 벽 위의 자리, nn은 바깥쪽, y는 옥상 높이
 func ladder(o: Vector3, nn: Vector3, y: float, par: float, c: Color) -> void:
 	if lite: return
-	var foot := o + nn * .36; var g0 := gy(foot.x, foot.z) + .15; var a := Vector3(nn.z, 0, -nn.x); var g := _b("prop", foot.x, foot.z); var L := y + par + .12 - g0 - .25; var R9 := _b("rail", foot.x, foot.z)
+	var foot := o + nn * .36; var g0 := gy(foot.x, foot.z) + .15; var a := Vector3(nn.z, 0, -nn.x); var g := _b("prop", foot.x, foot.z); var L := y + par + .12 - g0 - .25
 	for s: float in [-1.0, 1.0]:
-		var p := foot + a * s * .21; R9.box(p.x, g0 + .25, p.z, .05, L, .05, c, 0, 0, .1, .1, false)
+		var p := foot + a * s * .21; g.box(p.x, g0 + .25, p.z, .05, L, .05, c)
 		for q in int(L / 3.0) + 1: var b := p - nn * .17; g.box(b.x, g0 + .8 + q * 3.0, b.z, .05 if absf(nn.x) < .5 else .36, .05, .05 if absf(nn.z) < .5 else .36, c)
 		var h := p - nn * .30; g.box(h.x, y + par + .07, h.z, .05 if absf(nn.x) < .5 else .62, .05, .05 if absf(nn.z) < .5 else .62, c)
-	for q in int((L - .1) / .3): var p := foot + Vector3.UP * (g0 + .4 + q * .3); R9.quad(p, a * .21, Vector3(0, .02, 0), nn, c.lightened(.08), Vector4(.1, .1, .1, .1)); R9.quad(p + Vector3.UP * .02 - nn * .015, a * .21, -nn * .015, Vector3.UP, c.lightened(.12), Vector4(.1, .1, .1, .1))
+	for q in int((L - .1) / .3): var p := foot + Vector3.UP * (g0 + .4 + q * .3); g.quad(p, a * .21, Vector3(0, .02, 0), nn, c.lightened(.08)); g.quad(p + Vector3.UP * .02 - nn * .015, a * .21, -nn * .015, Vector3.UP, c.lightened(.12))
 	var w := F * Vector3(foot.x, g0, foot.z); var t := F * (o - nn * .95); var n := F.basis * nn; ladders.append({at = w, out = Vector2(n.x, n.z), y1 = F.origin.y + y, top = Vector2(t.x, t.z), par = par})
 
 func circle_col(x: float, z: float, r: float, h: float, prop: City.Prop = null) -> void:
