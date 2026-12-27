@@ -40,6 +40,8 @@ func _without(a: Array) -> void:
 	if a.has("noppl"): g.people.visible = false
 	if a.has("nocar"): g.cars.visible = false
 	if a.has("nohud"): g.hud.hide()
+	for e in [["env13", 13.0], ["env21", 21.0]]: # 빛과 하늘만 그 시각으로 붙박는다. 사람과 가게는 원래 시각대로
+		if a.has(e[0]): var h: float = g.hour; g.hour = e[1]; g._set_env(); g.hour = h; g._env_t = 1e9
 	if a.has("dark"): RenderingServer.frame_pre_draw.connect(func(): root.get_node("City").set_night(0.0)) # 밤인데 불빛은 끔
 	if a.has("lit"): RenderingServer.frame_pre_draw.connect(func(): root.get_node("City").set_night(1.0)) # 낮인데 불빛은 켬
 func a_dir(a: Array) -> Vector2: return a[1]
