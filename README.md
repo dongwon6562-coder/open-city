@@ -43,4 +43,6 @@
 - 끊김 줄이기: 화면 단추와 지도는 `scripts/ink.gd`의 도형(미리 만든 그림과 네모)으로만 그린다. `draw_circle`, `draw_arc`, `draw_polyline`은 매 화면 그래픽 버퍼를 새로 만들어서 쓰지 않는다. 밖의 불빛(가로등, 전조등, 총구, 농구장, 모닥불, 전광판, 가게 앞)은 `scripts/lamps.gd`와 `lamps.gdshaderinc`가 셰이더에서 직접 계산한다. `OmniLight3D`를 밖에 놓으면 불빛 수가 바뀔 때마다 재질을 새로 준비하느라 멈춘다. 빛을 받는 새 셰이더에는 fragment 끝에 `EMISSION += lamps(...)`를 넣는다
 - 밤 불빛 검사: `tests/lamps.gd`(칸에 적힌 불빛, 낮과 실내에서 꺼짐, 걸리는 시간)
 - 벽 속에 서지 않는지: `tests/walls.gd` / 끊기는 까닭 찾기: `tests/world.gd -- 폴더 town 21 clear nolamp`처럼 하나씩 끄고 달린다(nolamp noglow nosky noshade small noppl nocar nohud)
+- 길가 물건: `tools/cars/furnish.py`(우체통, 쓰레기통, 소화전, 요금기, 신문함, 벤치, 말뚝, 가로등, 신호등, 맨홀) → `tools/cars/pack.gd` → `assets/street`. 녹, 벗겨짐, 스티커는 `scripts/kit.gdshader`의 `worn()`, `stickers()`. 놓을 때는 `builder.gd`의 `_kit()`을 쓰고, 가까우면 자세한 모양, 멀면 간단한 모양으로 바뀐다. 천막, 난간, 간판 같은 단순한 재질은 엔진 기본 재질 대신 `scripts/matte.gdshader`를 써야 밤 불빛을 받는다.
+- 밤 그림자: 가까운 사람과 차(최대 48개)를 기둥과 상자로 보고 땅 셰이더가 불빛마다 가린다(`lamps.gdshaderinc`의 `lamp_shade`, `LAMP_SHADOW`를 정의한 셰이더에서만). 엔진 그림자가 아니다. 맨홀 김은 `scripts/steam.gdshader`.
 - 거리와 건물: 벽돌, 돌, 도로, 인도, 풀, 창 안의 방은 Poly Haven의 CC0 사진(출처 `assets/tex/CREDITS.txt`). 사진을 `$PH` 폴더에 받고 `python3 tools/street.py` → `--import`. 벽은 `scripts/wall.gdshader`, 가게 앞은 `store.gdshader`, 방은 `room.gdshaderinc`.

@@ -159,7 +159,17 @@ func _lights(dt: float) -> void:
 		if on: cars.lights(dyn, night)
 		hoops.lights(dyn, o3); outdoors.lights(dyn, o3)
 	Lamps.clock += dt; if on: City.screen_clock(Lamps.clock)
-	Lamps.tick(dt, night if on else 0.0, cam.global_position, -cam.global_basis.z, out_, dyn, weather.wet)
+	Lamps.tick(dt, night if on else 0.0, cam.global_position, -cam.global_basis.z, out_, dyn, weather.wet, _shades() if on and out_ and quality > 0 else [])
+
+## 밤에 그림자를 드리울 가까운 사람과 차
+func _shades() -> Array:
+	var l := []; var eye := cam.global_position; var f := -cam.global_basis.z
+	for p in people.list:
+		if p.hidden or p.down > 0 or p.inside: continue
+		var v := Vector3(p.x, p.y, p.z); var d := eye.distance_to(v); if d < 45 and (v - eye).dot(f) > -6: l.append([v, 1.76 - p.duck * .6, Vector3.ZERO, 5.5, 0.0, d])
+	for c in cars.list:
+		var v := Vector3(c.x, c.y, c.z); var d := eye.distance_to(v); if d < 60 and (v - eye).dot(f) > -9: var s: Dictionary = c.spec; l.append([v, float(s.get("h", 1.4)) * .96, Vector3(sin(c.yaw), cos(c.yaw), float(s.get("W", 1.0)) / 2 - .04), 7.5, float(s.get("L", 2.2)) / 2 - .06, d * .7])
+	l.sort_custom(func(a, b): return a[5] < b[5]); return l.slice(0, 48)
 
 func set_quality(q: int) -> void:
 	quality = q; var v := get_viewport()

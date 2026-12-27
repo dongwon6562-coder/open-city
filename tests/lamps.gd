@@ -11,7 +11,7 @@ func _run() -> void:
 		for q in 900:
 			await process_frame; OS.delay_msec(2)
 			if q > 60 and L._ver == root.get_node("City").ver and L.o.distance_to(v) < 400: break
-		var st := 0; var mv := 0; var half: int = L._cell.size() / 2
+		var st := 0; var mv := 0; var half: int = L._cell.size() / 3
 		for q in half: st += int(L._cell[q] > 0); mv += int(L._cell[half + q] > 0)
 		var c := Vector2i((Vector2(g.px, g.pz) - L.o) / 8.0); ok(c.x > 12 and c.y > 12 and c.x < 36 and c.y < 36, "%s 내가 격자 가운데쯤에 있음 %s" % [v, c])
 		ok(L._n > 40 and st > 400, "서 있는 불빛 %d개, 칸 %d, 넘침 %d, 뒤에서 %dms" % [L._n - 1, st, L.dropped, L.took]); ok(mv > 10, "움직이는 불빛 칸 %d" % mv); ok(L._was["lamp_o"].z > .9, "켜짐")

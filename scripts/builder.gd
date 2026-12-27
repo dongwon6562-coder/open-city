@@ -10,7 +10,7 @@ var root := Node3D.new(); var core := false; var lite := false; var ck := Vector
 var bounds := Rect2(); var box := AABB(Vector3(World.HX, -20, World.HZ), Vector3(World.SPAN + 900, 560, World.SPAN + 900))
 var cols: Array = []; var grid := {}; var ramps := []; var park_spots := []; var vents: Array[Vector3] = []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var lamp_props := []; var spins := []; var signs := []; var screens := []; var fronts := []; var posts := [] ## 거리의 자리 {k, x, z, yaw}: 노점, 공연, 정류장 (street.gd)
 var _rng := RandomNumberGenerator.new(); var _dr := RandomNumberGenerator.new() ## 소품만 따로 뽑아서 간단한 모양과 자세한 모양의 배치가 같게
-var _batches := {}; var _lamps := []; var _trees := []; var _bushes := []; var _sigs := []; var _bins := []; var _hyd := []; var _trash := Geo.new(); var sites: Sites
+var _batches := {}; var _lamps := []; var _trees := []; var _bushes := []; var _sigs := []; var _bins := []; var _hyd := []; var _kits := []; var _trash := Geo.new(); var sites: Sites
 
 func R() -> float: return _rng.randf()
 func pick(a: Array): return a[_rng.randi() % a.size()]
@@ -22,7 +22,7 @@ var F := Transform3D.IDENTITY; var _yaw := 0.0; var _in := false; var _mark := {
 const TAN := ["glass", "office", "brick", "deco", "shop", "deck", "asphalt"] ## 노멀맵을 쓰는 재질
 
 func begin(x: float, z: float, yaw: float, y: float, seed := 0) -> void:
-	F = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y - .15, z)); _yaw = yaw; _in = true; _mark = {}; _ls = [_trees.size(), _bins.size(), _hyd.size(), park_spots.size(), vents.size(), subs.size(), carts.size(), _lamps.size(), posts.size()]
+	F = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y - .15, z)); _yaw = yaw; _in = true; _mark = {}; _ls = [_trees.size(), _bins.size(), _hyd.size(), park_spots.size(), vents.size(), subs.size(), carts.size(), _lamps.size(), posts.size(), _kits.size()]
 	if seed: _rng.seed = seed; _dr.seed = seed + 5
 
 func w2(x: float, z: float) -> Vector2: var v := F * Vector3(x, 0, z); return Vector2(v.x, v.z)
@@ -48,6 +48,7 @@ func end() -> void:
 	for q in range(_ls[5], subs.size()): subs[q] = w2(subs[q].x, subs[q].y)
 	for q in range(_ls[6], carts.size()): carts[q] = w2(carts[q].x, carts[q].y)
 	for q in range(_ls[8], posts.size()): var e: Dictionary = posts[q]; var v := w2(e.x, e.z); e.x = v.x; e.z = v.y; e.yaw += _yaw
+	for q in range(_ls[9], _kits.size()): var e: Array = _kits[q]; var v := w2(e[1], e[2]); e[1] = v.x; e[2] = v.y; e[3] += _yaw
 	for q in range(_ls[7], _lamps.size()): var v := w2(_lamps[q][0], _lamps[q][1]); _lamps[q] = [v.x, v.y, _lamps[q][2] + _yaw]
 
 func _b(m: String, x: float, z: float) -> Geo:
@@ -327,41 +328,32 @@ func _item(D: String, s: float, q: int, k: float, seed: int) -> void:
 	var wood := Color("#9a6f48"); var iron := Color("#434b50"); var T := [0.0]; var at := func(t: float, o: float) -> Vector2: return Vector2(t - T[0], s * o)
 	var put := func(t: float, o: float, y: float, l: float, h: float, w: float, c: Color, m := "plain") -> void: var v: Vector2 = at.call(t, o); _b(m, v.x, v.y).box(v.x, y, v.y, l, h, w, c)
 	if k < .24: # 벤치
-		T[0] = 36.5
-		for e in 3: put.call(36.5, 9.0 + e * .17, .6, 1.8, .05, .13, wood)
-		for e in 2: put.call(36.5, 8.86, .78 + e * .17, 1.8, .11, .05, wood)
-		for e in [-.75, .75]: put.call(36.5 + e, 9.17, .15, .07, .45, .5, iron); put.call(36.5 + e, 8.84, .6, .06, .5, .05, iron)
+		_kit("bench", at.call(0.0, 9.0), 0.0 if s > 0 else PI); box_col(0, s * 9.05, 1.8, .5, .9)
 	elif k < .33: # 신문 판매함
-		for e in 2: var c: Color = Color(pick(["#c9372c", "#2f62a8", "#e0a43a"])) if e else Color("#2f7d58"); var u := -.3 + e * .62; put.call(u, 9.0, .15, .08, .5, .1, iron, "prop"); put.call(u, 9.0, .6, .5, .75, .45, c, "prop"); put.call(u, 9.0, 1.35, .5, .1, .3, c.darkened(.2), "prop"); _road_sign(at.call(u, 9.24), Vector2(0, s), 1.08, .2, .13, Rect2(256, 744, 256, 128))
+		for e in 2: var c: Color = Color(pick(["#a83226", "#2c528a", "#c48f35", "#d8d4c8"])) if e else Color("#2c6a4c"); _kit("newsbox", at.call(-.3 + e * .62, 9.0), 0.0 if s > 0 else PI, c)
 		box_col(0, s * 9.0, 1.0, .5, 1.6)
 	elif k < .47: # 화단
 		put.call(0.0, 9.2, .15, 3.2, .42, .8, Color("#8f8a80")); put.call(0.0, 9.2, .5, 3.0, .1, .62, Color("#4a3a2c"))
 		for e in 7: bush(Vector3(-1.25 + e * .42, .78 + R() * .1, s * 9.2), .3, Color(pick(["#4f7a45", "#5f8a4a", "#6d9450", "#a86a6e"])))
 		box_col(0, s * 9.2, 3.2, .8, .7)
-	elif k < .55: for e in 4: put.call(-2.25 + e * 1.5, 8.55, .15, .14, .75, .14, Color("#c9a63a") if D == "fact" else iron)
+	elif k < .55: for e in 4: _kit("bollardy" if D == "fact" else "bollard", at.call(-2.25 + e * 1.5, 8.55), 0.0)
 	elif k < .62 and D in ["tower", "old", "mid"] and seed % 3 == 0: _subway(at, 0, 0.0, 9.65, seed); T[0] = 0.0
 	elif k < .68 and D in ["tower", "mid", "beach"]: _cart(at, int(s), 0.0, seed)
 	elif k < .74: _mailbox(at, put, s)
 	elif k < .84: _bins.append(at.call(0.0, HR + 1.1)); _hyd.append(at.call(2.4, HR + .75))
 	else: _post(at, s, 2.6, Rect2(4, 580, 120, 156) if q % 2 else Rect2(132, 580, 120, 156))
 	if D in ["tower", "mid", "old"] and k < .5: T[0] = 0.0; _meter(at, put, s, 3.2)
-	if D != "fact" and seed % 5 == 0: var o := Vector2(3, s * 2.3); vents.append(Vector3(o.x, 0, o.y)); _b("prop", o.x, o.y).body([[.166 + gy(o.x, o.y), .42, .42, o.x, o.y], [.18 + gy(o.x, o.y), .42, .42, o.x, o.y]], Color("#2f3133"), 2, 14)
+	if D != "fact" and seed % 5 == 0: var o := Vector2(3, s * 2.3); vents.append(Vector3(o.x, 0, o.y)); _kit("manhole", o, seed * .7)
 
 func _post(at: Callable, s: float, y: float, r: Rect2) -> void:
 	var face := Vector2(-s, 0); var v: Vector2 = at.call(0.0, HR + .75); _b("prop", v.x, v.y).body([[.15, .035, .035, v.x, v.y], [y + .5, .035, .035, v.x, v.y]], Color("#5a6266"), 2, 6); _road_sign(v + face * .05, face, y, .3, .39, r); _b("prop", v.x, v.y).box(v.x + face.x * .018, y - .38, v.y, .02, .76, .58, Color("#8d9496"))
 
 func _meter(at: Callable, put: Callable, _s: float, t: float) -> void:
-	var v: Vector2 = at.call(t, HR + .5); var g := _b("prop", v.x, v.y); g.body([[.15, .035, .035, v.x, v.y], [1.05, .03, .03, v.x, v.y]], Color("#5a6266"), 2, 6); g.body([[1.03, .06, .06, v.x, v.y], [1.12, .1, .075, v.x, v.y], [1.32, .1, .075, v.x, v.y], [1.42, .045, .04, v.x, v.y]], Color("#7d878b"), 2.4, 8); put.call(t, HR + .42, 1.22, .11, .08, .02, Color("#1b2022"), "prop")
+	_kit("parkmeter", at.call(t, HR + .5), PI if _s > 0 else 0.0)
 
 func _mailbox(at: Callable, put: Callable, s: float) -> void:
-	var v: Vector2 = at.call(0.0, HR + 1.0); var bl := Color("#23508f"); var g := _b("prop", v.x, v.y)
-	for a in [-.2, .2]: for b in [-.2, .2]: g.box(v.x + a, .15, v.y + b, .05, .2, .05, Color("#1a3a68"))
-	var pr := []; for q in 7: var a := PI * q / 6; pr.append(Vector2(-cos(a) * .27, 1.12 + sin(a) * .25))
-	g.box(v.x, .33, v.y, .52, .8, .52, bl); var al := Vector3(1, 0, 0); var ac := Vector3(0, 0, 1); var c := Vector3(v.x, 0, v.y)
-	for q in 6: var p0: Vector2 = pr[q]; var p1: Vector2 = pr[q + 1]; var m := (p0 + p1) / 2; var nn := (ac * m.x + Vector3.UP * (m.y - 1.12)).normalized(); var tt := (p1 - p0) / 2; var e := ac * tt.x + Vector3.UP * tt.y; var sd := al * .26; g.quad(c + ac * m.x + Vector3.UP * m.y, sd if sd.cross(e).dot(nn) > 0 else -sd, e, nn, bl)
-	for f: float in [-1.0, 1.0]: for q in 6: var p0: Vector2 = pr[q]; var p1: Vector2 = pr[q + 1]; var o := c + al * .26 * f + Vector3.UP * 1.12; var a := c + al * .26 * f + ac * p0.x + Vector3.UP * p0.y; var b := c + al * .26 * f + ac * p1.x + Vector3.UP * p1.y; var ok: bool = (b - a).cross(o - a).dot(al * f) > 0; g.tri(a if ok else b, b if ok else a, o, bl)
-	for f in [1.0, -1.0]: _road_sign(v + Vector2(0, -s) * f * .272, Vector2(0, -s) * f, .78, .25, .125, Rect2(0, 744, 256, 128))
-	put.call(0.0, HR + 1.0 - .262, 1.16, .34, .05, .04, Color("#c9ced0"), "prop"); box_col(v.x, v.y, .55, .55, 1.4)
+	var v: Vector2 = at.call(0.0, HR + 1.0); _kit("mailbox", v, PI if s > 0 else 0.0); box_col(v.x, v.y, .55, .55, 1.4)
+	for f in [1.0, -1.0]: _road_sign(v + Vector2(f * .266, 0), Vector2(f, 0), .74, .19, .095, Rect2(0, 744, 256, 128))
 
 # ---------- 숲과 풀 ----------
 ## 건물이 없는 풀밭과 숲에 나무를 흩는다. 간단한 모양과 자세한 모양이 같은 자리를 쓴다
@@ -720,20 +712,27 @@ func _ramp(x: float, z: float, dx: float, dz: float) -> void:
 
 # ---------- 되풀이되는 물건 ----------
 ## 같은 물건 여러 개를 구역별로 나눠, 보이는 구역만 그린다. 돌려주는 값은 자리마다 [묶음, 번호]
-func _split(me: Mesh, at: Array, shadow := true, far := 0.0) -> Array:
+func _split(me: Mesh, at: Array, shadow := true, far := 0.0, near := 0.0, colors := false) -> Array:
 	var cells := {}; var out := []
 	for v: Vector2 in at:
 		var k := Vector2i(floori(v.x / 75), floori(v.y / 75))
 		if not cells.has(k): cells[k] = [null, 0]
 		out.append([k, cells[k][1]]); cells[k][1] += 1
 	for k: Vector2i in cells:
-		var mm := Geo.multi(root, me, cells[k][1], false, shadow); mm.custom_aabb = AABB(Vector3(k.x * 75 - 7, -3, k.y * 75 - 7), Vector3(89, 120, 89)); cells[k][0] = mm
-		if far > 0: var n: MultiMeshInstance3D = root.get_child(-1); n.visibility_range_end = far
+		var mm := Geo.multi(root, me, cells[k][1], colors, shadow); mm.custom_aabb = AABB(Vector3(k.x * 75 - 7, -3, k.y * 75 - 7), Vector3(89, 120, 89)); cells[k][0] = mm
+		if far > 0: var n: MultiMeshInstance3D = root.get_child(-1); n.visibility_range_end = far; n.visibility_range_begin = near
 	for e in out: e[0] = cells[e[0]][0]
 	return out
 
+## 길가 물건을 가까운 그물과 먼 그물로 겹쳐 놓는다. [가까운 묶음, 번호, 먼 묶음]
+func _pair(n: String, at: Array, far: float, colors := false) -> Array:
+	var a := _split(City.shared.kit[n][0], at, true, NEARKIT, 0.0, colors); var b := _split(City.shared.kit[n][1], at, n in ["lamppost", "signal"], far, NEARKIT, colors); for q in a.size(): a[q].append(b[q][0])
+	return a
+const NEARKIT := 78.0 ## 묶음 가운데까지의 거리(묶음 한 변 75m)
+## 끝난 뒤 한꺼번에 놓을 물건 [이름, x, z, 방향, 색]
+func _kit(n: String, v: Vector2, yaw: float, c := Color.WHITE) -> void: if not lite: _kits.append([n, v.x, v.y, yaw, c])
 func _prop(p: City.Prop, v: Vector2, r: float, h: float, mm: Array) -> void:
-	p.pos = Vector3(v.x, World.land(v.x, v.y), v.y); p.idx = mm[1]; p.mms = [mm[0]]; circle_col(v.x, v.y, r, p.pos.y + h, p); City._set_prop(p)
+	p.pos = Vector3(v.x, World.land(v.x, v.y), v.y); p.idx = mm[1]; p.mms = [mm[0], mm[2]]; p.yaw = roundf(fposmod(v.x * 3.1 + v.y * 1.7, 4.0)) * PI / 2 + v.x * .05; circle_col(v.x, v.y, r, p.pos.y + h, p); City._set_prop(p)
 
 const LEAF := [["#a9823f", "#9a6a35", "#a89a45", "#7f8f45", "#a5562f", "#8f9a4a"], ["#4c6a47", "#5a7350"]]
 const NEARTREE := 72.0 ## 이보다 먼 나무는 사진 한 장으로 그린다
@@ -743,6 +742,7 @@ func _grove(me: Mesh, n: int, ab: AABB, shadow: bool) -> MultiMesh:
 func _instances() -> void:
 	var S: Dictionary = City.shared; var cells := {}
 	for t in _trees:
+		if _kits.any(func(e): return absf(e[1] - t[0]) + absf(e[2] - t[1]) < 1.7 and e[0] != "manhole") or _bins.any(func(e): return absf(e.x - t[0]) + absf(e.y - t[1]) < 1.3) or _hyd.any(func(e): return absf(e.x - t[0]) + absf(e.y - t[1]) < 1.1): continue # 길가 물건을 뚫고 자라지 않게
 		if not World.on_way(t[0], t[1], 200.0).is_empty() or not World.on_way(t[0] + 2, t[1] + 2, 200.0).is_empty() or not World.on_way(t[0] - 2, t[1] - 2, 200.0).is_empty(): continue
 		var u := float(posmod(hash(Vector2(t[0], t[1])), 1000)) / 1000; var v: int = 1 if t[2] == 2 else t[2] * 2 + int(fmod(u * 37.0, 1.0) < (.55 if t[2] else .3) and (t[2] == 1 or World.sdf(t[0], t[1]) > 6)) # 길가에는 줄기가 곧은 나무만
 		var k := Vector3i(floori(t[0] / 50), floori(t[1] / 50), v) if not lite else Vector3i(0, 0, v)
@@ -778,17 +778,24 @@ func _instances() -> void:
 			var l: Array = bk[k]; var mm := Geo.multi(root, [S.shrub2, S.shrub][t], l.size(), true, false); mm.custom_aabb = AABB(Vector3(k.x * 75 - 3, box.position.y, k.y * 75 - 3), Vector3(81, box.size.y, 81)); root.get_child(-1).visibility_range_end = 110
 			for q in l.size(): var e: Array = l[q]; var s: float = e[1] * (1.75 if t == 0 else 1.3); var c: Color = e[2]; mm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, e[0].x * 7).scaled(Vector3(s * 1.15, s, s * 1.15)), e[0] - Vector3.UP * e[1] * .8)); mm.set_instance_color(q, Color.WHITE.lerp(c.lightened(.35), .35 if c.g > c.r else .8))
 	# 가로등
-	var lm := _split(S.lamp, _lamps.map(func(l): return Vector2(l[0], l[1])), true, 330.0); var bm := _split(S.bulb, _lamps.map(func(l): return Vector2(l[0], l[1])), false, 500.0); var pools := Geo.new()
+	var lm := _pair("lamppost", _lamps.map(func(l): return Vector2(l[0], l[1])), 330.0); var bm := _split(S.bulb, _lamps.map(func(l): return Vector2(l[0], l[1])), false, 500.0); var pools := Geo.new()
 	for k in _lamps.size():
-		var l: Array = _lamps[k]; var up := l.size() > 3; var y: float = l[3] if up else World.land(l[0], l[1]); var p := City.Prop.new(); p.pos = Vector3(l[0], y, l[1]); p.yaw = l[2]; p.idx = lm[k][1]; p.mms = [lm[k][0], bm[k][0]]
+		var l: Array = _lamps[k]; var up := l.size() > 3; var y: float = l[3] if up else World.land(l[0], l[1]); var p := City.Prop.new(); p.pos = Vector3(l[0], y, l[1]); p.yaw = l[2]; p.idx = lm[k][1]; p.mms = [lm[k][0], bm[k][0], lm[k][2]]
 		if not up: circle_col(l[0], l[1], .15, y + 6, p)
 		City._set_prop(p); lamp_props.append(p)
 		if not up: drape(pools, l[0] + sin(l[2]) * 2.4, l[1] + cos(l[2]) * 2.4, 7.5, .07, Color.WHITE)
 	if pools.p.size(): _add(pools.mesh(), Vector3.ZERO, City._pool_mat)
-	var m3 := _split(S.bin, _bins, true, 120.0); for k in _bins.size(): _prop(City.Prop.new(), _bins[k], .3, 1.2, m3[k])
-	var hm := _split(S.hyd, _hyd, true, 110.0); for k in _hyd.size(): _prop(City.Prop.new(), _hyd[k], .22, .9, hm[k])
+	var m3 := _pair("bin", _bins, 150.0); for k in _bins.size(): _prop(City.Prop.new(), _bins[k], .3, 1.2, m3[k])
+	var hm := _pair("hydrant", _hyd, 150.0); for k in _hyd.size(): _prop(City.Prop.new(), _hyd[k], .22, .9, hm[k])
+	for n: String in City.shared.kit: # 우체통, 신문함, 요금기, 벤치, 말뚝, 맨홀
+		var l := _kits.filter(func(e): return e[0] == n); if l.is_empty(): continue
+		var km := _pair(n, l.map(func(e): return Vector2(e[1], e[2])), 95.0 if n == "manhole" else 150.0, true)
+		for k in l.size():
+			var e: Array = l[k]; var y := World.land(e[1], e[2]); var B := Basis(Vector3.UP, e[3])
+			if n == "manhole": var nn := Vector3(World.land(e[1] - .5, e[2]) - World.land(e[1] + .5, e[2]), 1, World.land(e[1], e[2] - .5) - World.land(e[1], e[2] + .5)).normalized(); B = Basis(Quaternion(Vector3.UP, nn)) * B; y += .012
+			for w in [0, 2]: km[k][w].set_instance_transform(km[k][1], Transform3D(B, Vector3(e[1], y, e[2]))); km[k][w].set_instance_color(km[k][1], e[4])
 	# 신호등
-	var sm := _split(S.sig, _sigs.map(func(s): return Vector2(s[0], s[1])), false, 380.0)
+	var sm := _pair("signal", _sigs.map(func(s): return Vector2(s[0], s[1])), 380.0)
 	for a in 2:
 		var mine := _sigs.filter(func(s): return s[3] == a)
 		if mine.is_empty(): continue
@@ -798,7 +805,7 @@ func _instances() -> void:
 	for k in _sigs.size(): # 거리 이름판
 		var s: Array = _sigs[k]; var y := World.land(s[0], s[1]); var f := Vector2(sin(s[2]), cos(s[2])); var rt := Vector2(f.y, -f.x); var v := Vector2(s[0], s[1]) - rt * 2.4; var n: int = s[4]
 		for e in [1.0, -1.0]: _road_sign(v + f * e * .04, f * e, y + 5.6, .95, .22, Rect2(n % 2 * 256, n / 2 * 64, 256, 64))
-		circle_col(s[0], s[1], .15, y + 6); sm[k][0].set_instance_transform(sm[k][1], Transform3D(Basis(Vector3.UP, s[2]), Vector3(s[0], y, s[1])))
+		circle_col(s[0], s[1], .15, y + 6); for w in [0, 2]: sm[k][w].set_instance_transform(sm[k][1], Transform3D(Basis(Vector3.UP, s[2]), Vector3(s[0], y, s[1])))
 
 ## 어디서나 되풀이되는 물건의 모양. 한 번만 만든다
 static func make_shared() -> Dictionary:
@@ -806,23 +813,20 @@ static func make_shared() -> Dictionary:
 	# 나무: 실물 스캔을 줄인 그물(tools/trees.py). 0, 1 활엽수, 2, 3 침엽수
 	S.tree = []; S.low = []; S.kin = []; var fm := City._sm("tree", {tex = load("res://assets/trees/cards.webp")}); var lm := City._sm("treefar", {tex = load("res://assets/trees/far.webp"), tex_n = load("res://assets/trees/far_n.webp")})
 	for t in 4:
-		var n: String = ["oak", "elm", "fira", "firb"][t]; var me: ArrayMesh = load("res://assets/trees/%s.res" % n).duplicate(); me.surface_set_material(0, Geo.mat({albedo_texture = City.tex("bark" if t < 2 else "bark_pine"), normal_enabled = true, normal_texture = City.tex("bark_n" if t < 2 else "bark_pine_n"), uv1_triplanar = true, uv1_scale = Vector3.ONE * .9})); me.surface_set_material(1, fm); S.tree.append(me)
+		var n: String = ["oak", "elm", "fira", "firb"][t]; var me: ArrayMesh = load("res://assets/trees/%s.res" % n).duplicate(); me.surface_set_material(0, City._sm("matte", {tex = City.tex("bark" if t < 2 else "bark_pine"), tex_n = City.tex("bark_n" if t < 2 else "bark_pine_n"), tri = .9, bump = 1.0})); me.surface_set_material(1, fm); S.tree.append(me)
 		var lo: ArrayMesh = load("res://assets/trees/%s_far.res" % n).duplicate(); lo.surface_set_material(0, lm); S.low.append(lo); var z: Vector3 = lo.get_aabb().size; var z0: Vector3 = S.low[0].get_aabb().size; S.kin.append(Vector2(z.x / z0.x, z.y / z0.y))
-	var g := Geo.new(); g.body([[0, .12, .12], [6.4, .07, .07]], Color("#3f4242"), 2, 6); g.box(0, 6.35, .9, .1, .1, 2, Color("#3f4242"))
-	var bg := Geo.new(); bg.box(0, 6.25, 1.6, .3, .12, .8, Color.WHITE)
+	# 길가 물건: tools/cars/furnish.py가 구운 그물. 가까운 것과 먼 것
+	S.kit = {}; var km := City._sm("kit", {}); var kg := City._sm("carglass", {})
+	for n: String in ["mailbox", "bin", "hydrant", "parkmeter", "newsbox", "bench", "bollard", "bollardy", "lamppost", "signal", "manhole"]:
+		S.kit[n] = []
+		for e in ["near", "far"]:
+			var me: ArrayMesh = load("res://assets/street/%s_%s.res" % [n, e]); me.surface_set_material(0, km); S.kit[n].append(me)
+			if me.get_surface_count() > 1: me.surface_set_material(1, kg)
+	var bg := Geo.new(); bg.box(0, 6.262, 1.62, .20, .022, .40, Color.WHITE)
 	City._bulb_mat = Geo.mat({shading_mode = 0})
-	S.lamp = g.mesh(Geo.mat()); S.bulb = bg.mesh(City._bulb_mat)
+	S.bulb = bg.mesh(City._bulb_mat)
 	City._pool_mat = Geo.mat({shading_mode = 0, albedo_texture = City.tex("glow"), transparency = 1, blend_mode = 1, disable_fog = true})
-	var tg := Geo.new(); tg.body([[0, .27, .27], [.95, .32, .32]], Color("#2f7d6b"), 2, 8)
-	S.bin = tg.mesh(Geo.mat())
-	var hg := Geo.new(); var hr := Color("#c4372b"); hg.body([[0, .19, .19], [.05, .19, .19], [.06, .13, .13], [.5, .125, .125], [.51, .165, .165], [.56, .165, .165], [.6, .13, .13], [.7, .07, .07], [.72, .035, .035], [.78, .035, .035]], hr, 2, 10)
-	for q in 3: var d := [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)][q] as Vector3; var o := Vector3(0, .4, 0); _rod(hg, o + d * .1, o + d * .2, .062 if q else .08, hr); _rod(hg, o + d * .2, o + d * .235, .072 if q else .092, Color("#d9d5c8"))
-	S.hyd = hg.mesh(Geo.mat({roughness = .5, metallic_specular = .5}))
-	var sg := Geo.new(); var sc := Color("#6b7478"); var hy := Color("#d9a21e"); sg.body([[0, .17, .17], [.3, .17, .17], [.32, .11, .11], [6.1, .08, .08]], sc, 2, 8); _rod(sg, Vector3(0, 5.75, 0), Vector3(-5.3, 6.0, 0), .055, sc); _rod(sg, Vector3(0, 4.9, 0), Vector3(-1.6, 5.82, 0), .03, sc)
-	sg.box(-4.7, 4.72, 0, .4, 1.2, .26, hy); sg.box(-4.7, 5.92, 0, .06, .1, .06, sc); sg.box(-4.7, 4.66, -.14, .56, 1.32, .02, Color("#17191b"))
-	for q in 3: var y := 5.1 + q * .37 - .2; sg.box(-4.7, y + .15, .2, .3, .03, .2, hy); sg.box(-4.86, y - .02, .18, .03, .18, .14, hy); sg.box(-4.54, y - .02, .18, .03, .18, .14, hy) # 등 위의 챙
-	sg.box(.22, 2.2, 0, .3, .36, .24, Color("#22272a")); sg.box(0, 1.1, .12, .1, .16, .06, hy) # 보행 신호와 단추
-	S.sig = sg.mesh(Geo.mat()); S.lens = []
+	S.lens = []
 	for a in 2: for q in 3:
 		var lg := Geo.new(); var lo := Vector3(-4.7, 5.64 - q * .37, .135); for e in 14: lg.tri(lo, lo + Vector3(cos(TAU * e / 14), sin(TAU * e / 14), 0) * .145, lo + Vector3(cos(TAU * (e + 1) / 14), sin(TAU * (e + 1) / 14), 0) * .145, Color.WHITE); var mt := Geo.mat({shading_mode = 0, cull_mode = 2}); City._sig_mats.append(mt); S.lens.append(lg.mesh(mt))
 	# 풀, 고사리, 덤불, 바위(tools/plants.py)

@@ -22,7 +22,7 @@ func setup(g) -> void:
 	game = g; var m := ShaderMaterial.new(); m.shader = load("res://scripts/kit.gdshader"); var gl := ShaderMaterial.new(); gl.shader = load("res://scripts/carglass.gdshader")
 	var many := {cone = 72, drum = 48, stick = 8, barrier = 16, hotdog = 24, cup = 24, apple = 24, shelter = 16, stoppole = 16, jackham = 6, shovel = 8, paddle = 8, buswheel = 32, busdoor = 32}
 	for f in ResourceLoader.list_directory("res://assets/street"):
-		if not f.ends_with("_near.res"): continue
+		if not f.ends_with("_near.res") or f.trim_suffix("_near.res") in City.shared.kit: continue
 		var k := f.trim_suffix("_near.res"); _mm[k] = []
 		for e in ["near", "far"]:
 			var a: ArrayMesh = load("res://assets/street/%s_%s.res" % [k, e]); a.surface_set_material(0, m); if a.get_surface_count() > 1: a.surface_set_material(1, gl)

@@ -1,7 +1,7 @@
 class_name Lamps
 ## 밖의 불빛을 셰이더(lamps.gdshaderinc)에 넣어 준다. 서 있는 불빛(가로등, 전광판, 가게 앞)은 자리를 옮기거나 거리가 새로 나타날 때 뒤에서 따로 계산하고,
 ## 움직이는 불빛(자동차, 경광등, 모닥불, 농구장)은 0.05초마다 칸에 다시 넣는다
-const G := 48; const C := 8.0; const W := 256; const DYN := 160; const STREAK := 240; const GN := 192
+const G := 48; const C := 8.0; const W := 320; const DYN := 160; const STREAK := 240; const WHO := 256; const GN := 192
 const LAMP := 17.0; const HIGH := 5.75 ## 가로등이 닿는 거리와 높이
 static var flash := Vector4.ZERO; static var flash_e := 0.0 ## 총구 불빛의 자리와 세기
 static var o := Vector2(1e9, 1e9); static var _was := {}; static var _head := false
@@ -14,8 +14,8 @@ static func _put(k: String, v: Variant) -> void: ## 바뀐 것만 넣는다
 static func rgb(c: Color, e: float) -> Vector3: var l := c.srgb_to_linear(); return Vector3(l.r, l.g, l.b) * e
 
 static func boot() -> void:
-	_data.resize(W * 12); _data.fill(0); _cell.resize(G * G * 8); _cell.fill(0); var g := PackedByteArray(); g.resize(GN * GN * 16)
-	_dt = ImageTexture.create_from_image(Image.create_from_data(W, 3, false, Image.FORMAT_RGBAF, _data.to_byte_array())); _ct = ImageTexture.create_from_image(Image.create_from_data(G, G * 2, false, Image.FORMAT_RGBA8, _cell)); _gt = ImageTexture.create_from_image(Image.create_from_data(GN, GN * 2, false, Image.FORMAT_RGBAH, g))
+	_data.resize(W * 12); _data.fill(0); _cell.resize(G * G * 12); _cell.fill(0); var g := PackedByteArray(); g.resize(GN * GN * 16)
+	_dt = ImageTexture.create_from_image(Image.create_from_data(W, 3, false, Image.FORMAT_RGBAF, _data.to_byte_array())); _ct = ImageTexture.create_from_image(Image.create_from_data(G, G * 3, false, Image.FORMAT_RGBA8, _cell)); _gt = ImageTexture.create_from_image(Image.create_from_data(GN, GN * 2, false, Image.FORMAT_RGBAH, g))
 	_was.clear(); _put("lamp_data", _dt); _put("lamp_cell", _ct); _put("lamp_glow", _gt); o = Vector2(1e9, 1e9); _ver = -1; _n = 0; _props = []; _screens = []; _night = -1.0
 	var im: Image = (load("res://assets/tex/sign.png") as Texture2D).get_image(); if im.is_compressed(): im.decompress()
 	_hues.clear(); var cw := im.get_width() / 4; var ch := im.get_height() / 16
@@ -74,8 +74,8 @@ static func _plan(p: Vector2, ver: int, props: Array, scr: Array, segs: Array) -
 	_out = {}; _next = {ver = ver, props = mine, scr = sc}; _job = WorkerThreadPool.add_task(_bake.bind(at, ls, ys, sc, sg))
 static var _next := {}
 
-## dyn = [자리, 닿는 거리, 색, 가장 낮은 높이, 방향, 퍼지는 각의 cos, 칸 가운데, 칸 반지름]
-static func tick(dt: float, night: float, eye: Vector3, look: Vector3, outside: bool, dyn: Array, wet: float) -> void:
+## who = [자리, 키, (방향 sin, cos, 반폭), 그림자가 닿는 거리, 반길이]. dyn = [자리, 닿는 거리, 색, 가장 낮은 높이, 방향, 퍼지는 각의 cos, 칸 가운데, 칸 반지름]
+static func tick(dt: float, night: float, eye: Vector3, look: Vector3, outside: bool, dyn: Array, wet: float, who := []) -> void:
 	flash_e = maxf(0, flash_e - dt * 45); var on := outside and night > .02
 	if _job >= 0 and WorkerThreadPool.is_task_completed(_job):
 		WorkerThreadPool.wait_for_task_completion(_job); _job = -1; o = _out.at; dropped = _out.lost; took = _out.ms; bright = _out.bright; _gt.update(_out.glow); _ver = _next.ver; _props = _next.props; _screens = _next.scr; _t = 0
@@ -86,12 +86,14 @@ static func tick(dt: float, night: float, eye: Vector3, look: Vector3, outside: 
 	var i := DYN; for e in dyn:
 		if i >= STREAK: break
 		light(_data, i, e[0], e[1], e[2], e[3], e[4], e[5]); i += 1
+	for q in mini(who.size(), 60): var e: Array = who[q]; light(_data, WHO + q, e[0], 1.0 / e[1], e[2]); _data[(W + WHO + q) * 4 + 3] = e[4]
 	_t -= dt
 	if _t <= 0: # 칸은 0.05초마다. 그 사이에 움직일 만큼 넉넉히 적는다
-		_t = .05; var near := PackedFloat32Array(); near.resize(G * G * 4); var half := G * G * 4; _cell.resize(half); _cell.resize(half * 2); i = DYN
-		for q in range(half, half * 2): if _cell[q]: _cell[q] = 0
+		_t = .05; var near := PackedFloat32Array(); near.resize(G * G * 4); var half := G * G * 4; _cell.resize(half); _cell.resize(half * 3); i = DYN
+		for q in range(half, half * 3): if _cell[q]: _cell[q] = 0
 		for e in dyn: if i < STREAK: mark(_cell, near, o, i, e[6].x, e[6].z, e[7] + 1.5, half); i += 1
-		_ct.update(Image.create_from_data(G, G * 2, false, Image.FORMAT_RGBA8, _cell))
+		near.fill(0); for q in mini(who.size(), 60): mark(_cell, near, o, q + 1, who[q][0].x, who[q][0].z, who[q][3], half * 2)
+		_ct.update(Image.create_from_data(G, G * 3, false, Image.FORMAT_RGBA8, _cell))
 		var lc := rgb(Color("#ffcb86"), 15.0 * night) if on else Vector3.ZERO
 		for q in _props.size(): var p = _props[q]; light(_data, 1 + q, p.pos + Vector3(sin(p.yaw) * 1.6, HIGH, cos(p.yaw) * 1.6), LAMP, Vector3.ZERO if p.tilt else lc, p.pos.y - 1.5, Vector3.DOWN, .06)
 	for q in _screens.size(): var e: Array = _screens[q]; light(_data, 1 + _props.size() + q, e[0], e[2], screen(e[3]) * (night if on else 0.0) * e[4], -9999, e[1], -.05)

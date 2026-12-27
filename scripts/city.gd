@@ -151,14 +151,14 @@ func build(parent: Node3D) -> void:
 	_mats.shop = _sm("store", {shops = arr("shops"), shops_n = arr("shops_n"), rooms = arr("rooms")})
 	_lit("sign", {albedo_texture = tex("sign"), emission_texture = tex("sign")}, 1.5, .12)
 	_mats.plain = _solid("cast", {scale = .25}); _mats.home = _sm("home", {tex = arr("home"), tex_n = arr("home_n")}); _mats.pane = _sm("pane", {rooms = arr("rooms")})
-	_mats.awning = Geo.mat({albedo_texture = tex("awning"), cull_mode = 2})
+	_mats.awning = _sm("matte2", {tex = tex("awning")})
 	_mats.grass = Geo.mat({albedo_texture = tex("grass"), normal_enabled = true, normal_texture = tex("grass_n"), normal_scale = .7})
 	_mats.roof = _solid("roof", {mapped = 1.0, wetness = 1.0})
 	_mats.pave = Geo.mat({albedo_texture = tex("pave"), normal_enabled = true, normal_texture = tex("pave_n"), roughness_texture = tex("pave_r"), roughness_texture_channel = 1, roughness = 1.0, metallic_specular = .25})
-	_mats.metal = Geo.mat({albedo_texture = tex("metal"), roughness = .55, metallic_specular = .45})
+	_mats.metal = _sm("matte", {tex = tex("metal"), rough = .55, spec = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
 	_mats.mark = ShaderMaterial.new(); _mats.mark.shader = load("res://scripts/mark.gdshader")
-	_mats.prop = Geo.mat({roughness = .75, metallic_specular = .3}); _mats.litter = Geo.mat({albedo_texture = tex("litter"), transparency = 2, alpha_scissor_threshold = .5}); _mats.board = Geo.mat({albedo_texture = tex("board")}); _mats.rail = Geo.mat({albedo_texture = tex("rail"), transparency = 2, alpha_scissor_threshold = .35, cull_mode = 2, roughness = .7}); _mats.road = Geo.mat({albedo_texture = tex("road"), transparency = 2, alpha_scissor_threshold = .4, roughness = .5});
+	_mats.prop = _sm("matte", {rough = .75, spec = .3}); _mats.litter = _sm("matte", {tex = tex("litter"), cut = .5}); _mats.board = _sm("matte", {tex = tex("board")}); _mats.rail = _sm("matte2", {tex = tex("rail"), cut = .35, rough = .7}); _mats.road = _sm("matte", {tex = tex("road"), cut = .4, rough = .5});
 	_mats.asphalt = Geo.mat({albedo_texture = tex("asphalt"), normal_enabled = true, normal_texture = tex("asphalt_n"), normal_scale = .8, roughness_texture = tex("asphalt_r"), roughness_texture_channel = 1, uv1_scale = Vector3(86, 86, 1), roughness = 1.0, metallic_specular = .4}); _mats.deck = _mats.asphalt.duplicate(); _mats.deck.uv1_scale = Vector3.ONE
 	var gm := _sm("ground", {}); _mats.ground = gm
 	for k in [["asph", "asphalt"], ["asph_n", "asphalt_n"], ["pave", "pave"], ["pave_n", "pave_n"], ["conc", "conc"]]: gm.set_shader_parameter(k[0], tex(k[1]))
@@ -345,17 +345,19 @@ func update_lawn(cam: Vector3) -> void:
 		_lawn.set_instance_transform(q, Transform3D(Basis(Vector3.UP, h % 628 / 100.0).scaled(Vector3(s * g[1], s * g[2], s * g[1])), Vector3(x, y, z))); _lawn.set_instance_color(q, g[3]); _lawn.set_instance_custom_data(q, Color(g[0] / 8.0, 0, 0, 0))
 	if not wait_: _lawn_at["c"] = Vector2i(cx, cz)
 
-## 맨홀에서 오르는 김. 가까운 세 곳만 그린다
+## 맨홀에서 오르는 김. 가까운 세 곳만 그린다. 여덟 덩이가 굵어지며 오르다 바람에 흩어진다
 var _steam: MultiMesh
 func update_steam(cam: Vector3, t: float) -> void:
 	if not _steam:
 		var g := Geo.new(); g.quad(Vector3.ZERO, Vector3(.5, 0, 0), Vector3(0, .5, 0), Vector3.BACK, Color.WHITE)
-		_steam = Geo.multi(root, g.mesh(Geo.mat({shading_mode = 0, transparency = 1, cull_mode = 2, albedo_texture = tex("glow"), vertex_color_use_as_albedo = true})), 36, true, false)
-	var near := vents.filter(func(v): return Vector2(v.x - cam.x, v.z - cam.z).length_squared() < 4900); near.sort_custom(func(a, b): return a.distance_squared_to(cam) < b.distance_squared_to(cam)); var n := mini(3, near.size()); _steam.visible_instance_count = n * 12
-	for q in n: for e in 12:
-		var f := fposmod(t * .22 + e / 12.0 + q * .37, 1.0); var p: Vector3 = near[q] + Vector3(sin(e * 2.4 + t * .5) * .3 * f + f * f * 1.4, .2 + f * 3.4, cos(e * 1.7 + t * .4) * .3 * f); var d := cam - p; d.y = 0
-		if d.length() < .3: d = Vector3.BACK
-		_steam.set_instance_transform(q * 12 + e, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)).scaled(Vector3.ONE * (.7 + f * 2.6)), p)); _steam.set_instance_color(q * 12 + e, Color(.86, .87, .88, .3 * sin(f * PI) * clampf((d.length() - 1.5) / 3, 0, 1)))
+		_steam = Geo.multi(root, g.mesh(_sm("steam", {noise = tex("cloud")})), 30, true, false)
+	var near := vents.filter(func(v): return Vector2(v.x - cam.x, v.z - cam.z).length_squared() < 6400); near.sort_custom(func(a, b): return a.distance_squared_to(cam) < b.distance_squared_to(cam)); var n := mini(3, near.size()); _steam.visible_instance_count = n * 10
+	for m in n:
+		var q := n - 1 - m; var h := fposmod(near[q].x * .37 + near[q].z * .61, 1.0); var gust := .75 + .45 * sin(t * .31 + h * 9) + .2 * sin(t * .83 + h * 5)
+		for e in 10:
+			var age := t * (.17 + .03 * h) + e / 10.0 + h; var f := fposmod(age, 1.0); var id := fposmod(floorf(age) * .618 + e * .271 + h, 1.0); var rise := 3.6 * (1 - pow(1 - f, 1.6)); var p: Vector3 = near[q] + Vector3((id - .5) * (.25 + f) + gust * f * f * 2.6, .10 + rise, (fposmod(id * 7.1, 1.0) - .5) * (.25 + f) + .5 * gust * f * f); var d := cam - p; d.y = 0; var l := d.length()
+			if l < .3: d = Vector3.BACK
+			_steam.set_instance_transform(m * 10 + e, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)).scaled(Vector3(1, 1.15, 1) * (.75 + f * 2.9)), p)); _steam.set_instance_color(m * 10 + e, Color(id, f, 0, .62 * smoothstep(0, .12, f) * pow(1 - f, 1.3) * clampf((l - 1.2) / 3.5, 0, 1)))
 
 func update_signals(dt: float) -> void:
 	signal_t += dt
