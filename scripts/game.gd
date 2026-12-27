@@ -28,7 +28,7 @@ var health := 100.0; var cash := 0; var hour := 16.9
 var heat := 0.0; var stars := 0; var unseen := 0.0; var last_seen := Vector2.ZERO; var seen := false; var bust := 0.0
 var cam_yaw := 0.0; var cam_turn := 0.0; var cam_pitch := .2; var cam_free := 0.0; var cam_dist := 5.0; var shake := 0.0; var cam_pos := Vector3.ZERO
 var enter_t := 0.0; var down_t := 0.0; var down_why := ""; var hurt_t := 0.0; var fly_t := 0.0
-var _lamps: Array[OmniLight3D] = []; var _head: SpotLight3D; var _lamp_t := 0.0; var _hid := []
+var _lamp_t := 0.0; var _hid := []
 var traffic_max := 15; var ped_max := 24
 var meter: Meter; var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
 var sens := 1.0
@@ -44,7 +44,7 @@ var gps := PackedVector2Array(); var gps_t := 0.0
 var _mk := {}; var _pick: MultiMesh
 var _fx := []; var _fxm: MultiMesh; var _skid: MultiMesh; var _skid_i := 0; var _skid_last := {}
 
-var _warm: Node3D; var _warm_n := 0; var lit := 0 ## 미리 준비하는 중인 불빛 1 전조등, 2 총구, 3 둘 다
+var _warm: Node3D; var _warm_n := 0
 func _ready() -> void:
 	randomize()
 	City.build(self)
@@ -100,8 +100,6 @@ func _environment() -> void:
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12; env.fog_aerial_perspective = .55
 	env.glow_enabled = true; env.glow_intensity = .6; env.glow_bloom = .04; env.glow_hdr_threshold = 1.0
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.0
-	for q in 4: var l := OmniLight3D.new(); l.omni_range = 13; l.omni_attenuation = .9; l.light_color = Color("#ffcf8f"); l.shadow_enabled = false; l.visible = false; add_child(l); _lamps.append(l)
-	_head = SpotLight3D.new(); _head.spot_range = 38; _head.spot_angle = 32; _head.spot_attenuation = .8; _head.light_color = Color("#ffe9c4"); _head.shadow_enabled = false; _head.visible = false; add_child(_head)
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 
 # 시각, 하늘 위, 지평선, 해 색, 해 세기, 주변광 색, 주변광 세기, 밤 정도
@@ -152,23 +150,22 @@ func _lights(dt: float) -> void:
 	_hid.clear()
 	for p in City.lamp_props: # 카메라 바로 앞을 가리는 가로등은 잠깐 숨긴다
 		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt: p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
-	var warm := lit & 1 > 0 # 첫 화면에서 아주 약하게 켜서 밤이 될 때 끊기지 않게 미리 준비한다
 	if Geo.made != null: _warm_up()
-	var on := night > .2 or warm
-	_head.visible = warm or (on and car != null and not car.dead)
-	if warm: _head.light_energy = .001; _head.position = Vector3(px, 1, pz)
-	elif _head.visible: _head.light_energy = 5.0 * night; _head.position = Vector3(car.x, car.y + .75, car.z) + Vector3(sin(car.yaw), 0, cos(car.yaw)) * (car.spec.L / 2 + .1); _head.rotation = Vector3(-.07, car.yaw + PI, 0)
-	_lamp_t -= dt
+	var on := night > .2
+	if on and car != null and not car.dead: var f := Vector3(sin(car.yaw), 0, cos(car.yaw)); Lamps.head(true, Vector3(car.x, car.y + .75, car.z) + f * (car.spec.L / 2 + .1), (f - Vector3(0, .07, 0)).normalized(), 5.0 * night)
+	else: Lamps.head(false)
+	Lamps.tick(dt); _lamp_t -= dt
 	if _lamp_t > 0: return
-	_lamp_t = .25; var near := []; var n := mini(2 + quality, 4)
-	if on:
-		for p in City.lamp_props:
-			var d := Vector2(p.pos.x - px, p.pos.z - pz).length()
-			if d < 42 and not p.tilt: near.append([d, p])
+	_lamp_t = .1; var near := []; var o3 := Vector3(px, 0, pz)
+	if me and not me.inside:
+		if on:
+			var base := Lamps.rgb(Color("#ffcf8f"), 3.84 * night)
+			for p in City.lamp_props:
+				var d := Vector2(p.pos.x - px, p.pos.z - pz).length()
+				if d < 42 and not p.tilt: near.append([d, p.pos + Vector3(sin(p.yaw) * 1.6, 5.7, cos(p.yaw) * 1.6), 13.0, base * clampf((42.0 - d) / 14, 0, 1)])
+		hoops.lights(near, o3); outdoors.lights(near, o3)
 		near.sort_custom(func(a, b): return a[0] < b[0])
-	for q in 4:
-		var l: OmniLight3D = _lamps[q]; l.visible = q < n and q < near.size()
-		if l.visible: var p = near[q][1]; l.position = p.pos + Vector3(sin(p.yaw) * 1.6, 5.7, cos(p.yaw) * 1.6); l.light_energy = 3.2 * maxf(night, .001) * clampf((42.0 - near[q][0]) / 14, 0, 1)
+	Lamps.set_near(near.slice(0, mini(2 + quality, 4)))
 
 func set_quality(q: int) -> void:
 	quality = q; var v := get_viewport()
@@ -348,7 +345,7 @@ func _warm_up() -> void:
 	if _warm_n == per + 1: _show(true); _calm = 0; _shown = now # 이제 도시를 그린다
 	if _warm_n > per + 2: _calm = _calm + 1 if now - _last < 90 else 0 # 처음 몇 화면은 무거우니 잔잔해질 때까지 기다린다
 	_last = now; ready_k = minf(.99, _warm_n / float(per) * .7 if _warm_n <= per else .7 + .02 * _calm)
-	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000): _warm.queue_free(); _warm = null; _list = []; Geo.made = null; lit = 0; ready_k = 1.0; Idle.watch(get_tree().root)
+	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000): _warm.queue_free(); _warm = null; _list = []; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
 var _calm := 0; var _shown := 0; var _last := 0
 
 ## 도시를 그릴지, 준비용 모양만 그릴지

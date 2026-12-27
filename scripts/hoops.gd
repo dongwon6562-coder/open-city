@@ -17,7 +17,7 @@ var shot := {} ## 내가 던지는 중 {t, k(jump lay dunk), g 골대 ±1, a 떠
 var foe := {} ## 상대의 던지는 중
 var score := [0, 0]; var clear := true; var bet := 100; var st := 0; var left := 0; var clock := 0.0; var pts := 0; var good := 0 ## 3점 대결: 자리, 남은 공, 시간, 점수, 연속 성공
 var _t := 0.0; var _ai := {}; var _cool := 0.0; var _hand := 0.0; var _still := 0.0; var _ph := 0.0; var _ph2 := 0.0; var _seen := Vector3.ZERO; var _say := ""; var _say_t := 0.0; var _perfect := 0.0
-var _nets := []; var _lamps: Array[OmniLight3D] = []; var _ring: Node3D; var _bm: Mesh; var _glow: StandardMaterial3D; var _wait := 0.0
+var _nets := []; var _lamps := [Vector3.ZERO, Vector3.ZERO]; var _lit := false; var _ring: Node3D; var _bm: Mesh; var _glow: StandardMaterial3D; var _wait := 0.0
 
 func setup(g) -> void:
 	game = g; var sm := func(n: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://scripts/%s.gdshader" % n); return m
@@ -35,7 +35,6 @@ func setup(g) -> void:
 		add.call(gear, 260.0, true); (add.call(wire, 130.0) as MeshInstance3D).layers = 2; add.call(hd, 260.0); var two := []
 		for s: float in [-1.0, 1.0]: var n: MeshInstance3D = add.call(net, 60.0); n.position += T.basis * Vector3(s * RIM, UP, 0); two.append(n)
 		_nets.append(two)
-	for i in 2: var l := OmniLight3D.new(); l.omni_range = 20; l.light_color = Color("#ffe6b8"); l.light_energy = 0; l.light_cull_mask = 0xFFFFD; l.visible = false; add_child(l); _lamps.append(l)
 	_ring = g.make_marker(Color("#ffb03a")); _ring.visible = false
 
 # ---------- 모양 ----------
@@ -98,13 +97,13 @@ func _ball(at: Vector3) -> Ball:
 	var b := Ball.new(); b.at = at; b.node = MeshInstance3D.new(); b.node.mesh = _bm; add_child(b.node); balls.append(b); return b
 func _open(i: int) -> void:
 	ct = i; C = World.courts[i]; mine = _ball(Vector3(8.6, R, 1.8)); npc = null; theirs = null; _wait = .3
-	for q in 2: _lamps[q].position = out(Vector3([-7.0, 7.0][q], 6.0, 0))
+	for q in 2: _lamps[q] = out(Vector3([-7.0, 7.0][q], 6.0, 0))
 func _close() -> void:
 	if mode != "": quit("")
 	for b in balls: b.node.queue_free()
 	balls = []; if npc: _free(npc)
 	for p: People.Person in game.people.list: p.hoop = {}; p.hop = 0
-	npc = null; mine = null; theirs = null; ct = -1; shot = {}; foe = {}; for l in _lamps: l.visible = false
+	npc = null; mine = null; theirs = null; ct = -1; shot = {}; foe = {}; _lit = false
 func _free(p: People.Person) -> void: p.hoop = {}; p.hop = 0; p.kind = "ped"; p.e = null; p.did = ""; p.gone = Vector2(p.x - game.px, p.z - game.pz).length() > 45
 
 ## 코트에서 혼자 던지고 있는 동네 사람
@@ -320,7 +319,7 @@ func tick(dt: float) -> void:
 		if i != ct:
 			if ct >= 0: _close()
 			if i >= 0: _open(i)
-		var lit: bool = ct >= 0 and (game.hour > 18.5 or game.hour < 6); _glow.emission_energy_multiplier = 2.4 if game.hour > 18.5 or game.hour < 6 else 0.0; for l in _lamps: l.visible = lit; l.light_energy = 6.0
+		_lit = ct >= 0 and (game.hour > 18.5 or game.hour < 6); _glow.emission_energy_multiplier = 2.4 if game.hour > 18.5 or game.hour < 6 else 0.0
 		if ct >= 0:
 			_regular()
 			if npc and mode == "" and (npc.gone or npc.kind != "npc" or npc.down > 0 or npc.flee > 0 or game.stars > 0): var b := theirs; balls.erase(b); b.node.queue_free(); if npc.kind == "npc": _free(npc); npc.flee = 6; npc.fx = game.px; npc.fz = game.pz
@@ -378,3 +377,7 @@ func draw(h: Hud, s: Vector2) -> void:
 		if shot.size(): if not shot.up: _fill = shot.t
 		var k := clampf(_fill / .95, 0, 1); h.disc(Vector2(p.x + 9, p.y + H * (1 - k)), 11, Hud.PAPER, true, -1, true); if _perfect > 0: h._t(h.big, p + Vector2(40, H * .4), "완벽!", 26, Color("#58d06a"))
 var _fill := 0.0
+
+## 밤 경기장의 조명 두 개
+func lights(l: Array, o: Vector3) -> void:
+	if _lit: for p: Vector3 in _lamps: l.append([Vector2(p.x - o.x, p.z - o.z).length() * .5, p, 20.0, Lamps.rgb(Color("#ffe6b8"), 6.0)])

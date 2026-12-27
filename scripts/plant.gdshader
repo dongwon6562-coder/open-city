@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://scripts/lamps.gdshaderinc"
 // 풀, 고사리, 덤불: 실물을 찍은 사진판. INSTANCE_CUSTOM.x = 풀 띠 번호(덤불은 0), COLOR = 자리마다의 색
 #include "shade.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap; uniform float sway = .10; uniform float reach = 0.0; uniform float strip = 0.0; uniform float gain = 1.7;
@@ -17,4 +18,5 @@ void fragment() {
 	ALBEDO = c; BACKLIGHT = c * vec3(.9, 1.0, .45) * .7; ROUGHNESS = .75; SPECULAR = .12; AO = mix(.3, 1.0, open); AO_LIGHT_AFFECT = .1;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize((INV_VIEW_MATRIX * vec4(FRONT_FACING ? NORMAL : -NORMAL, 0.0)).xyz), 0.0)).xyz);
 	ALPHA = a; ALPHA_SCISSOR_THRESHOLD = .42;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

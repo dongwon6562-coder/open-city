@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://scripts/lamps.gdshaderinc"
 // 머리카락: 가닥 그림에 머리색을 입히고, 결을 따라 두 줄의 윤기를 얹는다. UV2.x = 그림 층
 uniform sampler2DArray hair_t : filter_linear_mipmap_anisotropic, repeat_disable;
 #include "res://scripts/strand.gdshaderinc"
@@ -8,4 +9,6 @@ instance uniform vec4 sway : instance_index(6) = vec4(0.0); // 머리카락 끝�
 varying flat float layer;
 varying float occ;
 void vertex() { layer = floor(UV2.x + .5); occ = UV2.y; float w = smoothstep(.06, -.28, VERTEX.y); VERTEX += sway.xyz * w * w; }
-void fragment() { vec4 t = texture(hair_t, vec3(UV, layer)); sa = vec2(t.r * 2.0, occ); strand(t, hairc.rgb, occ, UV, FRONT_FACING, FRAGCOORD.xy, ALBEDO, ALPHA); ALPHA_SCISSOR_THRESHOLD = .5; ROUGHNESS = .9; SPECULAR = .1; AO = occ; if (!FRONT_FACING) NORMAL = -NORMAL; }
+void fragment() { vec4 t = texture(hair_t, vec3(UV, layer)); sa = vec2(t.r * 2.0, occ); strand(t, hairc.rgb, occ, UV, FRONT_FACING, FRAGCOORD.xy, ALBEDO, ALPHA); ALPHA_SCISSOR_THRESHOLD = .5; ROUGHNESS = .9; SPECULAR = .1; AO = occ; if (!FRONT_FACING) NORMAL = -NORMAL;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
+}

@@ -74,6 +74,58 @@ rain_k={
 "type": "float",
 "value": 0.0
 }
+lamp_n={
+"type": "float",
+"value": 0.0
+}
+lamp_p0={
+"type": "vec4",
+"value": Vector4(0, -9999, 0, 1)
+}
+lamp_p1={
+"type": "vec4",
+"value": Vector4(0, -9999, 0, 1)
+}
+lamp_p2={
+"type": "vec4",
+"value": Vector4(0, -9999, 0, 1)
+}
+lamp_p3={
+"type": "vec4",
+"value": Vector4(0, -9999, 0, 1)
+}
+lamp_p4={
+"type": "vec4",
+"value": Vector4(0, -9999, 0, 1)
+}
+lamp_c0={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+lamp_c1={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+lamp_c2={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+lamp_c3={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+lamp_c4={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+head_p={
+"type": "vec4",
+"value": Vector4(0, -9999, 0, 1)
+}
+head_d={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 detail_k={
 "type": "float",
 "value": 1.0

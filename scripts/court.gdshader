@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scripts/lamps.gdshaderinc"
 // 농구장 바닥: 아스팔트에 칠한 페인트와 선. 모형의 xz가 곧 코트의 미터
 uniform sampler2D tar : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D tar_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -23,4 +24,5 @@ void fragment() {
 	float worn = smoothstep(.62, .25, g + (big - .4) * .9 - .20 * exp(-rim * .35)); c = mix(c * (.72 + g * .75), road, clamp(worn * .85, 0.0, .9));
 	c = mix(c, vec3(.80, .79, .74) * (.75 + g * .5), l * fade * (1.0 - worn * .5));
 	ALBEDO = c * mix(1.0, .55, wet_k); ROUGHNESS = mix(.86, .25, wet_k); SPECULAR = .35; NORMAL_MAP = texture(tar_n, at * .22).rgb; NORMAL_MAP_DEPTH = .7;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

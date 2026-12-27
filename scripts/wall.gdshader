@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://scripts/lamps.gdshaderinc"
 // 건물 벽. 창 그림 위에 실제 벽돌과 돌 사진을 실물 크기로 입히고, 창은 벽 안쪽으로 들어가 있으며 그 안에 진짜 방이 보인다
 #include "shade.gdshaderinc"
 #include "room.gdshaderinc"
@@ -38,4 +39,5 @@ void fragment() {
 	c *= mix(1.0, .72, wet_k * (1.0 - pane) * .6);
 	ALBEDO = c; EMISSION = em + gl; ROUGHNESS = mix(mix(max(rg, .55), bn.b, photo), .14, pane); SPECULAR = spec * mix(.35, 1.0, pane); AO = mix(.25, 1.0, open) * (1.0 - side * .45); AO_LIGHT_AFFECT = .18;
 	vec3 nm = textureGrad(tex_n, uv, gx, gy).rgb; nm.xy += (bn.xy - .5) * photo * (1.0 - far); NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 1.0 - pane;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

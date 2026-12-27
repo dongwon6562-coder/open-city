@@ -29,13 +29,12 @@ var guard := false; var guard_t := 0.0; var combo := 0; var combo_t := 0.0; var 
 var hits_row := 0; var hits_t := 0.0; var slow := 0.0; var aiming := false; var bloom := 0.0; var mark := 0.0; var mark_ko := false; var queued := 0.0 ## 조준 중, 벌어진 조준점, 맞은 표시, 미리 누른 공격
 var ride_aim := 0.0; var carlock: Cars.Car = null; var _hand := ""; var _rode := false ## 탄 채로 겨누는 남은 시간, 겨눈 경찰차, 타기 전에 들었던 무기
 var _arm: Node3D; var _sleeve: StandardMaterial3D; var _palm: StandardMaterial3D ## 차창 밖으로 내민 팔
-var _tr := []; var _trm: MultiMesh; var _flash: OmniLight3D
+var _tr := []; var _trm: MultiMesh
 
 func setup(g) -> void:
 	game = g
 	var b := Geo.new(); b.box(0, -.5, 0, 1, 1, 1, Color.WHITE)
 	_trm = Geo.multi(self, b.mesh(Geo.mat({shading_mode = 0, transparency = 1, albedo_color = Color(3, 2.4, 1.2, .8)})), 24, false, false); _trm.visible_instance_count = 0
-	_flash = OmniLight3D.new(); _flash.omni_range = 7; _flash.light_color = Color("#ffd28a"); _flash.light_energy = 0; _flash.visible = false; add_child(_flash)
 
 ## 차, 오토바이, 배, 말을 탔나. 탄 채로는 한 손으로 쏠 수 있는 권총만 쓴다
 func riding() -> bool: return game.car != null or game.saddle.on != null
@@ -166,7 +165,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 	if not p.inside: game.animals.spook(p.x, p.z, 90)
 	for q in game.people.list: # 총알이 스친 쪽은 고개를 숙인다
 		if p == game.me and not q.sq.is_empty() and not q.ko: var d := Vector2(q.x, q.z) - o; var a := d.dot(f); if a > 1 and a < best + 2 and absf(d.cross(f)) < 1.6: game.squad.press(q)
-	var m := _muzzle(p, yaw); _tracer(m, yaw, best); _flash.position = m; _flash.light_energy = 3; _flash.visible = true
+	var m := _muzzle(p, yaw); _tracer(m, yaw, best); Lamps.fire(m)
 	game.puff(m, Vector3(f.x, .2, f.y) * 2, .32, .4, .07, Color(3.5, 2.4, .9))
 	var h := m + Vector3(f.x, 0, f.y) * (best - .6)
 	if p == game.me and p.inside: game.rooms.smash(h.x, h.z, 1.6); if game.rooms.cur and f.angle_to(game.rooms.cur.cam - o) < .16 and f.angle_to(game.rooms.cur.cam - o) > -.16: game.rooms.smash(game.rooms.cur.cam.x, game.rooms.cur.cam.y, 1, true)
@@ -354,9 +353,6 @@ func tick(dt: float) -> void:
 			if game.hud.fire and (lock or carlock) and game.opt.assist > 0 and not (game.car and game.opt.cabin): game.cam_yaw = lerp_angle(game.cam_yaw, _toward(), 1.8 * dt)
 	if carlock and (carlock.dead or carlock.gone): carlock = null
 	if lock and (lock.ko or lock.hidden or lock.gone or Vector2(lock.x - me.x, lock.z - me.z).length() > 45): lock = null
-	_flash.light_energy = maxf(0, _flash.light_energy - dt * 45); _flash.visible = _flash.light_energy > 0 or game.lit & 2 > 0
-	_flash.omni_range = 7.0
-	if game.lit & 2: _flash.position = game.cam.global_position; _flash.light_energy = .001; _flash.omni_range = 300 # 첫 화면에서 미리 준비
 	for i in range(_tr.size() - 1, -1, -1):
 		_tr[i][3] -= dt
 		if _tr[i][3] <= 0: _tr.remove_at(i)

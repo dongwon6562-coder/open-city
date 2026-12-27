@@ -22,13 +22,13 @@ func setup(g) -> void:
 	var fm := F.mesh(Geo.mat({shading_mode = 0, vertex_color_use_as_albedo = true, cull_mode = 2}))
 	for i in World.spots.size():
 		if World.spots[i][0] not in ["캠핑장", "온천"]: continue
-		var v: Vector2 = World.lay(i)[0]; var y := World.land(v.x, v.y); var camp: bool = World.spots[i][0] == "캠핑장"; var l := OmniLight3D.new(); var f := MeshInstance3D.new()
-		if camp: f.mesh = fm; f.position = Vector3(v.x, y + .12, v.y); f.visibility_range_end = 260; add_child(f); l.position = Vector3(v.x, y + 1.3, v.y); l.light_color = Color("#ff9a45"); l.omni_range = 15; l.distance_fade_enabled = true; l.distance_fade_begin = 90; add_child(l)
-		else: l.free(); l = null; v = _pool(i)
+		var v: Vector2 = World.lay(i)[0]; var y := World.land(v.x, v.y); var camp: bool = World.spots[i][0] == "캠핑장"; var l: Array = [Vector3(v.x, y + 1.3, v.y), 15.0]; var f := MeshInstance3D.new()
+		if camp: f.mesh = fm; f.position = Vector3(v.x, y + .12, v.y); f.visibility_range_end = 260; add_child(f);
+		else: v = _pool(i)
 		fires.append([v, l, f, camp])
 	for q in World.stops: # 길가 야영장과 숲길 끝
 		if q.k not in ["camp", "glade"]: continue
-		var y := World.land(q.c.x, q.c.y); var l := OmniLight3D.new(); var f := MeshInstance3D.new(); f.mesh = fm; f.position = Vector3(q.c.x, y + .12, q.c.y); f.visibility_range_end = 220; add_child(f); l.position = f.position + Vector3.UP * 1.2; l.light_color = Color("#ff9a45"); l.omni_range = 13; l.distance_fade_enabled = true; l.distance_fade_begin = 80; l.visible = false; add_child(l); fires.append([q.c, l, f, true])
+		var y := World.land(q.c.x, q.c.y); var f := MeshInstance3D.new(); f.mesh = fm; f.position = Vector3(q.c.x, y + .12, q.c.y); f.visibility_range_end = 220; add_child(f); fires.append([q.c, [f.position + Vector3.UP * 1.2, 13.0], f, true])
 
 static func _pool(i: int) -> Vector2: var L := World.lay(i); var a: float = L[1]; return L[0] + Vector2(-5 * cos(a) + -2 * sin(a), 5 * sin(a) + -2 * cos(a)) # 큰 탕의 자리
 func _show(on: bool) -> void: _rod.visible = on; _cord.visible = on; _bob.visible = on
@@ -126,7 +126,7 @@ func _rest(camp: bool) -> void:
 
 func tick(dt: float) -> void:
 	var now := Time.get_ticks_msec() * .001
-	for f in fires: if f[3] and f[0].distance_squared_to(Vector2(game.px, game.pz)) < 70000: f[2].scale = Vector3(1, .85 + .2 * sin(now * 11) + .12 * sin(now * 17), 1); f[2].rotation.y = now * .8; f[1].light_energy = 1.5 + .3 * sin(now * 13) + .2 * sin(now * 7.3); f[1].visible = true
+	for f in fires: if f[3] and f[0].distance_squared_to(Vector2(game.px, game.pz)) < 70000: f[2].scale = Vector3(1, .85 + .2 * sin(now * 11) + .12 * sin(now * 17), 1); f[2].rotation.y = now * .8
 	if st == "": return
 	var me := Vector2(game.px, game.pz)
 	if boat: if game.car == boat and absf(boat.speed()) < 2.5 and boat.thr < .2: home = me
@@ -174,3 +174,9 @@ func draw(h: Hud, s: Vector2) -> void:
 	h._t(h.txt, Vector2(x, y - 14), "달아나요! 잠깐 쉬세요" if run > 0 else "지금 감으세요", 20, Hud.RED if run > 0 else Hud.PAPER, 0, -1, false); h._t(h.txt, Vector2(x + w, y - 14), "%.0fm" % maxf(line, 0), 20, Hud.PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 	h._box(Rect2(x, y, w, 12), Color(Hud.PAPER, .2), 6); h._box(Rect2(x, y, maxf(12, w * minf(tight, 1)), 12), Hud.RED if tight > .75 else Hud.SUNC if tight > .45 else Hud.TEAL, 6)
 	h._box(Rect2(x, y + 24, w, 8), Color(Hud.PAPER, .2), 4); h._box(Rect2(x, y + 24, maxf(8, w * clampf(1 - line / 24, 0, 1)), 8), Hud.PAPER, 4)
+
+## 가까운 모닥불의 일렁이는 빛
+func lights(l: Array, o: Vector3) -> void:
+	var now := Time.get_ticks_msec() * .001
+	for f in fires:
+		var d := Vector2(f[1][0].x - o.x, f[1][0].z - o.z).length(); if f[3] and d < 90: l.append([d * .5, f[1][0], f[1][1], Lamps.rgb(Color("#ff9a45"), (1.5 + .3 * sin(now * 13) + .2 * sin(now * 7.3)) * clampf((90 - d) / 10, 0, 1))])

@@ -1,3 +1,4 @@
+#include "res://scripts/lamps.gdshaderinc"
 // 사람의 살과 옷. 정점 색 = (그림 층, 부위). FACE가 켜지면 얼굴(표정, 두피, 수염)까지 다룬다
 uniform sampler2DArray face_t : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray skin_t : source_color, filter_linear_mipmap, repeat_disable;
@@ -83,6 +84,7 @@ void fragment() {
 	else c *= mix(.6, 1.0, o);
 	if (!FRONT_FACING) { N = -N; c *= .5; }
 	ALBEDO = c; NORMAL = N; ROUGHNESS = rough; SPECULAR = spec * o; AO = o * o; AO_LIGHT_AFFECT = .25;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); vec3 a = vec3(ATTENUATION); vec3 d = vec3(clamp(nl, 0.0, 1.0));

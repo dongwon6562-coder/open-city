@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://scripts/lamps.gdshaderinc"
 // 가게 앞면. 한 칸은 5m, 여덟 가지. 유리 안에는 실제 카페와 상점 사진이 깊이 있게 보인다
 #include "shade.gdshaderinc"
 #include "room.gdshaderinc"
@@ -18,4 +19,5 @@ void fragment() {
 	}
 	c *= mix(1.0, .75, wet_k * (1.0 - glass) * .5); ALBEDO = c; EMISSION = gl; ROUGHNESS = mix(.62, .1, glass); SPECULAR = mix(.3, .5, glass); AO = mix(.3, 1.0, open); AO_LIGHT_AFFECT = .18;
 	NORMAL_MAP = vec3(nr.xy, 1.0); NORMAL_MAP_DEPTH = 1.0 - glass;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://scripts/lamps.gdshaderinc"
 // 거리의 물건(tools/cars/street.py): UV.x = 재질 번호, UV.y = 둘레가 트인 정도. COLOR.rgb = 바탕색(재질 0), COLOR.a = 등과 주황 불이 켜진 정도
 #include "shade.gdshaderinc"
 varying vec3 wp; varying vec3 op; varying flat float mid; varying float ao_; varying flat vec4 tint;
@@ -34,4 +35,5 @@ void fragment() {
 	ALBEDO = c * (1.0 - met * .8); EMISSION = glow + (env * f * (1.0 - met) + c * env * met * .95) * mix(.35, 1.0, ao); ROUGHNESS = rg; SPECULAR = .25; METALLIC = met * .5; AO = ao * mix(.35, 1.0, open); AO_LIGHT_AFFECT = .4;
 	if (k == 13 || k == 14 || k == 15) BACKLIGHT = c * .55 * open;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

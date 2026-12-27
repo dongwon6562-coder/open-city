@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://scripts/lamps.gdshaderinc"
 // 자동차의 불투명한 면. UV.x = 재질 번호(tools/cars/body.py), UV.y = 둘레가 트인 정도(미리 구움)
 // COLOR.rgb = 차 색, COLOR.a = (상태 + 차 번호) / 4. 상태 0 꺼짐, 1 켜짐, 2 켜고 멈추는 중, 3 탄 차
 uniform float kind = 0.0; // 0 세단 1 스포츠 2 해치 3 밴 4 SUV 5 픽업 6 택시 7 순찰차 8 바퀴 9 오토바이 10 보트 11 경찰 보트 12 헬리콥터
@@ -102,4 +103,5 @@ void fragment() {
 	ALBEDO = c * (1.0 - f) * (1.0 - met * .75) * (1.0 - flake * .5); EMISSION = glow + (env * f + c * soft * flake * 1.1 + c * mix(env, soft, k == 20 ? .6 : .15) * met * .85) * mix(.4, 1.0, ao);
 	ROUGHNESS = mix(rg, .7, br); SPECULAR = k == 0 ? (mods.x > 1.5 && mods.x < 2.5 ? .16 : .30) : k == 2 || k == 20 ? .5 : .22; METALLIC = met * .5; AO = ao * mix(.40, 1.0, open) * (k == 0 ? .75 : 1.0); AO_LIGHT_AFFECT = .35;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

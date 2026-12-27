@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://scripts/lamps.gdshaderinc"
 // 집의 창유리: 안에 방 사진과 커튼이 보이고 하늘이 비친다. COLOR.r = 창마다 다른 수, g와 b = 폭과 높이(4m = 1), a가 0이면 살 없는 통유리
 #include "shade.gdshaderinc"
 #include "room.gdshaderinc"
@@ -14,4 +15,5 @@ void fragment() {
 	float fr = min(.07 + pow(1.0 - clamp(dot(wn, v), 0.0, 1.0), 4.0), .85); vec3 rf = env_at(reflect(-v, normalize(wn + al * (r - .5) * .03)), wp, max(open, .75), 1.5); c = mix(c, rf, fr);
 	vec2 e = f * sz; float bar = COLOR.a < .5 ? 0.0 : max(step(abs(e.y - sz.y * .5), .035), step(abs(fract(f.x * max(1.0, floor(sz.x / .75 + .5)) + .5) - .5) * sz.x / max(1.0, floor(sz.x / .75 + .5)), .014) * step(.05, f.x) * step(f.x, .95));
 	ALBEDO = vec3(.78, .77, .73) * bar; EMISSION = c * (1.0 - bar); ROUGHNESS = .5; SPECULAR = .2 * bar; AO = mix(.3, 1.0, open);
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

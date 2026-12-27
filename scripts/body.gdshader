@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scripts/lamps.gdshaderinc"
 // 사람 한 명을 한 번에 그린다. UV.x = 부위(윗옷, 바지, 살, 신발, 속옷, 머리카락, 얼굴, 눈알), COLOR.a = 틈의 그늘
 // 얼굴은 기본 자세의 자리(UV2, UV.y)로 눈, 눈썹, 입술, 수염을 그리고, 같은 자리로 얼굴형과 표정을 움직인다
 uniform sampler2D weave : filter_linear_mipmap, repeat_enable;
@@ -89,4 +90,5 @@ void fragment() {
 	}
 	vec3 shade = flesh ? mix(vec3(.46, .27, .22), vec3(1.0), COLOR.a) : vec3(mix(.45, 1.0, COLOR.a));
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0); ALBEDO = c * shade + c * rim * (flesh ? .12 : .3); AO = COLOR.a; AO_LIGHT_AFFECT = .35; ROUGHNESS = rough; SPECULAR = spec;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

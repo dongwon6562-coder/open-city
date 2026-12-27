@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scripts/lamps.gdshaderinc"
 // 네 발 짐승: 다리 관절, 목, 머리, 꼬리를 꼭짓점마다의 무게로 굽힌다. 털 무늬는 몸의 자리로 셈한다
 // INSTANCE_CUSTOM = (걸음 0~1, 걸음 크기, 고개 숙임, 무늬 번호 + 씨앗), COLOR = 털색, a = 꼬리와 귀의 빠르기
 #include "shade.gdshaderinc"
@@ -58,4 +59,5 @@ void fragment() {
 	c *= 1.0 - .35 * smoothstep(.03, .0, op.y) - .25 * leg * furs * n3(op * 12.0); rough = mix(rough, rough * .6, wet_k); c *= 1.0 - .25 * wet_k * furs;
 	if (near > .01) nn = normalize(nn + (vec3(dFdx(fa), dFdy(fa), 0.0) * .0 + vec3(fa - .5, fb - .5, 0.0) * .35 * near * furs));
 	ALBEDO = c; NORMAL = nn; ROUGHNESS = rough; SPECULAR = spec; AO = mix(.35, 1.0, open); AO_LIGHT_AFFECT = .1;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

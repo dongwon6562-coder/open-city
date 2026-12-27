@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://scripts/lamps.gdshaderinc"
 // 땅 한 장: 길까지의 거리(sdf)로 차도, 연석, 보도를 가르고 바닥 종류(gnd)로 잔디, 모래, 콘크리트, 숲을 섞는다
 uniform sampler2D sdf : filter_linear, repeat_disable;
 uniform sampler2D gnd : filter_linear, repeat_disable;
@@ -88,4 +89,5 @@ void fragment() {
 		float f = mix(.04, .62, pow(1.0 - clamp(dot(rn, vd), 0.0, 1.0), 4.0)) * mix(.42, 1.0, pud) * mix(1.0, .75, texture(asph, p / 5.0).r) * w * smoothstep(220.0, 120.0, dist / max(detail_k, .01)); float sq = smoothstep(.6, 5.0, d); vec3 rl = vec3(0.0); if (sq < .99) rl = street_at(wp, r) * (1.0 - sq); if (sq > .01) rl += env_at(r, wp, open, 5.5) * sq; EMISSION = rl * f; c *= 1.0 - f * .7; ROUGHNESS = mix(ROUGHNESS, .06, pud * w);
 	}
 	ALBEDO = c;
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }
