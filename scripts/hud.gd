@@ -1,5 +1,5 @@
 class_name Hud
-extends Control
+extends Ink
 ## 화면 표시와 터치 조작. 전부 직접 그린다.
 
 const INK := Color("#10151c")
@@ -19,7 +19,7 @@ var menu := false; var shop := false; var fade := 0.0; var confirm := false
 var ins := Vector4(28, 20, 28, 20) # 왼, 위, 오른, 아래
 var _btn := [] # 메뉴 버튼 [Rect2, Callable]
 var _knob := Vector2.ZERO; var _base := Vector2.ZERO
-var _disc := StyleBoxFlat.new(); var _vig: GradientTexture2D; var _side: GradientTexture2D
+var _vig: GradientTexture2D; var _side: GradientTexture2D
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -231,64 +231,64 @@ func _t(f: Font, p: Vector2, s: String, size: int, c := PAPER, al := HORIZONTAL_
 	draw_string(f, p, s, al, w, size, c)
 
 func _box(r: Rect2, c: Color, rad := 14) -> void:
-	_disc.bg_color = c; _disc.set_corner_radius_all(rad); draw_style_box(_disc, r)
+	box(r, c, rad)
 
 func _pad(k: String, c: Vector2, r: float) -> void:
 	var on := false
 	for t in touches: if touches[t].role == k: on = true
 	var acc: Color = SUNC if k in ["gas", "car", "shop"] else PAPER
-	draw_circle(c, r, Color(acc, .92) if on else Color(INK, .46), true, -1, true)
-	draw_arc(c, r - 1.5, 0, TAU, 48, Color(acc, .9), 3, true)
+	disc(c, r, Color(acc, .92) if on else Color(INK, .46), true, -1, true)
+	ring(c, r - 1.5, 0, TAU, 48, Color(acc, .9), 3, true)
 	var ic := INK if on else acc; var s := r / 60
 	match k:
-		"gas": for q in 2: draw_polyline(PackedVector2Array([c + Vector2(-20, 2 + q * 20 - 8) * s, c + Vector2(0, -18 + q * 20 - 8) * s, c + Vector2(20, 2 + q * 20 - 8) * s]), ic, 8 * s, true)
-		"brake": draw_polyline(PackedVector2Array([c + Vector2(-20, -8) * s, c + Vector2(0, 12) * s, c + Vector2(20, -8) * s]), ic, 8 * s, true)
+		"gas": for q in 2: strip(PackedVector2Array([c + Vector2(-20, 2 + q * 20 - 8) * s, c + Vector2(0, -18 + q * 20 - 8) * s, c + Vector2(20, 2 + q * 20 - 8) * s]), ic, 8 * s, true)
+		"brake": strip(PackedVector2Array([c + Vector2(-20, -8) * s, c + Vector2(0, 12) * s, c + Vector2(20, -8) * s]), ic, 8 * s, true)
 		"hand": # 드리프트
 			for q in 2:
 				var pts := PackedVector2Array(); for a in 9: pts.append(c + Vector2(-20 + a * 5, sin(a * .8) * 9 - 9 + q * 18) * s)
-				draw_polyline(pts, ic, 6 * s, true)
+				strip(pts, ic, 6 * s, true)
 		"car":
-			if game.car or game.saddle.on: _box(Rect2(c + Vector2(-20, -22) * s, Vector2(22, 44) * s), Color(ic, .5), 4); draw_line(c + Vector2(-4, 0) * s, c + Vector2(24, 0) * s, ic, 6 * s, true); draw_polyline(PackedVector2Array([c + Vector2(14, -11) * s, c + Vector2(25, 0) * s, c + Vector2(14, 11) * s]), ic, 6 * s, true)
+			if game.car or game.saddle.on: _box(Rect2(c + Vector2(-20, -22) * s, Vector2(22, 44) * s), Color(ic, .5), 4); draw_line(c + Vector2(-4, 0) * s, c + Vector2(24, 0) * s, ic, 6 * s, true); strip(PackedVector2Array([c + Vector2(14, -11) * s, c + Vector2(25, 0) * s, c + Vector2(14, 11) * s]), ic, 6 * s, true)
 			else:
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-17, -4) * s, c + Vector2(-10, -20) * s, c + Vector2(10, -20) * s, c + Vector2(17, -4) * s]), ic); _box(Rect2(c + Vector2(-26, -5) * s, Vector2(52, 20) * s), ic, 6)
-				for q in [-15, 15]: draw_circle(c + Vector2(q, 16) * s, 7 * s, ic); draw_circle(c + Vector2(q, 16) * s, 3 * s, INK)
+				poly(PackedVector2Array([c + Vector2(-17, -4) * s, c + Vector2(-10, -20) * s, c + Vector2(10, -20) * s, c + Vector2(17, -4) * s]), ic); _box(Rect2(c + Vector2(-26, -5) * s, Vector2(52, 20) * s), ic, 6)
+				for q in [-15, 15]: disc(c + Vector2(q, 16) * s, 7 * s, ic); disc(c + Vector2(q, 16) * s, 3 * s, INK)
 		"nos": # 불꽃
 			var fl := PackedVector2Array(); for v in [Vector2(0, -26), Vector2(9, -10), Vector2(17, 3), Vector2(14, 17), Vector2(0, 25), Vector2(-14, 17), Vector2(-17, 3), Vector2(-7, -5)]: fl.append(c + v * s)
-			draw_colored_polygon(fl, ic); draw_circle(c + Vector2(0, 11) * s, 7 * s, INK if not on else SUNC); draw_arc(c, r + 5, -PI / 2, -PI / 2 + TAU * maxf(.01, game.car.nos if game.car else 0.0), 40, TEAL, 5, true)
+			poly(fl, ic); disc(c + Vector2(0, 11) * s, 7 * s, INK if not on else SUNC); ring(c, r + 5, -PI / 2, -PI / 2 + TAU * maxf(.01, game.car.nos if game.car else 0.0), 40, TEAL, 5, true)
 		"view": # 눈
 			var up := PackedVector2Array(); var dn := PackedVector2Array(); for q in 13: var x := -24.0 + q * 4; var y := 15.0 * cos(x / 24 * PI / 2); up.append(c + Vector2(x, -y) * s); dn.append(c + Vector2(x, y) * s)
-			draw_polyline(up, ic, 5 * s, true); draw_polyline(dn, ic, 5 * s, true); draw_circle(c, 8 * s, ic)
-		"horn": draw_colored_polygon(PackedVector2Array([c + Vector2(-20, -7) * s, c + Vector2(-6, -7) * s, c + Vector2(12, -20) * s, c + Vector2(12, 20) * s, c + Vector2(-6, 7) * s, c + Vector2(-20, 7) * s]), ic); draw_arc(c + Vector2(12, 0) * s, 14 * s, -.8, .8, 10, ic, 4 * s, true)
-		"radio": draw_line(c + Vector2(-6, 16) * s, c + Vector2(-6, -18) * s, ic, 5 * s, true); draw_line(c + Vector2(-6, -18) * s, c + Vector2(18, -24) * s, ic, 7 * s, true); draw_line(c + Vector2(18, -24) * s, c + Vector2(18, 10) * s, ic, 5 * s, true); draw_circle(c + Vector2(-14, 16) * s, 9 * s, ic); draw_circle(c + Vector2(10, 11) * s, 9 * s, ic)
+			strip(up, ic, 5 * s, true); strip(dn, ic, 5 * s, true); disc(c, 8 * s, ic)
+		"horn": poly(PackedVector2Array([c + Vector2(-20, -7) * s, c + Vector2(-6, -7) * s, c + Vector2(12, -20) * s, c + Vector2(12, 20) * s, c + Vector2(-6, 7) * s, c + Vector2(-20, 7) * s]), ic); ring(c + Vector2(12, 0) * s, 14 * s, -.8, .8, 10, ic, 4 * s, true)
+		"radio": draw_line(c + Vector2(-6, 16) * s, c + Vector2(-6, -18) * s, ic, 5 * s, true); draw_line(c + Vector2(-6, -18) * s, c + Vector2(18, -24) * s, ic, 7 * s, true); draw_line(c + Vector2(18, -24) * s, c + Vector2(18, 10) * s, ic, 5 * s, true); disc(c + Vector2(-14, 16) * s, 9 * s, ic); disc(c + Vector2(10, 11) * s, 9 * s, ic)
 		"left", "right":
-			var q := -1.0 if k == "left" else 1.0; draw_polyline(PackedVector2Array([c + Vector2(-9 * q, -20) * s, c + Vector2(11 * q, 0) * s, c + Vector2(-9 * q, 20) * s]), ic, 9 * s, true)
+			var q := -1.0 if k == "left" else 1.0; strip(PackedVector2Array([c + Vector2(-9 * q, -20) * s, c + Vector2(11 * q, 0) * s, c + Vector2(-9 * q, 20) * s]), ic, 9 * s, true)
 		"guard" when game.fight.is_gun(game.fight.weapon): # 조준
-			draw_arc(c, 17 * s, 0, TAU, 32, ic, 4 * s, true); for q in 4: var v := Vector2.from_angle(q * PI / 2); draw_line(c + v * 9 * s, c + v * 26 * s, ic, 4 * s, true)
+			ring(c, 17 * s, 0, TAU, 32, ic, 4 * s, true); for q in 4: var v := Vector2.from_angle(q * PI / 2); draw_line(c + v * 9 * s, c + v * 26 * s, ic, 4 * s, true)
 		"cover": # 벽 뒤에 웅크린 사람
-			draw_line(c + Vector2(13, -22) * s, c + Vector2(13, 22) * s, ic, 9 * s, true); draw_circle(c + Vector2(-6, -9) * s, 7 * s, ic); draw_polyline(PackedVector2Array([c + Vector2(-9, 2) * s, c + Vector2(-13, 14) * s, c + Vector2(0, 12) * s, c + Vector2(-2, 22) * s]), ic, 7 * s, true)
-		"jump": draw_line(c + Vector2(0, 20) * s, c + Vector2(0, -16) * s, ic, 8 * s, true); draw_polyline(PackedVector2Array([c + Vector2(-16, -4) * s, c + Vector2(0, -20) * s, c + Vector2(16, -4) * s]), ic, 8 * s, true)
-		"shop" when game.shops.near().get("k", "") == "job": draw_colored_polygon(PackedVector2Array([c + Vector2(-13, -20) * s, c + Vector2(20, 0) * s, c + Vector2(-13, 20) * s]), ic)
+			draw_line(c + Vector2(13, -22) * s, c + Vector2(13, 22) * s, ic, 9 * s, true); disc(c + Vector2(-6, -9) * s, 7 * s, ic); strip(PackedVector2Array([c + Vector2(-9, 2) * s, c + Vector2(-13, 14) * s, c + Vector2(0, 12) * s, c + Vector2(-2, 22) * s]), ic, 7 * s, true)
+		"jump": draw_line(c + Vector2(0, 20) * s, c + Vector2(0, -16) * s, ic, 8 * s, true); strip(PackedVector2Array([c + Vector2(-16, -4) * s, c + Vector2(0, -20) * s, c + Vector2(16, -4) * s]), ic, 8 * s, true)
+		"shop" when game.shops.near().get("k", "") == "job": poly(PackedVector2Array([c + Vector2(-13, -20) * s, c + Vector2(20, 0) * s, c + Vector2(-13, 20) * s]), ic)
 		"shop" when _use_name() in ["낚시하기", "거두기", "챔질!", "감기", "놓아주기"]: # 낚싯바늘
-			draw_line(c + Vector2(6, -22) * s, c + Vector2(6, 8) * s, ic, 6 * s, true); draw_arc(c + Vector2(-5, 8) * s, 11 * s, 0, PI, 16, ic, 6 * s, true); draw_line(c + Vector2(-16, 8) * s, c + Vector2(-16, -2) * s, ic, 5 * s, true); draw_line(c + Vector2(-16, -3) * s, c + Vector2(-9, 5) * s, ic, 4 * s, true); draw_circle(c + Vector2(6, -22) * s, 5 * s, ic, true, -1, true)
+			draw_line(c + Vector2(6, -22) * s, c + Vector2(6, 8) * s, ic, 6 * s, true); ring(c + Vector2(-5, 8) * s, 11 * s, 0, PI, 16, ic, 6 * s, true); draw_line(c + Vector2(-16, 8) * s, c + Vector2(-16, -2) * s, ic, 5 * s, true); draw_line(c + Vector2(-16, -3) * s, c + Vector2(-9, 5) * s, ic, 4 * s, true); disc(c + Vector2(6, -22) * s, 5 * s, ic, true, -1, true)
 		"shop" when game.hoops.label() != "": # 농구공
-			draw_circle(c, 21 * s, ic, true, -1, true); for q in [Vector2(1, 0), Vector2(0, 1)]: draw_line(c - q * 21 * s, c + q * 21 * s, INK, 2.5 * s, true)
-			for q in [-1.0, 1.0]: draw_arc(c + Vector2(q * 26, 0) * s, 17 * s, PI / 2 - 1.0 + (PI if q > 0 else 0.0) - PI / 2 , PI / 2 + 1.0 + (PI if q > 0 else 0.0) - PI / 2, 14, INK, 2.5 * s, true)
+			disc(c, 21 * s, ic, true, -1, true); for q in [Vector2(1, 0), Vector2(0, 1)]: draw_line(c - q * 21 * s, c + q * 21 * s, INK, 2.5 * s, true)
+			for q in [-1.0, 1.0]: ring(c + Vector2(q * 26, 0) * s, 17 * s, PI / 2 - 1.0 + (PI if q > 0 else 0.0) - PI / 2 , PI / 2 + 1.0 + (PI if q > 0 else 0.0) - PI / 2, 14, INK, 2.5 * s, true)
 		"shop" when game.street.transit.ride or _use_name().begins_with("버스"): # 버스
-			_box(Rect2(c + Vector2(-17, -21) * s, Vector2(34, 38) * s), ic, 7); _box(Rect2(c + Vector2(-12, -14) * s, Vector2(24, 14) * s), INK, 3); for q in [-1.0, 1.0]: draw_circle(c + Vector2(q * 10, 9) * s, 3.5 * s, INK, true, -1, true); _box(Rect2(c + Vector2(q * 11 - 4, 14) * s, Vector2(8, 9) * s), ic, 2)
+			_box(Rect2(c + Vector2(-17, -21) * s, Vector2(34, 38) * s), ic, 7); _box(Rect2(c + Vector2(-12, -14) * s, Vector2(24, 14) * s), INK, 3); for q in [-1.0, 1.0]: disc(c + Vector2(q * 10, 9) * s, 3.5 * s, INK, true, -1, true); _box(Rect2(c + Vector2(q * 11 - 4, 14) * s, Vector2(8, 9) * s), ic, 2)
 		"shop" when game.car: # 스패너
-			draw_line(c + Vector2(-13, 13) * s, c + Vector2(6, -6) * s, ic, 8 * s, true); draw_arc(c + Vector2(11, -11) * s, 9 * s, -.1, 4.8, 20, ic, 6.5 * s, true); draw_circle(c + Vector2(-14, 14) * s, 6 * s, ic, true, -1, true)
+			draw_line(c + Vector2(-13, 13) * s, c + Vector2(6, -6) * s, ic, 8 * s, true); ring(c + Vector2(11, -11) * s, 9 * s, -.1, 4.8, 20, ic, 6.5 * s, true); disc(c + Vector2(-14, 14) * s, 6 * s, ic, true, -1, true)
 		"shop":
-			_box(Rect2(c + Vector2(-20, -8) * s, Vector2(40, 32) * s), ic, 6); draw_arc(c + Vector2(0, -8) * s, 11 * s, PI, TAU, 14, ic, 5 * s, true)
+			_box(Rect2(c + Vector2(-20, -8) * s, Vector2(40, 32) * s), ic, 6); ring(c + Vector2(0, -8) * s, 11 * s, PI, TAU, 14, ic, 5 * s, true)
 		"help": # 내민 손
 			for q in 4: draw_line(c + Vector2(-13 + q * 8, -2) * s, c + Vector2(-15 + q * 9, -20 + absf(q - 1.4) * 4) * s, ic, 6.5 * s, true)
 			draw_line(c + Vector2(12, 8) * s, c + Vector2(24, -4) * s, ic, 7 * s, true); _box(Rect2(c + Vector2(-17, -5) * s, Vector2(32, 26) * s), ic, 9)
 		"talk":
-			_box(Rect2(c + Vector2(-20, -17) * s, Vector2(40, 27) * s), ic, 9); draw_colored_polygon(PackedVector2Array([c + Vector2(-10, 8) * s, c + Vector2(4, 8) * s, c + Vector2(-13, 22) * s]), ic)
-			for q in 3: draw_circle(c + Vector2(-9 + q * 9, -3) * s, 3 * s, INK if not on else SUNC)
-		"threat": draw_line(c + Vector2(0, -22) * s, c + Vector2(0, 5) * s, ic, 9 * s, true); draw_circle(c + Vector2(0, 19) * s, 5.5 * s, ic)
+			_box(Rect2(c + Vector2(-20, -17) * s, Vector2(40, 27) * s), ic, 9); poly(PackedVector2Array([c + Vector2(-10, 8) * s, c + Vector2(4, 8) * s, c + Vector2(-13, 22) * s]), ic)
+			for q in 3: disc(c + Vector2(-9 + q * 9, -3) * s, 3 * s, INK if not on else SUNC)
+		"threat": draw_line(c + Vector2(0, -22) * s, c + Vector2(0, 5) * s, ic, 9 * s, true); disc(c + Vector2(0, 19) * s, 5.5 * s, ic)
 		"guard":
 			var sp := PackedVector2Array(); for v in [Vector2(0, -24), Vector2(20, -15), Vector2(18, 6), Vector2(0, 25), Vector2(-18, 6), Vector2(-20, -15)]: sp.append(c + v * s)
-			draw_colored_polygon(sp, ic); draw_line(c + Vector2(0, -15) * s, c + Vector2(0, 15) * s, INK if not on else SUNC, 3 * s, true)
+			poly(sp, ic); draw_line(c + Vector2(0, -15) * s, c + Vector2(0, 15) * s, INK if not on else SUNC, 3 * s, true)
 		"weapon": _gun_icon(game.fight.weapon, c, s * 1.1, ic)
 		"punch" when game.fight.weapon != "fist": _gun_icon(game.fight.weapon, c, s, ic)
 		"punch":
@@ -299,7 +299,7 @@ func _pad(k: String, c: Vector2, r: float) -> void:
 func _gun_icon(w: String, c: Vector2, s: float, ic: Color) -> void:
 	match w:
 		"bat": draw_line(c + Vector2(-20, 18) * s, c + Vector2(-4, 4) * s, ic, 5 * s, true); draw_line(c + Vector2(-4, 4) * s, c + Vector2(20, -18) * s, ic, 11 * s, true)
-		"pistol": _box(Rect2(c + Vector2(-22, -14) * s, Vector2(44, 13) * s), ic, 3); draw_colored_polygon(PackedVector2Array([c + Vector2(-19, -3) * s, c + Vector2(-5, -3) * s, c + Vector2(-10, 20) * s, c + Vector2(-24, 20) * s]), ic); draw_arc(c + Vector2(2, 2) * s, 7 * s, 0, PI, 10, ic, 3 * s, true)
+		"pistol": _box(Rect2(c + Vector2(-22, -14) * s, Vector2(44, 13) * s), ic, 3); poly(PackedVector2Array([c + Vector2(-19, -3) * s, c + Vector2(-5, -3) * s, c + Vector2(-10, 20) * s, c + Vector2(-24, 20) * s]), ic); ring(c + Vector2(2, 2) * s, 7 * s, 0, PI, 10, ic, 3 * s, true)
 		"shotgun": draw_line(c + Vector2(-6, 0) * s, c + Vector2(28, -12) * s, ic, 5 * s, true); draw_line(c + Vector2(-26, 13) * s, c + Vector2(-6, 2) * s, ic, 11 * s, true); draw_line(c + Vector2(6, 2) * s, c + Vector2(17, -2) * s, ic, 8 * s, true)
 		_: _box(Rect2(c + Vector2(-16, -13) * s, Vector2(32, 26) * s), ic, 9)
 
@@ -331,7 +331,7 @@ func _fighters() -> void:
 		if p.warn > 0: _t(big, v + Vector2(0, -18), "!", 46, RED, HORIZONTAL_ALIGNMENT_CENTER)
 		if p == game.fight.lock and not game.fight.is_gun(game.fight.weapon):
 			var m: Vector2 = game.cam.unproject_position(Vector3(p.x, p.y + 1.1, p.z)); var rr := clampf(260 / maxf(l, 3), 16, 60)
-			for q in 4: draw_arc(m, rr, q * PI / 2 + .35, q * PI / 2 + 1.2, 8, RED if p.kind == "foe" else PAPER, 3, true)
+			for q in 4: ring(m, rr, q * PI / 2 + .35, q * PI / 2 + 1.2, 8, RED if p.kind == "foe" else PAPER, 3, true)
 	pass
 func _ammo() -> void:
 	var f = game.fight
@@ -362,7 +362,7 @@ func _law_marks() -> void:
 	var x := sz().x - ins.z - 70; var y := ins.y + 138; var n := 0
 	for e in [["wear", "옷", game.law.match_wear()], ["car", "차", game.law.match_car()]]:
 		if not game.law.known.has(e[0]): continue
-		var c := Vector2(x - 12 - n * 40, y); draw_circle(c, 17, Color(INK, .7), true, -1, true); draw_arc(c, 17, 0, TAU, 24, RED if e[2] else Color(PAPER, .5), 3, true); _t(txt, c + Vector2(0, 7), e[1], 19, RED if e[2] else Color(PAPER, .7), HORIZONTAL_ALIGNMENT_CENTER, -1, false); n += 1
+		var c := Vector2(x - 12 - n * 40, y); disc(c, 17, Color(INK, .7), true, -1, true); ring(c, 17, 0, TAU, 24, RED if e[2] else Color(PAPER, .5), 3, true); _t(txt, c + Vector2(0, 7), e[1], 19, RED if e[2] else Color(PAPER, .7), HORIZONTAL_ALIGNMENT_CENTER, -1, false); n += 1
 	if n: _t(txt, Vector2(x - 2 - n * 40, y + 7), "경찰이 아는 것", 16, Color(PAPER, .85), HORIZONTAL_ALIGNMENT_RIGHT)
 	if game.law.sus > .05: _bar("경찰이 쳐다보고 있어요", game.law.sus, SUNC)
 	var R: Rooms = game.rooms
@@ -384,7 +384,7 @@ func _tag(at: Vector2, s: String, n: int) -> void: # 밝은 벽 앞에서도 읽
 
 func _star(c: Vector2, r: float, col: Color) -> void:
 	var p := PackedVector2Array(); for i in 10: p.append(c + Vector2.from_angle(-PI / 2 + i * PI / 5) * (r if i % 2 == 0 else r * .45))
-	draw_colored_polygon(p, col)
+	poly(p, col)
 
 func _draw() -> void:
 	if not game or not game.me: return
@@ -401,15 +401,15 @@ func _draw() -> void:
 		_star(Vector2(rx - 8 - i * 32, ins.y + 24), 16, Color(INK, .5)); if on and not bl: _star(Vector2(rx - 8 - i * 32, ins.y + 24), 13, SUNC)
 	_t(txt, Vector2(rx + 6, ins.y + 78), "$" + won(game.cash), 30, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	_t(txt, Vector2(rx + 6, ins.y + 106), "%s  %02d:%02d" % [Weather.NAMES[game.weather.kind], int(game.hour), int(fmod(game.hour, 1) * 60)], 18, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
-	var pp := _pause_at(); draw_circle(pp, 26, Color(INK, .5), true, -1, true); for q in [-7, 7]: _box(Rect2(pp.x + q - 3.5, pp.y - 11, 7, 22), PAPER, 2)
+	var pp := _pause_at(); disc(pp, 26, Color(INK, .5), true, -1, true); for q in [-7, 7]: _box(Rect2(pp.x + q - 3.5, pp.y - 11, 7, 22), PAPER, 2)
 	# 목표
 	if objective != "" and line == "":
 		var w := txt.get_string_size(objective, 0, -1, 24).x + 44; _box(Rect2(s.x / 2 - w / 2, ins.y + 4, w, 44), Color(INK, .68), 22); _t(txt, Vector2(s.x / 2, ins.y + 34), objective, 24, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 	if game.timer >= 0: _t(big, Vector2(s.x / 2, ins.y + 96), "%d:%02d" % [int(game.timer) / 60, int(game.timer) % 60], 42, RED if game.timer < 10 else SUNC, HORIZONTAL_ALIGNMENT_CENTER)
 	# 조작
-	if not (game.car and game.opt.arrows): draw_circle(_base, 84, Color(INK, .3), true, -1, true); draw_arc(_base, 82, 0, TAU, 48, Color(SUNC, .95) if sprint else Color(PAPER, .55), 5 if sprint else 3, true)
-	if game.car and not game.opt.arrows: for q in [-1, 1]: draw_polyline(PackedVector2Array([_base + Vector2(q * 52, -12), _base + Vector2(q * 65, 0), _base + Vector2(q * 52, 12)]), Color(PAPER, .8), 5, true)
-	if not (game.car and game.opt.arrows): draw_circle(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)
+	if not (game.car and game.opt.arrows): disc(_base, 84, Color(INK, .3), true, -1, true); ring(_base, 82, 0, TAU, 48, Color(SUNC, .95) if sprint else Color(PAPER, .55), 5 if sprint else 3, true)
+	if game.car and not game.opt.arrows: for q in [-1, 1]: strip(PackedVector2Array([_base + Vector2(q * 52, -12), _base + Vector2(q * 65, 0), _base + Vector2(q * 52, 12)]), Color(PAPER, .8), 5, true)
+	if not (game.car and game.opt.arrows): disc(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)
 	_cross(s)
 	var pads := _pads(); for k in pads: _pad(k, pads[k][0], pads[k][1])
 	_ammo(); game.chase.draw(self); game.outdoors.draw(self, s); game.hoops.draw(self, s); game.wayside.draw(self, s)
@@ -432,10 +432,10 @@ func _draw() -> void:
 	if fade > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(INK, fade)); fade = maxf(0, fade - .05)
 	if menu: _draw_menu()
 
-func _blip(p: Vector2, col: Color, r := 7.0) -> void: draw_circle(p, r + 2, INK, true, -1, true); draw_circle(p, r, col, true, -1, true)
+func _blip(p: Vector2, col: Color, r := 7.0) -> void: disc(p, r + 2, INK, true, -1, true); disc(p, r, col, true, -1, true)
 
 func _sign(p: Vector2, s: String, col: Color) -> void:
-	draw_circle(p, 13, INK, true, -1, true); draw_circle(p, 11, col, true, -1, true); _t(txt, p + Vector2(0, 5), s, 14, INK, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
+	disc(p, 13, INK, true, -1, true); disc(p, 11, col, true, -1, true); _t(txt, p + Vector2(0, 5), s, 14, INK, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 
 ## 작은 지도에 그릴 가게와 역. 가까운 것만 반 초마다 추려 둔다
 var _marks := []; var _mark_t := 0; var _mark_o := Vector2.ZERO
@@ -454,11 +454,11 @@ func _near_marks() -> void:
 func _minimap() -> void:
 	var c := _map_c(); var R := 84.0; var zoom := .95 if not game.car else maxf(.55, .85 - absf(game.car.speed()) * .008); var yaw: float = game.cam_yaw
 	var tr := func(x: float, z: float) -> Vector2: return (Vector2(x - game.px, z - game.pz).rotated(yaw - PI) * zoom)
-	draw_circle(c, R + 4, INK, true, -1, true)
+	disc(c, R + 4, INK, true, -1, true)
 	var pts := PackedVector2Array(); var uv := PackedVector2Array(); var town: bool = maxf(absf(game.px), absf(game.pz)) < City.MAP_OFF - 175; var full := City.MAP_OFF * 2 if town else World.SPAN; var o := Vector2.ONE * -City.MAP_OFF if town else Vector2(World.X0, World.Z0)
 	for i in 40:
 		var v := Vector2.from_angle(TAU * i / 40) * R; pts.append(c + v); var w := (v / zoom).rotated(PI - yaw) + Vector2(game.px, game.pz); uv.append((w - o) / full)
-	draw_colored_polygon(pts, Color.WHITE, uv, map_tex if town else land_tex)
+	poly(pts, Color.WHITE, uv, map_tex if town else land_tex)
 	for i in game.gps.size() - 1:
 		var a: Vector2 = tr.call(game.gps[i].x, game.gps[i].y); var b: Vector2 = tr.call(game.gps[i + 1].x, game.gps[i + 1].y)
 		var q := Geometry2D.segment_intersects_circle(a, b, Vector2.ZERO, R); var q2 := Geometry2D.segment_intersects_circle(b, a, Vector2.ZERO, R)
@@ -486,9 +486,9 @@ func _minimap() -> void:
 	if game.active < 0 and not game.jobs.on() and game.mi < game.missions.size(): put.call(game.missions[game.mi].at.x, game.missions[game.mi].at.y, SUNC, 8.0, true)
 	if game.target != null: put.call(game.target.x, game.target.y, TEAL, 8.0, true)
 	elif game.way_pt != null: put.call(game.way_pt.x, game.way_pt.y, Color("#d86bff"), 8.0, true)
-	var f := Vector2(0, -1).rotated(yaw - game.me.yaw); var sd := f.orthogonal(); draw_colored_polygon(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
-	draw_arc(c, R + 6, PI * .5, PI * .5 + TAU * clampf(game.health / game.shops.max_hp, 0, 1), 60, Color("#7fd46a") if game.health > 35 else RED, 5, true)
-	if game.fight.armor > 1: draw_arc(c, R + 12, PI * .5, PI * .5 + TAU * game.fight.armor / 100, 60, Color("#5aa9ff"), 4, true)
+	var f := Vector2(0, -1).rotated(yaw - game.me.yaw); var sd := f.orthogonal(); poly(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
+	ring(c, R + 6, PI * .5, PI * .5 + TAU * clampf(game.health / game.shops.max_hp, 0, 1), 32, Color("#7fd46a") if game.health > 35 else RED, 5, true)
+	if game.fight.armor > 1: ring(c, R + 12, PI * .5, PI * .5 + TAU * game.fight.armor / 100, 32, Color("#5aa9ff"), 4, true)
 	_t(txt, Vector2(c.x, c.y + R + 36), City.place_name(game.px, game.pz, game.me.y), 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _button(r: Rect2, s: String, f: Callable, on := false) -> void:
@@ -522,7 +522,7 @@ func _draw_shop() -> void:
 		var n := 5; var g := (w - 12.0 * (n - 1)) / n; var gh := minf(g * .62, (s.y - ins.w - foot - y) / ceilf(li.size() / float(n)) - 12)
 		for i in li.size():
 			var e: Dictionary = li[i]; var rr := Rect2(x + (i % n) * (g + 12), y + (i / n) * (gh + 12), g, gh); if e.sel or e.on: _box(rr.grow(5), SUNC if e.sel else PAPER, 16)
-			_box(rr, Color(e.sw), 12); if e.on: var cc := rr.get_center(); draw_polyline(PackedVector2Array([cc + Vector2(-12, 0), cc + Vector2(-3, 10), cc + Vector2(13, -11)]), INK if Color(e.sw).get_luminance() > .4 else PAPER, 5, true)
+			_box(rr, Color(e.sw), 12); if e.on: var cc := rr.get_center(); strip(PackedVector2Array([cc + Vector2(-12, 0), cc + Vector2(-3, 10), cc + Vector2(13, -11)]), INK if Color(e.sw).get_luminance() > .4 else PAPER, 5, true)
 			_btn.append([rr.grow(5), e.f])
 		_t(txt, Vector2(x, s.y - ins.w - 24), S.note if S.note != "" else "왼쪽 화면을 밀면 차가 돌아가요", 20, SUNC, 0, -1, false); return
 	var per := maxi(1, int((s.y - ins.w - foot - y) / 78)); var pages := maxi(1, ceili(float(li.size()) / per)); S.page = clampi(S.page, 0, pages - 1)
@@ -532,18 +532,18 @@ func _draw_shop() -> void:
 		var e: Dictionary = li[i]; var on: bool = e.get("on", false); var sel: bool = e.get("sel", false); var rr := Rect2(x, y + q * 78, w, 70)
 		_box(rr, Color(SUNC, .26) if sel else Color(PAPER, .2) if on else Color(PAPER, .1), 14)
 		if sel: draw_rect(Rect2(rr.position + Vector2(0, 14), Vector2(5, 42)), SUNC)
-		var ix := 22.0; if e.get("tint", "") != "": draw_circle(rr.position + Vector2(36, 35), 17, Color(PAPER, .5), true, -1, true); draw_circle(rr.position + Vector2(36, 35), 15, Color(e.tint), true, -1, true); ix = 66
+		var ix := 22.0; if e.get("tint", "") != "": disc(rr.position + Vector2(36, 35), 17, Color(PAPER, .5), true, -1, true); disc(rr.position + Vector2(36, 35), 15, Color(e.tint), true, -1, true); ix = 66
 		_t(txt, rr.position + Vector2(ix, 32 if e.d != "" else 43), e.n, 24, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(ix, 57), e.d, 17, Color(PAPER, .72), 0, -1, false)
 		if e.has("bar"): for b in 3: _box(Rect2(rr.position + Vector2(w * .52 + b * 34, 20), Vector2(28, 8)), SUNC if b < e.bar else Color(PAPER, .2), 4)
 		var cp: int = S.cost(int(e.p)); if cp != e.p and e.p > 0: _t(txt, rr.position + Vector2(w - 20, 62), "%d%% %s" % [absi(roundi((float(cp) / e.p - 1) * 100)), "할인" if cp < e.p else "비싸게"], 14, TEAL if cp < e.p else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		if e.p >= 0: _t(txt, rr.position + Vector2(w - 20, 44 if cp == e.p else 38), "$" + won(cp) if cp > 0 else "무료", 23, SUNC if game.cash >= cp else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
-		elif on: draw_polyline(PackedVector2Array([rr.position + Vector2(w - 44, 35), rr.position + Vector2(w - 35, 45), rr.position + Vector2(w - 18, 24)]), TEAL, 5, true)
+		elif on: strip(PackedVector2Array([rr.position + Vector2(w - 44, 35), rr.position + Vector2(w - 35, 45), rr.position + Vector2(w - 18, 24)]), TEAL, 5, true)
 		_btn.append([rr, e.f])
 	var by := s.y - ins.w - 24
 	if S.note != "": _t(txt, Vector2(x, by), S.note, 20, SUNC, 0, -1, false)
 	if pages > 1:
 		_t(txt, Vector2(x + w - 74, by), "%d / %d" % [S.page + 1, pages], 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
-		for q in [-1, 1]: var br := Rect2(x + w - (148 if q < 0 else 50), by - 32, 48, 48); _box(br, Color(PAPER, .16), 12); var bc := br.get_center(); draw_polyline(PackedVector2Array([bc + Vector2(-6 * q, -10), bc + Vector2(6 * q, 0), bc + Vector2(-6 * q, 10)]), PAPER, 5, true); _btn.append([br, func(): S.page = posmod(S.page + q, pages)])
+		for q in [-1, 1]: var br := Rect2(x + w - (148 if q < 0 else 50), by - 32, 48, 48); _box(br, Color(PAPER, .16), 12); var bc := br.get_center(); strip(PackedVector2Array([bc + Vector2(-6 * q, -10), bc + Vector2(6 * q, 0), bc + Vector2(-6 * q, 10)]), PAPER, 5, true); _btn.append([br, func(): S.page = posmod(S.page + q, pages)])
 
 # ---------- 큰 지도 ----------
 var mr := Rect2(); var mz := 7.0; var mc := Vector2.ZERO; var _pinch := 0.0 ## 화면 자리, 확대, 가운데 (도시 좌표)
@@ -581,7 +581,7 @@ func _draw_map(r: Rect2) -> void:
 	var on := func(v: Vector2) -> bool: return r.grow(-12).has_point(at.call(v))
 	for i in game.gps.size() - 1:
 		var a: Vector2 = at.call(game.gps[i]); var b: Vector2 = at.call(game.gps[i + 1]); var c := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]))
-		for l in c: draw_polyline(l, Color("#a43bd8"), 5, true)
+		for l in c: strip(l, Color("#a43bd8"), 5, true)
 	var small := mz < 6.0
 	var put := func(v: Vector2, s: String, c: Color) -> void:
 		if mz < 3.0 or not on.call(v): return
@@ -592,12 +592,12 @@ func _draw_map(r: Rect2) -> void:
 		var a: Vector2 = at.call(Metro.at_stop(L.st[i]).at); var b: Vector2 = at.call(Metro.at_stop(L.st[i + 1]).at)
 		for l in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])): draw_dashed_line(l[0], l[1], Color(L.col, .75), 3, 9)
 	for q in game.rooms.list: put.call(q.at, Rooms.MARK[q.k][0], Color(Rooms.MARK[q.k][1]))
-	var box := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	var edge := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 	if mz > 3.6: for R in Transit.routes: # 버스 노선과 정류장
 		for l in R.legs:
 			var P := PackedVector2Array(); for v in l.e.p: P.append(at.call(v))
-			for u in Geometry2D.intersect_polyline_with_polygon(P, box): draw_polyline(u, Color(Color(Transit.COL[R.i]).darkened(.15), .8), 3.5, true)
-		for q in R.stops: if on.call(Transit.stops[q.id].v): draw_circle(at.call(Transit.stops[q.id].v), 4.0, Color(Transit.COL[R.i]), true, -1, true)
+			for u in Geometry2D.intersect_polyline_with_polygon(P, edge): strip(u, Color(Color(Transit.COL[R.i]).darkened(.15), .8), 3.5, true)
+		for q in R.stops: if on.call(Transit.stops[q.id].v): disc(at.call(Transit.stops[q.id].v), 4.0, Color(Transit.COL[R.i]), true, -1, true)
 	for q in Metro.stations: put.call(q.at, "M", Color(Metro.LINES[q.lines[0]].col).lightened(.25))
 	put.call(Town.fence, "장", Color("#ffb03a")); for q in World.piers: put.call(q.a, "낚", Color("#6fd3e8"))
 	for q in World.courts: put.call(q.at, "농", Color("#ff8a3a"))
@@ -609,17 +609,17 @@ func _draw_map(r: Rect2) -> void:
 	for id in game.estate.mine: put.call(game.estate.place(id).at, "내", SUNC)
 	for id in game.shops.homes: put.call(game.estate.place(id).at, "집", SUNC)
 	for i in game.sights.list.size():
-		var e: Array = game.sights.list[i]; if on.call(e[1]): var p: Vector2 = at.call(e[1]); var h := 5.0 if small else 9.0; draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h - 2), p + Vector2(h + 2, 0), p + Vector2(0, h + 2), p + Vector2(-h - 2, 0)]), INK); draw_colored_polygon(PackedVector2Array([p + Vector2(0, -h), p + Vector2(h, 0), p + Vector2(0, h), p + Vector2(-h, 0)]), SUNC if game.sights.seen(i) else Color(PAPER, .75))
+		var e: Array = game.sights.list[i]; if on.call(e[1]): var p: Vector2 = at.call(e[1]); var h := 5.0 if small else 9.0; poly(PackedVector2Array([p + Vector2(0, -h - 2), p + Vector2(h + 2, 0), p + Vector2(0, h + 2), p + Vector2(-h - 2, 0)]), INK); poly(PackedVector2Array([p + Vector2(0, -h), p + Vector2(h, 0), p + Vector2(0, h), p + Vector2(-h, 0)]), SUNC if game.sights.seen(i) else Color(PAPER, .75))
 	if not small: for p in City.pickups: if not p.got and on.call(Vector2(p.x, p.z)): _blip(at.call(Vector2(p.x, p.z)), Color("#ff7a3a"), 3)
 	for e in _areas: if (e[2] >= 24 if mz < 3.0 else e[2] < 30 and (e[2] >= 14 or mz > 5.0)) and (e[2] != 24 or mz > 1.5) and on.call(e[1]): _t(big, at.call(e[1]) - Vector2(0, 30 if e[2] == 25 and mz > 6 else 0), e[0], 15 if mz < 3.0 else 17 if small else 21, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.active < 0 and game.mi < game.missions.size(): _blip(at.call(game.missions[game.mi].at), SUNC, 10)
 	if game.target != null and on.call(game.target): _blip(at.call(game.target), TEAL, 10)
 	if game.way_pt != null and on.call(game.way_pt): var p: Vector2 = at.call(game.way_pt); draw_line(p, p + Vector2(0, -26), INK, 6); draw_line(p, p + Vector2(0, -26), PAPER, 3); _blip(p + Vector2(0, -30), Color("#d86bff"), 9)
 	var me := Vector2(game.px, game.pz)
-	if on.call(me): var c: Vector2 = at.call(me); var f := Vector2(sin(game.me.yaw), cos(game.me.yaw)); var sd := f.orthogonal(); draw_colored_polygon(PackedVector2Array([c + f * 17, c - f * 12 + sd * 12, c - f * 5, c - f * 12 - sd * 12]), INK); draw_colored_polygon(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
+	if on.call(me): var c: Vector2 = at.call(me); var f := Vector2(sin(game.me.yaw), cos(game.me.yaw)); var sd := f.orthogonal(); poly(PackedVector2Array([c + f * 17, c - f * 12 + sd * 12, c - f * 5, c - f * 12 - sd * 12]), INK); poly(PackedVector2Array([c + f * 13, c - f * 9 + sd * 9, c - f * 4, c - f * 9 - sd * 9]), PAPER)
 	for e in [["+", 0, func(): map_zoom(1.6)], ["-", 1, func(): map_zoom(1 / 1.6)], ["o", 2, func(): mc = Vector2(game.px, game.pz); mz = maxf(mz, 7.0); _map_fit()]]:
 		var br := Rect2(r.end.x - 58, r.end.y - 176 + e[1] * 58, 50, 50); _box(br, Color(INK, .8), 12); var c := br.get_center(); _btn.append([br, e[2]])
-		if e[0] == "o": draw_arc(c, 10, 0, TAU, 24, PAPER, 3, true); draw_circle(c, 4, PAPER)
+		if e[0] == "o": ring(c, 10, 0, TAU, 24, PAPER, 3, true); disc(c, 4, PAPER)
 		else:
 			draw_line(c - Vector2(11, 0), c + Vector2(11, 0), PAPER, 4)
 			if e[0] == "+": draw_line(c - Vector2(0, 11), c + Vector2(0, 11), PAPER, 4)
@@ -696,8 +696,8 @@ func _book(x: float, y: float, w: float, m: float) -> void:
 		var r := Rect2(x + (i % 3) * (cw + 8), y + 32 + (i / 3) * ch, cw, ch - 7); var n: String = F[i][0]; var has: bool = rec.has("fish_" + n); _box(r, Color(PAPER, .1), 10); var L: Array = Fish.LOOK[n]; var c := r.position + Vector2(38, r.size.y / 2); var hl := 26.0; var hh: float = clampf(L[1] * 34, 4, 15)
 		var up := PackedVector2Array(); var dn := PackedVector2Array(); for q in 11: var t := q / 10.0; var k: float = Fish._at(Fish.PROF, t) * hh; up.append(c + Vector2(hl - t * hl * 1.7, -k)); dn.append(c + Vector2(hl - t * hl * 1.7, k * .9))
 		dn.reverse(); var tail := PackedVector2Array([c + Vector2(-hl * .62, 0), c + Vector2(-hl, -hh * .8), c + Vector2(-hl * .86, 0), c + Vector2(-hl, hh * .8)]); var cl := Color(L[4]) if has else Color(PAPER, .16)
-		draw_colored_polygon(up + dn, cl); draw_colored_polygon(tail, Color(L[7]).lightened(.15) if has else cl)
-		if has: draw_polyline(up, Color(L[3]), 4, true); draw_circle(c + Vector2(hl * .72, -hh * .22), 2.2, INK, true, -1, true)
+		poly(up + dn, cl); poly(tail, Color(L[7]).lightened(.15) if has else cl)
+		if has: strip(up, Color(L[3]), 4, true); disc(c + Vector2(hl * .72, -hh * .22), 2.2, INK, true, -1, true)
 		_t(txt, r.position + Vector2(74, r.size.y / 2 - 3), n if has else "???", 16, PAPER if has else Color(PAPER, .5), 0, cw - 78, false); _t(txt, r.position + Vector2(74, r.size.y / 2 + 17), "%.1fkg" % rec["fish_" + n] if has else ["호수", "바다"][F[i][5]] + (" 밤" if F[i][6] else "") + (" · 배" if F[i].size() > 7 else ""), 14, Color(PAPER, .7), 0, -1, false)
 	var by := y + m - 160; _t(txt, Vector2(x, by - 14), "농구: 3점 대결 최고 %d점  ·  1대1 %d승  ·  연속 골 %d개" % [int(rec.get("hoop3", 0)), int(rec.get("hoop_w", 0)), int(rec.get("hoop_row", 0))], 17, PAPER, 0, w, false)
 	_button(Rect2(x, by, w * .5, 50), "돌아가기", func(): book = false, true)

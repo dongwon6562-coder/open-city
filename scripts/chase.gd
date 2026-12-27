@@ -149,4 +149,4 @@ func _boats(dt: float) -> void:
 func draw(h: Hud) -> void:
 	if _warn <= 0 or st != "come": return
 	var b := Vector3(game.px, game.me.y + 1.1, game.pz); if game.cam.is_position_behind(b): return
-	var p: Vector2 = game.cam.unproject_position(b); var r := 24 + 60 * _warn; h.draw_arc(p, r, 0, TAU, 36, Color(Hud.RED, .9), 4, true); h._t(h.txt, p + Vector2(0, -r - 10), "저격! 움직이세요", 20, Hud.RED, HORIZONTAL_ALIGNMENT_CENTER)
+	var p: Vector2 = game.cam.unproject_position(b); var r := 24 + 60 * _warn; h.ring(p, r, 0, TAU, 36, Color(Hud.RED, .9), 4, true); h._t(h.txt, p + Vector2(0, -r - 10), "저격! 움직이세요", 20, Hud.RED, HORIZONTAL_ALIGNMENT_CENTER)

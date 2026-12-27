@@ -370,11 +370,11 @@ func draw(h: Hud, s: Vector2) -> void:
 		if tip != "": h._t(h.txt, Vector2(s.x / 2, y + 84), tip, 20, Hud.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	elif mode == "three":
 		var w := 460.0; var y := h.ins.y + 8; h._box(Rect2(s.x / 2 - w / 2, y, w, 58), Color(Hud.INK, .72), 16); h._t(h.big, Vector2(s.x / 2, y + 42), "%d점" % pts, 36, Hud.SUNC, HORIZONTAL_ALIGNMENT_CENTER, -1, false); h._t(h.big, Vector2(s.x / 2 - 90, y + 40), "%02d" % ceili(maxf(clock, 0)), 28, Hud.RED if clock < 10 else Hud.PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
-		for q in 5: h.draw_circle(Vector2(s.x / 2 + 82 + q * 26, y + 30), 9, (Hud.TEAL if q == 4 else Color("#e07a35")) if q >= 5 - left and st < 5 else Color(Hud.PAPER, .2), true, -1, true)
+		for q in 5: h.disc(Vector2(s.x / 2 + 82 + q * 26, y + 30), 9, (Hud.TEAL if q == 4 else Color("#e07a35")) if q >= 5 - left and st < 5 else Color(Hud.PAPER, .2), true, -1, true)
 	if _say_t > 0: h._t(h.big, Vector2(s.x / 2, s.y * .3), _say, 46, Color(Hud.SUNC, clampf(_say_t * 2, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 	if shot.size() and shot.k == "jump" and not (shot.up and shot.t > .95) or _perfect > 0: # 타이밍 막대: 초록에서 손을 뗀다
 		var c := Vector3(game.px, game.me.y + 2.1, game.pz); if game.cam.is_position_behind(c): return
 		var p: Vector2 = game.cam.unproject_position(c) + Vector2(74, -20); var H := 150.0; h._box(Rect2(p, Vector2(18, H)), Color(Hud.INK, .75), 9); var w := window(shot.get("d", 6.0)); h._box(Rect2(p.x, p.y + H * (1 - (.62 + w) / .95), 18, H * w * 2 / .95), Color("#58d06a"), 4)
 		if shot.size(): if not shot.up: _fill = shot.t
-		var k := clampf(_fill / .95, 0, 1); h.draw_circle(Vector2(p.x + 9, p.y + H * (1 - k)), 11, Hud.PAPER, true, -1, true); if _perfect > 0: h._t(h.big, p + Vector2(40, H * .4), "완벽!", 26, Color("#58d06a"))
+		var k := clampf(_fill / .95, 0, 1); h.disc(Vector2(p.x + 9, p.y + H * (1 - k)), 11, Hud.PAPER, true, -1, true); if _perfect > 0: h._t(h.big, p + Vector2(40, H * .4), "완벽!", 26, Color("#58d06a"))
 var _fill := 0.0
