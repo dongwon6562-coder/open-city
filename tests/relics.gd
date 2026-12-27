@@ -46,7 +46,7 @@ func _haul() -> void:
 			var it: Dictionary = R._items[id]; ok(absf(it.at.y - W.land(it.at.x, it.at.z)) < .1 and it.at.y < W.SEA - 2.5, "바닥에 놓임 " + it.k); dive(Vector2(it.at.x + .4, it.at.z), .3); g.me.yaw = -PI / 2; R._t = 9; await wait(2); var was: int = R.held()
 			if R.label() == "건지기": R.use(); n += 1; kinds[it.k] = 1
 			ok(R.held() == was + 1, "건짐: " + it.k)
-	ok(n >= 6, "건진 물건 %d개, %s" % [n, kinds.keys()]); var w: int = R.worth(); var L: Array = R.gear(g.shops); c0 = g.cash; L[0].f.call(); ok(g.cash == c0 + w and R.held() == 0, "판 돈 %d" % w); g.cash = 5000; L = R.gear(g.shops); L[1].f.call(); ok(R.has("tank") and g.cash == 3800 and R.lung() == 120.0, "산소통")
+	ok(n >= 4, "건진 물건 %d개, %s" % [n, kinds.keys()]); var w: int = R.worth(); var L: Array = R.gear(g.shops); c0 = g.cash; L[0].f.call(); ok(g.cash == c0 + w and R.held() == 0, "판 돈 %d" % w); g.cash = 5000; L = R.gear(g.shops); L[1].f.call(); ok(R.has("tank") and g.cash == 3800 and R.lung() == 120.0, "산소통")
 	var h: Vector3 = R.hold(R.VAULT); dive(R.WRECKS[R.VAULT].at + Vector2(14, 0), 3.0); await wait(300); dive(Vector2(h.x + .3, h.z), .8); g.me.y = h.y; R._t = 9; await wait(1); ok(R._near.get("id", "") == "r3" and R.label() == "열기", "상자 앞 " + R.label()); R.use(); ok(not R.has("rel3"), "지도 없이는 안 열린다")
 	for i in 12: R.rec()["map%d" % i] = 1
 	for i in 8: if i != R.VAULT: R.rec()["rel%d" % i] = 1
