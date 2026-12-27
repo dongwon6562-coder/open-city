@@ -8,14 +8,15 @@ const DEEP := World.SEA - 1.25 ## 바닥이 이보다 낮으면 헤엄친다
 const GRAB := 2.8 ## 뛰어서 잡을 수 있는 턱의 높이
 const LUNG := 35.0 ## 숨을 참는 시간(초)
 var game; var air := 1.0; var eye := false ## 남은 숨(0~1), 카메라가 물속인가
-var _gasp := 0.0; var _told := {}; var _tint: ColorRect; var _roof: MultiMesh; var _see := {}; var _see_t := 0.0
+var _gasp := 0.0; var _told := {}; var _tint: ColorRect; var _roof: MultiMesh; var _see := {}; var _see_t := 0.0; var _dare := -99.0 ## 높은 데서 뛰어내리겠냐고 물은 때
 
 func setup(g) -> void:
-	game = g; var l := CanvasLayer.new(); l.layer = 0; add_child(l); _tint = ColorRect.new(); _tint.color = Color(.02, .17, .20, .42); _tint.set_anchors_preset(Control.PRESET_FULL_RECT); _tint.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tint.visible = false; l.add_child(_tint)
+	game = g; var l := CanvasLayer.new(); l.layer = 0; add_child(l); _tint = ColorRect.new(); _tint.color = Color(.02, .17, .20, .12); _tint.set_anchors_preset(Control.PRESET_FULL_RECT); _tint.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tint.visible = false; l.add_child(_tint)
 	var q := Geo.new(); q.quad(Vector3.ZERO, Vector3(90, 0, 0), Vector3(0, 0, 90), Vector3.DOWN, Color.WHITE); var m := ShaderMaterial.new(); m.shader = load("res://scripts/under.gdshader"); m.set_shader_parameter("wave", City.tex("wave"))
 	_roof = Geo.multi(self, q.mesh(m), 1, false, false); _roof.visible_instance_count = 0
 
 func hint(k: String, s: String) -> void: if not _told.has(k): _told[k] = true; game.hud.toast(s)
+static func swims_(p: People.Person) -> bool: return p.mo.get("k", "") == "swim"
 static func deep(x: float, z: float, y: float) -> bool: return City.ground(x, z, y) < DEEP
 func swims(p) -> bool: return p.mo.get("k", "") == "swim"
 func sunk() -> bool: return swims(game.me) and game.me.y < FLOAT - .7 ## 물속에 숨었나
@@ -55,10 +56,28 @@ func _over(p: People.Person, d: Vector2, k: City.Col) -> Dictionary:
 			var i := Vector2(k.co, -k.si) * s if x else Vector2(k.si, k.co) * s; var gap := (k.hx - lx * s) if x else (k.hz - lz * s)
 			if gap < 1.25 and d.dot(i) > .55 and (best.is_empty() or gap < best.g): best = {g = gap, i = i}
 	if best.is_empty(): return {}
-	var i: Vector2 = best.i; var b: Vector2 = o + i * (best.g + .75); var n := City.stand(b.x, b.y, p.y + GRAB); var g := maxf(City.ground(b.x, b.y, p.y), n.h if n else -99.0)
+	var i: Vector2 = best.i; if p == game.me and p.speed > 2.2: var j := _leap_to(p, d, best.g / maxf(.55, d.dot(i))); if j: return j
+	var b: Vector2 = o + i * (best.g + .75); var n := City.stand(b.x, b.y, p.y + GRAB); var g := maxf(City.ground(b.x, b.y, p.y), n.h if n else -99.0)
 	if g > p.y + 1.2: return {}
 	if not _clear(b, maxf(g, p.y - 1.0)): return {}
+	if p == game.me and p.y - g > 5.0: # 아래가 까마득하면 한 번 묻는다
+		if game.clock * 60 - _dare > 4.0: return {k = "edge"}
 	return {k = "vault", a = o, b = b, yb = g if g > p.y - 1.5 else p.y - .1, e = o + i * (best.g - .3), i = i, top = k.h + k.par, th = .3}
+
+## 달리다가 옥상 끝에서 뛸 때: 건너편에 내려설 지붕이 있으면 뛰어 건너고, 조금 높으면 턱에 매달린다. edge는 난간까지의 거리
+func _leap_to(p: People.Person, d: Vector2, edge: float) -> Dictionary:
+	var o := Vector2(p.x, p.z); var far := clampf(1.6 + p.speed * .72, 2.0, 6.6); var on: City.Col = City.stand(o.x, o.y, p.y); var q := edge + .7
+	while q < edge + far:
+		var v := o + d * q; var k := City.stand(v.x, v.y, p.y + 1.7); q += .25
+		if k == null or k == on or k.host == on or k.h < p.y - 5.5: continue
+		var f := _face(k, o); if f.is_empty(): continue
+		if k.h > p.y + .75: # 턱을 잡고 오른다
+			var l: Vector2 = v + d * .55; return {k = "leap", a = o, b = v - d * .55, yb = k.h - 1.45, i = d, top = maxf(p.y + on.par, k.h), th = q, hang = {k = "climb", b = l, yb = k.h, e = v - d * .1, i = f.i, top = k.h, th = 2.0}} if _clear(l, k.h) else {}
+		for s: float in [.55, .9, 1.4]:
+			var b := v + d * s; var n := City.stand(b.x, b.y, k.h + .4); var H := []; if n: City.gear(n, b.x, b.y, .3, k.h + .5, H)
+			if n and absf(n.h - k.h) < .5 and H.is_empty() and _clear(b, n.h): return {k = "leap", a = o, b = b, yb = n.h, i = d, top = p.y + on.par, th = q}
+		return {}
+	return {}
 
 ## 네모의 어느 면을 마주 보나: 안쪽 방향, 거기까지의 거리, 두께
 func _face(k: City.Col, o: Vector2) -> Dictionary:
@@ -91,11 +110,13 @@ func jump() -> bool:
 	var q := probe(me, d, 1.0 + me.speed * .05)
 	if q.is_empty(): q = _hood(me, d)
 	if q.is_empty(): return false
+	if q.k == "edge": _dare = game.clock * 60; game.hud.toast("여기서 떨어지면 크게 다쳐요. 한 번 더 누르면 뛰어내려요"); return true
 	begin(me, q); return true
 
 func begin(p: People.Person, q: Dictionary) -> void:
 	q.t = 0.0; q.ya = p.y; q.v = p.speed; var H: float = q.top - p.y; q.yaw = p.yaw; q.to = atan2(q.i.x, q.i.y); p.air = false; p.vy = 0; p.speed = 0; p.aim = false; p.at = 0; p.duck = 0; p.roof = true
-	q.T = (.52 + .10 * q.th + maxf(0, H - .9) * .2) / clampf(.75 + p.speed * .06, .8, 1.2) if q.k == "vault" else .62 + .40 * H
+	p.air = false; q.T = (.52 + .10 * q.th + maxf(0, H - .9) * .2) / clampf(.75 + p.speed * .06, .8, 1.2) if q.k in ["vault", "leap"] else .62 + .40 * H
+	if q.k == "leap": q.T = clampf(.42 + q.a.distance_to(q.b) * .085 + maxf(0, q.ya - q.yb) * .05, .55, 1.25)
 	if q.k == "vault" and p == game.me: q.T *= 1.0 if q.v > 3 else 1.2
 	p.mo = q; Sfx.at("cloth", Vector3(p.x, p.y + 1, p.z), .7)
 	if p == game.me: game.board = null; game.cover.leave(); Sfx.buzz(12, .4)
@@ -107,7 +128,9 @@ func enter_water(p: People.Person, v := 0.0) -> void:
 		game.board = null; game.cover.leave(); game.mv = Vector2.ZERO; hint("swim", "아래 화살표를 누르고 있으면 잠수, 위 화살표는 떠오르기예요")
 		if v > 21: game.harm((v - 21) * 9)
 
+func under_(p: People.Person) -> bool: return p.y < FLOAT - .35
 func _spray(x: float, z: float, k: float) -> void:
+	game.relics.ring(x, z, clampf(.35 + k * .8, 0, 1.3))
 	for q in int(12 * k) + 2: game.puff(Vector3(x + randf_range(-.3, .3), World.SEA, z + randf_range(-.3, .3)), Vector3(randf() - .5, randf() * 1.3 + .3, randf() - .5) * 4.2 * k, .22 + .3 * k, 1.2, .55, Color(.8, .88, .92, .5))
 
 func stop(p: People.Person) -> void: p.mo = {}; p.act = {}
@@ -148,6 +171,7 @@ func run(p: People.Person, dt: float) -> void:
 	match m.k:
 		"vault": _vault(p, m)
 		"climb": _climb(p, m)
+		"leap": _leap(p, m)
 		"ladder": _ladder(p, m, dt)
 		"swim": _swim(p, m, dt)
 		"float": _float(p, m, dt)
@@ -165,6 +189,16 @@ func _vault(p: People.Person, m: Dictionary) -> void:
 	p.act = {lean = .55 * k, roll = -.22 * k, drop = .12 * k, twist = -.25 * k, w = maxf(hand, .02), r = g if hand > .05 else Vector3(-.3, .95, .15), l = Vector3(.42, 1.15 + .15 * k, .22), pr = Vector3(-.8, .1, -.7), pl = Vector3(.8, -.5, -.5), fist = .15, look = Vector2(0, -.12 * k),
 		feet = [Vector3(-.05 + .24 * k, .66 * k, lerpf(-.05, .42, k)), Vector3(.10 + .30 * k, .74 * k, lerpf(.05, .18, k) + .22 * (1 - f) * k)], toe = .1}
 	if f >= 1: _done(p, m)
+
+## 건너뛰기: 난간을 박차고 팔을 휘저으며 날아가 무릎을 굽혀 받는다
+func _leap(p: People.Person, m: Dictionary) -> void:
+	var f := clampf(m.t / m.T, 0, 1); var v: Vector2 = m.a.lerp(m.b, f); p.x = v.x; p.z = v.y; p.yaw = lerp_angle(m.yaw, m.to, smoothstep(0, .2, f)); var up: float = maxf(m.top - m.ya + .12, .45 + m.T * .35); p.y = lerpf(m.ya, m.yb, f * f) + up * 4 * f * (1 - f)
+	var k := sin(PI * f); var arm := sin(f * PI * 1.6); var land_ := smoothstep(.72, 1, f); var hang: bool = m.has("hang"); var rise := land_ if hang else 0.0
+	p.act = {lean = .30 * k + .35 * land_ * float(not hang), drop = .22 * land_ * float(not hang), twist = .18 * arm, w = maxf(smoothstep(0, .12, f), .02), r = Vector3(-.42, lerpf(1.25 + .45 * arm, 1.75, rise), .30 + .25 * k), l = Vector3(.46, lerpf(1.45 - .40 * arm, 1.75, rise), .22 + .3 * k), pr = Vector3(-.8, -.3, -.5), pl = Vector3(.8, -.3, -.5), fist = .15, look = Vector2(0, -.18),
+		feet = [Vector3(-.12, .12 + .34 * k - .1 * land_, lerpf(-.38, .34, f)), Vector3(.12, .16 + .42 * k - .1 * land_, lerpf(.45, .24, f))], toe = .1}
+	if f < 1: return
+	if hang: var h: Dictionary = m.hang; p.y = m.yb; p.speed = 0; h.a = Vector2(p.x, p.z); begin(p, h); return
+	var v0: float = m.v; p.x = m.b.x; p.z = m.b.y; p.y = m.yb; p.yaw = m.to; stop(p); Sfx.play("step", .9); Sfx.buzz(25, .6); game.shake = maxf(game.shake, .12 + maxf(0, m.ya - m.yb) * .05); game.mv = m.i * clampf(v0, 2.0, 5.5); var drop: float = m.ya - m.yb; if drop > 3.4: land(p, 8.2 + (drop - 3.4) * 1.3)
 
 func _climb(p: People.Person, m: Dictionary) -> void:
 	var f := clampf(m.t / m.T, 0, 1); var H: float = m.top - m.ya; var g1 := .22; var g2 := .66; var stand: Vector2 = m.e - m.i * .36; var hang: float = maxf(m.ya, m.top - 2.02); p.yaw = lerp_angle(m.yaw, m.to, smoothstep(0, .16, f)); var up := smoothstep(0.0, g1, f); var pull := smoothstep(g1, g2, f); var over := smoothstep(g2 - .06, 1, f)
@@ -211,6 +245,7 @@ func _swim(p: People.Person, m: Dictionary, dt: float) -> void:
 	for h in City.hits(p.x, p.z, .36, p.y + 1.3): p.x += h[0] * h[2]; p.z += h[1] * h[2]
 	p.x = clampf(p.x, World.X0 + 22, World.X0 + World.SPAN - 22); p.z = clampf(p.z, World.Z0 + 22, World.Z0 + World.SPAN - 22); var bed := City.ground(p.x, p.z, p.y)
 	if sp > .15: p.yaw = lerp_angle(p.yaw, atan2(v.x, v.y), minf(1, 4.5 * dt))
+	if mine and under_(p): game.relics.bump(p)
 	# 위아래: 뛰어든 힘으로 잠겼다가 떠오른다
 	if m.dip > .02: m.vy = -m.dip * 2.2; m.dip = maxf(0, m.dip - dt * 3.5)
 	else: m.vy = lerpf(m.vy, up * 1.7 if p.y < FLOAT - .02 or up < 0 else 0.0, minf(1, 4 * dt)); if mine and up == 0 and p.y > FLOAT - 1.1 or not mine: m.vy = lerpf(m.vy, 1.1, minf(1, 3 * dt))
@@ -219,9 +254,10 @@ func _swim(p: People.Person, m: Dictionary, dt: float) -> void:
 	if p.mo.is_empty(): return
 	var was: float = m.ph; m.ph += dt * (.62 + sp * .52) if sp > .25 else dt * .55; m.w = lerpf(m.w, clampf(sp / 1.0, 0, 1) if not under else maxf(.75, clampf(sp, 0, 1)), minf(1, 3.0 * dt))
 	if not under and sp > .6 and floorf(was * 2) != floorf(m.ph * 2): Sfx.at("splash", Vector3(p.x, World.SEA, p.z), .07 + sp * .03, randf_range(1.5, 1.9)); var s := 1.0 if int(m.ph * 2) % 2 else -1.0; var f := Vector2(sin(p.yaw), cos(p.yaw)); _spray(p.x + f.x * .7 + f.y * s * .25, p.z + f.y * .7 - f.x * s * .25, .22)
+	if not under and sp <= .6 and floorf(was * 2) != floorf(m.ph * 2) and game.relics: game.relics.ring(p.x, p.z, .22)
 	_stroke(p, m, under, sp); p.speed = 0
 	if mine:
-		if p.y + 1.55 < World.SEA - .15: air = maxf(0, air - dt / LUNG)
+		if p.y + 1.55 < World.SEA - .15: air = maxf(0, air - dt / game.relics.lung())
 		else: air = minf(1, air + dt / 3.5)
 		_gasp -= dt
 		if air <= 0 and _gasp <= 0: _gasp = .7; game.harm(8)
@@ -278,7 +314,7 @@ func tick(dt: float) -> void:
 	var me: People.Person = game.me; var c: Vector3 = game.cam.global_position; var e: bool = c.y < World.SEA - .05 and swims(me)
 	if not swims(me): air = minf(1, air + dt / 3.5)
 	if e: _roof.set_instance_transform(0, Transform3D(Basis(), Vector3(c.x, World.SEA, c.z)))
-	if e != eye: eye = e; _tint.visible = e; _roof.visible_instance_count = int(e); Sfx.under = e; game._set_env()
+	if e != eye: eye = e; game.relics.bed.murk(e); _tint.visible = e; _roof.visible_instance_count = int(e); Sfx.under = e; game._set_env()
 	_see_t -= dt
-	if _see_t <= 0 and me.mo.is_empty() and me.speed > .5 and not me.inside and not game.car: _see_t = .15; _see = probe(me, Vector2(sin(me.yaw), cos(me.yaw)), 1.0); if _see and _see.top - me.y > .9: hint("climb", "점프를 누르면 넘거나 기어올라요")
+	if _see_t <= 0 and me.mo.is_empty() and me.speed > .5 and not me.inside and not game.car: _see_t = .15; _see = probe(me, Vector2(sin(me.yaw), cos(me.yaw)), 1.0); if _see and _see.k != "edge" and _see.top - me.y > .9: hint("leap", "달리면서 점프를 누르면 옆 옥상으로 건너뛰어요") if _see.k == "leap" else hint("climb", "점프를 누르면 넘거나 기어올라요")
 	elif not me.mo.is_empty() or me.speed <= .5: _see = {}

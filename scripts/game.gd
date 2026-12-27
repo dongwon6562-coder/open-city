@@ -24,7 +24,7 @@ var state := "title" # title, play, down
 var me: People.Person
 var car: Cars.Car = null
 var px := 0.0; var pz := 0.0
-var health := 100.0; var cash := 0; var moves: Moves; var hour := 16.9
+var health := 100.0; var cash := 0; var moves: Moves; var relics: Relics; var hour := 16.9
 var heat := 0.0; var stars := 0; var unseen := 0.0; var last_seen := Vector2.ZERO; var seen := false; var bust := 0.0
 var cam_yaw := 0.0; var cam_turn := 0.0; var cam_pitch := .2; var cam_free := 0.0; var cam_dist := 5.0; var shake := 0.0; var cam_pos := Vector3.ZERO
 var enter_t := 0.0; var down_t := 0.0; var down_why := ""; var hurt_t := 0.0; var fly_t := 0.0
@@ -62,7 +62,7 @@ func _ready() -> void:
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
-	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self)
+	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self)
 	load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false)
 
 # ---------- 저장 ----------
@@ -135,8 +135,8 @@ func _set_env() -> void:
 	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(2300, 120, fg); env.fog_density = lerpf(.78, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", smoothstep(.7, 1.0, night) * (1 - maxf(cl, fg))); sky.set_shader_parameter("night", night); sky.set_shader_parameter("city", lerpf(1.0, .12, smoothstep(1300, 3200, maxf(absf(px), absf(pz))))) # 도시에서는 불빛이 하늘에 번져 별이 적다
 	City.set_night(night)
-	if moves and moves.eye: var w := Color(.018, .115, .135).lerp(Color(.004, .018, .024), night); env.fog_light_color = w; env.fog_depth_begin = .5; env.fog_depth_end = 26; env.fog_density = 1.0; env.fog_depth_curve = .6; env.fog_sky_affect = 1.0; sun.light_energy *= .45 # 물속은 몇 걸음 앞만 보인다
-	else: env.fog_sky_affect = 0.0
+	if moves and moves.eye: var w := Color(.10, .37, .40).lerp(Color(.012, .045, .06), night); env.fog_light_color = w; env.fog_depth_begin = .5; env.fog_depth_end = 26; env.fog_density = 1.0; env.fog_depth_curve = .75; env.fog_sky_affect = 1.0; env.fog_aerial_perspective = 0.0; env.fog_sun_scatter = 0.0; sun.light_energy *= .45 # 물속은 몇 걸음 앞만 보인다
+	else: env.fog_sky_affect = 0.0; env.fog_aerial_perspective = .55; env.fog_sun_scatter = .12
 	for e in [["sky_top", tp.lerp(hz, fg * .8)], ["sky_hor", hz]]: var q: Color = e[1].srgb_to_linear(); RenderingServer.global_shader_parameter_set(e[0], Vector3(q.r, q.g, q.b))
 
 ## 밤: 가까운 가로등 몇 개와 내 차 전조등만 진짜 빛으로 켠다
@@ -696,7 +696,7 @@ func _physics_process(dt: float) -> void:
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	else: _unwall()
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:

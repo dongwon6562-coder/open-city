@@ -82,6 +82,7 @@ void fragment() {
 	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.92, .83, .77), smoothstep(.4, .75, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.45, .72, .8)); } // 살: 그늘진 곳은 붉은 기가 남는다
 	else if (slot == 6) { vec3 r = reflect(-VIEW, N); c = c * o * 1.15 + smoothstep(.95, .975, dot(r, normalize(vec3(.32, .5, .8)))) * .4 * smoothstep(.25, .5, occ); }
 	else c *= mix(.6, 1.0, o);
+	float soak = min(1.0, body.w * 1.3); if (soak > .0 && slot != 6 && slot != 7) { if (slot == 0) { rough = mix(rough, .26, soak); spec = mix(spec, .6, soak); } else { c *= mix(1.0, .50, soak); rough = mix(rough, .46, soak); spec = mix(spec, .42, soak); } } // 물에 젖으면 어둡고 매끈해진다
 	if (!FRONT_FACING) { N = -N; c *= .5; }
 	ALBEDO = c; NORMAL = N; ROUGHNESS = rough; SPECULAR = spec * o; AO = o * o; AO_LIGHT_AFFECT = .25;
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);

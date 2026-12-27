@@ -140,7 +140,7 @@ func commit() -> void:
 
 static func make_chunk(cx: int, cz: int, lt: bool) -> Builder:
 	var B := Builder.new(); B.lite = lt; B.ck = Vector2i(cx, cz); B._rng.seed = cx * 7919 + cz * 104729 + 3; B._dr.seed = cx * 31 + cz * 977 + 9; B.sites = Sites.new(B)
-	var x0 := cx * CH - World.R; var z0 := cz * CH - World.R; B.bounds = Rect2(x0, z0, CH, CH); B.box = AABB(Vector3(x0 - 12, -12, z0 - 12), Vector3(CH + 24, 560, CH + 24))
+	var x0 := cx * CH - World.R; var z0 := cz * CH - World.R; B.bounds = Rect2(x0, z0, CH, CH); B.box = AABB(Vector3(x0 - 12, -26, z0 - 12), Vector3(CH + 24, 574, CH + 24))
 	B._ground(x0, z0)
 	if not stop: B._lots()
 	if not stop: B._streets()

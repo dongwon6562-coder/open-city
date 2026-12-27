@@ -108,6 +108,7 @@ func drive(p: People.Person, dt: float) -> bool:
 	if p.duty.has("fix") and S and S.shut: p.act = {}; p.sit = 0; p.hop = 0; return p.duty.get("hold", false)
 	if p.stop > 0 and p.stop < 1000 and p.duty.k not in ["eat", "ride"]: p.stop -= dt; p.speed = 0; return true
 	match p.duty.k:
+		"roof": return game.relics.rest(p, dt)
 		"vend": _vend(p, S, dt)
 		"line": return _in_line(p, S, dt)
 		"eat": return _eat(p, dt)

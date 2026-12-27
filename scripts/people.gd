@@ -27,7 +27,7 @@ class Person:
 	var hoop := {}; var hop := 0.0 ## 농구: {m 자세(drib, two, up, wide), at 공의 자리}, 뛰어오른 높이
 	var vox: AudioStreamPlayer3D; var vox_k := ""; var vox_t := 0.0; var groan := 1.0 ## 지금 내는 목소리와 남은 시간, 다음에 앓을 때까지
 	var duty := {}; var act := {}; var hand := [Transform3D(), Transform3D(), Transform3D()] ## 거리에서 맡은 일(street.gd가 움직인다), 그 몸짓 {r l 손 자리, pr pl 팔꿈치 쪽, lean twist drop hx roll, look, fist}, 두 손목과 가슴의 자리
-	var mo := {}; var roof := false; var wet := false; var jam := 0.0 ## 넘고 오르고 헤엄치는 중(moves.gd), 지붕도 딛는가, 막혀 있은 시간
+	var mo := {}; var roof := false; var wet := false; var jam := 0.0; var soak := 0.0 ## 넘고 오르고 헤엄치는 중(moves.gd), 지붕도 딛는가, 막혀 있은 시간
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
 	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var wear := ["", ""]; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
 	var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
@@ -587,7 +587,7 @@ func draw() -> void:
 		var mine0: bool = p.kind == "player" and (not rq.is_empty() or vk >= 0 and p.hidden) and game.opt.cabin # 타고 앞을 볼 때는 내 머리를 그리지 않는다
 		if p.kind == "player": B.mis[0].visible = not mine0; B.mis[3].visible = p.outfit[3] != "" and not mine0
 		for k in 3: B.mis[k].transform = base; B.shs[k].transform = base
-		for e in [["top", p.top], ["legs", p.skirt if p.cut.w > 0 and p.long else p.legs], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair], ["body", Vector4(Figure.info.faces[(p.outfit[0] as String).substr(5)].skin, p.cut.x, p.cut.y, 0)], ["look", Vector4(0.0 if p.long else p.beard, p.iris, 0.0 if p.old else 1.0 if p.outfit[3] == "" else .75, 0)]]:
+		for e in [["top", p.top], ["legs", p.skirt if p.cut.w > 0 and p.long else p.legs], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair], ["body", Vector4(Figure.info.faces[(p.outfit[0] as String).substr(5)].skin, p.cut.x, p.cut.y, ceilf(p.soak * 12) / 12)], ["look", Vector4(0.0 if p.long else p.beard, p.iris, 0.0 if p.old else 1.0 if p.outfit[3] == "" else .75, 0)]]:
 			if B.get(e[0]) != e[1]: B[e[0]] = e[1]; for k in 4: B.mis[k].set_instance_shader_parameter(e[0], e[1]); if e[0] == "body": B.shs[k].set_instance_shader_parameter(e[0], e[1])
 		var bone := func(i: int, t: Transform3D) -> void: if not rest_on: RenderingServer.skeleton_bone_set_transform(B.sk, i, t * R.inv[i])
 		bone.call(0, H); bone.call(1, t2); bone.call(13, wt)

@@ -60,6 +60,7 @@ func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 	if game.me.mo: # 물속, 사다리, 넘는 중
 		var o := {jump = [Vector2(r - 86, b - 214), 60.0]} if game.moves.swims(game.me) else {jump = [Vector2(r - 86, b - 84), 60.0]} if game.me.mo.k == "ladder" else {}
 		if game.moves.swims(game.me): o.guard = [Vector2(r - 86, b - 76), 60.0]; if game.nearest_car(): o.car = [Vector2(r - 226, b - 120), 56.0]
+		if _use_name() != "": o.shop = [Vector2(r - 230, b - 250), 58.0]
 		return o
 	if game.saddle.on: return {jump = [Vector2(r - 86, b - 84), 66.0], car = [Vector2(r - 90, b - 236), 52.0]}.merged({punch = [Vector2(r - 232, b - 70), 58.0]} if game.fight.can_ride() else {})
 	var d := {punch = [Vector2(r - 86, b - 84), 66.0], jump = [Vector2(r - 226, b - 62), 54.0]}
@@ -151,6 +152,8 @@ func _use() -> void:
 	if game.outdoors.label() != "": game.outdoors.use(); return
 	if game.hoops.label() != "": game.hoops.use(); return
 	if game.moves.label() != "": game.moves.use(); return
+	if game.relics.label() != "": game.relics.use(); return
+	if game.moves.swims(game.me): return
 	if game.wayside.label() != "": game.wayside.use(); return
 	if game.animals.label() != "": game.animals.use(); return
 	if game.street.label() != "": game.street.use(); return
@@ -168,6 +171,8 @@ func _use_name() -> String:
 	if game.outdoors.label() != "": return game.outdoors.label()
 	if game.hoops.label() != "": return game.hoops.label()
 	if game.moves.label() != "": return game.moves.label()
+	if game.relics.label() != "": return game.relics.label()
+	if not game.me.mo.is_empty(): return ""
 	if game.wayside.label() != "": return game.wayside.label()
 	if game.saddle.on: return ""
 	if game.animals.label() != "": return game.animals.label()
@@ -618,6 +623,9 @@ func _draw_map(r: Rect2) -> void:
 	for q in World.stops:
 		if q.k in ["gas", "diner"]: put.call(q.c, "주" if q.k == "gas" else "식", Color("#ffd15a") if q.k == "gas" else Color("#ff8f7a"))
 		elif q.k == "view": put.call(q.c, "망", Color("#b9e07a") if game.jobs.rec.has(game.wayside._id(q)) else Color("#f2efe6"))
+	for i in Relics.WRECKS.size(): # 가라앉은 배와 옥상의 지도 조각
+		if on.call(Relics.WRECKS[i].at) and (game.relics.known(i) or game.relics.has("wr%d" % i)): _blip(at.call(Relics.WRECKS[i].at), SUNC if game.relics.has("rel%d" % i) else Color("#6fd3e8"), 7) if small else _sign(at.call(Relics.WRECKS[i].at), "배", SUNC if game.relics.has("rel%d" % i) else Color("#6fd3e8"))
+	for i in Relics.MAPS.size(): if game.relics.has("mm%d" % i) and not game.relics.has("map%d" % i): put.call(Relics.MAPS[i], "?", Color("#d8c49a"))
 	for q in game.shops.places: put.call(q.at, Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
 	for id in game.estate.mine: put.call(game.estate.place(id).at, "내", SUNC)
 	for id in game.shops.homes: put.call(game.estate.place(id).at, "집", SUNC)
@@ -703,7 +711,25 @@ func _wealth(x: float, y: float, w: float, m: float) -> void: ## 내 가게와 �
 
 var book := false
 ## 물고기 도감과 농구 기록
+var finds := false
+## 수집: 가라앉은 배, 지도 조각, 건진 물건
+func _finds(x: float, y: float, w: float, m: float) -> void:
+	var R: Relics = game.relics; var W := Relics.WRECKS; var hh := minf(44, (m - 330) / 8.0); _t(txt, Vector2(x, y + 20), "가라앉은 배 %d/%d   ·   보물 %d/%d" % [R.count("wr", W.size()), W.size(), R.count("rel", W.size()), W.size()], 20, SUNC, 0, -1, false)
+	for i in W.size():
+		var e: Dictionary = W[i]; var rr := Rect2(x, y + 32 + i * hh, w, hh - 6); var got := R.has("rel%d" % i); var saw := R.has("wr%d" % i); var kn := R.known(i); _box(rr, Color(PAPER, .1), 9); var c := rr.position + Vector2(22, rr.size.y / 2)
+		if got: disc(c, 8, SUNC, true, -1, true)
+		else: ring(c, 7, 0, TAU, 20, Color(PAPER, .75 if kn else .3), 2.5, true)
+		_t(txt, c + Vector2(20, 6), e.n if saw or kn else "???", 17, PAPER if saw or kn else Color(PAPER, .45), 0, w * .4, false)
+		_t(txt, rr.position + Vector2(w - 14, rr.size.y / 2 + 6), e.r + " 건짐" if got else ("상자를 열려면 지도가 필요해요" if i == Relics.VAULT and R.maps() < Relics.MAPS.size() else "보물이 아직 남아 있어요") if saw else "소문을 들었어요" if R.has("mk%d" % i) else "지도로 자리를 알아냈어요" if kn else "", 15, Color(PAPER, .75), HORIZONTAL_ALIGNMENT_RIGHT, w * .55, false)
+		if kn or saw: _btn.append([rr, _goto.bind(e.at)])
+	var yy := y + 32 + 8 * hh + 22; _t(txt, Vector2(x, yy), "옥상의 지도 조각 %d/%d" % [R.maps(), Relics.MAPS.size()], 18, SUNC, 0, -1, false); var cw := w / 12.0
+	for i in 12: var rr := Rect2(x + i * cw, yy + 10, cw - 5, 30); var got := R.has("map%d" % i); _box(rr, Color("#d8c49a") if got else Color(PAPER, .1), 5); if got: draw_dashed_line(rr.position + Vector2(5, 22 - (i * 7) % 12), rr.end - Vector2(5, 8 + (i * 5) % 14), Color("#8a2a20"), 2.5, 5)
+	yy += 64; _t(txt, Vector2(x, yy), "건진 물건 %d개, 팔면 $%s" % [R.held(), won(R.worth())], 18, SUNC, 0, -1, false); var n := 0
+	for k: String in Relics.HAUL: var g := int(R.rec().get("got_" + k, 0)); _t(txt, Vector2(x + (n % 4) * w / 4, yy + 26 + (n / 4) * 24), "%s %d" % [Relics.HAUL[k][0], g] if g else "???", 15, Color(PAPER, .85 if g else .4), 0, w / 4 - 6, false); n += 1
+	var by := y + m - 160; _button(Rect2(x, by, w * .5, 50), "돌아가기", func(): book = false; finds = false, true); _button(Rect2(x + w * .55, by, w * .45, 50), "물고기", func(): finds = false)
+
 func _book(x: float, y: float, w: float, m: float) -> void:
+	if finds: _finds(x, y, w, m); return
 	var rec: Dictionary = game.jobs.rec; var F: Array = Outdoors.FISH; var cw := (w - 16) / 3; var ch := minf(66, (m - 260) / 6.0); _t(txt, Vector2(x, y + 20), "물고기 도감 %d/%d" % [game.outdoors.kinds(), F.size()], 20, SUNC, 0, -1, false)
 	for i in F.size():
 		var r := Rect2(x + (i % 3) * (cw + 8), y + 32 + (i / 3) * ch, cw, ch - 7); var n: String = F[i][0]; var has: bool = rec.has("fish_" + n); _box(r, Color(PAPER, .1), 10); var L: Array = Fish.LOOK[n]; var c := r.position + Vector2(38, r.size.y / 2); var hl := 26.0; var hh: float = clampf(L[1] * 34, 4, 15)
@@ -713,7 +739,7 @@ func _book(x: float, y: float, w: float, m: float) -> void:
 		if has: strip(up, Color(L[3]), 4, true); disc(c + Vector2(hl * .72, -hh * .22), 2.2, INK, true, -1, true)
 		_t(txt, r.position + Vector2(74, r.size.y / 2 - 3), n if has else "???", 16, PAPER if has else Color(PAPER, .5), 0, cw - 78, false); _t(txt, r.position + Vector2(74, r.size.y / 2 + 17), "%.1fkg" % rec["fish_" + n] if has else ["호수", "바다"][F[i][5]] + (" 밤" if F[i][6] else "") + (" · 배" if F[i].size() > 7 else ""), 14, Color(PAPER, .7), 0, -1, false)
 	var by := y + m - 160; _t(txt, Vector2(x, by - 14), "농구: 3점 대결 최고 %d점  ·  1대1 %d승  ·  연속 골 %d개" % [int(rec.get("hoop3", 0)), int(rec.get("hoop_w", 0)), int(rec.get("hoop_row", 0))], 17, PAPER, 0, w, false)
-	_button(Rect2(x, by, w * .5, 50), "돌아가기", func(): book = false, true)
+	_button(Rect2(x, by, w * .5, 50), "돌아가기", func(): book = false, true); _button(Rect2(x + w * .55, by, w * .45, 50), "수집", func(): finds = true)
 
 var folks := false; var _fp := 0; var hoods := false
 const RANKC := ["#ff5a4a", "#ff9a6a", "#f2efe6", "#7fe0c8", "#ffd35a"]
