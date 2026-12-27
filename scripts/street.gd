@@ -243,10 +243,11 @@ func bite_(p: People.Person, t: float, dt: float) -> void:
 func _me(dt: float) -> void:
 	var me: People.Person = game.me
 	if bite.is_empty():
-		if me.act and not shows.mine and not transit.ride: me.act = {}
+		if me.act and me.mo.is_empty() and not shows.mine and not transit.ride: me.act = {}
 		return
 	if game.car or game.state != "play" or me.inside or me.down > 0 or transit.ride or bite.t > 11 or game.saddle.on or game.sights.ride: game.health = minf(game.shops.max_hp, game.health + bite.left); bite = {}; me.act = {}; return
 	bite.t += dt; var n := minf(bite.left, FOOD[bite.k][2] / 9.0 * dt); bite.left -= n; game.health = minf(game.shops.max_hp, game.health + n)
+	if not me.mo.is_empty(): return
 	if game.fight.weapon != "fist" or me.aim or me.stance > 0: me.act = {}; return
 	bite_(me, bite.t, dt)
 

@@ -50,7 +50,7 @@ func _swim() -> void:
 	for q in 24: var v := Vector2.from_angle(q * TAU / 24); if W.land(P.x + v.x * 60, P.y + v.y * 60) < -4: d = v; break
 	put(P); face(d); await wait(20); calm(); g.hud.stick = Vector2(0, -1); var t := 0
 	while t < 3000 and not M.swims(g.me): await physics_frame; t += 1
-	ok(M.swims(g.me), "걸어서 물에 들어가면 헤엄친다 %.1f초" % (t / 60.0)); var a := Vector2(g.me.x, g.me.z); await wait(300); var v := a.distance_to(Vector2(g.me.x, g.me.z)) / 5; ok(v > 1.2 and v < 2.2, "헤엄 %.1fm/s" % v); g.hud.sprint = true; await wait(300); g.hud.sprint = false
+	ok(M.swims(g.me), "걸어서 물에 들어가면 헤엄친다 %.1f초" % (t / 60.0)); var a := Vector2(g.me.x, g.me.z); await wait(300); ok(g.me.act.has("T"), "헤엄치는 몸짓"); var v := a.distance_to(Vector2(g.me.x, g.me.z)) / 5; ok(v > 1.2 and v < 2.2, "헤엄 %.1fm/s" % v); g.hud.sprint = true; await wait(300); g.hud.sprint = false
 	g.hud.stick = Vector2.ZERO; g.hud.guard = true; await wait(240); ok(M.sunk() and M.air < .95, "잠수: 깊이 %.1f, 숨 %.2f" % [W.SEA - g.me.y, M.air]); g.stars = 2; g.seen = true; g.law._pursuit(.016); ok(not g.seen, "물속은 안 보인다"); g.clear_stars(); await wait(2400); ok(g.health < 100 and g.state == "play" or g.state == "down", "숨이 다하면 아프다 체력 %.0f" % g.health); g.hud.guard = false; g.health = 100
 	if g.state != "play": g.state = "play"; g.me.mo = {k = "swim", t = 0.0, ph = 0.0, v = Vector2.ZERO, w = 0.0, dip = 0.0, vy = 0.0}; g.me.down = 0
 	await wait(400); ok(not M.sunk() and M.air > .9, "떠오른다 숨 %.2f" % M.air); face(-d); g.hud.stick = Vector2(0, -1); t = 0

@@ -282,6 +282,9 @@ func _pad(k: String, c: Vector2, r: float) -> void:
 		"shop" when game.hoops.label() != "": # 농구공
 			disc(c, 21 * s, ic, true, -1, true); for q in [Vector2(1, 0), Vector2(0, 1)]: draw_line(c - q * 21 * s, c + q * 21 * s, INK, 2.5 * s, true)
 			for q in [-1.0, 1.0]: ring(c + Vector2(q * 26, 0) * s, 17 * s, PI / 2 - 1.0 + (PI if q > 0 else 0.0) - PI / 2 , PI / 2 + 1.0 + (PI if q > 0 else 0.0) - PI / 2, 14, INK, 2.5 * s, true)
+		"shop" when _use_name().begins_with("사다리"): # 사다리
+			for x: float in [-9.0, 9.0]: draw_line(c + Vector2(x, -20) * s, c + Vector2(x, 20) * s, ic, 4.5 * s, true)
+			for y: float in [-13.0, -4.5, 4.0, 12.5]: draw_line(c + Vector2(-9, y) * s, c + Vector2(9, y) * s, ic, 4 * s, true)
 		"shop" when game.street.transit.ride or _use_name().begins_with("버스"): # 버스
 			_box(Rect2(c + Vector2(-17, -21) * s, Vector2(34, 38) * s), ic, 7); _box(Rect2(c + Vector2(-12, -14) * s, Vector2(24, 14) * s), INK, 3); for q in [-1.0, 1.0]: disc(c + Vector2(q * 10, 9) * s, 3.5 * s, INK, true, -1, true); _box(Rect2(c + Vector2(q * 11 - 4, 14) * s, Vector2(8, 9) * s), ic, 2)
 		"shop" when game.car: # 스패너

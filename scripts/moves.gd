@@ -159,11 +159,11 @@ static func _world(p: People.Person, v: Vector3) -> Vector3: return (v - Vector3
 
 func _vault(p: People.Person, m: Dictionary) -> void:
 	var f := clampf(m.t / m.T, 0, 1); var s := smoothstep(0, 1, f) * .35 + f * .65; var v: Vector2 = m.a.lerp(m.b, s); p.x = v.x; p.z = v.y; p.yaw = lerp_angle(m.yaw, m.to, smoothstep(0, .3, f))
-	var base := lerpf(m.ya, m.yb, smoothstep(.3, 1, f)); var up: float = maxf(m.top - .30 - lerpf(m.ya, m.yb, .5), .25); p.y = base + up * pow(sin(PI * f), .75)
+	var base := lerpf(m.ya, m.yb, smoothstep(.3, 1, f)); var up: float = maxf(m.top - .56 - lerpf(m.ya, m.yb, .5), .12); p.y = base + up * pow(sin(PI * f), .75)
 	var k := sin(PI * clampf((f - .05) / .9, 0, 1)); var side := Vector2(m.i.y, -m.i.x) # 왼쪽
 	var c: Vector2 = m.e + m.i * minf(.22, m.th * .5) if f < .45 or m.th < .8 else m.e + m.i * (m.th - .2); var hand := smoothstep(.0, .16, f) * (1 - smoothstep(.62, .80, f)); var g := _world(p, Vector3(c.x - side.x * .26, m.top + .03, c.y - side.y * .26))
 	p.act = {lean = .55 * k, roll = -.22 * k, drop = .12 * k, twist = -.25 * k, w = maxf(hand, .02), r = g if hand > .05 else Vector3(-.3, .95, .15), l = Vector3(.42, 1.15 + .15 * k, .22), pr = Vector3(-.8, .1, -.7), pl = Vector3(.8, -.5, -.5), fist = .15, look = Vector2(0, -.12 * k),
-		feet = [Vector3(-.05 + .22 * k, .52 * k, lerpf(-.05, .42, k)), Vector3(.10 + .26 * k, .60 * k, lerpf(.05, .18, k) + .22 * (1 - f) * k)], toe = .1}
+		feet = [Vector3(-.05 + .24 * k, .66 * k, lerpf(-.05, .42, k)), Vector3(.10 + .30 * k, .74 * k, lerpf(.05, .18, k) + .22 * (1 - f) * k)], toe = .1}
 	if f >= 1: _done(p, m)
 
 func _climb(p: People.Person, m: Dictionary) -> void:
@@ -228,7 +228,7 @@ func _swim(p: People.Person, m: Dictionary, dt: float) -> void:
 
 ## 헤엄치는 몸: 서서 떠 있기 ↔ 자유형 ↔ 물속 개구리헤엄
 func _stroke(p: People.Person, m: Dictionary, under: bool, sp: float) -> void:
-	var w := smoothstep(0, 1, m.w); var ph: float = m.ph * TAU; var a := 1.38 * w - (clampf(m.vy * .28, -.5, .6) if under else 0.0) * w; var bob := sin(ph) * .035 * (1 - w); var T := Transform3D(Basis(Vector3.RIGHT, a), Vector3(0, (1.02 if not under else .7) * w + bob, -.85 * w)); var act := {T = T, fist = .12, toe = .1, w = 1.0}
+	var w := smoothstep(0, 1, m.w); var ph: float = m.ph * TAU; var a := 1.43 * w - (clampf(m.vy * .28, -.5, .6) if under else 0.0) * w; var bob := sin(ph) * .035 * (1 - w); var T := Transform3D(Basis(Vector3.RIGHT, a), Vector3(0, (1.31 if not under else .7) * w + bob, -.85 * w)); var act := {T = T, fist = .12, toe = .1, w = 1.0}
 	if under:
 		var c := .5 + .5 * sin(ph); var o := c * c; act.lean = -.05
 		act.r = Vector3(-lerpf(.14, .62, o), lerpf(1.98, 1.20, o), lerpf(.12, .10, o)); act.l = act.r * Vector3(-1, 1, 1); act.pr = Vector3(-1, -.1, .1); act.pl = Vector3(1, -.1, .1); var kk := .5 + .5 * sin(ph + 2.2); act.feet = [Vector3(-.12 - .24 * kk * kk, .10 + .30 * kk, -.05), Vector3(.12 + .24 * kk * kk, .10 + .30 * kk, -.05)]; act.look = Vector2(0, .55 * w)
