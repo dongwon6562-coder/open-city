@@ -3,7 +3,7 @@ extends Node
 
 const DIR := "res://assets/snd/"
 ## 한 소리의 여러 버전: 같은 소리가 되풀이되지 않게 번갈아 쓴다
-const MANY := {shot = 4, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, grass = 4, hit = 4, thunder = 3, swing = 4, cloth = 3, coin = 3, ugh = 6, yell = 5, scream = 4, yellw = 3, screamw = 3, cough = 4, laugh = 3, dog = 3, crow = 2, gull = 2, cow = 2, hoof = 6, neigh = 3, ball = 4, clap = 2, shovel = 3, hammer = 3}
+const MANY := {shot = 4, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, grass = 4, hit = 4, thunder = 3, swing = 4, cloth = 3, coin = 3, ugh = 6, yell = 5, scream = 4, yellw = 3, screamw = 3, cough = 4, laughm = 5, laughw = 4, ughw = 5, groanm = 5, groanw = 4, angrym = 5, angryw = 4, talkm = 7, talkw = 7, sighm = 3, horror = 2, panic = 3, dog = 3, crow = 2, gull = 2, cow = 2, hoof = 6, neigh = 3, ball = 4, clap = 2, shovel = 3, hammer = 3}
 const ONCE := ["shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky", "rim", "swish", "saw", "busair", "busding"]
 ## 엔진 녹음마다 다섯 구간의 회전수(공회전 = 1), 차 소리마다 [쓸 녹음, 높이, 끝까지 밟았을 때의 회전수]
 const AT := {v6 = [1.0, 1.528, 1.938, 2.3, 3.216], v8 = [1.0, 1.312, 1.601, 2.163, 2.77], mt = [1.0, 1.606, 2.182, 2.534, 3.167], bo = [1.0, 1.229, 1.652, 1.914, 2.453]}
@@ -48,7 +48,7 @@ func _ready() -> void:
 	for k in AMB + BED: loops[k] = _loop(_rec(k, true), "World")
 	_fm = AudioStreamPlayer.new(); add_child(_fm)
 	for i in 12: var p := AudioStreamPlayer.new(); add_child(p); players.append(p)
-	for i in 14: var p := AudioStreamPlayer3D.new(); p.bus = "World"; p.attenuation_filter_cutoff_hz = 5000; p.attenuation_filter_db = -18; p.panning_strength = .8; add_child(p); spots.append(p)
+	for i in 18: var p := AudioStreamPlayer3D.new(); p.bus = "World"; p.attenuation_filter_cutoff_hz = 5000; p.attenuation_filter_db = -18; p.panning_strength = .8; add_child(p); spots.append(p)
 	for i in 4: loops["car%d" % i] = _loop3(8.0, 90.0); loops["car%d" % i].bus = "Traffic"
 	for i in 2: loops["cop%d" % i] = _loop3(26.0, 320.0); loops["cop%d" % i].stream = _rec("siren", true)
 	loops.heli = _loop3(34.0, 420.0); loops.heli.stream = _rec("heli", true)
@@ -134,12 +134,12 @@ func buzz(ms: int, amp := .5) -> void:
 	var t := Time.get_ticks_msec() * .001; if t < _buzz: return
 	_buzz = t + .06; Input.vibrate_handheld(ms, clampf(amp, .05, 1))
 
-## 사람 목소리. k = ugh(맞음), yell(놀람), scream(비명), cough, laugh
+## 사람 목소리. k = ugh(맞음), yell(놀람), scream(비명), cough, laugh, talk(웅얼거림), angry, groan(앓음). tone = 그 사람의 목소리 높이
 var _vt := {}
-func voice(k: String, fem: bool, pos: Vector3, vol := 1.0) -> void:
-	var t := Time.get_ticks_msec() * .001; if t < _vt.get(k, 0.0): return
-	_vt[k] = t + (.12 if k == "ugh" else .35); if fem and k == "ugh": k = "yell"
-	at(k + "w" if fem and k in ["yell", "scream"] else k, pos, vol, randf_range(.93, 1.07) * (1.22 if fem and k in ["cough", "laugh"] else 1.0), 7.0)
+func voice(k: String, fem: bool, pos: Vector3, vol := 1.0, tone := 0.0, unit := 7.0) -> AudioStreamPlayer3D:
+	var t := Time.get_ticks_msec() * .001; if t < _vt.get(k, 0.0): return null
+	_vt[k] = t + (.12 if k in ["ugh", "talk", "groan"] else .35); var id := k + ("w" if fem else "m"); if not one.has(id): id = k + "w" if fem and one.has(k + "w") else k
+	return at(id, pos, vol, tone if tone > 0 else randf_range(.93, 1.07) * (1.22 if fem and k == "cough" else 1.0), unit)
 
 func _loop(s: AudioStream, bus := "World") -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -80; p.bus = bus; add_child(p); return p
@@ -156,12 +156,16 @@ func play(id: String, vol := 1.0, pitch := 1.0) -> void:
 	p.stream = _pick(id); p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; p.play()
 
 ## 세상 어딘가에서 나는 소리. unit = 제 크기로 들리는 거리(m)
-func at(id: String, pos: Vector3, vol := 1.0, pitch := 1.0, unit := 9.0) -> void:
-	if not enabled or vol < .02: return
+func at(id: String, pos: Vector3, vol := 1.0, pitch := 1.0, unit := 9.0) -> AudioStreamPlayer3D:
+	if not enabled or vol < .02: return null
 	var cam := get_viewport().get_camera_3d()
-	if cam and cam.global_position.distance_to(pos) > unit * 22: return
+	if cam and cam.global_position.distance_to(pos) > unit * 22: return null
 	var p := spots[next3]; next3 = (next3 + 1) % spots.size()
-	p.stream = _pick(id); p.position = pos; p.unit_size = unit; p.max_distance = unit * 22; p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; p.play()
+	for i in 4: # 하던 말이나 소리를 되도록 끊지 않는다
+		if not p.playing: break
+		p = spots[next3]; next3 = (next3 + 1) % spots.size()
+	p.set_meta("who", null)
+	p.stream = _pick(id); p.position = pos; p.unit_size = unit; p.max_distance = unit * 22; p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; p.play(); return p
 
 func loop(id: String, vol: float, pitch := 1.0) -> void:
 	var p: AudioStreamPlayer = loops[id]

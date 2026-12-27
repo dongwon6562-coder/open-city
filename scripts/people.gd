@@ -25,6 +25,7 @@ class Person:
 	var cs := Vector3.ZERO; var cv := Vector3.ZERO ## 옷자락의 쏠림과 그 빠르기
 	var jolt := Vector3.ZERO; var joltv := Vector3.ZERO ## 맞은 충격으로 몸이 흔들린다 (숙임, 비틂, 기울기)
 	var hoop := {}; var hop := 0.0 ## 농구: {m 자세(drib, two, up, wide), at 공의 자리}, 뛰어오른 높이
+	var vox: AudioStreamPlayer3D; var vox_k := ""; var vox_t := 0.0; var groan := 1.0 ## 지금 내는 목소리와 남은 시간, 다음에 앓을 때까지
 	var duty := {}; var act := {}; var hand := [Transform3D(), Transform3D(), Transform3D()] ## 거리에서 맡은 일(street.gd가 움직인다), 그 몸짓 {r l 손 자리, pr pl 팔꿈치 쪽, lean twist drop hx roll, look, fist}, 두 손목과 가슴의 자리
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
 	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var wear := ["", ""]; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
@@ -267,6 +268,7 @@ func _exit_tree() -> void: for b in _body: RenderingServer.free_rid(b.sk)
 func floor_of(p: Person) -> float: return p.base if p.inside else City.ground(p.x, p.z, p.y)
 
 func tick(dt: float) -> void:
+	Throat.tick(game, dt)
 	for e in _cry:
 		e[0] -= dt
 		if e[0] <= 0 and is_instance_valid(e[1]) and e[1].down <= 0 and not e[1].hidden: Sfx.voice("scream" if randf() < .55 else "yell", e[1].fem, Vector3(e[1].x, e[1].y + 1.6, e[1].z), .85)

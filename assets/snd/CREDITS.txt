@@ -29,5 +29,8 @@
   https://archive.org/details/BrylieChristopherOxleyGuitar20180426  https://archive.org/details/BrylieChristopherOxleyGuitar20180506
 춤 음악의 드럼
   EatMe, 108 bpm breakbeat, CC0 1.0  https://archive.org/details/108_bpm_breakbeat_to_use
+사람들의 말소리, 웃음, 화내는 소리, 앓는 소리, 놀란 군중 (USC Cinema의 옛 영화 효과음, CC0 1.0. 말소리는 음절의 차례를 바꿔 뜻이 들리지 않게 함)
+  https://archive.org/details/Red_Library_Voices_Men_1  https://archive.org/details/Red_Library_Voices_Men_2  https://archive.org/details/Red_Library_Voices_Women
+  https://archive.org/details/Red_Library_Crowds_Men  https://archive.org/details/SSE_Library_VOICES  https://archive.org/details/SSE_Library_CROWDS
 공사 장비, 버스, 구경꾼 (USC Cinema, Sunset Editorial 효과음, CC0 1.0)
   https://archive.org/details/SSE_Library_MACHINES  https://archive.org/details/SSE_Library_VEHICLES  https://archive.org/details/SSE_Library_CROWDS

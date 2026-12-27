@@ -139,8 +139,6 @@ def voice():
     c = new('cough'); h = hits(c, .35, .4)
     for i in range(3): save(f'cough{i}', cut(c, h[i * 2 % len(h)], .42, .15), .6)
     save('cough3', fade(new('throat')), .5)
-    l = new('laugh'); h = hits(l, 1.5, .4)
-    for i in range(3): save(f'laugh{i}', cut(l, h[(i * 3) % len(h)], 1.5, .5), .6)
 
 ## 메뉴, 보상, 몸 움직임: 진짜 물건과 악기
 def ui():
