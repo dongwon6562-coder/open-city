@@ -155,7 +155,7 @@ func _lights(dt: float) -> void:
 	if Geo.made != null: _warm_up()
 	var on := night > .2; var o3 := Vector3(px, 0, pz)
 	if on and car != null and not car.dead: var f := Vector3(sin(car.yaw), 0, cos(car.yaw)); Lamps.head(true, Vector3(car.x, car.y + .75, car.z) + f * (car.spec.L / 2 + .1), (f - Vector3(0, .07, 0)).normalized(), 5.0 * night)
-	elif on and moves and moves.eye and me: Lamps.head(true, Vector3(me.x + sin(me.yaw) * .9, me.y + 1.0, me.z + cos(me.yaw) * .9), (-cam.global_basis.z + Vector3(0, -.06, 0)).normalized(), 9.0 * night) # 이마에 단 손전등: 보는 쪽을 비춘다
+	elif on and moves and moves.eye and me: Lamps.head(true, Vector3(me.x + sin(me.yaw) * .35, me.y + 1.05, me.z + cos(me.yaw) * .35), (-cam.global_basis.z + Vector3(0, -.06, 0)).normalized(), 9.0 * night) # 이마에 단 손전등: 보는 쪽을 비춘다
 	else: Lamps.head(false)
 	var out_ := me != null and not me.inside; var dyn := []
 	if out_:
