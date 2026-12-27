@@ -79,6 +79,7 @@ func tick(dt: float) -> void: ## 숨어 있는 동안 _walk 대신 부른다
 		side = a; s = move_toward(s, a * L, 5.0 * dt); if absf(s - a * L) < .2: off = a * (.62 + .15)
 	elif not _want and absf(al) > .2 and me.stag <= 0: s = clampf(s + al * 2.3 * dt, -L, L); side = signf(al)
 	peek = move_toward(peek, 1.0 if _want and (F.low or off != 0) else 0.0, dt * 6.5); var to: Vector2 = stand(F, s) + F.t * off * peek; var o := Vector2(me.x, me.z); var v: Vector2 = (to - o).limit_length(5.0 * dt)
+	if v != Vector2.ZERO and City.solid_at(o.x + v.x, o.y + v.y, me.y + .9, false) and not City.solid_at(o.x, o.y, me.y + .9, false): v = Vector2.ZERO; s = clampf((o - F.at).dot(F.t), -L, L) # 벽을 따라가다 맞붙은 옆 건물 속으로 들어가지 않게
 	me.x += v.x; me.z += v.y; me.speed = v.length() / maxf(dt, .001) if v.length() > .004 else 0.0; if me.speed > .05: game.people.pace(me, me.speed, dt)
 	game.mv = Vector2.ZERO; me.cov = F; me.hid = peek < .5; me.duck = move_toward(me.duck, 1.0 - peek if F.low else .15 * (1 - peek), dt * 6.5)
 	if me.hid: me.stance = 0; me.yaw = lerp_angle(me.yaw, atan2(-F.n.x, -F.n.y) if F.low else atan2(F.n.x, F.n.y), minf(1, 12 * dt))

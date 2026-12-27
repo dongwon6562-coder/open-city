@@ -258,9 +258,12 @@ static func pace(p: Person, sp: float, dt: float) -> void: p.phase += TAU * sp *
 
 func move(p: Person, dx: float, dz: float, sp: float, dt: float) -> void:
 	var x0 := p.x; var z0 := p.z; p.x += dx * sp * dt; p.z += dz * sp * dt
-	for h in City.hits(p.x, p.z, .34, p.y + .5): p.x += h[0] * h[2]; p.z += h[1] * h[2]
+	var H := City.hits(p.x, p.z, .34, p.y + .5)
+	for h in H: p.x += h[0] * h[2]; p.z += h[1] * h[2]
 	if p.inside: return
-	if p == game.me and City.solid_at(p.x, p.z, p.y + .9, false) and not City.solid_at(x0, z0, p.y + .9, false): p.x = x0; p.z = z0 # 좁은 틈에서 한 벽이 다른 벽 속으로 밀어 넣을 때
+	if (p == game.me or not H.is_empty()) and City.solid_at(p.x, p.z, p.y + .9, false): # 좁은 틈에서 한 벽이 다른 벽 속으로 밀어 넣을 때
+		if not City.solid_at(x0, z0, p.y + .9, false): p.x = x0; p.z = z0
+		else: var o := City.way_out(x0, z0, p.y); p.x = o.x; p.z = o.y # 이미 벽 속이면 가장 가까운 트인 곳으로
 	var q := City.keep(p.x, p.z, p.y); p.x = q.x; p.z = q.y
 
 func _exit_tree() -> void: for b in _body: RenderingServer.free_rid(b.sk)

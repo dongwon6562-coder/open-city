@@ -76,6 +76,14 @@ func hits(x: float, z: float, r: float, y: float) -> Array:
 	World.rails(x, z, r, y, out, _way_col)
 	return out
 
+## 벽 속에 갇힌 사람이 나올 가장 가까운 자리. 없으면 그 자리
+func way_out(x: float, z: float, y: float) -> Vector2:
+	for r: float in [.4, .8, 1.3, 2.0, 3.0, 4.5, 7.0, 10.0]:
+		for k in 12:
+			var v := Vector2(x, z) + Vector2.from_angle(k * TAU / 12) * r
+			if hits(v.x, v.y, .34, y + .5).is_empty() and not solid_at(v.x, v.y, y + .9, false): return v
+	return Vector2(x, z)
+
 func solid_at(x: float, z: float, y: float, deck := true) -> bool:
 	var list = grid.get(Vector2i(floori(x / CELL), floori(z / CELL)))
 	if list != null:
