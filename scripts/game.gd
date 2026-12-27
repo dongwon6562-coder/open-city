@@ -517,6 +517,13 @@ func _nearest(o: Vector2, k: String) -> Vector2:
 	var me := Vector2(px, pz)
 	for p in rooms.list: if p.k == k and World.out(p.at.x, p.at.y) and p.at.distance_to(me) < o.distance_to(me): o = p.at + p.street * 2.5
 	return o
+## 차나 동물에 밀리거나 건물에 뛰어들어 벽 속에 박히면 방금 서 있던 자리로, 그것도 막혔으면 가까운 트인 곳으로 꺼낸다
+var _free := Vector2(1e9, 0)
+func _unwall() -> void:
+	if me.inside or me.hidden or me.via or me.rag or saddle.on or sights.ride or street.transit.ride or state == "title": return
+	if not City.solid_at(me.x, me.z, me.y + .9, false): _free = Vector2(me.x, me.z); return
+	var v := _free if _free.distance_to(Vector2(me.x, me.z)) < 2.5 and not City.solid_at(_free.x, _free.y, me.y + .9, false) else City.way_out(me.x, me.z, me.y); me.x = v.x; me.z = v.y
+
 func respawn(at: Vector2) -> void:
 	cover.leave(); me.duck = 0.0; street.transit.quit()
 	snap_eye = true; sights.leave(); hud.fade = maxf(hud.fade, 2.0) # 새 자리를 부르는 동안 덜컥거리는 것을 어둠으로 가린다
@@ -524,6 +531,7 @@ func respawn(at: Vector2) -> void:
 	if car: car.mode = "park"; car.driver = false; car.boost = false; car = null
 	saddle.clear(); me.ride = {}
 	mv = Vector2.ZERO; board = null; me.via = {}; me.rag = null; me.rise = 0; enter_t = 0; _off = Vector3.ZERO; me.hidden = false; me.down = 0; me.fall = 0; me.vy = 0; me.x = at.x; me.z = at.y; me.y = City.ground(at.x, at.y); me.air = false; health = shops.max_hp; px = me.x; pz = me.z; cam_yaw = me.yaw; City.stream(px, pz, true)
+	if not City.hits(px, pz, .34, me.y + .5).is_empty() or City.solid_at(px, pz, me.y + .9, false): var v := City.way_out(px, pz, me.y); me.x = v.x; me.z = v.y; me.y = City.ground(v.x, v.y); px = v.x; pz = v.y
 
 # ---------- 수배 ----------
 func crime(k: float, tag := "fight") -> void: law.crime(k, tag)
@@ -675,6 +683,7 @@ func _physics_process(dt: float) -> void:
 	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); squad.cars(dt); City.at = 8; people.tick(dt)
 	saddle.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
+	else: _unwall()
 	px = me.x; pz = me.z
 	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
