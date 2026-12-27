@@ -380,4 +380,4 @@ var _fill := 0.0
 
 ## 밤 경기장의 조명 두 개
 func lights(l: Array, o: Vector3) -> void:
-	if _lit: for p: Vector3 in _lamps: l.append([Vector2(p.x - o.x, p.z - o.z).length() * .5, p, 20.0, Lamps.rgb(Color("#ffe6b8"), 6.0)])
+	if _lit: for p: Vector3 in _lamps: if Vector2(p.x - o.x, p.z - o.z).length() < 130: l.append([p, 20.0, Lamps.rgb(Color("#ffe6b8"), 6.0), -9999.0, Vector3.ZERO, -2.0, p, 19.0])

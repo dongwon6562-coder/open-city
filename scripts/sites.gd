@@ -180,7 +180,7 @@ func _gas(w: float, d: float) -> void:
 func screens(w: float, d: float, h: float) -> void:
 	for s: int in b._sides if not b.lite else [0]:
 		var n: Vector3 = b.NN[s]; var L := (d if s % 2 else w); var hh := 5 + b._dr.randf() * minf(8, h * .2); var y := 7.5 + hh; var a := L / 2 - 1.2; var o := n * ((w if s % 2 else d) / 2 + .75) + Vector3.UP * y; var r := Vector3.UP.cross(n)
-		b._b("screen", 0, 0).quad(o, r * a, Vector3(0, hh, 0), n, Color(b._dr.randf(), .5, a / hh / 8, 1))
+		b._b("screen", 0, 0).quad(o, r * a, Vector3(0, hh, 0), n, Color(b.screen(o, n, a * 2, b._dr.randf()), .5, a / hh / 8, 1))
 		if not b.lite: b._b("plain", 0, 0).box(o.x - n.x * .3, y - hh - .3, o.z - n.z * .3, absf(r.x) * (a * 2 + .8) + absf(n.x) * .5, hh * 2 + .6, absf(r.z) * (a * 2 + .8) + absf(n.z) * .5, Color("#1a1d20"))
 
 # ---------- 대학 ----------
@@ -223,7 +223,7 @@ func _stad() -> void:
 	b._b("grass", cx, cz).flat(cx, .2, cz, 82, 74, Color("#5f9445"), 7); var m := b._b("plain", cx, cz); var wh := Color("#f0efe6")
 	for q in 13: m.flat(cx - 30 + q * 5, 0.26, cz, .16, 40, wh)
 	for s: float in [-1, 1]: m.flat(cx, .26, cz + s * 20, 60, .2, wh); m.flat(cx + s * 33, .25, cz, 6, 40, Color("#c9542f")); var gg := b._b("plain", cx, cz); gg.box(cx + s * 36.4, .15, cz, .2, 3, .2, Color("#e0b23a")); gg.box(cx + s * 36.4, 3.1, cz, .2, .2, 5.6, Color("#e0b23a")); for e: float in [-2.8, 2.8]: gg.box(cx + s * 36.4, 3.1, cz + e, .2, 5, .2, Color("#e0b23a"))
-	b._b("screen", cx, cz).quad(Vector3(cx, 27, cz - 57), Vector3(11, 0, 0), Vector3(0, 4.4, 0), Vector3.BACK, Color(.3, .5, 2.5 / 8, 1)); b._b("plain", cx, cz).box(cx, 22, cz - 57.7, 23, 9.6, 1, Color("#1a1d20"))
+	b._b("screen", cx, cz).quad(Vector3(cx, 27, cz - 57), Vector3(11, 0, 0), Vector3(0, 4.4, 0), Vector3.BACK, Color(b.screen(Vector3(cx, 27, cz - 57), Vector3.BACK, 22, .3), .5, 2.5 / 8, 1)); b._b("plain", cx, cz).box(cx, 22, cz - 57.7, 23, 9.6, 1, Color("#1a1d20"))
 
 # ---------- 바닷가 놀이공원 ----------
 const COLS := [Color("#d9543c"), Color("#e0a43a"), Color("#2f7d8c"), Color("#f0ece0"), Color("#7a4a8c")]

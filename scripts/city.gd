@@ -19,7 +19,7 @@ class Prop:
 
 var grid := {}
 var ramps := []; var park_spots := []; var pickups := []; var falling: Array[Prop] = []
-var lamp_props := []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var posts := []; var vents: Array[Vector3] = [] ## 가로등, 지하철 입구, 수레 자리, 김이 나는 맨홀. 지금 불러온 조각들의 것
+var lamp_props := []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var posts := []; var vents: Array[Vector3] = []; var screens := []; var fronts := [] ## 가로등, 지하철 입구, 수레 자리, 김이 나는 맨홀. 지금 불러온 조각들의 것
 var signal_t := 0.0
 var root: Node3D; var shared := {}
 var live := {} ## 조각 번호 -> {full, lite, job, want}
@@ -146,7 +146,7 @@ func build(parent: Node3D) -> void:
 	Metro.plan(); Works.plan(); Transit.plan(); root = parent; _steam = null; _lawn = null
 	for k in live: if live[k].job >= 0: WorkerThreadPool.wait_for_task_completion(live[k].job)
 	live.clear(); grid.clear(); pickups.clear(); _night.clear(); falling.clear(); _sig_mats.clear(); _way_col.h = 99
-	RenderingServer.global_shader_parameter_set("shade_map", World.shade_tex); RenderingServer.global_shader_parameter_set("street_map", tex("street"))
+	RenderingServer.global_shader_parameter_set("shade_map", World.shade_tex); RenderingServer.global_shader_parameter_set("street_map", tex("street")); Lamps.boot()
 	for e in [["glass", 1.5, .75, .85], ["office", 1.5, .5, .5], ["brick", 1.5, .5, .45], ["deco", 1.5, .5, .5]]: _wall(e[0], {spec = e[2], shine = e[3], lit = e[1], glass_tint = Vector3(.62, .84, .95) if e[0] == "glass" else Vector3.ONE, reveal = .06 if e[0] == "glass" else .2})
 	_mats.shop = _sm("store", {shops = arr("shops"), shops_n = arr("shops_n"), rooms = arr("rooms")})
 	_lit("sign", {albedo_texture = tex("sign"), emission_texture = tex("sign")}, 1.5, .12)
@@ -206,7 +206,7 @@ func _join(b: Builder) -> void:
 		else: grid[v] = b.grid[v].duplicate()
 
 func _exit_tree() -> void: # 만들던 조각이 끝나기를 잠깐 기다린다
-	Builder.stop = true
+	Builder.stop = true; Lamps.close()
 	for _q in 300:
 		if live.values().all(func(e): return e.job < 0 or WorkerThreadPool.is_task_completed(e.job)): break
 		RenderingServer.force_sync(); OS.delay_msec(5)
@@ -220,10 +220,10 @@ func _part(b: Builder) -> void:
 
 ## 지금 불러온 조각들의 물건 목록을 다시 모은다
 func _refresh() -> void:
-	ver += 1; ramps = []; park_spots = []; lamp_props = []; subs = []; carts = []; posts = []; vents = []; spins = []
+	ver += 1; screens = []; fronts = []; ramps = []; park_spots = []; lamp_props = []; subs = []; carts = []; posts = []; vents = []; spins = []
 	for k in live:
 		var b: Builder = live[k].full
-		if b: ramps += b.ramps; park_spots += b.park_spots; lamp_props += b.lamp_props; subs += b.subs; carts += b.carts; posts += b.posts; vents += b.vents; spins += b.spins
+		if b: screens += b.screens; fronts += b.fronts; ramps += b.ramps; park_spots += b.park_spots; lamp_props += b.lamp_props; subs += b.subs; carts += b.carts; posts += b.posts; vents += b.vents; spins += b.spins
 
 var _soon := []; var _old := [] ## 나누어 나타날 조각 [칸, 조각, 숨긴 것들], 나누어 지울 것들
 func _swap(e: Dictionary) -> void: if e.lite: e.lite.root.visible = e.full == null
@@ -381,3 +381,5 @@ func update_props(dt: float) -> void:
 ## 도시 지도 그림은 tools/mappic.py가 미리 그린다. 한 변이 MAP_OFF * 2 미터
 const MAP_OFF := 1560.0
 func draw_map() -> Texture2D: return load("res://assets/map.png")
+
+func screen_clock(t: float) -> void: _screen.set_shader_parameter("clock", t)

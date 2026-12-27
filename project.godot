@@ -74,45 +74,25 @@ rain_k={
 "type": "float",
 "value": 0.0
 }
-lamp_n={
-"type": "float",
-"value": 0.0
-}
-lamp_p0={
+lamp_o={
 "type": "vec4",
-"value": Vector4(0, -9999, 0, 1)
+"value": Vector4(0, 0, 0, 0)
 }
-lamp_p1={
-"type": "vec4",
-"value": Vector4(0, -9999, 0, 1)
+lamp_cell={
+"type": "sampler2D",
+"value": ""
 }
-lamp_p2={
-"type": "vec4",
-"value": Vector4(0, -9999, 0, 1)
+lamp_data={
+"type": "sampler2D",
+"value": ""
 }
-lamp_p3={
-"type": "vec4",
-"value": Vector4(0, -9999, 0, 1)
+lamp_glow={
+"type": "sampler2D",
+"value": ""
 }
 lamp_p4={
 "type": "vec4",
 "value": Vector4(0, -9999, 0, 1)
-}
-lamp_c0={
-"type": "vec3",
-"value": Vector3(0, 0, 0)
-}
-lamp_c1={
-"type": "vec3",
-"value": Vector3(0, 0, 0)
-}
-lamp_c2={
-"type": "vec3",
-"value": Vector3(0, 0, 0)
-}
-lamp_c3={
-"type": "vec3",
-"value": Vector3(0, 0, 0)
 }
 lamp_c4={
 "type": "vec3",

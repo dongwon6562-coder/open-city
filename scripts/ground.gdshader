@@ -86,7 +86,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); float open = sky_vis(wp, vec3(0.0)); AO = mix(.48, 1.0, open); AO_LIGHT_AFFECT = .1;
 	if (w > .01 && !wild && dist < 220.0 * detail_k) { // 젖은 길에 하늘, 건물, 켜진 창이 비친다. 웅덩이는 거울에 가깝다
 		vec3 vd = normalize(CAMERA_POSITION_WORLD - wp); float pud = smoothstep(.52, .66, mid * .6 + big * .55) * road; vec3 fine = texture(asph_n, p / 2.6).rgb * 2.0 - 1.0; vec3 rn = normalize(mix(n + vec3(fine.x, 0.0, fine.y) * .35, vec3(0.0, 1.0, 0.0), .62 + .34 * pud)); if (rain_k > .05 && dist < mix(9.0, 15.0, pud)) rn = normalize(rn + ripple(p) * (.35 + .65 * pud) * rain_k * smoothstep(mix(9.0, 15.0, pud), 6.0, dist)); vec3 r = reflect(-vd, rn); r.y = abs(r.y);
-		float f = mix(.04, .62, pow(1.0 - clamp(dot(rn, vd), 0.0, 1.0), 4.0)) * mix(.42, 1.0, pud) * mix(1.0, .75, texture(asph, p / 5.0).r) * w * smoothstep(220.0, 120.0, dist / max(detail_k, .01)); float sq = smoothstep(.6, 5.0, d); vec3 rl = vec3(0.0); if (sq < .99) rl = street_at(wp, r) * (1.0 - sq); if (sq > .01) rl += env_at(r, wp, open, 5.5) * sq; EMISSION = rl * f; c *= 1.0 - f * .7; ROUGHNESS = mix(ROUGHNESS, .06, pud * w);
+		float f = mix(.04, .62, pow(1.0 - clamp(dot(rn, vd), 0.0, 1.0), 4.0)) * mix(.42, 1.0, pud) * mix(1.0, .75, texture(asph, p / 5.0).r) * w * smoothstep(220.0, 120.0, dist / max(detail_k, .01)); float sq = smoothstep(.6, 5.0, d); vec3 rl = vec3(0.0); if (sq < .99) rl = street_at(wp, r) * (1.0 - sq); if (sq > .01) rl += env_at(r, wp, open, 5.5) * sq; if (lamp_o.w > .5) rl += lamp_streak(wp, r); EMISSION = rl * f; c *= 1.0 - f * .7; ROUGHNESS = mix(ROUGHNESS, .06, pud * w);
 	}
 	ALBEDO = c;
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);

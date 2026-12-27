@@ -32,7 +32,7 @@ func _span(side: float, lat: float) -> Array:
 	return [Vector3(a[0].x + n.x * lat, a[2] + 2.2 - W.land(a[0].x, a[0].y), a[0].y + n.y * lat), Vector3(b[0].x, b[2] + 4 - W.land(b[0].x, b[0].y), b[0].y)]
 ## 한 가지씩 빼고 달려서 무엇이 화면을 멈추는지 찾는다: 다섯 번째 값. nolamp(가로등과 전조등 빛) noglow nosky noshade small(작은 화면) noppl nocar nohud dark(밤인데 불빛 끔) lit(낮인데 불빛 켬)
 func _without(a: Array) -> void:
-	if a.has("nolamp"): RenderingServer.frame_pre_draw.connect(func(): RenderingServer.global_shader_parameter_set("lamp_n", 0.0))
+	if a.has("nolamp"): RenderingServer.frame_pre_draw.connect(func(): RenderingServer.global_shader_parameter_set("lamp_o", Vector4.ZERO))
 	if a.has("noglow"): g.env.glow_enabled = false
 	if a.has("nosky"): g.env.background_mode = Environment.BG_COLOR; g.env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; g.env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	if a.has("noshade"): g.sun.shadow_enabled = false

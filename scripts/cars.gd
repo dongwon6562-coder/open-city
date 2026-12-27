@@ -582,3 +582,14 @@ func draw(night: float) -> void:
 	for k in _wh: for q in 3: _wh[k][q].visible_instance_count = wn[k][q]
 	for k in DRIVERS: _dr[k].visible_instance_count = dn[k]
 	rides.finish(night); _blob.visible_instance_count = si; _beam.visible_instance_count = bi; _flash.visible_instance_count = fi
+
+## 달리는 차들의 전조등, 미등(멈출 때 더 밝게), 경광등
+func lights(l: Array, night: float) -> void:
+	var eye: Vector3 = game.cam.global_position; var hc := Lamps.rgb(Color("#ffeccb"), 4.2 * night); var rc := Vector3(1.0, .045, .02) * night; var ph := Time.get_ticks_msec() * .001 * TAU * 1.9; var near := []
+	for c in list: if (c.driver or c == game.car) and not c.dead and not c.spec.has("cls") or c.driver and c.spec.get("cls") == "bike": var d := eye.distance_to(Vector3(c.x, c.y, c.z)); if d < 125: near.append([d, c])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	for q in mini(near.size(), 24):
+		var c = near[q][1]; var f := Vector3(sin(c.yaw), 0, cos(c.yaw)); var o := Vector3(c.x, c.y, c.z); var h: float = (c.spec.L / 2) if c.spec.has("L") else 1.0; var k := smoothstep(125, 95, near[q][0])
+		if c != game.car: var a := o + f * (h + .1) + Vector3(0, .8, 0); l.append([a, 26.0, hc * k, c.y - 2.0, (f - Vector3(0, .085, 0)).normalized(), .87, a + f * 12, 13.5])
+		var b := o - f * (h + .25) + Vector3(0, .75, 0); var stop: bool = c.brake > .1 or c.hand; l.append([b, 9.0 if stop else 6.0, rc * k * (5.0 if stop else 1.7), c.y - 1.5, (Vector3(0, -.15, 0) - f).normalized(), -.35, b, 8.5 if stop else 5.5])
+		if c.type == "police" and c.mode == "police" and game.stars > 0: var s := sin(ph + q); var p := o + Vector3(0, c.spec.h + .5, 0); l.append([p, 20.0, (Vector3(1.0, .04, .02) if s > 0 else Vector3(.03, .12, 1.0)) * k * absf(s) * 7.0 * maxf(night, .15), -9999.0, Vector3.ZERO, -2.0, p, 19.0])

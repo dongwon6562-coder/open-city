@@ -151,21 +151,15 @@ func _lights(dt: float) -> void:
 	for p in City.lamp_props: # 카메라 바로 앞을 가리는 가로등은 잠깐 숨긴다
 		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt: p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
 	if Geo.made != null: _warm_up()
-	var on := night > .2
+	var on := night > .2; var o3 := Vector3(px, 0, pz)
 	if on and car != null and not car.dead: var f := Vector3(sin(car.yaw), 0, cos(car.yaw)); Lamps.head(true, Vector3(car.x, car.y + .75, car.z) + f * (car.spec.L / 2 + .1), (f - Vector3(0, .07, 0)).normalized(), 5.0 * night)
 	else: Lamps.head(false)
-	Lamps.tick(dt); _lamp_t -= dt
-	if _lamp_t > 0: return
-	_lamp_t = .1; var near := []; var o3 := Vector3(px, 0, pz)
-	if me and not me.inside:
-		if on:
-			var base := Lamps.rgb(Color("#ffcf8f"), 3.84 * night)
-			for p in City.lamp_props:
-				var d := Vector2(p.pos.x - px, p.pos.z - pz).length()
-				if d < 42 and not p.tilt: near.append([d, p.pos + Vector3(sin(p.yaw) * 1.6, 5.7, cos(p.yaw) * 1.6), 13.0, base * clampf((42.0 - d) / 14, 0, 1)])
-		hoops.lights(near, o3); outdoors.lights(near, o3)
-		near.sort_custom(func(a, b): return a[0] < b[0])
-	Lamps.set_near(near.slice(0, mini(2 + quality, 4)))
+	var out_ := me != null and not me.inside; var dyn := []
+	if out_:
+		if on: cars.lights(dyn, night)
+		hoops.lights(dyn, o3); outdoors.lights(dyn, o3)
+	Lamps.clock += dt; if on: City.screen_clock(Lamps.clock)
+	Lamps.tick(dt, night if on else 0.0, cam.global_position, -cam.global_basis.z, out_, dyn, weather.wet)
 
 func set_quality(q: int) -> void:
 	quality = q; var v := get_viewport()

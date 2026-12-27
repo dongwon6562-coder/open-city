@@ -8,7 +8,7 @@ const HR := 8.0; const CH := World.CH
 static var stop := false
 var root := Node3D.new(); var core := false; var lite := false; var ck := Vector2i.ZERO
 var bounds := Rect2(); var box := AABB(Vector3(World.HX, -20, World.HZ), Vector3(World.SPAN + 900, 560, World.SPAN + 900))
-var cols: Array = []; var grid := {}; var ramps := []; var park_spots := []; var vents: Array[Vector3] = []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var lamp_props := []; var spins := []; var signs := []; var posts := [] ## 거리의 자리 {k, x, z, yaw}: 노점, 공연, 정류장 (street.gd)
+var cols: Array = []; var grid := {}; var ramps := []; var park_spots := []; var vents: Array[Vector3] = []; var subs: Array[Vector2] = []; var carts: Array[Vector2] = []; var lamp_props := []; var spins := []; var signs := []; var screens := []; var fronts := []; var posts := [] ## 거리의 자리 {k, x, z, yaw}: 노점, 공연, 정류장 (street.gd)
 var _rng := RandomNumberGenerator.new(); var _dr := RandomNumberGenerator.new() ## 소품만 따로 뽑아서 간단한 모양과 자세한 모양의 배치가 같게
 var _batches := {}; var _lamps := []; var _trees := []; var _bushes := []; var _sigs := []; var _bins := []; var _hyd := []; var _trash := Geo.new(); var sites: Sites
 
@@ -27,6 +27,10 @@ func begin(x: float, z: float, yaw: float, y: float, seed := 0) -> void:
 
 func w2(x: float, z: float) -> Vector2: var v := F * Vector3(x, 0, z); return Vector2(v.x, v.z)
 ## 이 지역 좌표의 땅이 기준 높이에서 얼마나 떨어져 있나
+## 거리를 비출 전광판을 적어 두고 그림 순서로 쓸 색을 돌려준다
+func screen(p: Vector3, n: Vector3, wide: float, r: float) -> float:
+	var seed := floorf(r * 96); if not lite: var q := F * p; var d := (F.basis * n).normalized(); screens.append([q + d * .4, d, clampf(wide * 2.0 + 12, 22, 42), seed, clampf(wide * .8, 5, 14)])
+	return (seed + .5) / 97.0
 func gy(x: float, z: float) -> float: var v := w2(x, z); return World.land(v.x, v.y) - F.origin.y - .15
 
 func end() -> void:
@@ -545,6 +549,11 @@ func _shade(x: float, z: float, w: float, d: float, r := 1.5, y := .165, k := .5
 		for v in [[o[q], 0.0], [o[e], 0.0], [c[e], k], [c[q], k]]: g.p.append(v[0]); g.n.append(Vector3.UP); g.u.append(Vector2.ZERO); g.c.append(Color(.03, .03, .05, v[1])); g.t.append_array([1.0, 0.0, 0.0, 1.0])
 		g.i.append_array([m, m + 2, m + 1, m, m + 3, m + 2])
 
+## 가게 앞면이 인도로 내는 빛
+func _front(x: float, z: float, w: float, d: float, s: int) -> void:
+	var n: Vector3 = NN[s]; var L := (d if s % 2 else w) / 2; var o := Vector3(x, 0, z) + n * ((w if s % 2 else d) / 2); var r := Vector3.UP.cross(n) * L; var a := o - r; var b := o + r; var t := w2(n.x, n.z) - w2(0, 0); var q := w2(o.x + n.x * 2, o.z + n.z * 2); if World.sdf(q.x, q.y) > 7: return # 뒷골목 쪽
+	fronts.append([w2(a.x, a.z), w2(b.x, b.z), t.normalized(), Lamps.rgb(Color("#ffcf94").lerp(Color("#dfe9ff"), _dr2(x, z)), 1.65)])
+func _dr2(x: float, z: float) -> float: return smoothstep(.55, .8, fposmod(sin(x * 12.9 + z * 78.2 + F.origin.x) * 437.5, 1.0))
 func _awning(x: float, z: float, w: float, d: float, side: int) -> void:
 	var nn: Vector3 = [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)][side]; var a := Vector3(nn.z, 0, -nn.x)
 	var L := d if side % 2 else w; var dep := (w if side % 2 else d) / 2 + .16; var m := maxi(1, int(L / 5)); var g := _b("awning", x, z)
@@ -604,6 +613,7 @@ func _bld2(x: float, z: float, w: float, d: float, h: float, style: String, tint
 		_b("shop", x, z).box(x, .15, z, w + .3, sh, d + .3, Color.WHITE, 40, sh, (_rng.randi() % 8) / 8.0, 0, false)
 		pb.box(x, .15 + sh - .05, z, w + .62, .32, d + .62, tr)
 		_shade(x, z, w + .3, d + .3)
+		for s in 4: _front(x, z, w + .3, d + .3, s)
 		for s: int in _sides: _awning(x, z, w, d, s); _clutter(x, z, w + .3, d + .3, [0, 2, 1, 3][s])
 	else: _shade(x, z, w, d, 1.5, .185 if sh == 0 else .165)
 	_b("roof", x, z).flat(x, y, z, w, d, Color(pick(ROOFS)), 6)

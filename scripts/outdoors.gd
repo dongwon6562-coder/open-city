@@ -179,4 +179,4 @@ func draw(h: Hud, s: Vector2) -> void:
 func lights(l: Array, o: Vector3) -> void:
 	var now := Time.get_ticks_msec() * .001
 	for f in fires:
-		var d := Vector2(f[1][0].x - o.x, f[1][0].z - o.z).length(); if f[3] and d < 90: l.append([d * .5, f[1][0], f[1][1], Lamps.rgb(Color("#ff9a45"), (1.5 + .3 * sin(now * 13) + .2 * sin(now * 7.3)) * clampf((90 - d) / 10, 0, 1))])
+		var d := Vector2(f[1][0].x - o.x, f[1][0].z - o.z).length(); if f[3] and d < 90: l.append([f[1][0], f[1][1], Lamps.rgb(Color("#ff9a45"), (1.5 + .3 * sin(now * 13) + .2 * sin(now * 7.3)) * clampf((90 - d) / 10, 0, 1)), -9999.0, Vector3.ZERO, -2.0, f[1][0], f[1][1] * .95])
