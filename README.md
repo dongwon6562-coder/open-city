@@ -39,4 +39,5 @@
 - 그래픽 만들기: `node tools/bake.mjs` 뒤에 `python3 tools/materials.py`(재질)
 - 사람: 바탕은 MakeHuman의 CC0 자료(출처 `assets/people/CREDITS.txt`). 자료 묶음을 `$MH` 폴더에 풀고 `python3 tools/people/bake.py mesh cloth skin hair gear` → `godot --headless --path . -s tools/people/pack.gd` → `--import`. 얼굴과 옷 목록은 `tools/people/cast.py`, 고르는 규칙은 `scripts/figure.gd`, 살과 옷의 빛은 `scripts/person.gdshaderinc`. 거리의 사람 찍기: `tests/shots.gd -- 폴더 crowd`, 무게 재기: `load`.
 - 사람 3차: 표정 `scripts/mien.gd`(열한 가지 얼굴과 말할 때의 입 모양) + `expr.gdshaderinc`(구운 움직임 여덟 가지를 섞음), 길에서 나누는 이야기 `scripts/chats.gd`(검사 `tests/chats.gd`), 날씨와 동네에 맞춘 옷 `scripts/closet.gd`(검사 `tests/closet.gd`). 사람만 빨리 찍기: `tests/people.gd -- 폴더 moods,chat2,wm,wf,st_rain`
+- 사람 목소리: `scripts/throat.gd`(이야기, 말다툼, 앓는 소리, 놀란 군중을 언제 낼지), `python3 tools/voices.py 녹음폴더` → `assets/snd`(원본은 CC0, 출처는 `assets/snd/CREDITS.txt`), 검사 `tests/voices.gd`. 긴 외투는 `tools/people/bake.py`의 `lengthen`이 양복 윗도리를 늘여 만든다
 - 거리와 건물: 벽돌, 돌, 도로, 인도, 풀, 창 안의 방은 Poly Haven의 CC0 사진(출처 `assets/tex/CREDITS.txt`). 사진을 `$PH` 폴더에 받고 `python3 tools/street.py` → `--import`. 벽은 `scripts/wall.gdshader`, 가게 앞은 `store.gdshader`, 방은 `room.gdshaderinc`.

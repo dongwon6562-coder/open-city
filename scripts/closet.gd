@@ -54,8 +54,9 @@ static func dress(p, place: String, rain: float, hour: float) -> void:
 			else: p.bare = true; p.jacket = false; p.cut.z = .47; p.top = _any(SWEAT); p.legs = _any(["#1c1e23", "#33466b", "#4a4f57"])
 
 static func _on(p, a: String, b: String, c: Array) -> void:
+	if a == "coat" and randf() < .45: a = "coat2" # 단추 두 줄
 	p.wear = [a, b]; p.jacket = false; p.bare = false; p.cut.y = 0; p.cut.z = 0; p.cut.w = 0; p.top = _any(c)
-	if a in ["coat", "dsuit", "rain"]: p.inner = _any(["#efece4", "#dfe6ea", "#e8dccb", "#9fb4bd", "#2b2f36"])
+	if a in ["coat", "coat2", "dsuit", "rain"]: p.inner = _any(["#efece4", "#dfe6ea", "#e8dccb", "#9fb4bd", "#2b2f36"])
 static func _pants(p) -> String: return ("fjeans" if randf() < .6 else "wool") if p.long else ("jeans" if randf() < .5 else "wool" if randf() < .6 else "boots")
 static func _hat(p, odds: float) -> void:
 	if randf() < odds and p.hat == "": p.hat = "cloche" if p.long else "fedora"; p.hatc = _any(["#2a2725", "#4a3a2c", "#5a5a5c", "#23303f", "#6b2f2f"])

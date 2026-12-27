@@ -9,7 +9,7 @@ func _run() -> void:
 	for c in [["tower", 0.0, 13.0], ["mid", 0.0, 13.0], ["old", 0.0, 13.0], ["row", 0.0, 13.0], ["beach", 0.0, 13.0], ["fact", 0.0, 13.0], ["sub", 0.0, 13.0], ["town", 0.0, 13.0], ["wild", 0.0, 13.0], ["mid", 1.0, 13.0], ["mid", 0.0, 23.0]]:
 		var n := {}
 		for id in 400:
-			var p = _one(id, c, Clo); var o: Array = Fig.look(p); var a: String = o[1].substr(6); n[a] = n.get(a, 0) + 1; many[o[1] + o[2]] = true
+			var p = _one(id, c, Clo); var o: Array = Fig.look(p); var a: String = (o[1] as String).substr(6).replace("coat2", "coat"); n[a] = n.get(a, 0) + 1; many[o[1] + o[2]] = true
 			for k in 4: if o[k] != "" and not ResourceLoader.exists("res://assets/people/%s_0.res" % o[k]): miss[o[k]] = true
 			if p.hat != "" and not g.people._m.has(p.hat): miss[p.hat] = true
 			g.people.list.erase(p)

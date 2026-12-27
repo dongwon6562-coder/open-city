@@ -34,19 +34,20 @@ def _arm(n): # 소매 밑 살: 몸통과 팔 위쪽 n만큼(2 = 손목까지) �
     return f
 _leg=lambda V,W,S:(W[:,[0,3,4,5,6,13]].sum(1)>.3)&(V[:,1]>.13)
 _up=lambda y:(lambda V,W,S:(W[:,[0,3,4,5,6,13]].sum(1)>.3)&(V[:,1]>y))
-_wool=g1('pants01/clothes/*wool*'); _polo=g1('shirts01/clothes/*polo*'); _knit=g1('shirts01/clothes/*fisherman*'); _cami=g1('shirts01/clothes/*camisole*'); _suit=g1('suits01/clothes/*male_suit_tie*'); _fs=g1('suits01/clothes/*female_suit_2*'); _long=g1('skirts01/clothes/*long_full*'); _suit3=g1('suits01/clothes/*male_suit_3'); _shift=g1('dress01/clothes/*shift*'); _sun=g1('dress01/clothes/*camisole_dress*'); _flap=g1('dress01/clothes/*flapper*'); _robe=g1('dress01/clothes/*kimono*'); _lace=g1('skirts01/clothes/*lace_ruffle*'); _ank=g1('shoes01/clothes/*ankle_boots_female'); _rub=g1('shoes01/clothes/*_hero_boots_3'); _flat=g1('shoes01/clothes/*ballet_flats'); _boot=g1('shoes01/clothes/*boots_male')
-CUT={'denim':(1.035,9),'coat':(.44,9),'rain':(.56,9)}
+_wool=g1('pants01/clothes/*wool*'); _polo=g1('shirts01/clothes/*polo*'); _knit=g1('shirts01/clothes/*fisherman*'); _cami=g1('shirts01/clothes/*camisole*'); _suit=g1('suits01/clothes/*male_suit_tie*'); _fs=g1('suits01/clothes/*female_suit_2*'); _long=g1('skirts01/clothes/*long_full*'); _suit3=g1('suits01/clothes/*male_suit_3'); _dbl=g1('suits01/clothes/*_male_double*'); _shift=g1('dress01/clothes/*shift*'); _sun=g1('dress01/clothes/*camisole_dress*'); _flap=g1('dress01/clothes/*flapper*'); _lace=g1('skirts01/clothes/*lace_ruffle*'); _ank=g1('shoes01/clothes/*ankle_boots_female'); _rub=g1('shoes01/clothes/*_hero_boots_3'); _flat=g1('shoes01/clothes/*ballet_flats'); _boot=g1('shoes01/clothes/*boots_male')
+CUT={'denim':(1.035,9)}
 GEAR={'cloche':(g1('hats01/clothes/*cloche*'),'flat'),'fedora':(C+'fedora01','lum'),'specs':(g1('glasses01/clothes/*tbm*'),'flat')}
-OFF={'coat':.008,'rain':.012,'dsuit':.0,'denim':.0,'shift':.002,'sun':.002,'flap':.002,'jacket':.006,'blouse':.006,'suit':.0,'fsuit':.0,'work':.0}
+OFF={'coat':.010,'coat2':.010,'rain':.014,'dsuit':.0,'denim':.0,'shift':.002,'sun':.002,'flap':.002,'jacket':.006,'blouse':.006,'suit':.0,'fsuit':.0,'work':.0}
 TOPS={
  'tee':('m',[(C+'male_casualsuit04',{(0,):(TOP,'tee','ao')})],None),
  'long':('m',[(C+'male_casualsuit02',{(1,):(TOP,'long','ao')})],None),
  'hood':('m',[(C+'male_casualsuit02',{(1,):(TOP,'long','ao')})],None),
  'shirt':('m',[(C+'male_casualsuit03',{(0,):(TOP,'shirt','lum')})],None),
  'jacket':('mf',[(C+'male_casualsuit05',{(0,1):(TOP,'jacket','lum'),(2,):(INNER,'jshirt','ao')})],None),
- 'coat':('mf',[(_robe,{(0,):(TOP,'robe','ao'),(1,):(SHOES,'robe','ao')}),(C+'male_casualsuit02',{(1,):(INNER,'long','ao')},1)],None),
+ 'coat':('mf',[(_suit3,{(0,1,2,3,4,5,8,9,10,11):(TOP,'suit3','lum'),(7,13,14):(INNER,'collar3','lum')},'long')],None),
+ 'coat2':('mf',[(_dbl,{(1,2,3,4,5,6,7,8,9,10,11):(TOP,'dbl','lum'),(13,14,15,16):(INNER,'dblc','lum')},'long')],None),
  'hoodp':('mf',[(C+'male_casualsuit02',{(1,):(TOP,'long','ao')})],None),
- 'rain':('mf',[(_robe,{():(TOP,'robe','ao')}),(C+'male_casualsuit02',{(1,):(INNER,'long','ao')},1)],None),
+ 'rain':('mf',[(_dbl,{(1,2,3,4,5,6,7,8,9,10,11):(TOP,'slick','flat'),(13,14):(INNER,'dblc','lum')},'long')],None),
  'denim':('m',[(C+'male_casualsuit01',{():(TOP,'denim','lum')})],None),
  'dsuit':('m',[(_suit3,{(0,1,2,3,4,5,8,9,10,11):(TOP,'suit3','lum'),(7,13,14):(INNER,'collar3','lum'),(6,):(SHOES,'tie3','lum')})],None),
  'shift':('f',[(_shift,{():(TOP,'shift','ao')})],None),

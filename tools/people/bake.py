@@ -126,17 +126,26 @@ LAY={} # 옷감 층: 이름 → (번호, 그림 경로, 자를 자리, 방식)
 def lay(key,path,box,mode='lum'):
     if key not in LAY: LAY[key]=[len(LAY),path,box,mode]
     return LAY[key]
+def lengthen(v,W,V,hip,who,on=None):
+    """양복 윗도리를 무릎 위까지 오는 외투로: 허리 아래를 늘이고 조금 벌리며, 늘어난 자락은 다리를 따라가게"""
+    v=v.copy(); W=W.copy(); y0=hip+.045; y1=v[who,1].min(); on=who&(v[:,1]<y0)&(np.abs(v[:,0])<.30) if on is None else on; t=np.clip((y0-v[on,1])/(y0-y1),0,1); z0=(v[on,2].min()+v[on,2].max())/2
+    d=v[on]; e=t**1.25; d[:,1]=y0-(y0-hip*.53)*(.45*t+.55*e); f=1+.13*e+.02*np.sin(np.arctan2(d[:,0],d[:,2]-z0)*7)*e; d[:,0]*=f; d[:,2]=z0+(d[:,2]-z0)*(f+.10*e)
+    from scipy.spatial import ConvexHull # 두 다리와 바지보다 늘 바깥에 있게
+    u=np.c_[d[:,0],d[:,2]-z0]; r=np.linalg.norm(u,axis=1)+1e-9; u/=r[:,None]; body=V[np.abs(V[:,0])<.30]; ys=np.linspace(hip*.45,y0+.02,16); R=[]
+    for y in ys: q=ConvexHull(body[np.abs(body[:,1]-y)<.03][:,[0,2]]-[0,z0]).equations; c=u@q[:,:2].T; R.append(np.where(c>1e-6,-q[:,2]/np.maximum(c,1e-6),9).min(1))
+    R=np.array(R); j=np.clip((d[:,1]-ys[0])/(ys[1]-ys[0]),0,14.999); i=j.astype(int); n=np.arange(len(d)); need=R[i,n]*(1-j+i)+R[i+1,n]*(j-i)+.012+(.017+.017*ss(.2,.9,u[:,1]))*ss(0,.4,t); r2=np.maximum(r,need); d[:,0]=u[:,0]*r2; d[:,2]=z0+u[:,1]*r2; v[on]=d
+    a=.80*np.clip((hip*.98-d[:,1])/(hip*.40),0,1)**.8; L=ss(-.09,.09,d[:,0]); w=np.zeros((on.sum(),NB)); w[:,0]=1-a; w[:,3]=a*(1-L); w[:,5]=a*L; b=ss(0,.35,t)[:,None]; W[on]=W[on]*(1-b)+w*b
+    return v,W,on
 def garment(part,s,spec,off=0,cut=None):
     """옷 한 벌에서 덩어리 몇 개를 골라 넣기. spec=(폴더, {덩어리번호들:(부위, 층이름, 방식)})"""
-    path,groups=spec[:2]; bib=len(spec)>2; V=S[s]['V']; v,t,f,src,dele=fit(path,V*10); v=v*.1; h=fit(path,S[s]['H']*10)[0]*.1; k=comps(len(v),f); N=normals(v,f); W=skw(src,WT)
+    path,groups=spec[:2]; how=spec[2] if len(spec)>2 else ''; V=S[s]['V']; v,t,f,src,dele=fit(path,V*10); v=v*.1; h=fit(path,S[s]['H']*10)[0]*.1; k=comps(len(v),f); W=skw(src,WT)
+    if how=='long': # 살집 있는 몸에 맞춘 것도 똑같이 늘여야 자락이 찢어지지 않는다
+        who=np.isin(k,[i for q in groups if q for i in q if groups[q][1].startswith(('suit3','dbl','slick')) and groups[q][1]!='dblc']); hip=S[s]['B'][0,1,3]; W0=W; v,W,on=lengthen(v,W0,V,hip,who); h=lengthen(h,W0,S[s]['H'],hip,who,on)[0]
+    N=normals(v,f)
     if off: v=v+N*off*(ss(.86,.98,v[:,1])[:,None] if off<0 else 1)
-    if 'kimono' in path: # 넉넉한 소매가 앞섶까지 끌고 가지 않게: 몸통 쪽은 가슴과 허리만 따라간다
-        arms=[i for i in range(7,NB) if i not in(11,12,13,14,15,16,23,24,25,26)]; x=np.abs(v[:,0]); keep=ss(.14,.215,x-.05*ss(1.42,1.3,v[:,1])); cut_=W[:,arms]*(1-keep)[:,None]; W=W.copy(); W[:,arms]-=cut_; W[:,1]+=cut_.sum(1)
-    if 'kimono' in path: v=v+N*.016*(1-ss(.86,1.0,v[:,1]))[:,None] # 외투 자락은 바지에서 넉넉히 띄운다
-    if bib: v=v-N*.018 # 외투 속: 앞섶 사이로 보이는 만큼만
     fat=((h-v)*N).sum(1); cus=np.c_[fat,v]
     for ids,(slot,key,mode) in groups.items():
-        F=[q for q in f if (ids==() or k[q[0][0]] in ids) and (not bib or (lambda m:abs(m[0])<.088 and m[1]>1.1)(np.mean([v[c[0]] for c in q],0))) and (cut is None or (lambda y:cut[0]<y<cut[1])(np.mean([v[c[0]][1] for c in q])))]
+        F=[q for q in f if (ids==() or k[q[0][0]] in ids) and (cut is None or (lambda y:cut[0]<y<cut[1])(np.mean([v[c[0]][1] for c in q])))]
         u=np.array([t[c[1]] for q in F for c in q]); u=np.c_[u[:,0],1-u[:,1]]; bx=(u.min(0)-.004,u.max(0)+.004); L=lay(key,path if os.path.isdir(path) else os.path.dirname(path),bx,mode)
         part.add(v-N*.008 if key.startswith('sock') else v,N,t,F,W,cus,L[0],slot,lambda U,b=L[2]:(U-b[0])/(b[1]-b[0]))
     return set(dele)
@@ -281,10 +290,10 @@ def cloth():
         if mode=='rgb': sheet.paste(Image.fromarray((a*255).astype('u1')),(Z*(i%NC),Z*(i//NC))); continue
         fo=p if os.path.isdir(p) else os.path.dirname(p); nf=[x for x in glob.glob(fo+'/*.png') if re.search('(?i)norm|nrm',os.path.basename(x))]; ao=[x for x in glob.glob(fo+'/*_ao*.png')]
         L=lum(a); m=np.median(L[L>.02]) if (L>.02).any() else .5
-        if mode=='ao': L=np.full_like(L,.5)
+        if mode in('ao','flat'): L=np.full_like(L,.5)
         else: L=np.clip(L/m,0,2)*.5
         if ao: L=L*(.35+.65*np.asarray(crop(Image.open(ao[0]).convert('L'),b,(Z,Z))).astype('f4')/255)
-        if nf: q=np.asarray(crop(Image.open(nf[0]).convert('RGB'),b,(Z,Z))).astype('f4')/255; nx,ny=q[...,0],q[...,1]
+        if nf and mode!='flat': q=np.asarray(crop(Image.open(nf[0]).convert('RGB'),b,(Z,Z))).astype('f4')/255; nx,ny=q[...,0],q[...,1]
         else:
             h=np.asarray(Image.fromarray((np.clip(L,0,1)*255).astype('u1')).filter(ImageFilter.GaussianBlur(1.2))).astype('f4')/255; gx=np.gradient(h,axis=1); gy=np.gradient(h,axis=0); nx=np.clip(.5-gx*4,0,1); ny=np.clip(.5+gy*4,0,1)
         sheet.paste(Image.fromarray((np.stack([nx,ny,np.clip(L,0,1)],-1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC))); print(k,i,mode,bool(nf),bool(ao))
