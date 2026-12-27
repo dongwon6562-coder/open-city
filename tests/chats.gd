@@ -33,9 +33,12 @@ func _run() -> void:
 		g.me.x = a.x - d.x * .45; g.me.z = a.z - d.y * .45; g.px = g.me.x; g.pz = g.me.z; g.me.yaw = atan2(d.x, d.y); g.me.speed = 2.0; H._brush(.016); if k == 0: ok(T.sore > 0 and a.feel != "" and a.say != "", "밀치면 화낸다: " + a.say)
 		await wait(110)
 	ok(T not in H.list and (a.flee > 0 or a.kind == "foe" or a.duty.is_empty()), "세 번 밀치면 이야기를 그만둔다 (%s)" % a.kind)
-	g.respawn(Vector2(40, -200)); await wait(60); T = await fresh(); await wait(200); a = T.who[0]
+	g.respawn(Vector2(36.6, 13.6)); await wait(60)
+	for q in 24: # 앞이 트인 쪽을 본다(벽 속에 세우지 않게)
+		var Y = root.get_node("City"); var f := Vector2.from_angle(q * TAU / 24); if [1.0, 2.5, 4.0, 5.5].all(func(l): return Y.hits(g.px + f.x * l, g.pz + f.y * l, .9, g.me.y + .5).is_empty()): g.cam_yaw = atan2(f.x, f.y); break
+	T = await fresh(); await wait(200); a = T.who[0]
 	for q in 24: # 막히지 않은 쪽에 선다
-		var v: Vector2 = T.c + Vector2.from_angle(q * TAU / 24) * 3.4; if not root.get_node("City").blocked(a.x, a.z, v.x, v.y, 1.3, a.y, a.y): g.me.x = v.x; g.me.z = v.y; g.px = v.x; g.pz = v.y; break
+		var Y = root.get_node("City"); var v: Vector2 = T.c + Vector2.from_angle(q * TAU / 24) * 3.4; if [-1, 0, 1].all(func(o): var w: Vector2 = T.c + Vector2.from_angle((q + o) * TAU / 24) * 3.4; return T.who.all(func(p): return not Y.blocked(p.x, p.z, w.x, w.y, 1.3, p.y, p.y)) and Y.hits(w.x, w.y, .5, a.y + .5).is_empty()): g.me.x = v.x; g.me.z = v.y; g.px = v.x; g.pz = v.y; break
 	g.cam_yaw = atan2(a.x - g.px, a.z - g.pz); g.fight.weapon = "pistol"; g.me.aim = true
 	for q in 40: g.me.aim = true; H._gun = 0; H._guns(.016); await physics_frame
 	ok(T not in H.list and T.who.all(func(p): return p.hands > 0 or p.flee > 0), "총을 겨누면 손을 들거나 달아난다 " + str(T.who.map(func(p): return [snappedf(p.hands, .1), snappedf(p.flee, .1)])))
