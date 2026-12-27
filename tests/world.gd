@@ -30,6 +30,15 @@ func _span(side: float, lat: float) -> Array:
 	var c: Vector3 = load("res://scripts/sights.gd")._over("bridge", Vector2(-600, 100)); var w = W.near(c.x, c.z, c.y, true).e.way; var a: Array = w.at(w.length() * .22); var b: Array = w.at(w.length() * .8); var n: Vector2 = Vector2(-a[1].y, a[1].x)
 	if side: return [Vector3(a[0].x + n.x * 90, 9 - W.land(a[0].x + n.x * 90, a[0].y + n.y * 90), a[0].y + n.y * 90), Vector3(b[0].x, 20 - W.land(b[0].x, b[0].y), b[0].y)]
 	return [Vector3(a[0].x + n.x * lat, a[2] + 2.2 - W.land(a[0].x, a[0].y), a[0].y + n.y * lat), Vector3(b[0].x, b[2] + 4 - W.land(b[0].x, b[0].y), b[0].y)]
+## 한 가지씩 빼고 달려서 무엇이 화면을 멈추는지 찾는다: 다섯 번째 값. nolamp(가로등과 전조등 빛) noglow nosky noshade small(작은 화면) noppl nocar
+func _without(a: Array) -> void:
+	if a.has("nolamp"): for l in g._lamps + [g._head]: l.set("omni_range", .01); l.set("spot_range", .01)
+	if a.has("noglow"): g.env.glow_enabled = false
+	if a.has("nosky"): g.env.background_mode = Environment.BG_COLOR; g.env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; g.env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	if a.has("noshade"): g.sun.shadow_enabled = false
+	if a.has("small"): root.scaling_3d_scale = .3
+	if a.has("noppl"): g.people.visible = false
+	if a.has("nocar"): g.cars.visible = false
 func a_dir(a: Array) -> Vector2: return a[1]
 func frames(n: int) -> void: for i in n: await process_frame
 func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
@@ -53,6 +62,7 @@ func _run() -> void:
 		g.respawn(load("res://scripts/town.gd").start); g.way_pt = Vector2(800, -300); g.gps_t = 0; await frames(8); g.hud.visible = true; g.hud.open_menu(); if a[1] == "menu1": g.hud.mz = 1.0; g.hud.mc = Vector2.ZERO
 		await frames(6); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, a[1]]); quit(); return
 	if a[1] in ["loop", "town", "wood", "burb", "port", "farm"]: # 실제로 달리면서 프레임 시간을 잰다 (Mac에서 속도 확인)
+		_without(a); var vp_ := root.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp_, true)
 		var K = g.cars; g.hud.visible = true; g.shops.max_hp = 1e9; g.health = 1e9; var ts: Array[float] = []; var e = null
 		var o0: Vector2 = {wood = Vector2(-2300, -6000), burb = Vector2(-1650, -700), port = Vector2(620, -6720), farm = Vector2(2900, -1750)}.get(a[1], Vector2.ZERO)
 		for q in W.edges: if q.k == ("hw" if a[1] == "loop" else "main") and q.len > (200 if a[1] in ["loop", "town"] else 90) and (e == null or q.at(q.len / 2)[0].distance_to(o0) < e.at(e.len / 2)[0].distance_to(o0)): e = q
@@ -65,7 +75,7 @@ func _run() -> void:
 			var now := Time.get_ticks_usec(); var dt := (now - tl) / 1e6; tl = now; c.hp = 100; gone += absf(c.speed()) * dt; idle = idle + dt if absf(c.speed()) < 1 else 0.0;
 			if idle > 2: idle = 0.0; var j = K.lane_at(c.e, c.dr, minf(c.s + 40, c.e.len - 5), 3.0); c.x = j[0].x; c.z = j[0].y; c.yaw = atan2(j[1].x, j[1].y); c.y = C.ground(c.x, c.z, c.y) # 막히면 앞으로 옮긴다
 			var now_: Array = [Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION, Performance.OBJECT_NODE_COUNT, Performance.RENDER_TEXTURE_MEM_USED, Performance.RENDER_BUFFER_MEM_USED].map(func(q_): return Performance.get_monitor(q_)); now_.append_array([C.ver, c.hp, g.people.list.size(), K.list.size(), g.fight.get("shots") if g.fight.get("shots") is int else 0])
-			if Time.get_ticks_msec() - t0 > 1000 and dt > .06: print("  멈칫 %.0fms %.1f초 (%.0f, %.0f) 속도 %.0f 변화[그리기, 표면, 메시, 특수, 노드, 텍스처KB, 버퍼KB, 조각, 차hp, 사람, 차] %s" % [dt * 1000, (Time.get_ticks_msec() - t0) / 1000.0, c.x, c.z, c.speed(), range(11).map(func(q_): return snappedf((now_[q_] - was_[q_]) / (1024.0 if q_ in [5, 6] else 1.0), .1)) if was_ else []])
+			if Time.get_ticks_msec() - t0 > 1000 and dt > .06: print("  멈칫 %.0fms gpu%.0f/%.0f %.1f초 (%.0f, %.0f) 속도 %.0f 변화[그리기, 표면, 메시, 특수, 노드, 텍스처KB, 버퍼KB, 조각, 차hp, 사람, 차] %s" % [dt * 1000, RenderingServer.viewport_get_measured_render_time_gpu(vp_), RenderingServer.viewport_get_measured_render_time_cpu(vp_), (Time.get_ticks_msec() - t0) / 1000.0, c.x, c.z, c.speed(), range(11).map(func(q_): return snappedf((now_[q_] - was_[q_]) / (1024.0 if q_ in [5, 6] else 1.0), .1)) if was_ else []])
 			var cnt := {}; for h_ in mini(hn[0], 4096): cnt[C.DOING[hist[h_]]] = cnt.get(C.DOING[hist[h_]], 0) + 1
 			if Time.get_ticks_msec() - t0 > 1000 and dt > .06: print("     하던 일 ", cnt, " 만들던 조각 ", C.live.keys().filter(func(k_): return C.live[k_].job >= 0))
 			hn[0] = 0
