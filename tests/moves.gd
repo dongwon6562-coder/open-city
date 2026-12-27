@@ -82,3 +82,25 @@ func _cops() -> void:
 	for q in 1800: await physics_frame; g.health = 100; g.stars = 2; g.unseen = 0; g.bust = 0; g.state = "play"; for p in cs: if M.swims(p): sw[p] = 1
 	ok(sw.size() > 0 and sw.size() < 4, "물로 들어온 경찰 %d / 4" % sw.size()); var near := 1e9; for p in cs: near = minf(near, Vector2(p.x - g.px, p.z - g.pz).length())
 	print("  가장 가까운 경찰 %.1fm" % near); g.clear_stars(); await wait(1500); for p in sw: ok(p.gone or p not in g.people.list or not M.swims(p), "추격이 끝나면 뭍으로")
+## 물가와 사다리 둘레에서 아무 단추나 누른다: moves.gd -- wild 씨앗
+func _wild() -> void:
+	var a := OS.get_cmdline_user_args(); var R := RandomNumberGenerator.new(); R.seed = int(a[1]) if a.size() > 1 else 1; var kinds := {}; var stuck := 0; var under := 0; var last := ""; var held := 0
+	var spots := [Vector2(-200, 100), Vector2(180, 1330), W.piers[R.randi() % W.piers.size()].a, Vector2(R.randf_range(-600, 600), R.randf_range(-900, 900)), Vector2(-200, 100)]
+	for s: Vector2 in spots:
+		g.respawn(s); await wait(40)
+		if C.ladders.size() and R.randf() < .7: var l = C.ladders[R.randi() % C.ladders.size()]; put(Vector2(l.at.x, l.at.z) + l.out * .8, l.at.y); M.use()
+		if s == spots[1] or s == spots[2]: put(W.piers[R.randi() % W.piers.size()].w.p[1] + Vector2.from_angle(R.randf() * TAU) * 6, W.SEA - 1.5)
+		if R.randf() < .5: g.stars = 2; g.heat = 2
+		for q in 900:
+			if q % 25 == 0: g.hud.stick = Vector2.from_angle(R.randf() * TAU) * R.randf_range(.3, 1) if R.randf() < .5 else Vector2(0, -1 if R.randf() < .8 else 1); g.hud.sprint = R.randf() < .4; g.hud.guard = R.randf() < .3; g.hud.up = R.randf() < .3; g.cam_yaw += R.randf_range(-1, 1)
+			if R.randf() < .012: g.do_jump()
+			if R.randf() < .01: g.toggle_car()
+			if R.randf() < .02: g.do_punch()
+			if R.randf() < .02: M.use() if M.label() != "" else null
+			if R.randf() < .004: g.people.knock(g.me, 2, 1, 1.0)
+			await physics_frame; var k: String = g.me.mo.get("k", ""); kinds[k] = kinds.get(k, 0) + 1; held = held + 1 if k == last and k in ["vault", "climb"] else 0; last = k
+			if held > 240: stuck += 1
+			if not is_finite(g.me.x + g.me.y + g.me.z) or g.me.y < -20: under += 1
+			if k == "" and not g.car and not g.me.inside and g.state == "play" and g.me.y < C.ground(g.me.x, g.me.z, g.me.y) - .4: under += 1
+			if k != "" and g.car: stuck += 1
+	print("  ", kinds, " 체력 ", g.health, " ", g.state); ok(stuck == 0, "움직임에 갇히지 않는다 %d" % stuck); ok(under < 5, "땅 밑으로 안 간다 %d" % under)

@@ -78,7 +78,7 @@ func hits(x: float, z: float, r: float, y: float) -> Array:
 
 ## 벽 속에 갇힌 사람이 나올 가장 가까운 자리. 없으면 그 자리
 func way_out(x: float, z: float, y: float) -> Vector2:
-	for r: float in [.4, .8, 1.3, 2.0, 3.0, 4.5, 7.0, 10.0]:
+	for r: float in [.4, .8, 1.3, 2.0, 3.0, 4.5, 7.0, 10.0, 14.0, 19.0]:
 		for k in 12:
 			var v := Vector2(x, z) + Vector2.from_angle(k * TAU / 12) * r
 			if hits(v.x, v.y, .34, y + .5).is_empty() and not solid_at(v.x, v.y, y + .9, false): return v

@@ -40,7 +40,7 @@ func boat() -> void:
 	for n in ["jet", "speed", "fisher"]:
 		var o: Vector2 = P.a + P.d * (P.L + 30); var c = ride(n, o.x, o.y, atan2(P.d.x, P.d.y)); await wait(2); ok(g.car == c, n + " 타기")
 		await hold(200, 1.0); ok(c.speed() > 5 and absf(c.y - W.SEA) < 1.2, "%s 3초 %.0fkm/h" % [n, c.speed() * 3.6]); var y0: float = c.yaw; await hold(60, 1.0, 0, 1.0); ok(wrapf(c.yaw - y0, -PI, PI) < -.15, "%s 오른쪽으로 돎 %.2f" % [n, wrapf(c.yaw - y0, -PI, PI)])
-		g.toggle_car(); ok(g.car == c, "물 한가운데에서는 못 내림")
+		c.vx = 0; c.vz = 0; g.toggle_car(); await wait(90); ok(g.car == null and g.moves.swims(g.me), "물 한가운데에서는 물로 뛰어듦"); g.toggle_car(); await wait(60); ok(g.car == c and g.me.mo.is_empty(), "헤엄치다 다시 배에 탐 %s" % [[g.car, g.nearest_car(), g.me.mo.keys(), Vector2(c.x - g.me.x, c.z - g.me.z), c.y - g.me.y, g.enter_t, c.speed()]])
 		c.x = o.x - P.d.x * 60; c.z = o.y - P.d.y * 60; c.vx = 0; c.vz = 0
 		c.x = P.a.x + P.d.x * (P.L + 3); c.z = P.a.y + P.d.y * (P.L + 3); await hold(2); g.toggle_car(); await wait(20); ok(g.car == null and C.ground(g.me.x, g.me.z, g.me.y + 1) > W.SEA + .2, "%s 부두에 내림 (높이 %.1f)" % [n, g.me.y])
 		await wait(10); ok(g.nearest_car() == c, "다시 탈 수 있음")
