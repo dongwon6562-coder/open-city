@@ -357,7 +357,7 @@ func update_steam(cam: Vector3, t: float) -> void:
 		for e in 10:
 			var age := t * (.17 + .03 * h) + e / 10.0 + h; var f := fposmod(age, 1.0); var id := fposmod(floorf(age) * .618 + e * .271 + h, 1.0); var rise := 3.6 * (1 - pow(1 - f, 1.6)); var p: Vector3 = near[q] + Vector3((id - .5) * (.25 + f) + gust * f * f * 2.6, .10 + rise, (fposmod(id * 7.1, 1.0) - .5) * (.25 + f) + .5 * gust * f * f); var d := cam - p; d.y = 0; var l := d.length()
 			if l < .3: d = Vector3.BACK
-			_steam.set_instance_transform(m * 10 + e, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)).scaled(Vector3(1, 1.15, 1) * (.75 + f * 2.9)), p)); _steam.set_instance_color(m * 10 + e, Color(id, f, 0, .62 * smoothstep(0, .12, f) * pow(1 - f, 1.3) * clampf((l - 1.2) / 3.5, 0, 1)))
+			_steam.set_instance_transform(m * 10 + e, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)).scaled(Vector3(1, 1.15, 1) * (.6 + f * 3.0)), p)); _steam.set_instance_color(m * 10 + e, Color(id, f, 0, .62 * smoothstep(0, .035, f) * pow(1 - f, 1.3) * clampf((l - 1.2) / 3.5, 0, 1)))
 
 func update_signals(dt: float) -> void:
 	signal_t += dt
