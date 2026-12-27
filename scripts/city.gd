@@ -8,7 +8,11 @@ const CH := World.CH
 class Col: ## 네모(돌아가 있을 수 있다)나 원
 	var y0 := -5.0; var h := 0.0 ## 아래와 위의 절대 높이
 	var x0 := 0.0; var x1 := 0.0; var z0 := 0.0; var z1 := 0.0 ## 감싸는 네모
-	var r := 0.0; var cx := 0.0; var cz := 0.0; var hx := 0.0; var hz := 0.0; var co := 1.0; var si := 0.0; var off := false; var prop: Prop = null; var par := 0.0; var host: Col = null; var kids: Array[Col] = [] ## 옥상 난간의 높이, 옥상 위의 물건(옥상에 선 사람만 부딪힌다)
+	var r := 0.0; var cx := 0.0; var cz := 0.0; var hx := 0.0; var hz := 0.0; var co := 1.0; var si := 0.0; var off := false; var prop: Prop = null; var par := 0.0; var kids: Array[Col] = [] ## 옥상 난간의 높이, 옥상 위의 물건(옥상에 선 사람만 부딪힌다)
+	var _host := 0 ## 이 물건이 있는 지붕. 서로를 붙잡으면 조각을 지워도 메모리에 남으므로 번호만 적어 둔다
+	var host: Col:
+		get: return instance_from_id(_host) as Col if _host else null
+		set(v): _host = v.get_instance_id() if v else 0
 	static func rect(x: float, z: float, w: float, d: float, yaw: float, lo: float, hi: float) -> Col:
 		var k := Col.new(); k.cx = x; k.cz = z; k.hx = w / 2; k.hz = d / 2; k.co = cos(yaw); k.si = sin(yaw); k.y0 = lo; k.h = hi
 		var ex := absf(k.co) * k.hx + absf(k.si) * k.hz; var ez := absf(k.si) * k.hx + absf(k.co) * k.hz; k.x0 = x - ex; k.x1 = x + ex; k.z0 = z - ez; k.z1 = z + ez; return k
@@ -255,7 +259,7 @@ func _slowly() -> void:
 		else:
 			for _i in mini(7 if _soon.size() < 3 else 24, q[2].size()): var c = q[2].pop_back(); if is_instance_valid(c): c.visible = true
 			if q[2].is_empty(): _swap(q[0]); _soon.pop_front()
-	for _i in mini(12, _old.size()): var c = _old.pop_back(); if is_instance_valid(c): c.queue_free()
+	for _i in mini(maxi(12, _old.size() / 40), _old.size()): var c = _old.pop_back(); if is_instance_valid(c): c.queue_free()
 func _place(e: Dictionary, b: Builder, now := false) -> void:
 	root.add_child(b.root)
 	if b.lite: e.lite = b; b.root.visible = e.full == null or _soon.any(func(q): return q[0] == e)

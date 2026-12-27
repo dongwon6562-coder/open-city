@@ -48,10 +48,39 @@ func map() -> void:
 ## 같은 곳들을 여러 바퀴 돌면(바다 밑, 도시, 지도, 상어) 메모리와 물체 수가 계속 느는지
 func soak() -> void:
 	var L := []; var W := [0, 3, 5]; var M := [Vector2(60, 60), Vector2(200, 320)]
-	for lap in 5:
+	var laps := int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 14
+	var only: String = OS.get_cmdline_user_args()[2] if OS.get_cmdline_user_args().size() > 2 else ""
+	for lap in laps:
+		if only == "town": W = []
+		if only == "sea": M = []
 		for i: int in W:
-			var at: Vector2 = Relics.WRECKS[i].at; g.respawn(at + Vector2(9, 0)); await frames(12); g.me.x = at.x + 9; g.me.z = at.y; g.px = g.me.x; g.pz = g.me.z; g.moves.enter_water(g.me); g.me.mo.dip = 0.0; g.me.y = World.land(g.me.x, g.me.z) + 2; g.health = 100.0; g.moves.air = 1.0; g.relics.shark.come(); await frames(25); g.moves.stop(g.me)
-		for v: Vector2 in M: g.respawn(v); await frames(25)
+			var at: Vector2 = Relics.WRECKS[i].at; g.respawn(at + Vector2(9, 0)); await frames(12); g.me.x = at.x + 9; g.me.z = at.y; g.px = g.me.x; g.pz = g.me.z; g.moves.enter_water(g.me); g.me.mo.dip = 0.0; g.me.y = World.land(g.me.x, g.me.z) + 2; g.health = 100.0; g.moves.air = 1.0; g.relics.shark.come(); await _look(25); g.moves.stop(g.me)
+		for v: Vector2 in M: g.respawn(v); await _look(25)
 		g.hud.open_menu(); g.hud.todo = true; g.hud.queue_redraw(); await frames(2); g.hud.menu = false; g.get_tree().paused = false; await frames(3)
-		L.append([Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0]); print("  바퀴 %d 물체 %d 노드 %d 메모리 %.0fMB" % [lap, L[-1][0], L[-1][1], L[-1][2]])
-	ok("물체가 쌓이지 않는다", L[4][0] < L[1][0] * 1.06); ok("메모리가 쌓이지 않는다", L[4][2] < L[1][2] * 1.05 + 5)
+		var left: int = City._old.size(); for q in 400: if City._old.size() or City._soon.size(): await frames(1)
+		if lap in [2, laps - 1]: _census()
+		L.append([Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0]); print("  바퀴 %d 물체 %d 자원 %d 노드 %d 메모리 %.0fMB 지울 것 %d 조각 %d 사람 %d 차 %d 떠도는 노드 %d" % [lap, L[-1][0], Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), L[-1][1], L[-1][2], left, City.live.size(), g.people.list.size(), g.cars.list.size(), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
+	_held()
+	ok("물체가 쌓이지 않는다", L[-1][0] < L[laps / 2][0] * 1.12); ok("메모리가 쌓이지 않는다", L[-1][2] < L[laps / 2][2] * 1.05 + 5)
+var _was := {}
+func _census() -> void: # 늘어난 물체가 어디에 달려 있는지
+	var n := {}; var todo := [g.get_tree().root]
+	while todo.size():
+		var q: Node = todo.pop_back(); var k := "%s/%s" % [str(g.get_path_to(q.get_parent())).left(40) if q.get_parent() and q.get_parent().get_child_count() < 4000 and not str(q.get_parent().name).begins_with("@") else str(q.get_parent().get_class()) if q.get_parent() else "", q.get_class()]; n[k] = n.get(k, 0) + 1; todo.append_array(q.get_children())
+	if _was.size(): for k in n: if n[k] - _was.get(k, 0) > 15: print("  늘어남 ", k, " ", _was.get(k, 0), " → ", n[k])
+	_was = n
+## 약한 참조로 지켜본다: 게임 목록에서 빠졌는데도 살아 있으면 서로를 붙잡고 있는 것
+var _w := {}
+func _look(n: int) -> void:
+	for q in n:
+		await t0.process_frame
+		for e: Array in [["사람", g.people.list], ["차", g.cars.list], ["조각", City.live.values().map(func(e): return e.full)], ["먼 조각", City.live.values().map(func(e): return e.lite)]]:
+			for o in e[1]: if o is RefCounted: var i: int = o.get_instance_id(); if not _w.has(i): _w[i] = [e[0], weakref(o)]
+func _held() -> void:
+	var now := {}; for L: Array in [g.people.list, g.cars.list]: for o in L: now[o.get_instance_id()] = 1
+	for e in City.live.values(): for b in [e.full, e.lite]: if b: now[b.get_instance_id()] = 1
+	var n := {}; var all := {}; var ex := {}
+	for i in _w: all[_w[i][0]] = all.get(_w[i][0], 0) + 1; var o = _w[i][1].get_ref(); if o and not now.has(i): n[_w[i][0]] = n.get(_w[i][0], 0) + 1; ex[_w[i][0]] = [o.get_reference_count(), o]
+	var oc := {}; for i in Node.get_orphan_node_ids(): var o: Node = instance_from_id(i); if o and o.get_parent() == null: var k := "%s 자식 %d %s" % [o.get_class(), o.get_child_count(), str(o.get_script().resource_path) if o.get_script() else ""]; oc[k] = oc.get(k, 0) + 1
+	for k in oc: if oc[k] > 2: print("  떠도는 ", k, " ", oc[k])
+	print("  본 것 ", all, " 빠졌는데 살아 있는 것 ", n); for k in ex: print("   ", k, " 참조 ", ex[k][0])
