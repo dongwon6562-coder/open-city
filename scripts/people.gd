@@ -214,6 +214,7 @@ func _limp(p: Person, push: Vector3, car: bool) -> void:
 
 var _cry := [] ## 곧 소리를 지를 사람 [남은 시간, 사람]
 func scare(x: float, z: float, r: float) -> void:
+	if not game.me.inside: game.pursuit.fright(x, z, r * .7)
 	var n := 0
 	for p in list:
 		if n < 2 and p.flee <= 0 and p.kind == "ped" and p.inside == game.me.inside and p.down <= 0 and not p.hidden and Vector2(p.x - x, p.z - z).length() < minf(r, 26) and randf() < .7 and _cry.size() < 3: _cry.append([.12 + n * .45 + randf() * .3, p]); n += 1

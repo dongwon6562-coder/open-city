@@ -172,7 +172,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 	if who is People.Person: damage(who, dmg * (clampf(1.35 - best / r, .25, 1.0) if r < 25 else 1.0), p, dmg > 50 and best < 8, true)
 	elif who is Animals.Beast: game.animals.hit(who, dmg, p.x, p.z)
 	elif who is Cars.Car:
-		game.cars.hurt(who, dmg * .45); for q in 4: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 5, .1, 0, .25, Color(3, 2, .8))
+		game.cars.hurt(who, dmg * .45); game.pursuit.shot(who, o, f, p); for q in 4: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 5, .1, 0, .25, Color(3, 2, .8))
 		Sfx.at("ping", Vector3(who.x, who.y + .8, who.z), .7, randf_range(.9, 1.2))
 		if who == game.car: game.harm(dmg * (.3 if not who.spec.has("cls") else .6))
 	elif best < r: for q in 3: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 2, .2, .8, .5, Color(.8, .78, .72, .5))

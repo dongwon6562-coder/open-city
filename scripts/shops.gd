@@ -311,7 +311,7 @@ func _tune_items() -> Array:
 	var o := []; var c := tuned; var m := c.mod
 	match tab:
 		"fix":
-			var hurt: bool = c.hp < c.spec.hp - 1 or c.dmg.r + c.dmg.g + c.dmg.b + c.dmg.a > .02; o.append({n = "수리와 새 도색" if game.stars > 0 else "수리하기", d = "경찰이 못 알아보게 색까지 바꿔요" if game.stars > 0 else "찌그러진 곳을 펴요" if hurt else "멀쩡해요", p = 100 if hurt or game.stars > 0 else -1, on = not hurt and game.stars == 0, f = _repair})
+			var hurt: bool = c.flat or c.hp < c.spec.hp - 1 or c.dmg.r + c.dmg.g + c.dmg.b + c.dmg.a > .02; o.append({n = "수리와 새 도색" if game.stars > 0 else "수리하기", d = "경찰이 못 알아보게 색까지 바꿔요" if game.stars > 0 else "찌그러진 곳을 펴고 터진 바퀴를 갈아요" if hurt else "멀쩡해요", p = 100 if hurt or game.stars > 0 else -1, on = not hurt and game.stars == 0, f = _repair})
 			if c.own < 0:
 				if c.type != "police" and not c.mission: o.append({n = "내 차로 등록하기" if not c.spec.has("cls") else "내 것으로 등록하기", d = "꾸민 모습까지 저장되고 언제든 부를 수 있어요", p = int(value(c.type) * .4), f = _register})
 			else: o.append({n = "내 %s" % c.spec.name, d = "등록되어 있어요. 꾸민 모습이 저장돼요", p = -1, on = true, f = func(): pass})
@@ -360,7 +360,7 @@ func _up(k: String) -> void:
 func _commit() -> void:
 	var r: float = tuned.hp / tuned.spec.hp; var s := spec_of(tuned.mod); tuned.spec = s; tuned.hp = s.hp * r; tuned.nos = 1.0
 func _repair() -> void:
-	if tuned.hp >= tuned.spec.hp - 1 and game.stars == 0 and tuned.dmg.r + tuned.dmg.g + tuned.dmg.b + tuned.dmg.a < .02: return
+	if tuned.hp >= tuned.spec.hp - 1 and game.stars == 0 and tuned.dmg.r + tuned.dmg.g + tuned.dmg.b + tuned.dmg.a < .02 and not tuned.flat: return
 	if not pay(100): return
 	tuned.fix(); Sfx.play("win", .6); note = "수리했어요"
 	if game.stars > 0:

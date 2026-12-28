@@ -40,3 +40,5 @@
 이야기 인물과 거리 사람들의 영어 목소리
   공개 음성 모델 Kokoro-82M (hexgrad, Apache License 2.0)로 만든 합성 목소리. 실제 사람을 흉내 낸 것이 아님
   https://huggingface.co/hexgrad/Kokoro-82M
+바퀴 터지는 소리와 터진 바퀴로 달리는 소리
+  위에 적은 CC0 녹음(총, 버스의 공기 빼는 소리, 부딪히는 소리, 타이어)을 다듬어 만듦 (tools/chase_sounds.py)

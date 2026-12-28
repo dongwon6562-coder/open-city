@@ -12,7 +12,7 @@ var weather: Weather
 var jobs: Jobs
 var law: Law
 var rooms: Rooms
-var folk: Folk; var estate: Estate; var chase: Chase; var metro: Metro; var tipsy := 0.0
+var folk: Folk; var estate: Estate; var chase: Chase; var metro: Metro; var tipsy := 0.0; var pursuit: Pursuit
 var pick := false; var clock := 0.0; var brk: Cars.Car = null; var brk_t := 0.0
 var hud: Hud
 var cam: Camera3D
@@ -59,7 +59,7 @@ func _ready() -> void:
 	px = me.x; pz = me.z
 	law = Law.new(); add_child(law); law.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
-	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
+	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
 	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
 	story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
@@ -227,7 +227,7 @@ func puff(p: Vector3, v: Vector3, size: float, grow: float, life: float, col: Co
 
 func sparks(c: Cars.Car, v: float) -> void:
 	if Vector2(c.x - px, c.z - pz).length() > 60: return
-	for i in mini(8, int(v / 2)): puff(Vector3(c.x, c.y + .6, c.z) + Vector3(randf() - .5, 0, randf() - .5) * 2.5, Vector3(randf() - .5, randf() * .8, randf() - .5) * 9, .16, 0, .35, Color(3, 1.8, .6))
+	for q in 3: pursuit.spark(Vector3(c.x, c.y + .55, c.z) + Vector3(randf() - .5, 0, randf() - .5) * 2.2, Vector3(c.vx, 0, c.vz) * .4, mini(8, int(v / 2.4)), 9.0)
 
 ## 유리 조각이 튄다. side 1 앞, -1 뒤
 func shatter(c: Cars.Car, side: float) -> void:
@@ -590,10 +590,11 @@ func run_over(p, c: Cars.Car, v: float) -> void:
 func car_hit(c: Cars.Car, by: Cars.Car, v: float) -> void:
 	if by == car and c.mode == "police" and stars < 4 and v > 6 and absf(car.speed()) > absf(c.speed()) + 4: crime(.25)
 	elif by == car and v > 9 and c.mode == "traffic": crime(.15)
+	if by == car and v > 4: pursuit.scare(c)
 
 func car_dead(c: Cars.Car) -> void:
 	if c == car: hud.toast("차가 불타고 있어요. 빨리 내리세요!")
-	elif c.mode == "police": crime(.5)
+	elif c.mode == "police": crime(.5); pursuit.wrecked(c)
 
 # ---------- 미션과 부업 ----------
 func _spawn_npc() -> void: story.host()
@@ -638,7 +639,7 @@ func _physics_process(dt: float) -> void:
 	if _env_t <= 0: City.at = 4; _env_t = .5; _set_env()
 	if not cover.on.is_empty() and (car or saddle.on or state != "play" or sights.ride or street.transit.ride): cover.leave()
 	if cover.on.is_empty(): me.duck = move_toward(me.duck, 0, dt * 5)
-	enter_t -= dt; Engine.time_scale = .3 if fight.slow > 0 and state == "play" else 1.0
+	enter_t -= dt; Engine.time_scale = .3 if fight.slow > 0 and state == "play" else .38 if pursuit.slow > 0 and state == "play" else 1.0
 	if state == "play":
 		if car: _drive(dt)
 		elif saddle.on: pass
@@ -651,7 +652,7 @@ func _physics_process(dt: float) -> void:
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	else: _unwall()
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; chase.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; chase.tick(dt); pursuit.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:
@@ -660,7 +661,7 @@ func _physics_process(dt: float) -> void:
 			else: wake()
 	hurt_t -= dt
 	if hurt_t < 0 and moves.air > .3 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)
-	City.at = 14; _camera(dt); _tick_fx(dt); City.at = 15; cars.draw(night); fight.pose(); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw(); street.pose()
+	City.at = 14; _camera(dt); (pursuit.view(cam, dt) if state == "play" else null); _tick_fx(dt); City.at = 15; cars.draw(night); fight.pose(); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw(); street.pose()
 	_marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
 
 ## 쓰러지거나 붙잡힌 뒤: 돈을 내고 병원이나 경찰서 앞에서 깨어난다
@@ -668,7 +669,7 @@ func wake() -> void:
 	var fee := mini(cash, 100 + cash / 10); cash -= fee
 	var at := _nearest(Town.hospital, "clinic") if down_why == "쓰러졌다" else _nearest(Town.police, "cops")
 	clear_stars(); jobs.stop(); estate.drop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; hud.toast("%s $%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
-	chase.clear(); for c in cars.list: if c.mode == "police": c.gone = true
+	chase.clear(); pursuit.clear(); for c in cars.list: if c.mode == "police": c.gone = true
 	cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 
 func _world(dt: float) -> void:
@@ -711,7 +712,7 @@ func _audio() -> void:
 		if title: Sfx.loop("sea", .35)
 		return
 	var dt := get_process_delta_time(); var v := absf(car.speed()) if car else 0.0; _load = lerpf(_load, car.thr if car else 0.0, .2)
-	Sfx.engine(car.spec.snd if car and not car.dead else "", clampf((car.rpm - .2) / .8, 0, 1) if car else 0.0, _load, .5 * (.55 if car and car.shift > 0 else 1.0))
+	Sfx.loop("flap", clampf(v / 16, 0, 1) * .75 if car and car.flat and car.grounded else 0.0, clampf(v * .07, .35, 2.2)); Sfx.engine(car.spec.snd if car and not car.dead and not car.hush else "", clampf((car.rpm - .2) / .8, 0, 1) if car else 0.0, _load, .5 * (.55 if car and car.shift > 0 else 1.0))
 	var hard: float = clampf((absf(car.vx * -car.fwd().y + car.vz * car.fwd().x) - 2) / 9, .25, 1) if car else 0.0
 	Sfx.loop("skid", .5 * hard * (1.0 - weather.wet * .6) if car and car.skid else 0.0, .86 + hard * .2)
 	Sfx.loop("tyre", clampf(v / 34, 0, 1) * .45 if car and car.grounded and not Rides.boat(car) else 0.0, .7 + v * .014); if sights.ride.is_empty(): Sfx.loop("wind", clampf((v - (18 if not car or not car.spec.has("cls") else 7)) / 40, 0, 1) * (.5 if not car or not car.spec.has("cls") else .8), .85 + v * .01)

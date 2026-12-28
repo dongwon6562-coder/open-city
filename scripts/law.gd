@@ -152,7 +152,7 @@ func zone() -> float: return 60.0 + game.stars * 18
 
 func _pursuit(dt: float) -> void:
 	if game.stars == 0: game.heat = maxf(0, game.heat - dt * .04); game.bust = 0; return
-	game.seen = false; var near := false; var inside: bool = game.rooms.cur != null
+	var far: float = game.pursuit.sight(55.0 if not game.car or absf(game.car.speed()) < 8 else 80.0); var hide: bool = game.pursuit.hidden(); var new_: bool = game.pursuit.disguised(); game.seen = false; var near := false; var inside: bool = game.rooms.cur != null
 	for c in game.cars.list:
 		if c.mode != "police" or c.dead or inside: continue
 		var d := Vector2(c.x - game.px, c.z - game.pz).length()
@@ -160,24 +160,25 @@ func _pursuit(dt: float) -> void:
 			if d < 130 and not City.blocked(c.x, c.z, game.px, game.pz, 1.8, c.y, game.me.y): game.seen = true
 			if d < 8.5 and game.car and Rides.boat(game.car) and absf(game.car.speed()) < 3.5: near = true
 			continue
-		if d < 20 and absf(c.y - game.me.y) < 4 or (d < 55 and not City.blocked(c.x, c.z, game.px, game.pz, 1.5, c.y, game.me.y)): game.seen = true
-		var slow: bool = game.car == null or absf(game.car.speed()) < 4
+		if d < minf(20, far * .55) and absf(c.y - game.me.y) < 4 or (d < far and not City.blocked(c.x, c.z, game.px, game.pz, 1.5, c.y, game.me.y)): game.seen = true
+		var slow: bool = game.car == null or game.pursuit.stopped > .9
 		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and game.state == "play":
 			var f: Vector2 = c.fwd(); var p: People.Person = game.people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p; game.cars.ride_in(p, c, 1.0, true)
 	for p in game.people.list:
 		if p.kind == "cop" and p.down <= 0 and p.inside == game.me.inside:
 			var d := Vector2(p.x - game.px, p.z - game.pz).length()
-			if d < 40 and (absf(p.y - game.me.y) < 3 or not City.blocked(p.x, p.z, game.px, game.pz, 1.5, p.y, game.me.y)): game.seen = true
+			if d < minf(far, 55) * .73 and (absf(p.y - game.me.y) < 3 or not City.blocked(p.x, p.z, game.px, game.pz, 1.5, p.y, game.me.y)): game.seen = true
 			if d < (3.0 if game.car else 1.8) and absf(p.y - game.me.y) < 1.8 and (game.car == null or absf(game.car.speed()) < 3): near = true
-	if game.chase.sees(): game.seen = true
+	if game.chase.sees() and not hide and not new_: game.seen = true
 	if game.moves.sunk(): game.seen = false # 물속에서는 보이지 않는다
 	if near: game.bust += dt / 1.9
 	else: game.bust = maxf(0, game.bust - dt * .8)
 	if game.bust >= 1 and game.state == "play": game.go_down("체포됐다")
 	if game.seen: game.last_seen = Vector2(game.px, game.pz); game.unseen = 0; return
 	if inside: return
+	if game.unseen < 2.2 and not hide and not new_: game.last_seen = Vector2(game.px, game.pz) # 막 놓쳤을 때는 어디로 갔는지 안다
 	var out: bool = Vector2(game.px, game.pz).distance_to(game.last_seen) > zone()
-	game.unseen += dt * (1.0 if out else .4)
+	game.unseen += dt * (1.5 if hide or new_ else 1.0 if out else .4)
 	if game.unseen > 6 + game.stars * 2: game.clear_stars(); post("escape"); Sfx.play("win", .6); game.hud.toast("따돌렸어요. 경찰이 인상착의를 기억해요" if known.size() else "경찰을 따돌렸어요")
 
 func _fence() -> void:

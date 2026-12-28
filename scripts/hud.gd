@@ -428,6 +428,7 @@ func _draw() -> void:
 		_star(Vector2(rx - 8 - i * 32, ins.y + 24), 16, Color(INK, .5)); if on and not bl: _star(Vector2(rx - 8 - i * 32, ins.y + 24), 13, SUNC)
 	_t(txt, Vector2(rx + 6, ins.y + 78), "$" + won(game.cash), 30, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	_t(txt, Vector2(rx + 6, ins.y + 106), "%s  %02d:%02d" % [Weather.NAMES[game.weather.kind], int(game.hour), int(fmod(game.hour, 1) * 60)], 18, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+	var ps: String = game.pursuit.status(); if ps != "": _t(txt, Vector2(rx + 6, ins.y + 134), ps, 20, SUNC, HORIZONTAL_ALIGNMENT_RIGHT)
 	var pp := _pause_at(); disc(pp, 26, Color(INK, .5), true, -1, true); for q in [-7, 7]: _box(Rect2(pp.x + q - 3.5, pp.y - 11, 7, 22), PAPER, 2)
 	# 목표
 	if objective != "" and line == "":

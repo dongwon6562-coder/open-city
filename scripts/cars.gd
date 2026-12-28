@@ -33,9 +33,9 @@ class Car:
 	var hp := 100.0; var air := 0.0; var grounded := true; var dead := false; var burn := 0.0; var skid := false
 	var mode := "park" # park, traffic, police, flee, player
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
-	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0 ## 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
+	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0; var flat := 0; var slip := 0.0; var panic := 0.0; var nerve := 0; var slump := 0.0; var slot := ""; var pit := 0.0; var hush := false ## 터진 바퀴, 뒤가 흐르는 시간, 겁먹음, 쓰러진 운전자, 작전 자리(pursuit.gd), 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
-	func fix() -> void: hp = spec.hp; dmg = Color(0, 0, 0, 0)
+	func fix() -> void: hp = spec.hp; flat = 0; dmg = Color(0, 0, 0, 0)
 	func speed() -> float: return vx * sin(yaw) + vz * cos(yaw)
 
 var list: Array[Car] = []
@@ -113,6 +113,7 @@ func step(c: Car, dt: float) -> void:
 	c.skid = false; var vf0 := vf
 	if c.dead or c.down: c.thr = 0; c.brake = 0; c.st = 0
 	var top: float = s.max * (1.22 if c.boost else 1.0) * (.72 if off else 1.0) * (1.0 if c.mode in ["player", "police", "flee", "race"] else .8)
+	var pops := Pursuit.count(c) if c.flat else 0; top *= 1 - .12 * pops; c.slip -= dt
 	_gearbox(c, vf, s.max, dt)
 	if c.grounded:
 		var wet: float = game.weather.grip() if c == game.car or c.mode in ["race", "police"] else 1.0
@@ -124,21 +125,24 @@ func step(c: Car, dt: float) -> void:
 		elif c.thr <= 0: vf -= vf * (1.6 if c.dead or not c.driver else .45) * dt
 		if c.hand and not (bike and c.thr > .5): vf -= signf(vf) * minf(absf(vf), 9 * dt)
 		if c.down: vf -= signf(vf) * minf(absf(vf), 13 * dt)
-		vf -= vf * .02 * dt
+		vf -= vf * (.02 + .06 * pops) * dt
 		# 타이어가 버티는 옆힘에는 한계가 있다. 넘으면 바깥으로 밀려난다
 		var hold: float = s.gp * s.get("grip", 1.0) * wet * (.6 if off else 1.0)
 		if c.hand and not (bike and c.thr > .5): hold *= .3
 		elif s.has("rwd") and c.thr > .8 and absf(c.steer) > .7 and vf > 5 and vf < 19: hold *= .72 # 뒷바퀴 굴림은 힘을 주면 뒤가 흐른다
 		elif c.brake > .7 and vf > 12: hold *= .85
 		if absf(vr) > 6: hold *= .82
+		if pops: hold *= 1 - .11 * pops
+		if c.slip > 0: hold *= .34
 		vr -= signf(vr) * minf(minf(absf(vr) * (7.5 if not c.hand else 2.2), hold) * dt, absf(vr))
 		c.skid = (absf(vr) > 3.8 or (c.brake > .5 and vf > 9) or (c.thr > .9 and vf > .5 and vf < 5 and s.acc > 14)) and not off
 		c.steer = move_toward(c.steer, c.st, ((5.5 if absf(c.st) > .05 else 8.0) if c != game.car else (lerpf(5.2, 2.6, clampf(absf(vf) / 34, 0, 1)) if absf(c.st) > .05 and c.st * c.steer >= 0 else 8.5)) * dt) # 빠를수록 핸들이 무겁다
 		var tw: float = -c.steer * clampf(vf / 6.0, -1, 1) * 2.5 * s.turn / (1 + absf(vf) * .038) * (1.45 if c.hand else 1.0)
 		if c == game.car and not c.hand and vf > 8: var lim: float = hold * lerpf(1.02, .52, clampf((vf - 11) / 20, 0, 1)) / vf; tw = clampf(tw, -lim, lim) # 빠를 때는 타이어가 버틸 만큼만 돈다
-		if absf(vr) > 1.5 and vf > 6: tw -= clampf(vr * (.03 if c.hand else .075), -.9, .9) # 미끄러지는 쪽으로 차가 스스로 자세를 잡는다
+		if pops: tw -= Pursuit.pull(c) * clampf(absf(vf) / 9, 0, 1.6) * (1.5 if c.brake > .4 else 1.0) # 터진 쪽으로 쏠린다
+		if absf(vr) > 1.5 and vf > 6 and c.slip <= 0: tw -= clampf(vr * (.03 if c.hand else .075), -.9, .9) # 미끄러지는 쪽으로 차가 스스로 자세를 잡는다
 		if c.down: tw = c.w * .9
-		c.w += (tw - c.w) * minf(1, 8 / sqrt(s.m / 1.5) * dt)
+		c.w += (tw - c.w) * minf(1, (8 if c.slip <= 0 else 1.6) / sqrt(s.m / 1.5) * dt)
 	else: c.w *= 1 - .6 * dt
 	c.vx = f.x * vf + r.x * vr; c.vz = f.y * vf + r.y * vr # 속도는 그대로 두고 차만 돌린다. 그래서 타이어가 버틴 만큼만 꺾인다
 	c.yaw += c.w * dt; f = Vector2(sin(c.yaw), cos(c.yaw)); r = Vector2(-f.y, f.x)
@@ -227,6 +231,7 @@ func _dent(c: Car, v: float, by, nx := 0.0, nz := 0.0) -> void:
 	game.sparks(c, v)
 	hurt(c, (v - 3) * (.55 if c == game.car else 1.5))
 	if c == game.car: game.bump(v)
+	game.pursuit.debris(c, v, nx, nz); if c == game.car: game.pursuit.jolt(nx, nz, v)
 	if by: game.car_hit(c, by, v)
 
 func hurt(c: Car, d: float) -> void:
@@ -254,6 +259,7 @@ func collide_pairs() -> void:
 					var v := (A.vx - B.vx) * nx + (A.vz - B.vz) * nz
 					if v > 0:
 						_impulse(A, -nx, -nz, v * .62 * ma, ax, az); _impulse(B, nx, nz, v * .62 * mb, bx, bz)
+						if v > .9 and (A == game.car or B == game.car): game.pursuit.nudge(A, B, p, -nx, -nz, v); game.pursuit.nudge(B, A, q, nx, nz, v)
 						if v > 4: var t := A.hit_t; _dent(A, v, B, -nx, -nz); B.hit_t = minf(B.hit_t, t); _dent(B, v, A, nx, nz)
 
 # ---------- AI ----------
@@ -299,9 +305,9 @@ func _aim(c: Car, t: Vector2) -> float:
 ## 길을 따라 달린다. 교차로에서는 들어온 차로 끝에서 나갈 차로 처음까지 이어 간다
 func drive_lane(c: Car, dt: float) -> void:
 	if not c.e: join_lane(c)
-	var flee := c.mode == "flee"; var pos := Vector2(c.x, c.z); var v := c.speed(); var look := 5 + absf(v) * .55; var e := c.e
+	var pn: Vector2 = game.pursuit.nerves(c, dt) if c.mode == "traffic" else Vector2(0, 1); var flee := c.mode == "flee" or c.panic > 0 and c.nerve == 0; var pos := Vector2(c.x, c.z); var v := c.speed(); var look := 5 + absf(v) * .55; var e := c.e
 	for _q in 2: var a := e.at(c.s); c.s = clampf(c.s + (pos - a[0]).dot(a[1]), 0, e.len)
-	var q := c.s if c.dr > 0 else e.len - c.s; var stop_at := e.len - cut_of(e, 1 if c.dr > 0 else 0); var cruise := e.pace() * c.cruise * (1.65 if flee and e.k != "hw" else 1.0); var t: Vector2; var left := stop_at - q; var off := _off(c, e); var n := end_node(e, c.dr)
+	var q := c.s if c.dr > 0 else e.len - c.s; var stop_at := e.len - cut_of(e, 1 if c.dr > 0 else 0); var cruise := e.pace() * c.cruise * (1.65 if c.mode == "flee" and e.k != "hw" else 1.0) * pn.y; var t: Vector2; var left := stop_at - q; var off := _off(c, e) + pn.x; var n := end_node(e, c.dr)
 	var turn := 0.0
 	var wz: Dictionary = Works.by.get(e.i, {}) # 공사 구역: 반대 차로로 비켜 가고, 신호수가 세우면 선다
 	if wz: var g: Array = game.street.works.gate(c, wz, q, look, off); off = g[0]; if not flee: cruise = minf(cruise, g[1])
@@ -330,7 +336,7 @@ func drive_lane(c: Car, dt: float) -> void:
 	if c.leg == 0: # 굽은 길에서는 줄인다
 		var bend: float = absf(lane_at(e, c.dr, q, 0)[1].angle_to(lane_at(e, c.dr, minf(q + 12 + absf(v) * 1.2, stop_at), 0)[1])); if bend > .25: cruise = minf(cruise, lerpf(17.0, 7.0, clampf((bend - .25) / 1.0, 0, 1)) * (1.4 if flee else 1.0) * (1.5 if e.k == "hw" else 1.0))
 	c.ignore -= dt; c.slowt -= dt
-	if not flee and c.ignore <= 0: # 앞에 있는 것 피하기
+	if c.mode != "flee" and c.ignore <= 0: # 앞에 있는 것 피하기
 		var f := c.fwd(); var hw := e.k == "hw"; var mine: float = (c.spec.L - 5) * .5 if c.spec.has("big") else 0.0; var reach := 5.5 + mine + absf(v) * (.9 if not hw else 1.1); var hit: Car = null; var stop := false
 		for o in list:
 			if o == c or absf(o.x - c.x) > 40 or absf(o.z - c.z) > 40 or absf(o.y - c.y) > 3: continue
@@ -383,9 +389,8 @@ func drive_police(c: Car, dt: float) -> void:
 	if game.seen and c.role % 3 == 1 and ps > 9 and d > 34: # 앞질러 막기: 달아나는 쪽 교차로로 먼저 간다
 		var ah := Vector2(tx, tz) + pv * clampf(d / 26, 1.2, 4.0); var ae := World.near(ah.x, ah.y, ty, true); var an2 := World.nodes[end_node(ae.e, 1.0 if ae.e.dir(ae.s).dot(pv) > 0 else -1.0)]; tx = an2.x; tz = an2.y; d = 99.0
 	if d < 60 and not apart and (d < 9 or not City.blocked(c.x, c.z, tx, tz, 1.2, c.y, ty)):
-		if not foot and ps > 11 and d < 13 and c.fwd().dot(pv / ps) > .7: # 옆구리 뒤쪽을 밀어 돌려세우기
-			var pf := pv / ps; var pr := Vector2(-pf.y, pf.x); var sd := 1.0 if Vector2(c.x - tx, c.z - tz).dot(pr) > 0 else -1.0
-			t = Vector2(tx, tz) - pf * 1.4 + pr * sd * (1.9 if Vector2(c.x - tx, c.z - tz).dot(pf) < -2.5 else .2) + pv * .25; want = ps + 7
+		if not foot and ps > 8 and d < 45 and c.type == "police" and c.fwd().dot(pv / ps) > .3: # 맡은 자리로: 뒤, 옆, 앞, 밀어 돌리기
+			var o: Array = game.pursuit.tactic(c, dt); t = o[0]; want = o[1]
 		elif not foot: t += Vector2(game.car.vx, game.car.vz) * clampf(d / 40, 0, .8)
 		c.path = PackedVector2Array([t])
 		if foot or absf(game.car.speed()) < 3: want = clampf((d - 7) * 1.3, 0, 26)
@@ -400,7 +405,7 @@ func drive_police(c: Car, dt: float) -> void:
 			if turn > .6: want = 14
 	var an := _aim(c, t); c.st = clampf(an * 2.2, -1, 1)
 	if absf(an) > .7: want = minf(want, 11)
-	_throttle(c, want * (.6 + .05 * game.stars) if want >= 38 or foot else minf(want, 38 * (.64 + .06 * game.stars)), v, dt)
+	_throttle(c, want * (.74 + .045 * game.stars) if want >= 38 or foot else minf(want, 38 * (.76 + .045 * game.stars)), v, dt)
 	if c.rev <= 0 and absf(an) > 1.0 and v > 11: c.hand = true
 
 const TRAFFIC := ["sedan", "sedan", "hatch", "suv", "suv", "taxi", "van", "truck", "sport"]
@@ -423,6 +428,8 @@ func spawn_road(type: String, mode: String, mn: float, mx: float, kinds := ["st"
 		var e: World.Edge = g.e; var dr := 1.0 if e.one or randf() < .5 else -1.0; var lane: float = [2.7, 6.1][randi() % 2]; var s: float = g.s; var l := lane_at(e, dr, s if dr > 0 else e.len - s, lane if e.k == "hw" else e.lane()); var p: Vector2 = l[0]; var d: Vector2 = l[1]
 		var dist := p.distance_to(Vector2(game.px, game.pz))
 		if dist < mn or (dist < (260 if World.out(p.x, p.y) else 130) and game.on_screen(p.x, p.y)): continue
+		if mode == "police" and game.car and randf() < .8: # 달리는 차 뒤에서는 못 따라온다. 앞과 옆 골목에서 나온다
+			var gv := Vector2(game.car.vx, game.car.vz); if gv.length() > 9 and gv.normalized().dot((p - Vector2(game.px, game.pz)) / dist) < -.1: continue
 		var y := e.y_at(s); var free := true
 		for o in list:
 			if absf(o.x - p.x) < 9 and absf(o.z - p.y) < 9 and absf(o.y - y) < 4: free = false; break
@@ -465,7 +472,7 @@ func manage(dt: float) -> void:
 			var r := randf(); var nc := make("hatch" if r < .2 else "sedan" if r < .45 else "suv" if r < .66 else "sport" if r < .78 else "van" if r < .84 else "truck" if r < .92 else ["moto", "cruiser", "scooter"].pick_random(), s.x, s.z, s.yaw); nc.lock = randf() < .55 or nc.type == "sport"
 
 ## 앞길을 순찰차 두 대로 가로막는다. 가운데나 인도로 빠져나갈 틈은 있다
-var _roles := 0; var _block_t := 8.0
+var _roles := 0; var _block_t := 8.0; var _blocks := 0
 func _roadblock() -> void:
 	var pv := Vector2(game.car.vx, game.car.vz)
 	if pv.length() < 11: return
@@ -482,6 +489,10 @@ func _roadblock() -> void:
 	for o in list: if absf(o.x - at.x) < 9 and absf(o.z - at.y) < 9 and o.mode != "traffic": return
 	for o in list: if absf(o.x - at.x) < 9 and absf(o.z - at.y) < 9: o.gone = true
 	list = list.filter(func(c): return not c.gone)
+	_blocks += 1
+	if _blocks % 2 == 0: # 한 대는 옆에 서고 그 앞에 못판을 편다. 반대쪽 끝은 비어 있다
+		var sd := 1.0 if randf() < .5 else -1.0; var u: Vector2 = l[1]; var v := at + r * sd * maxf(e.w - 1.3, 2.0); var pc := make("police", v.x, v.y, atan2(-u.x, -u.y) + sd * .35, "police"); pc.hold = 22; _roles += 1; pc.role = _roles
+		var half := maxf(e.w - 1.35, 2.2); game.pursuit.lay(at - u * 7 + r * sd * (e.w - half), r, half, sd); _block_t = 24.0 - game.stars * 3; game.hud.toast("앞에 못판을 깔았어요. 끝으로 비켜 가세요"); return
 	for s in [-1.0, 1.0]: var p: Vector2 = at + r * s * minf(3.9, e.w * .5); var c := make("police", p.x, p.y, atan2(r.x, r.y) + s * .3, "police"); c.hold = 22; _roles += 1; c.role = _roles
 	_block_t = 24.0 - game.stars * 3; game.hud.toast("앞에 경찰이 길을 막았어요")
 
@@ -498,7 +509,10 @@ func tick(dt0: float) -> void:
 				dt = dt0 * 2
 		if c.alarm > 0:
 			var ph := int(c.alarm * 2); c.alarm -= dt; if int(c.alarm * 2) != ph and ph % 2: Sfx.at("horn", Vector3(c.x, c.y + .6, c.z), .8, 1.15, 10)
-		if not c.dead and c != game.car:
+		if c.slump > 0 and c != game.car: # 쓰러진 운전자: 가속 페달을 밟은 채 한쪽으로 흐른다
+			c.slump -= dt; c.thr = .4; c.brake = 0; c.st = c.side * .22
+			if c.slump <= 0 or c.hit_t > 0 and c.slump < 2.9: c.slump = 0; c.driver = false; c.mode = "park"
+		elif not c.dead and c != game.car:
 			match c.mode:
 				"traffic", "flee": drive_lane(c, dt)
 				"race": game.jobs.drive(c, dt)
@@ -548,14 +562,14 @@ func draw(night: float) -> void:
 			if night > .05 and c.driver and not c.dead and bi < CAP: _beam.set_instance_transform(bi, Transform3D(G * Basis.from_scale(Vector3(8, 1, 17)), o + G * Vector3(0, .09, 13.6))); bi += 1
 			var who_: String = "hero" if c == game.car else DRIVERS[1 + absi(c.get_instance_id() % 60) % 4]; var db: int = dn[who_]; if (c.driver or c == game.car) and not c.dead and db < 24 and away < 60: _dr[who_].set_instance_transform(db, Transit._T(c) * Transform3D(Basis(), Vector3(info.bus.seat[0], info.bus.seat[1], info.bus.seat[2]))); _dr[who_].set_instance_custom_data(db, game.me.top if c == game.car else Color("#33475f")); dn[who_] = db + 1
 			continue
-		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll + c.bank); var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive), o + Vector3(0, c.bob - .035 * int(c.mod.get("low", 0)), 0)); var pk := Rides.pack(c)
+		var b := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll + c.bank); var sag := Pursuit.lean(c) if c.flat else Vector2.ZERO; var T := Transform3D(b * Basis(Vector3.RIGHT, c.dive + sag.y) * Basis(Vector3.BACK, sag.x), o + Vector3(0, c.bob - .035 * int(c.mod.get("low", 0)), 0)); var pk := Rides.pack(c)
 		if away < 75: var ks: int = ns[c.type]; ns[c.type] += 1; _ms[c.type].set_instance_transform(ks, T); _ms[c.type].set_instance_custom_data(ks, pk)
 		if not seen: continue # 화면 밖의 차는 그림자만 남긴다
 		var cnt: Array = n[c.type]; var lv := 0 if c == game.car or away < 9 else 1 if away < 26 else 2 if away < 62 else 3; if lv == 0 and cnt[0] >= 12: lv = 1
 		var k: int = cnt[lv]; if k >= CAP: continue
 		cnt[lv] = k + 1; var mm: Array = _mm[c.type][lv]; var far := lv > 1
 		for m in mm: m.set_instance_transform(k, T); m.set_instance_custom_data(k, pk)
-		var id := absi(c.get_instance_id() % 60); var on_: bool = c.driver or c == game.car; var col := c.color.darkened((1 - c.hp / c.spec.hp) * .2); col.a = ((3.0 if c.dead else 0.0 if not on_ else 2.0 if c.brake > .1 or c.hand else 1.0) + (id + .5) / 64.0) / 4.0
+		var id := absi(c.get_instance_id() % 60); var on_: bool = c.driver or c == game.car; var col := c.color.darkened((1 - c.hp / c.spec.hp) * .2); col.a = ((3.0 if c.dead else 0.0 if not on_ else 0.0 if c.hush else 2.0 if c.brake > .1 or c.hand else 1.0) + (id + .5) / 64.0) / 4.0
 		for m in mm: m.set_instance_color(k, col)
 		if c == game.car: var sw: Array = info[c.type].sw; _skin[c.type].set_shader_parameter("mine", (id + .5) / 64.0); _skin[c.type].set_shader_parameter("helm", Vector4(sw[0], sw[1], sw[2], c.steer * 1.6)); _skin[c.type].set_shader_parameter("dial", Vector2(absf(c.speed()) / 55.0, c.rpm))
 		var q0: Dictionary = info[c.type]; var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.bank); var wl := maxi(0, lv - 1); var wk: String = Rides.RIMS[int(c.mod.get("rim", 0))]; if wk == "": wk = q0.wheel
@@ -563,13 +577,13 @@ func draw(night: float) -> void:
 		if wi + 4 <= ws.instance_count:
 			for q in 4: # 바깥이 +x인 바퀴 하나를 왼쪽은 그대로, 오른쪽은 돌려서 쓴다
 				var left := q % 2 == 1; var wb := base * Basis(Vector3.UP, (-c.steer * .45 if q < 2 else 0.0) + (0.0 if left else PI)) * Basis(Vector3.RIGHT, c.spin if left else -c.spin)
-				ws.set_instance_transform(wi + q, Transform3D(wb.scaled_local(Vector3.ONE * (q0.r / .335)), o + base * Vector3(q0.track if left else -q0.track, q0.r, q0.zf if q < 2 else q0.zr))); ws.set_instance_color(wi + q, rc)
+				ws.set_instance_transform(wi + q, Transform3D(wb.scaled_local(Vector3.ONE * (q0.r / .335)), o + base * Vector3(q0.track if left else -q0.track, q0.r - (.055 if c.flat >> q & 1 else 0.0), q0.zf if q < 2 else q0.zr))); ws.set_instance_color(wi + q, rc)
 			wc[wl] = wi + 4
 		if on_ and not c.dead and not far and not (door.get("c") == c and door.v.t < door.v.end):
 			var who: String = "hero" if c == game.car else DRIVERS[1 + id % 4]; var di: int = dn[who]
 			if di < 24: _dr[who].set_instance_transform(di, T * Transform3D(Basis.from_scale(Vector3.ONE * (.92 if c.type == "sport" else 1.0)), Vector3(q0.seat[0], q0.seat[1], q0.seat[2]))); _dr[who].set_instance_custom_data(di, game.me.top if c == game.car else Color("#1d2f4d") if c.type == "police" else Color(SHIRT[id % SHIRT.size()])); dn[who] = di + 1
 		if si < CAP: _blob.set_instance_transform(si, Transform3D(base * Basis.from_scale(Vector3(c.spec.W * 1.75, 1, c.spec.L * 1.4)), Vector3(c.x, City.ground(c.x, c.z, c.y) + .04, c.z))); si += 1
-		if night > .05 and c.driver and not c.dead and bi < CAP:
+		if night > .05 and c.driver and not c.dead and not c.hush and bi < CAP:
 			_beam.set_instance_transform(bi, Transform3D(base * Basis.from_scale(Vector3(8, 1, 17)), o + base * Vector3(0, .09, c.spec.L / 2 + 8.2))); bi += 1
 		if c.type == "police" and fi < 23:
 			var on: bool = c.mode == "police" and game.stars > 0 and not c.dead; var ph := (tm / 130) % 2 == 0
@@ -586,7 +600,7 @@ func draw(night: float) -> void:
 ## 달리는 차들의 전조등, 미등(멈출 때 더 밝게), 경광등
 func lights(l: Array, night: float) -> void:
 	var eye: Vector3 = game.cam.global_position; var hc := Lamps.rgb(Color("#ffeccb"), 4.2 * night); var rc := Vector3(1.0, .045, .02) * night; var ph := Time.get_ticks_msec() * .001 * TAU * 1.9; var near := []
-	for c in list: if (c.driver or c == game.car) and not c.dead and not c.spec.has("cls") or c.driver and c.spec.get("cls") == "bike": var d := eye.distance_to(Vector3(c.x, c.y, c.z)); if d < 125: near.append([d, c])
+	for c in list: if (c.driver or c == game.car) and not c.dead and not c.hush and not c.spec.has("cls") or c.driver and c.spec.get("cls") == "bike": var d := eye.distance_to(Vector3(c.x, c.y, c.z)); if d < 125: near.append([d, c])
 	near.sort_custom(func(a, b): return a[0] < b[0])
 	for q in mini(near.size(), 24):
 		var c = near[q][1]; var f := Vector3(sin(c.yaw), 0, cos(c.yaw)); var o := Vector3(c.x, c.y, c.z); var h: float = (c.spec.L / 2) if c.spec.has("L") else 1.0; var k := smoothstep(125, 95, near[q][0])
