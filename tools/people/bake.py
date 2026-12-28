@@ -161,32 +161,42 @@ def hoodie(p,s,strap=True,pocket=True):
     """주인공: 뒤로 늘어진 모자, 앞주머니, 끈, 배낭 끈"""
     from scipy.interpolate import LinearNDInterpolator
     G=np.concatenate(p.P); GN=np.concatenate(p.N); GW=np.concatenate(p.W); tr=cKDTree(G); W=lambda V:GW[tr.query(V)[1]]; pl=lay('plain','plain',(np.zeros(2),np.ones(2)),'plain')[0]; nk=S[s]['B'][14,:,3]; ch=np.zeros((1,NB)); ch[0,1]=1; WC=lambda V:np.repeat(ch,len(V),0)
-    th=np.linspace(.32,2*np.pi-.32,41); ph=np.linspace(0,2*np.pi,19); P=np.zeros((41,19,3))
+    th=np.linspace(-.20,2*np.pi+.20,53); ph=np.linspace(0,2*np.pi,21); P=np.zeros((53,21,3)) # 앞에서 왼쪽 자락이 오른쪽 자락을 덮으며 여며진다
     for i,t in enumerate(th):
-        w=(1-np.cos(t))/2; h=.02+.075*w**1.6; k=.016+.026*w; fold=1+.10*np.sin(t*7)*w; c=nk+np.array([np.sin(t)*(.078+.028*w),-.028+.028*w-h*.55*w,np.cos(t)*.078-.012*w+.012]); o=np.array([np.sin(t),0,np.cos(t)])
-        for j,a in enumerate(ph): sag=-.35*np.sin(a)*w; P[i,j]=c+o*k*fold*(np.cos(a)+sag+.35)+np.array([0,h*np.sin(a),0])
-    for e in(0,-1): P[e]=P[e].mean(0)+(P[e]-P[e].mean(0))*.25
+        w=(1-np.cos(t))/2; e=ss(0,.42,min(t-th[0],th[-1]-t)); fr=(1-ss(.0,.16,w)); h=.024+.070*w**1.5; k=(.0085+.031*w**.8)*(.35+.65*e); fold=1+.09*np.sin(t*7+.6)*w+.05*np.sin(t*13)*w**.5
+        c=nk+np.array([np.sin(t)*(.074+.031*w),-.030+.030*w-h*.55*w-.020*fr,np.cos(t)*(.078+.006*fr)-.012*w+.012+.007*fr*(1 if t>np.pi else -.2)]); o=np.array([np.sin(t),0,np.cos(t)])
+        for j,a in enumerate(ph): sag=-.35*np.sin(a)*w; lip=.0035*np.exp(-((a-1.35)/.35)**2)*(1-w*.5); P[i,j]=c+o*((k*fold)*(np.cos(a)+sag+.35)+lip)+np.array([0,(h*(.75+.25*e)*np.sin(a)+.004*np.sin(t*5+a*2)*w),0])
+    for e in(0,-1): P[e]=P[e].mean(0)
     grid(p,P,WC,pl,TOP,True,True)
     fr=GN[:,2]>.15; Z=LinearNDInterpolator(G[fr][:,:2],G[fr][:,2]); y0=S[s]['B'][13,1,3]
     u=np.linspace(-1,1,17); v=np.linspace(0,1,9); Q=np.array([[(a*(.135-.05*max(0,b-.35)/.65),y0-.045+.17*b,0) for a in u] for b in v]); Q[...,2]=np.nan_to_num(Z(Q[...,0],Q[...,1]),nan=.1)+.011; Q[0,:,2]-=.012; Q[-1,:,2]-=.012; Q[:,0,2]-=.007; Q[:,-1,2]-=.007; grid(p,Q,W,pl,TOP) if pocket else None
     for sd in(-1,1):
-        L=np.array([[(sd*(.022+.004*b)+x*.0035,nk[1]-.045-.13*b-.01*(sd>0)*b,0) for x in(-1,0,1)] for b in np.linspace(0,1,12)]); L[...,2]=np.nan_to_num(Z(L[...,0],L[...,1]),nan=.1)+np.array([.004,.009,.004]); grid(p,L[::-1],W,pl,INNER)
+        L=np.array([[(sd*(.022+.007*b+.0045*np.sin(b*5+sd*1.2)*b)+x*(.0024 if b<.86 else .0034),nk[1]-.045-(.125+.012*sd)*b,0) for x in(-1,0,1)] for b in np.linspace(0,1,22)]); L[...,2]=np.nan_to_num(Z(L[...,0],L[...,1]),nan=.1)+np.array([.004,.0085,.004]); grid(p,L[::-1],W,pl,INNER)
         if not strap: continue
         x0=sd*.105; m=np.abs(G[:,0]-x0)<.022; cy=nk[1]-.16; yz=G[m][:,1:]-[cy,0]; an=np.arctan2(yz[:,0],yz[:,1]); r=np.hypot(*yz.T); aa=np.linspace(-.95,np.pi+.5,34); rr=np.array([np.max(r[np.abs(an-a)<.16]) if (np.abs(an-a)<.16).any() else np.nan for a in np.where(aa>np.pi,aa-2*np.pi,aa)]); ok=~np.isnan(rr); rr=np.interp(aa,aa[ok],rr[ok]); rr=np.convolve(np.pad(rr,2,'edge'),np.ones(5)/5,'valid')
         St=np.array([[(x0+x*.019,cy+np.sin(a)*(q+.012-.01*(abs(x)==1)),np.cos(a)*(q+.012-.01*(abs(x)==1))) for x in(-1,-.85,.85,1)] for a,q in zip(aa,rr)]); grid(p,St,W,lay('strap','strap',(np.zeros(2),np.ones(2)),'rgb')[0],ASIS)
-def wisps(nm,v,n,f):
+def wisps(nm,v,n,f,skin=None):
     """잔머리: 머리 겉에 살짝 뜬 가는 가닥 조각"""
     r=np.random.default_rng(sum(map(ord,nm))); p=Part(); Q=[]
-    def card(o,d,m,ln,wd,lift): # 뿌리 자리, 결 방향, 바깥 방향, 길이, 폭, 끝이 뜨는 높이
+    def card(o,d,m,ln,wd,lift,base=-.0012): # 뿌리 자리, 결 방향, 바깥 방향, 길이, 폭, 끝이 뜨는 높이
         sd=np.cross(d,m); sd/=np.linalg.norm(sd)+1e-9; b=r.normal(0,.12); c=[]
         for k in range(4):
-            t=k/3; q=o+(d*t+sd*b*t*t)*ln+m*(lift*t**1.6-.0012)
+            t=k/3; q=o+(d*t+sd*b*t*t)*ln+m*(lift*t**1.6+base)
             c.append([q-sd*wd/2,q+sd*wd/2])
         Q.append((np.array(c),m))
     A=np.array([[v[c[0]] for c in (q if len(q)==4 else [*q,q[-1]])] for q in f]); M=np.array([n[[c[0] for c in q]].mean(0) for q in f]); M/=np.linalg.norm(M,axis=1,keepdims=True); mid=A.mean(1); ar=np.linalg.norm(np.cross(A[:,2]-A[:,0],A[:,3]-A[:,1]),axis=1)
     op=shade(mid,M,[flat(v,f)],.06,32); w=ar*(op>.75)*(mid[:,1]>-.12)*~((mid[:,2]>.045)&(mid[:,1]<.175)); curl=nm=='afro'
     for i in r.choice(len(f),260 if curl else 170,p=w/w.sum()):
         u=r.random(2); o=(A[i,0]*(1-u[0])+A[i,1]*u[0])*(1-u[1])+(A[i,3]*(1-u[0])+A[i,2]*u[0])*u[1]; m=M[i]; g=np.array([0,-1.,0])+r.normal(0,.9 if curl else .28,3)+[0,0,-.5*(o[1]>.1)]; d=g-m*(g@m); d/=np.linalg.norm(d)+1e-9; card(o,d,m,r.uniform(.02,.035) if curl else r.uniform(.035,.07),r.uniform(.012,.02),r.uniform(.006,.014) if curl else r.uniform(.002,.007))
+    if skin is not None and not curl: # 이마와 관자놀이: 살에서 돋아 머리카락 쪽으로 눕는 짧은 가닥. 머리가 투구처럼 끊겨 보이지 않게
+        sv,sf,sn=skin; hp=np.concatenate([(A[:,0]*(1-a_)+A[:,1]*a_)*(1-b_)+(A[:,3]*(1-a_)+A[:,2]*a_)*b_ for a_ in(.1,.5,.9) for b_ in(.1,.5,.9)]); tr=cKDTree(hp)
+        B=np.array([[sv[c[0]] for c in (q if len(q)==4 else [*q,q[-1]])] for q in sf]); K=np.array([sn[[c[0] for c in q]].mean(0) for q in sf]); br=np.linalg.norm(np.cross(B[:,2]-B[:,0],B[:,3]-B[:,1]),axis=1); mb=B.mean(1); br=br*(mb[:,2]>.0)*(mb[:,1]>.075); got=0
+        for i in r.choice(len(sf),16000,p=br/br.sum()):
+            u=r.random(2); o=(B[i,0]*(1-u[0])+B[i,1]*u[0])*(1-u[1])+(B[i,3]*(1-u[0])+B[i,2]*u[0])*u[1]; d,j=tr.query(o)
+            if not(.0015<d<.0085) or r.random()<d/.0095: continue
+            m=K[i]/np.linalg.norm(K[i]); g=(hp[j]-o)/d+np.array([0,.35,-.35])+r.normal(0,.22,3); g=g-m*(g@m); g/=np.linalg.norm(g)+1e-9; card(o,g,m,d+r.uniform(.008,.018),r.uniform(.006,.010),r.uniform(.003,.006),.0011); got+=1
+            if got>=420: break
+        print('잔머리',nm,got)
     vv=[];nn=[];tt=[];ff=[]
     for c,m in Q:
         b=len(vv); k=r.integers(8); x=(k+np.array([.04,.96]))/8
@@ -194,6 +204,12 @@ def wisps(nm,v,n,f):
             for e in(0,1): vv.append(c[j,e]); nn.append(m); tt.append((x[e],1-(.02+.96*j/3)))
         ff+=[[(i,i) for i in (b+j*2,b+j*2+1,b+j*2+3,b+j*2+2)] for j in range(3)]
     W=np.zeros((len(vv),NB)); W[:,2]=1; p.add(np.array(vv),np.array(nn),np.array(tt),ff,W,np.zeros((len(vv),1)),HL('wisp'),HAIR); return p
+def bite(r):
+    """이는 뼈에 박혀 있다: 윗니는 움직이지 않고, 아랫니와 혀는 턱과 함께 통째로 돈다. (이를 하나씩 얼굴 살에 맞추면 윗니까지 늘어난다)"""
+    v,f,c=r[0],r[3],r[5]; k=comps(len(v),f); j=4+3*list(DX).index('jaw'); d=c[:,j:j+3].copy(); big=np.bincount(k).argmax(); m=np.array([np.abs(d[k==i]).max() for i in range(k.max()+1)]); tooth=(k!=big); low=tooth&(m[k]>.010)
+    a=v[low]; b=a+d[low]; ca,cb=a.mean(0),b.mean(0); u,_,w=np.linalg.svd((a-ca).T@(b-cb)); R=(w.T@np.diag([1,1,np.sign(np.linalg.det(w.T@u.T))])@u.T); w=np.where(tooth,low,ss(.007,.012,np.abs(d).max(1)))[:,None]
+    c[:,4:4+3*len(DX)]=0; c[:,j:j+3]=((v-ca)@R.T+cb-v)*w
+    v[:,1]-=.0045*(1-w[:,0]); z=v[tooth,2].max(); c[:,1]=ss(z-.034,z-.006,v[:,2]) # 윗니가 윗입술 아래로 조금 보이게. 안쪽 이는 입 안 그늘에 잠긴다
 HB=[] # 머리와 몸이 갈리는 선: 목 관절 높이
 def zone(s):
     V=S[s]['V']; nk=S[s]['B'][14,:,3]; w=WT; hd=w[:,2]+w[:,14]; return hd
@@ -251,13 +267,13 @@ def main_mesh():
                 if bone: W[:]=0; W[np.arange(len(v)),np.where(v[:,0]<0,25,26)]=1; dl=[x*0 for x in dl]
                 return v,normals(v,f),t,f,W,cu(dl,[z,z,z,z])
             bx=(np.zeros(2),np.ones(2)); r=small(A+'eyes/high-poly',EYE,'eye','rgb',True); L=lay('eye',A+'eyes/materials/brown_eye.png',bx,'rgb'); lay('eyeb',A+'eyes/materials/blue_eye.png',bx,'rgb'); p.add(*r[:4],r[4],r[5],L[0],EYE)
-            r=small(A+'teeth/teeth_base',TEETH,'teeth','rgb',keep=lambda c:c[2]>S[s]['B'][2,2,3]+.045); L=lay('teeth',A+'teeth/teeth_base',bx,'rgb'); p.add(*r[:4],r[4],r[5],L[0],TEETH)
+            r=small(A+'teeth/teeth_base',TEETH,'teeth','rgb',keep=lambda c:c[2]>S[s]['B'][2,2,3]+.045); bite(r); L=lay('teeth',A+'teeth/teeth_base',bx,'rgb'); p.add(*r[:4],r[4],r[5],L[0],TEETH)
             p.done(f'face_{nm}','a',((1,0),(.3,.02),(.06,.1)),meta,[flat(V,TF)])
             q=Part(); r=small(BR+fc.get('brow','eyebrow001'),BROW,'',''); q.add(*r[:4],r[4],r[5],HL(fc.get('brow','eyebrow001')),BROW); r=small(A+'eyelashes/eyelashes02',BROW,'',''); q.add(*r[:4],r[4],r[5],HL('eyelashes02'),HAIR); q.done(f'face_{nm}','h',((1,0),(.4,.02)),meta)
         for nm,(sex,path,k,_) in HAIRS.items():
             if s not in sex: continue
             v,t,f,src,_=fit(path,V*10); v=v*.1; N2=normals(v,f); ctr=ho+[0,.09,.0]; o=v-ctr; o/=np.linalg.norm(o,axis=1,keepdims=True); N2=np.where((N2*o).sum(1,keepdims=True)<0,-N2,N2); N2=N2*.45+o*.55; N2/=np.linalg.norm(N2,axis=1,keepdims=True)
-            p=Part(); W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta,[flat(V-ho,HF)],wisps(nm,v-ho,N2,f))
+            p=Part(); W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta,[flat(V-ho,HF)],wisps(nm,v-ho,N2,f,(V-ho,HF,N)))
         rigs[s]=dict(R={k:(float(v) if np.ndim(v)==0 else [float(x) for x in v]) for k,v in R.items()},B=B.round(6).tolist()); print(s,{k:np.round(v,3).tolist() for k,v in R.items()})
     json.dump(dict(meta=meta,rigs=rigs,layers={k:v[0] for k,v in LAY.items()},faces={k:dict(s=f['s'],skin=SKINS[f['skin']][0],tone=f['tone'],old=f.get('old',0),race=f['race']) for k,f in FACES.items()}),open(OUT+(f'meta_{PART}.json' if PARTS>1 else 'meta.json'),'w'))
     json.dump({k:[v[0],v[1],[list(map(float,b)) for b in v[2]],v[3]] for k,v in LAY.items()},open(OUT+'lay.json','w'))
@@ -284,7 +300,7 @@ def cloth():
     LY=json.load(open(OUT+'lay.json')); n=len(LY); Z=768; NC=6; sheet=Image.new('RGB',(Z*NC,Z*-(-n//NC)))
     for k,(i,p,b,mode) in LY.items():
         if mode=='plain' or k=='strap':
-            r=np.random.default_rng(3); h=np.asarray(Image.fromarray((r.random((Z,Z))*255).astype('u1')).filter(ImageFilter.GaussianBlur(1.6))).astype('f4')/255; h=(h-h.mean())/h.std(); nx=.5+np.gradient(h,axis=1)*.16; ny=.5+np.gradient(h,axis=0)*.16; a=np.stack([nx,ny,.5+h*.012],-1) if mode=='plain' else np.stack([.17+h*.015,.2+h*.015,.23+h*.015],-1)
+            r=np.random.default_rng(3); h=np.asarray(Image.fromarray((r.random((Z,Z))*255).astype('u1')).filter(ImageFilter.GaussianBlur(1.0 if mode=='plain' else 1.6))).astype('f4')/255; h=(h-h.mean())/h.std(); g_=.05 if mode=='plain' else .16; nx=.5+np.gradient(h,axis=1)*g_; ny=.5+np.gradient(h,axis=0)*g_; a=np.stack([nx,ny,.5+h*.012],-1) if mode=='plain' else np.stack([.17+h*.015,.2+h*.015,.23+h*.015],-1)
             sheet.paste(Image.fromarray((a.clip(0,1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC))); continue
         d=pic(p); im=Image.open(d).convert('RGB') if d else Image.new('RGB',(Z,Z),(128,)*3); a=np.asarray(crop(im,b,(Z,Z))).astype('f4')/255
         if mode=='rgb': sheet.paste(Image.fromarray((a*255).astype('u1')),(Z*(i%NC),Z*(i//NC))); continue

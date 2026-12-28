@@ -48,6 +48,22 @@ vec3 bend(vec3 n, vec3 v, vec2 uv, vec2 g) { // 접선 없이 노멀맵 쓰기
 	vec3 px = dFdx(v), py = dFdy(v); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 a = cross(py, n), b = cross(n, px);
 	vec3 T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); return normalize(n + (T * g.x + B * g.y) * m);
 }
+#ifdef FACE
+#define TOOTH mix(.10, 1.0, at.x)
+#else
+#define TOOTH 1.0
+#endif
+#ifndef FACE
+// 윗옷의 주름(m): 팔꿈치와 소매는 팔을 가로질러, 몸통은 겨드랑이와 허리에서 비스듬히 접힌다. p = 기본 자세의 자리
+float crease(vec3 p) {
+	float ax = abs(p.x), s = ax * .72 - p.y * .69, arm = smoothstep(.20, .27, ax); float w = sin(p.z * 26.0 + p.x * 9.0) * .9 + sin(p.y * 13.0 - p.z * 17.0 + p.x * 7.0) * 1.3;
+	float a = sin(s * 118.0 + w * 1.7) * (.35 + .65 * sin(s * 31.0 + w) * sin(p.z * 19.0 + s * 9.0)); float t = sin(p.y * 74.0 + ax * 46.0 + w * 2.1) * smoothstep(-.2, .9, sin(p.y * 15.0 + p.x * 12.0 + w));
+	float low = smoothstep(1.22, 1.0, p.y) * .8 + .22 + smoothstep(.10, .2, ax) * .4; return mix(t * low * .0019, a * .0028, arm);
+}
+vec3 lump(vec3 n, vec3 v, float h) {
+	vec3 px = dFdx(v), py = dFdy(v); vec3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); return normalize(max(abs(det), 1e-20) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+}
+#endif
 void fragment() {
 	float wet = 0.0; vec3 c; float rough = .85, spec = .2; vec3 N = NORMAL; int slot = int(lay.y + .5);
 	if (slot == 0) {
@@ -60,8 +76,8 @@ void fragment() {
 		c = mix(c, hc, clamp(stub * (.55 + .7 * gr * fine), 0.0, .9)); c = mix(c, hairc.rgb * .8 + c * .06, clamp(at.x * look.z * (.75 + .3 * gr * fine), 0.0, .96)); rough = mix(rough, .8, max(at.x * look.z, stub));
 #endif
 	} else if (slot == 6) {
-		c = mix(texture(cloth_t, vec3(UV, lay.x)).rgb, texture(cloth_t, vec3(UV, lay.x + 1.0)).rgb, step(.5, look.y)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, look.y > .5 ? .55 : .9); c *= c * vec3(.85, .88, .88); c = mix(c, c * vec3(.75, 1.05, .95), step(look.y, .5)); rough = .08; spec = .5; // 눈
-	} else if (slot == 7) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c * vec3(.95, .86, .72); rough = .3; spec = .4; }
+		c = mix(texture(cloth_t, vec3(UV, lay.x)).rgb, texture(cloth_t, vec3(UV, lay.x + 1.0)).rgb, step(.5, look.y)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, look.y > .5 ? .5 : .55); c *= c * vec3(.93, .88, .84); c = mix(c, c * vec3(.75, 1.05, .95), step(look.y, .5)); rough = .08; spec = .5; // 눈
+	} else if (slot == 7) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c * vec3(.95, .86, .72); c = pow(c, vec3(.62)) * vec3(.92, .87, .78) * TOOTH; rough = mix(.8, .22, TOOTH); spec = .5 * TOOTH; }
 	else if (slot == 5) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c; }
 	else {
 		vec3 t = texture(cloth_t, vec3(UV, lay.x)).rgb; vec3 k = slot == 1 ? top.rgb : slot == 2 ? legs.rgb : slot == 3 ? shoes.rgb : inner.rgb;
@@ -76,9 +92,16 @@ void fragment() {
 		}
 #endif
 		k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, .8) * .82; c = k * t.b * t.b * 4.0; vec2 g = (t.rg * 2.0 - 1.0); N = bend(N, VERTEX, UV, vec2(-g.x, g.y) * 1.1);
+#ifndef FACE
+		if (slot == 1) { float h = crease(at); N = lump(N, VERTEX, h * clamp(1.4 - length(fwidth(at)) * 160.0, 0.0, 1.0)); c *= 1.0 + clamp(h * 45.0, -.12, .07); }
+#endif
 		if (slot == 3) { rough = .5; spec = .4; } else { float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.5); c += c * rim * .35; }
+		float hi = max(c.r, max(c.g, c.b)); if (hi > .5) c *= (.5 + .22 * (1.0 - exp((.5 - hi) / .22))) / hi; // 흰 천도 종이처럼 눈부시지 않게
 	}
 	float o = max(clamp(occ * 1.12, 0.0, 1.0), slot == 7 ? .5 : wet); // 입을 벌리면 입 안에도 빛이 든다
+#ifndef FACE
+	if (slot == 0) { float chest = smoothstep(1.22, 1.32, at.y) * smoothstep(.20, .12, abs(at.x)); o = max(o, .78 * chest); c = mix(c, dot(c, vec3(.35, .5, .15)) * vec3(1.42, .86, .68), .45 * chest); } // 옷깃 사이로 보이는 가슴: 목과 살색을 맞춘다
+#endif
 	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.92, .83, .77), smoothstep(.4, .75, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.80, .84, .86)); c.b = max(c.b, c.r * .25); } // 살: 그늘진 곳은 붉은 기가 남는다
 	else if (slot == 6) { vec3 r = reflect(-VIEW, N); c = c * o * 1.15 + smoothstep(.95, .975, dot(r, normalize(vec3(.32, .5, .8)))) * .4 * smoothstep(.25, .5, occ); }
 	else c *= mix(.6, 1.0, o);

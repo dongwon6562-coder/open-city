@@ -6,5 +6,8 @@ vec3 room_at(vec2 f, vec3 size, vec3 d, float layer, float turn, float blur, out
 	vec3 o = vec3(f * size.xy, 0.0); vec3 q = vec3(abs(d.x) < .001 ? .001 : d.x, abs(d.y) < .001 ? .001 : d.y, max(d.z, .05));
 	vec3 t3 = vec3(((q.x > 0.0 ? size.x : 0.0) - o.x) / q.x, ((q.y > 0.0 ? size.y : 0.0) - o.y) / q.y, size.z / q.z); vec3 h = o + q * min(t3.x, min(t3.y, t3.z));
 	vec3 v = h - vec3(size.x * .5, size.y * .52, size.z * .42); depth = h.z / size.z;
-	return textureLod(rooms, vec3(atan(v.x, v.z) / 6.28319 + (turn < .5 ? FACE_[int(layer)].x : FACE_[int(layer)].y), .5 + atan(v.y, length(v.xz)) / 3.14159, layer), blur).rgb;
+	vec3 at = vec3(atan(v.x, v.z) / 6.28319 + (turn < .5 ? FACE_[int(layer)].x : FACE_[int(layer)].y), .5 + atan(v.y, length(v.xz)) / 3.14159, layer); vec4 c = textureLod(rooms, at, blur);
+	vec2 g = at.xy * vec2(110.0, 60.0); vec2 id = floor(g); vec2 q2 = fract(g) - .5; float r = fract(sin(dot(id, vec2(12.99, 78.23)) + layer) * 4375.5); // 밤의 창밖: 어두운 거리에 번진 불빛 몇 개
+	vec3 out_ = vec3(.010, .014, .024) + c.rgb * .035 + mix(vec3(1.0, .62, .26), vec3(.7, .85, 1.0), step(.95, r)) * step(.90, r) * smoothstep(.12 + .34 * fract(r * 57.0), .02, length(q2 + (vec2(fract(r * 91.0), fract(r * 173.0)) - .5) * .4)) * (.12 + .5 * fract(r * 311.0)) * smoothstep(3.0, 1.0, blur) * smoothstep(.40, .47, at.y);
+	return mix(c.rgb, out_, (1.0 - c.a) * night_k);
 }

@@ -31,11 +31,23 @@ def walls():
         C.append(c); N.append(np.stack([n[..., 0], n[..., 1], r], -1))
     sheet('walls', C, 4); sheet('walls_n', N, 4, 92)
 
+# 사진 속 창밖(2048x1024 자리의 다각형, 밝기 문턱, 비치는 정도). 밤에는 이 자리를 어두운 바깥으로 바꾼다
+OUT = {2: [([(66, 432), (242, 432), (242, 530), (66, 530)], .4, 1), ([(1190, 390), (1278, 412), (1278, 592), (1190, 592)], .3, 1)],
+    4: [([(389, 440), (461, 415), (461, 520), (389, 520)], .22, 1), ([(494, 391), (716, 360), (716, 522), (494, 518)], .22, 1), ([(793, 345), (912, 320), (1050, 318), (1152, 332), (1152, 620), (975, 610), (985, 560), (793, 548)], .22, 1), ([(1216, 345), (1377, 414), (1377, 520), (1284, 530), (1270, 604), (1216, 604)], .22, 1), ([(1386, 428), (1422, 442), (1422, 522), (1386, 522)], .22, 1)],
+    5: [([(1040, 262), (1432, 262), (1432, 660), (1040, 660)], .3, .6)],
+    6: [([(1160, 462), (1398, 470), (1395, 660), (1168, 666)], .25, 1)],
+    7: [([(217, 460), (254, 460), (254, 542), (217, 542)], .4, 1), ([(522, 455), (570, 455), (570, 542), (522, 542)], .4, 1), ([(730, 474), (750, 474), (750, 514), (730, 514)], .4, 1), ([(1268, 436), (1340, 432), (1340, 550), (1268, 552)], .4, 1), ([(1694, 442), (1735, 442), (1735, 538), (1694, 538)], .5, 1)],
+    8: [([(750, 382), (918, 332), (922, 432), (936, 476), (922, 640), (750, 602)], .2, 1), ([(1123, 336), (1427, 344), (1422, 474), (1123, 464)], .25, 1)]}
 def rooms():
-    L = []
-    for k in ROOMS:
-        a = Image.open(f'{PH}/in/{k}.jpg').convert('RGB').resize((2048, 1024), Image.LANCZOS); b = np.asarray(a).astype(F) / 255; b = b * (.36 / b.mean()) ** .8; b = mix(b.mean(-1, keepdims=True), b, .5 if k == 'warm_bar' else .85); L.append(np.clip(b, 0, 1))
-    sheet('rooms', L, 3, 84)
+    from scipy import ndimage as nd
+    o = Image.new('RGBA', (2048 * 3, 1024 * 3))
+    for i, k in enumerate(ROOMS):
+        a = Image.open(f'{PH}/in/{k}.jpg').convert('RGB').resize((2048, 1024), Image.LANCZOS); b = np.asarray(a).astype(F) / 255; b = b * (.36 / b.mean()) ** .8; b = np.clip(mix(b.mean(-1, keepdims=True), b, .5 if k == 'warm_bar' else .85), 0, 1); w = np.zeros((1024, 2048), F)
+        for p, t, s in OUT.get(i, []):
+            m = Image.new('L', (2048, 1024)); ImageDraw.Draw(m).polygon(p, fill=255); w = np.maximum(w, nd.binary_opening((np.asarray(m) > 0) & (b.mean(-1) > t), iterations=1) * s)
+        w = np.clip(nd.gaussian_filter(w, 1.2), 0, 1); g = b.mean(-1, keepdims=True); soft = nd.gaussian_filter(g, (3, 3, 0)) * .6 + .28; b = mix(b, soft * np.array([.95, 1, 1.05]), (w * (i != 5))[..., None]) # 낮의 창밖은 들판 대신 뿌연 도시 빛
+        o.paste(Image.fromarray((np.clip(np.dstack([b, 1 - w]), 0, 1) * 255 + .5).astype(np.uint8)), (i % 3 * 2048, i // 3 * 1024))
+    o.save(T + 'rooms.webp', quality=84, method=4, exact=True); print('rooms', o.size, os.path.getsize(T + 'rooms.webp') // 1024, 'KB')
 
 def bomb(k, S, n, seed, ms='cnrh'):
     """사진을 어긋나게 겹쳐 되풀이가 안 보이는 큰 타일을 만든다. n = 한 변에 든 사진 수"""
