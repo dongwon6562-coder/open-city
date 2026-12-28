@@ -30,7 +30,7 @@ class Person:
 	var mo := {}; var roof := false; var wet := false; var jam := 0.0; var soak := 0.0 ## 넘고 오르고 헤엄치는 중(moves.gd), 지붕도 딛는가, 막혀 있은 시간
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
 	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var wear := ["", ""]; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
-	var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
+	var safe := false; var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
 	var id := -1; var why := ""; var dest := -1; var plan := []; var goal := {}; var seen := 0.0; var tries := 0; var base := Rooms.FLOOR; var sit := 0.0; var way := []; var cut := Vector4.ZERO; var skirt := Color.WHITE; var carry := ""; var carryc := Color.WHITE; var bag := 0 ## 1 가방을 뺏긴 사람, 2 가방을 든 도둑
 	# 싸움
@@ -343,6 +343,7 @@ func tick(dt: float) -> void:
 			"friend": game.folk.friend(p, dt)
 
 func _cars(p: Person) -> void:
+	if p.safe: return
 	for c in game.cars.list:
 		var dx: float = p.x - c.x; var dz: float = p.z - c.z
 		var far: float = 4.0 if c.spec.L < 7 else 6.4; if absf(dx) > far or absf(dz) > far or p.y > c.y + 1.3: continue

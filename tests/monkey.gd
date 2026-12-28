@@ -25,6 +25,8 @@ func _go() -> void:
 			if wait > .6 or it.is_empty(): wait = 0; did("가게 닫기"); h.close_shop()
 			elif rng.randf() < .2: var e = it[rng.randi() % it.size()]; did("가게 " + e.n); e.f.call()
 			continue
+		if g.story.ask.size(): var pk := rng.randi() % 2; did("물음 %s %d" % [g.story.ask.t, pk]); g.story.pick(pk); continue
+		if a.size() > 2 and a[2] == "story" and not g.story.on() and rng.randf() < .01: var mn := rng.randi() % 5; did("미션 %d" % mn); g.clear_stars(); g.story.begin(mn, true); if g.story.on() and rng.randf() < .7: g.story.end_talk(); g.story.bi = rng.randi() % (g.story.m_().beats.size() - 1); g.story.next()
 		if h.menu: if rng.randf() < .1: h.close_menu()
 		if h.menu: continue
 		if hop <= 0 and g.state == "play": # 다른 곳으로

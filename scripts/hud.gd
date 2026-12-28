@@ -110,9 +110,11 @@ func _input(e: InputEvent) -> void:
 			KEY_N: game.skip_line()
 
 func _down(i: int, p: Vector2) -> void:
-	if menu or shop or game.state == "title":
+	if game.story.talk.size(): game.skip_line(); return
+	if menu or shop or game.state == "title" or game.story.ask.size():
 		for b in _btn:
 			if b[0].has_point(p): Sfx.play("tap"); b[1].call(); return
+		if game.story.ask.size(): return
 		if shop and p.x < sz().x * .47: touches[i] = {role = "spin", start = p, pos = p}; return
 		if menu and mr.has_point(p): touches[i] = {role = "map", start = p, pos = p, far = 0.0}; _pinch = 0.0
 		return
@@ -142,6 +144,7 @@ func _down(i: int, p: Vector2) -> void:
 	else: touches[i] = {role = "look", start = p, pos = p}
 
 func _use() -> void:
+	if game.story.label() != "": game.story.use(); return
 	if game.car:
 		if game.outdoors.on(): game.outdoors.use()
 		elif game.shops.bay() != "": game.shops.open_bay()
@@ -165,6 +168,7 @@ func _use() -> void:
 	elif game.outdoors.shore() != "": game.outdoors.use()
 	elif game.saddle.label() != "": game.saddle.use()
 func _use_name() -> String:
+	if game.story.label() != "": return game.story.label()
 	if game.car: return game.outdoors.label() if game.outdoors.on() else game.shops.bay() if game.shops.bay() != "" else game.outdoors.shore()
 	if game.street.transit.ride: return game.street.label()
 	if game.sights.ride: return "내리기"
@@ -199,7 +203,7 @@ func _notification(w: int) -> void:
 
 func _process(dt: float) -> void:
 	_toast_t -= dt; _title_t -= dt; name_t -= dt
-	if menu or shop or game.state == "title": queue_redraw(); return
+	if menu or shop or game.state == "title" or game.story.held(): stick = Vector2.ZERO; sprint = false; fire = false; guard = false; steer = 0.0; gas = 0.0; queue_redraw(); return
 	var s := Vector2.ZERO; var g := 0.0; var b := 0.0; var h := false; var ns := false; var held := false; var gd := false; var fr := false; var ju := false; var run := false; var ax := 0.0
 	for k in touches:
 		var t: Dictionary = touches[k]
@@ -233,8 +237,8 @@ func _process(dt: float) -> void:
 func open_shop() -> void: shop = true; touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; queue_redraw()
 func close_shop() -> void: shop = false; get_tree().paused = false; game.shops.close(); queue_redraw()
 func open_menu() -> void:
-	if game.state == "title" or shop: return
-	menu = true; confirm = false; folks = false; wealth = false; tune = false; book = false; meter = false; todo = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
+	if game.state == "title" or shop or game.story.held(): return
+	menu = true; confirm = false; folks = false; wealth = false; tune = false; book = false; meter = false; todo = false; story = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
 func close_menu() -> void: menu = false; get_tree().paused = false; queue_redraw()
 
 # ---------- 그리기 도구 ----------
@@ -367,7 +371,7 @@ func _law_marks() -> void:
 	for p in game.people.list:
 		if p.hidden or p.down > 0 or p.inside != game.me.inside: continue
 		var h := Vector3(p.x, p.y + 2.05 * p.size, p.z)
-		if not (p.call > 0 or p.say_t > 0 and p.say != "") or game.cam.is_position_behind(h) or Vector2(p.x - game.px, p.z - game.pz).length() > 40: continue
+		if p == game.me or not (p.call > 0 or p.say_t > 0 and p.say != "") or game.cam.is_position_behind(h) or Vector2(p.x - game.px, p.z - game.pz).length() > 40: continue
 		var v: Vector2 = game.cam.unproject_position(h)
 		if p.call > 0:
 			_box(Rect2(v.x - 46, v.y - 34, 92, 28), Color(RED, .9), 10); _t(txt, v + Vector2(0, -13), "신고 %d초" % ceili(p.call), 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
@@ -411,6 +415,10 @@ func _draw() -> void:
 	if game.state == "title": _draw_title(); return
 	if shop: _draw_shop(); return
 	var s := sz()
+	if game.story.ask.size(): game.story.panel(self, s); return
+	if game.story.talk.size():
+		game.story.bars(self, s); if fade > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(INK, fade)); fade = maxf(0, fade - .05)
+		return
 	if game.hurt_t > 2.5 or game.health < 35: draw_texture_rect(_vig, Rect2(Vector2.ZERO, s), false, Color(1, 1, 1, clampf(1 - game.health / game.shops.max_hp, .25, 1)))
 	_fighters(); _minimap()
 	# 오른쪽 위: 수배, 돈, 시각
@@ -431,7 +439,7 @@ func _draw() -> void:
 	if not (game.car and game.opt.arrows): disc(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)
 	_cross(s)
 	var pads := _pads(); for k in pads: _pad(k, pads[k][0], pads[k][1])
-	_ammo(); game.chase.draw(self); game.outdoors.draw(self, s); game.hoops.draw(self, s); game.wayside.draw(self, s)
+	_ammo(); game.chase.draw(self); game.outdoors.draw(self, s); game.hoops.draw(self, s); game.wayside.draw(self, s); game.story.draw(self, s)
 	if game.car and not game.outdoors.on():
 		var c = game.car; var x := s.x / 2; var y := s.y - ins.w - 22
 		if line == "":
@@ -441,7 +449,7 @@ func _draw() -> void:
 	if game.bust > .05:
 		_box(Rect2(s.x / 2 - 120, s.y * .62, 240, 14), Color(INK, .7), 7); _box(Rect2(s.x / 2 - 120, s.y * .62, maxf(14, 240 * game.bust), 14), RED, 7); _t(txt, Vector2(s.x / 2, s.y * .62 - 10), "체포되는 중! 달아나세요", 22, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if line != "":
-		var r := Rect2(s.x / 2 - 370, s.y - ins.w - 118, 740, 108); _box(r, Color(INK, .84), 18); _t(big, r.position + Vector2(28, 38), speaker, 24, SUNC, 0, -1, false); _t(txt, r.position + Vector2(28, 78), line, 25, PAPER, 0, 684, false)
+		var bw := 740.0 if not game.car else 560.0; var L: Array = game.story.rows(txt, line, 25, bw - 56); var bh := 74 + L.size() * 34; var r := Rect2(s.x / 2 - bw / 2, s.y - ins.w - 10 - bh, bw, bh); _box(r, Color(INK, .84), 18); _t(big, r.position + Vector2(28, 38), speaker, 24, SUNC, 0, -1, false); for i in L.size(): _t(txt, r.position + Vector2(28, 78 + i * 34), L[i], 25, PAPER, 0, 700, false)
 	if game.guide.show_t > 0 and _toast_t <= 0 and _title_t <= 0: # 도움말
 		var al := clampf(minf(game.guide.show_t, Guide.LONG - game.guide.show_t) * 4, 0, 1); var w := txt.get_string_size(game.guide.text, 0, -1, 20).x + 116; var r0 := Rect2(s.x / 2 - w / 2, s.y * .26, w, 44); _box(r0, Color(INK, .78 * al), 22); _box(Rect2(r0.position + Vector2(8, 8), Vector2(66, 28)), Color(SUNC, al), 14); _t(txt, r0.position + Vector2(41, 28), "도움말", 16, Color(INK, al), HORIZONTAL_ALIGNMENT_CENTER, -1, false); _t(txt, r0.position + Vector2(88, 29), game.guide.text, 20, Color(PAPER, al), 0, -1, false)
 	if _toast_t > 0:
@@ -473,7 +481,7 @@ func _near_marks() -> void:
 	_marks = o.filter(func(e): return e[0].distance_to(_mark_o) < 260)
 
 func _minimap() -> void:
-	var c := _map_c(); var R := 84.0; var zoom := .95 if not game.car else maxf(.55, .85 - absf(game.car.speed()) * .008); var yaw: float = game.cam_yaw
+	var c := _map_c(); var R := 84.0; var zoom := 2.3 if game.story.watch.size() and not game.car else .95 if not game.car else maxf(.55, .85 - absf(game.car.speed()) * .008); var yaw: float = game.cam_yaw
 	var tr := func(x: float, z: float) -> Vector2: return (Vector2(x - game.px, z - game.pz).rotated(yaw - PI) * zoom)
 	disc(c, R + 4, INK, true, -1, true)
 	var pts := PackedVector2Array(); var uv := PackedVector2Array(); var town: bool = maxf(absf(game.px), absf(game.pz)) < City.MAP_OFF - 175; var full := City.MAP_OFF * 2 if town else World.SPAN; var o := Vector2.ONE * -City.MAP_OFF if town else Vector2(World.X0, World.Z0)
@@ -504,6 +512,7 @@ func _minimap() -> void:
 	if game.stars > 0: for k in game.cars.list: if k.mode == "police" and not k.dead: put.call(k.x, k.z, Color("#3c78ff") if (Time.get_ticks_msec() / 200) % 2 else RED, 5.0, false)
 	if game.chase.on(): put.call(game.chase.at.x, game.chase.at.z, Color("#3c78ff") if (Time.get_ticks_msec() / 200) % 2 else RED, 7.0, true)
 	for q in game.jobs.racers: if not q.place: put.call(q.x, q.z, RED, 5.0, true)
+	game.story.radar(self, tr, c, R)
 	if game.active < 0 and not game.jobs.on() and game.mi < game.missions.size(): put.call(game.missions[game.mi].at.x, game.missions[game.mi].at.y, SUNC, 8.0, true)
 	if game.target != null: put.call(game.target.x, game.target.y, TEAL, 8.0, true)
 	elif game.way_pt != null: put.call(game.way_pt.x, game.way_pt.y, Color("#d86bff"), 8.0, true)
@@ -661,22 +670,24 @@ func _draw_menu() -> void:
 	if book: _book(x, y + 100, w, m); return
 	if meter: _meter(x, y + 100, w, m); return
 	if todo: _todo(x, y + 100, w, m); return
+	if story: game.story.page(self, x, y + 100, w, m); return
 	_button(Rect2(x, y + 100, h, 62), "계속하기", close_menu, true); _button(Rect2(x + h + 14, y + 100, h, 62), "내 차 %d대" % game.shops.garage.size(), func(): close_menu(); game.shops.open_mine())
 	_button(Rect2(x, y + 176, h, 54), "소리 켜짐" if Sfx.enabled else "소리 꺼짐", func(): Sfx.enabled = not Sfx.enabled; Sfx.quiet())
 	_button(Rect2(x + h + 14, y + 176, h, 54), "라디오 켜짐" if game.opt.radio else "라디오 꺼짐", func(): game.opt.radio = not game.opt.radio; Sfx.fm = 1 if game.opt.radio else 0)
 	_button(Rect2(x, y + 244, h, 54), "화질 " + ("자동" if game.auto_quality else ["낮음", "보통", "높음"][game.quality]), _cycle_quality)
 	_button(Rect2(x + h + 14, y + 244, h, 54), "조작 설정", func(): tune = true)
-	if game.active >= 0 or game.jobs.on() or game.job.has("own"): _button(Rect2(x, y + 312, w, 54), "그만두기", func(): close_menu(); (game.jobs.stop("그만뒀어요") if game.jobs.on() else game.estate.drop() if game.job.has("own") else game.fail("미션을 그만뒀어요")))
+	if game.active >= 0 or game.jobs.on() or game.job.has("own"): _button(Rect2(x, y + 312, w, 54), "그만두기", func(): close_menu(); (game.jobs.stop("그만뒀어요") if game.jobs.on() else game.estate.drop() if game.job.has("own") else game.story.quit()))
 	else:
 		var t := (w - 24) / 3; _button(Rect2(x, y + 312, t, 54), "아는 사람 %d" % game.folk.known().size(), func(): folks = true); _button(Rect2(x + t + 12, y + 312, t, 54), "재산 %d" % (game.shops.homes.size() + game.estate.mine.size()), func(): wealth = true)
 		_button(Rect2(x + t * 2 + 24, y + 312, t, 54), "기록", func(): book = true)
-	_button(Rect2(x, y + 378, w, 54), "할 거리 찾기", func(): todo = true)
+	_button(Rect2(x, y + 378, h if game.missions.size() else w, 54), "할 거리 찾기", func(): todo = true)
+	if game.missions.size(): _button(Rect2(x + h + 14, y + 378, h, 54), "이야기 %d/%d" % [game.story.done.size(), game.missions.size()], func(): story = true)
 	if game.law.feed.size(): _t(txt, Vector2(x, y + 490), "소문", 19, SUNC, 0, -1, false)
 	for i in mini(3, game.law.feed.size()): _t(txt, Vector2(x, y + 516 + i * 25), game.law.feed[i], 16, Color(PAPER, .85), 0, w, false)
 	_t(txt, Vector2(x, y + m - 74), "소리: Nicholas A. Judy, muted.io, USC Cinema, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson  ·  음악: Loyalty Freak Music, HoliznaCC0  ·  사람: MakeHuman  ·  재질, 나무, 가구: Poly Haven", 13, Color(PAPER, .5), 0, w, false)
 	_button(Rect2(x, y + m - 60, w, 50), "정말 지울까요? 한 번 더 누르면 처음부터" if confirm else "처음부터 다시 시작", _reset)
 
-var todo := false
+var todo := false; var story := false
 ## 할 거리: 누르면 가장 가까운 곳까지 길을 그려 준다. 다시 누르면 그다음 가까운 곳
 func _todo(x: float, y: float, w: float, m: float) -> void:
 	var L: Array = game.guide.things(); var hh := minf(52, (m - 215) / L.size()); var me := Vector2(game.px, game.pz); _t(txt, Vector2(x, y + 18), "누르면 가까운 곳으로 길을 안내해요. 또 누르면 다음 곳", 17, Color(PAPER, .75), 0, w, false)

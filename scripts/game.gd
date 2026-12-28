@@ -37,7 +37,7 @@ var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZER
 var mv := Vector2.ZERO; var jump_t := 0.0; var board: Cars.Car = null; var board_t := 0.0 ## 걷는 속도, 미리 누른 점프, 타러 가는 차
 var night := 0.0; var _env_t := 0.0
 
-var missions: Array = []; var mi := 0; var active := -1; var si := 0; var timer := -1.0; var mcar: Cars.Car = null; var target = null; var say_t := 0.0; var say_i := 0; var npc: People.Person = null; var job := {}
+var story: Story; var missions: Array = []; var mi := 0; var active := -1; var timer := -1.0; var target = null; var npc: People.Person = null; var job := {} ## 미션(story.gd): 목록, 다음에 할 번호, 지금 하는 번호. 남은 시간, 가야 할 곳, 미션을 줄 사람, 부업
 var way_pt = null; var gps_far := false ## 지도에서 직접 찍은 목적지
 var gps := PackedVector2Array(); var gps_t := 0.0
 
@@ -54,7 +54,6 @@ func _ready() -> void:
 	people = People.new(); add_child(people); people.setup(self)
 	fight = Fight.new(); add_child(fight); fight.setup(self); cover = Cover.new(); cover.game = self; add_child(cover); moves = Moves.new(); add_child(moves); moves.setup(self); squad = Squad.new(); squad.game = self; add_child(squad)
 	weather = Weather.new(); add_child(weather); weather.setup(self)
-	missions = Missions.all()
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
 	me = people.make("player", Town.start.x, Town.start.y); me.yaw = Town.curb(Town.start)[1]
 	px = me.x; pz = me.z
@@ -63,28 +62,28 @@ func _ready() -> void:
 	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
 	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
-	load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false)
+	story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false)
 
 # ---------- 저장 ----------
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({v = 2, cash = cash, mission = mi, hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
+	if f: f.store_string(JSON.stringify({v = 2, cash = cash, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
 
 func load_save() -> void:
 	if not FileAccess.file_exists(SAVE): return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if not d is Dictionary: return
-	cash = int(d.get("cash", 0)); mi = clampi(int(d.get("mission", 0)), 0, missions.size()); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); var od: Dictionary = d.get("opt", {}); Sfx.haptic = bool(d.get("haptic", true)); Sfx.fm = 1 if od.get("radio", true) else 0
+	cash = int(d.get("cash", 0)); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); var od: Dictionary = d.get("opt", {}); Sfx.haptic = bool(d.get("haptic", true)); Sfx.fm = 1 if od.get("radio", true) else 0
 	for k in opt: if od.has(k): opt[k] = od[k]
 	quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
-	health = shops.max_hp
+	story.unpack(d.get("story", {})); health = shops.max_hp
 	if Weather.KINDS.has(d.get("weather", "")): weather.set_kind(d.weather, true)
 	for i in d.get("found", []): if int(i) < City.pickups.size(): City.pickups[int(i)].got = true
 
 func reset_save() -> void:
-	cash = 0; mi = 0; hour = 15.5; shops.wipe(); folk.mem = {}; folk.away = {}; tipsy = 0
+	cash = 0; hour = 15.5; shops.wipe(); folk.mem = {}; folk.away = {}; tipsy = 0
 	for p in City.pickups: p.got = false
-	jobs.stop(); end_mission(); clear_stars(); respawn(Town.start); save()
+	jobs.stop(); story.fresh(); clear_stars(); respawn(Town.start); save()
 
 func found() -> int: return City.pickups.filter(func(p): return p.got).size()
 
@@ -151,7 +150,7 @@ func _lights(dt: float) -> void:
 	for p in _hid: City._set_prop(p)
 	_hid.clear()
 	for p in City.lamp_props: # 카메라 바로 앞을 가리는 가로등은 잠깐 숨긴다
-		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt: p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
+		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt and p.mms.size(): p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
 	if Geo.made != null: _warm_up()
 	var on := night > .2; var o3 := Vector3(px, 0, pz)
 	if on and car != null and not car.dead: var f := Vector3(sin(car.yaw), 0, cos(car.yaw)); Lamps.head(true, Vector3(car.x, car.y + .75, car.z) + f * (car.spec.L / 2 + .1), (f - Vector3(0, .07, 0)).normalized(), 5.0 * night)
@@ -271,6 +270,7 @@ func _camera(dt: float) -> void:
 	if state == "title":
 		fly_t += dt; var a := 2.32 + sin(fly_t * .035) * .3; var c := Vector3(20, 0, 60) # 바다 건너에서 본 도심
 		cam_pos = c + Vector3(cos(a) * 760, 46 + sin(fly_t * .13) * 9, sin(a) * 760); cam.position = cam_pos; cam.look_at(c + Vector3(0, 58, 0)); cam.fov = 48; return
+	if story.view(cam): return
 	if sights.view(cam, dt): return
 	var tn := _turn * (1 - exp(-32 * dt)); _turn -= tn; if street.transit.view(cam, tn): return
 	if car and opt.cabin: _cabin(tn, dt); return
@@ -362,7 +362,7 @@ func _show(on: bool) -> void:
 	cam.cull_mask = 0xFFFFF if on else WARM_L; sun.shadow_caster_mask = 0xFFFFFFFF if on else WARM_L
 	if on: for c in _hide: if is_instance_valid(c): c.visible = true
 	_hide = [] if on else get_children().filter(func(c): return c is Node3D and c.visible and c != cam and not c is Light3D); for c in _hide: c.visible = false # 숨긴 것은 준비도 미뤄진다
-func start() -> void: _show(true); hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요")
+func start() -> void: _show(true); hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요"); story.resume()
 
 func nearest_car() -> Cars.Car:
 	var best: Cars.Car = null; var bd := 4.2
@@ -506,6 +506,7 @@ func _drive(_dt: float) -> void:
 var _wheelie := 0.0
 
 func harm(d: float) -> void:
+	if story.held(): return
 	health -= d; hurt_t = 4; Sfx.buzz(60, clampf(d * .03, .3, 1))
 	if not car and d > 4: Sfx.voice("ugh", me.fem, Vector3(px, me.y + 1.6, pz), .7)
 	if health <= 0 and state == "play": go_down("쓰러졌다")
@@ -556,8 +557,9 @@ func clear_stars() -> void:
 	stars = 0; heat = 0; unseen = 0; bust = 0
 
 func run_over(p, c: Cars.Car, v: float) -> void:
+	if p.safe: return
 	if p == me: harm(v * 2.2); shake = .8; return
-	if p.kind == "foe":
+	if p.kind in ["foe", "guard"]:
 		p.hp -= v * 4
 		if p.hp <= 0 and not p.ko: fight.knock_out(p, Vector2(c.vx, c.vz) * .5, me if c == car else null)
 		return
@@ -573,98 +575,30 @@ func car_dead(c: Cars.Car) -> void:
 	if c == car: hud.toast("차가 불타고 있어요. 빨리 내리세요!")
 	elif c.mode == "police": crime(.5)
 
-# ---------- 미션 ----------
-func _spawn_npc() -> void:
-	if npc: npc.gone = true; npc = null
-	if mi < missions.size() and active < 0:
-		var m: Dictionary = missions[mi]; npc = people.make("npc", m.at.x, m.at.y); npc.wave = true
-		if m.giver == "유나": npc.top = Color("#1f6f63"); npc.long = true; npc.hair = Color("#7a3b2a"); npc.legs = Color("#23262c")
-		else: npc.top = Color("#5b4636"); npc.long = false; npc.hair = Color("#8d8d8d"); npc.legs = Color("#2b2f36"); npc.size = 1.05
-
-func step_data() -> Dictionary: return missions[active].steps[si] if active >= 0 else {}
-
-func begin_mission() -> void:
-	active = mi; si = -1; timer = -1; mcar = null; hud.title(missions[active].name); Sfx.play("go"); _next_step()
-
-func _next_step() -> void:
-	si += 1; target = null; gps = PackedVector2Array(); gps_t = 0
-	var m: Dictionary = missions[active]
-	if si >= m.steps.size():
-		cash += m.pay; mi += 1; hud.passed(m.name, m.pay); Sfx.play("win"); end_mission(); save(); return
-	var s: Dictionary = m.steps[si]
-	match s.t:
-		"say": say_i = 0; say_t = 0; timer = -1
-		"car":
-			for c in cars.list: if Vector2(c.x - s.at.x, c.z - s.at.y).length() < 7 and c != car: c.gone = true
-			cars.list = cars.list.filter(func(c): return not c.gone)
-			mcar = cars.make(s.type, s.at.x, s.at.y, s.yaw, "park", s.col); mcar.mission = true; mcar.spec = mcar.spec.duplicate(); mcar.spec.hp *= 1.6; mcar.hp = mcar.spec.hp
-		"goto": target = s.at; if s.has("time"): timer = (timer if s.has("add") and timer > 0 else 0.0) + s.time
-		"wreck":
-			if mcar: mcar.mission = false
-			mcar = cars.spawn_road(s.type, "flee", 45, 130)
-			if not mcar: mcar = cars.spawn_road(s.type, "flee", 20, 300)
-			mcar.mission = true; mcar.color = Color(s.col); mcar.hp = 60; timer = 200
-		"stars":
-			if s.n == 0: clear_stars()
-			else: _set_stars(s.n)
-			_next_step()
-	if s.has("text"): hud.objective = s.text
-
-func fail(why: String) -> void:
-	if active < 0: return
-	hud.failed(why); Sfx.play("fail"); end_mission()
-
-func end_mission() -> void:
-	active = -1; target = null; timer = -1; hud.objective = ""; hud.line = ""; gps = PackedVector2Array(); job = {}
-	if mcar: mcar.mission = false; mcar.mode = "traffic" if mcar.mode == "flee" else mcar.mode; mcar = null
-	_spawn_npc()
-
-func skip_line() -> void:
-	if hud.line != "" and say_t > .35: say_t = 99
+# ---------- 미션과 부업 ----------
+func _spawn_npc() -> void: story.host()
+func fail(why: String) -> void: story.fail(why)
+func skip_line() -> void: story.skip()
 
 func _mission(dt: float) -> void:
+	story.tick(dt)
 	if active < 0 and job.is_empty():
-		if mi < missions.size() and state == "play" and stars == 0 and Vector2(px, pz).distance_to(missions[mi].at) < (4.0 if not car else 6.5) and (not car or absf(car.speed()) < 6): begin_mission()
-		elif mi >= missions.size() and car and car.type == "taxi" and stars == 0: _new_fare()
+		if car and car.type == "taxi" and stars == 0 and not car.mission: _new_fare()
 		return
 	if timer >= 0:
 		timer -= dt
 		if timer < 0: _job_end("시간 초과") if active < 0 else fail("시간 초과"); return
 	if jobs.on(): jobs.tick(dt); return
-	if active < 0:
-		if job.has("own"): estate.step(); return
-		if job.has("car"): # 길에서 받은 일: 그 차로 가야 한다
-			if not car or car != job.car or car.dead or stars > 0: _job_end("일을 그만뒀어요"); return
-			if job.has("hp"):
-				if car.hp < job.hp - 2: job.pay = maxi(20, int(job.pay * (1 - (job.hp - car.hp) / 120))); hud.toast("짐이 상했어요. 이제 $%s" % hud.won(job.pay)); job.hp = car.hp
-		elif not car or car.type != "taxi": _job_end("택시에서 내렸어요"); return
-		if Vector2(px, pz).distance_to(target) < 7 and absf(car.speed()) < 5: cash += job.pay; hud.toast("%s  +$%s" % [job.get("done", "손님을 모셔다드렸어요"), hud.won(job.pay)]); Sfx.play("coin"); job = {}; target = null; timer = -1; hud.objective = ""; save()
-		return
-	var s := step_data()
-	if mcar and mcar.dead and s.t != "wreck" and s.t != "say": fail("차가 부서졌어요"); return
-	match s.t:
-		"say":
-			var ln: Array = s.lines
-			if say_t == 0: hud.speaker = s.who; hud.line = ln[say_i]
-			say_t += dt
-			if say_t > 2.2 + ln[say_i].length() * .075:
-				say_i += 1; say_t = 0; hud.line = ""
-				if say_i >= ln.size(): _next_step()
-		"car":
-			target = Vector2(mcar.x, mcar.z)
-			if car == mcar: _next_step()
-		"goto":
-			if s.get("car", false) and car != mcar: target = Vector2(mcar.x, mcar.z); hud.objective = "차로 돌아가세요"
-			else:
-				target = s.at; hud.objective = s.text
-				if Vector2(px, pz).distance_to(s.at) < (14.0 if s.has("race") else 6.0) and (s.has("race") or not car or absf(car.speed()) < 9): Sfx.play("coin"); _next_step()
-		"wreck":
-			target = Vector2(mcar.x, mcar.z)
-			if mcar.dead: _next_step()
-			elif Vector2(px, pz).distance_to(target) > 380: fail("놓쳤어요")
-		"lose": if stars == 0: _next_step()
+	if active >= 0: return
+	if job.has("own"): estate.step(); return
+	if job.has("car"): # 길에서 받은 일: 그 차로 가야 한다
+		if not car or car != job.car or car.dead or stars > 0: _job_end("일을 그만뒀어요"); return
+		if job.has("hp"):
+			if car.hp < job.hp - 2: job.pay = maxi(20, int(job.pay * (1 - (job.hp - car.hp) / 120))); hud.toast("짐이 상했어요. 이제 $%s" % hud.won(job.pay)); job.hp = car.hp
+	elif not car or car.type != "taxi": _job_end("택시에서 내렸어요"); return
+	if Vector2(px, pz).distance_to(target) < 7 and absf(car.speed()) < 5: cash += job.pay; hud.toast("%s  +$%s" % [job.get("done", "손님을 모셔다드렸어요"), hud.won(job.pay)]); Sfx.play("coin"); job = {}; target = null; timer = -1; hud.objective = ""; save()
 
-func _new_fare() -> void: # 이야기를 다 끝내면 택시 일이 열림
+func _new_fare() -> void:
 	for _q in 20:
 		var g := World.spot(px, pz, 160, 700)
 		if g.is_empty(): continue
@@ -701,15 +635,21 @@ func _physics_process(dt: float) -> void:
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:
-			var fee := mini(cash, 100 + cash / 10); cash -= fee
-			var at := _nearest(Town.hospital, "clinic") if down_why == "쓰러졌다" else _nearest(Town.police, "cops")
-			clear_stars(); jobs.stop(); estate.drop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; fail("미션을 다시 시작할 수 있어요"); hud.toast("%s $%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
-			chase.clear(); for c in cars.list: if c.mode == "police": c.gone = true
-			cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
+			state = "play"
+			if active >= 0: story.fail("쓰러졌어요" if down_why == "쓰러졌다" else "붙잡혔어요", true)
+			else: wake()
 	hurt_t -= dt
 	if hurt_t < 0 and moves.air > .3 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)
 	City.at = 14; _camera(dt); _tick_fx(dt); City.at = 15; cars.draw(night); fight.pose(); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw(); street.pose()
 	_marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
+
+## 쓰러지거나 붙잡힌 뒤: 돈을 내고 병원이나 경찰서 앞에서 깨어난다
+func wake() -> void:
+	var fee := mini(cash, 100 + cash / 10); cash -= fee
+	var at := _nearest(Town.hospital, "clinic") if down_why == "쓰러졌다" else _nearest(Town.police, "cops")
+	clear_stars(); jobs.stop(); estate.drop(); people.list = people.list.filter(func(p): return p.kind != "foe"); respawn(at); state = "play"; hud.toast("%s $%s" % ["병원비" if down_why == "쓰러졌다" else "보석금", hud.won(fee)]); save()
+	chase.clear(); for c in cars.list: if c.mode == "police": c.gone = true
+	cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 
 func _world(dt: float) -> void:
 	if car and car.dead and car.burn > 4.5: # 폭발
@@ -724,9 +664,9 @@ func _world(dt: float) -> void:
 	gps_t -= dt
 	if gps_t <= 0:
 		gps_t = 1.0; var t = target
-		if t == null and active < 0 and mi < missions.size(): t = missions[mi].at
+		if t == null and active < 0 and way_pt == null and mi < missions.size() and story.ringing(): t = missions[mi].at
 		gps_far = t == null and way_pt != null; if gps_far: t = way_pt
-		gps = City.route(px, pz, t.x, t.y, true, me.y) if t != null else PackedVector2Array()
+		gps = City.route(px, pz, t.x, t.y, true, me.y) if t != null and not story.wet() else PackedVector2Array()
 		if gps_far and Vector2(px, pz).distance_to(way_pt) < 14: way_pt = null; hud.toast("목적지에 도착했어요"); Sfx.play("coin", .5)
 
 func _marker_anim() -> void:
@@ -735,7 +675,7 @@ func _marker_anim() -> void:
 	if m.visible: m.position = Vector3(missions[mi].at.x, City.ground(missions[mi].at.x, missions[mi].at.y) + .05, missions[mi].at.y)
 	var g: Node3D = _mk.target; g.visible = target != null
 	if target != null:
-		var s := step_data(); var race: bool = s.has("race") or jobs.id.begins_with("race"); g.position = Vector3(target.x, City.ground(target.x, target.y, jobs.target_y if jobs.target_y > -900 and jobs.on() else -999.0), target.y); g.get_node("ring").scale = Vector3(7, 7, 7) if race else Vector3(2.4, 2.4, 2.4); g.get_node("gem").position.y = 7.5 if race else 2.9
+		var race: bool = jobs.id.begins_with("race"); g.position = Vector3(target.x, City.ground(target.x, target.y, jobs.target_y if jobs.target_y > -900 and jobs.on() else -999.0) if story.ty < -900 else story.ty, target.y); g.get_node("ring").scale = Vector3(7, 7, 7) if race else Vector3(2.4, 2.4, 2.4); g.get_node("gem").position.y = 7.5 if race else 2.9
 	for k in _mk: var gem: Node3D = _mk[k].get_node("gem"); gem.rotation.y = t * 2; gem.scale = Vector3.ONE * (1 + sin(t * 3) * .06)
 	for p in City.pickups:
 		_pick.set_instance_transform(p.i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0)) if p.got else Transform3D(Basis(Vector3.UP, t * 1.5) * Basis(Vector3.RIGHT, .2), Vector3(p.x, City.ground(p.x, p.z) + .5 + sin(t * 2 + p.i) * .12, p.z)))

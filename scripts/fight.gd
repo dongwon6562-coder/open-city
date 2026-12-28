@@ -95,7 +95,7 @@ func pick_lock(r: float) -> void:
 	var s: Vector2 = game.hud.stick
 	if not gun and s.length() > .2: f = (f * -s.y + Vector2(-f.y, f.x) * s.x).normalized()
 	for p in game.people.list:
-		if p == me or p.hidden or p.ko or p == game.npc or p.ally or p.down > .8 or (p.wait and p.guardian and not gun): continue
+		if p == me or p.hidden or p.ko or p == game.npc or p.safe or p.ally or p.down > .8 or (p.wait and p.guardian and not gun): continue
 		var d := Vector2(p.x - me.x, p.z - me.z); var l := d.length()
 		if l > r or absf(p.y - me.y) > 2: continue
 		var an := absf(f.angle_to(d))
@@ -128,7 +128,7 @@ func _fire() -> void:
 
 func _toward() -> float: ## 겨누는 방향
 	var me: People.Person = game.me; return atan2(lock.x - me.x, lock.z - me.z) if lock else atan2(carlock.x - me.x, carlock.z - me.z) if carlock else game.cam_yaw
-func _lawful() -> bool: return in_fight() and (game.active >= 0 or not game.job.is_empty()) or (lock != null and lock.kind == "thief")
+func _lawful() -> bool: return game.active >= 0 and game.story.hot() or in_fight() and (game.active >= 0 or not game.job.is_empty()) or (lock != null and lock.kind == "thief")
 ## 차창: 앞이나 왼쪽은 운전석 창, 오른쪽은 조수석 창으로 팔을 내민다
 func _window(c: Cars.Car, yaw: float) -> Vector3:
 	var q: Array = Cars.info[c.type].seat; var s := 1.0 if angle_difference(c.yaw, yaw) > -.35 else -1.0
@@ -150,7 +150,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 		if City.solid_at(o.x + f.x * step, o.y + f.y * step, p.y + 1.3): best = step; break
 	for q in game.people.list:
 		if absf(q.y - p.y) > 2: continue
-		if q == p or q.hidden or q.ko or q.down > .8 or (p.kind == q.kind and p.kind in ["foe", "cop"]) or q.ally and p == game.me or q == game.npc: continue
+		if q == p or q.hidden or q.ko or q.down > .8 or (p.kind == q.kind and p.kind in ["foe", "cop", "guard"]) or q.ally and p == game.me or q == game.npc or q.safe: continue
 		var d := Vector2(q.x, q.z) - o; var a := d.dot(f)
 		if a > .3 and a < best and absf(d.cross(f)) < (.62 if q == aim else .38):
 			if Cover.shut(q, o): best = maxf(.3, a - .5); who = null # 숨은 곳에 맞는다
@@ -187,7 +187,7 @@ func progress(p: People.Person, dt: float) -> void:
 	if p.struck or p.ad - p.at < m.h: return
 	p.struck = true; var f := Vector2(sin(p.yaw), cos(p.yaw)); var hit := false
 	for q in game.people.list:
-		if q == p or q.hidden or q.ko or q.down > .8 or q == game.npc or (p.kind == "foe" and q != game.me and not q.ally) or (q.ally and p == game.me) or p.ally and q.kind != "foe": continue
+		if q == p or q.hidden or q.ko or q.down > .8 or q == game.npc or q.safe or (p.kind == "foe" and q != game.me and not q.ally) or (q.ally and p == game.me) or p.ally and q.kind != "foe": continue
 		var d := Vector2(q.x - p.x, q.z - p.z); var l := d.length()
 		if l < m.r and absf(q.y - p.y) < 1.2 and (d / maxf(l, .01)).dot(f) > .35:
 			damage(q, m.dmg, p, m.ko); hit = true
@@ -239,7 +239,7 @@ func knock_out(v: People.Person, push: Vector2, src = null) -> void:
 	game.folk.hurt(v)
 	if src == game.me:
 		slow = .18 if not in_fight() else 0.0; kos += 1
-		if v.kind == "foe" and v.grudge <= 0: var m := randi_range(5, 25) * (6 if v.boss else 1); game.cash += m; game.hud.toast("+$" + game.hud.won(m)); if is_gun(v.weapon) and owned.has("pistol"): ammo.pistol += 8
+		if v.kind in ["foe", "guard"] and v.grudge <= 0: var m := randi_range(5, 25) * (6 if v.boss else 1); game.cash += m; game.hud.toast("+$" + game.hud.won(m)); if is_gun(v.weapon) and owned.has("pistol"): ammo.pistol += 8
 
 func near_foes(r: float) -> Array: return game.people.list.filter(func(p): return p.kind == "foe" and not p.ko and Vector2(p.x - game.px, p.z - game.pz).length() < r)
 
