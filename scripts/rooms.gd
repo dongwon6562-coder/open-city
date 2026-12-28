@@ -59,7 +59,7 @@ func setup(g) -> void:
 		p.side = Vector2(-o.y, o.x); p.gem = p.k == "gem"
 	for p in list:
 		p.out = p.axis; var col := Color(MARK[p.k][1]); var n: Node3D = game.make_marker(col); n.position = Vector3(p.at.x, City.ground(p.at.x, p.at.y) + .05, p.at.y); n.visible = true; n.get_node("ring").scale = Vector3(.95, .55, .95); n.get_node("gem").visible = false; p.node = n
-		var l := Label3D.new(); l.text = p.name; l.font = font; l.font_size = 72; l.pixel_size = .0042; l.outline_size = 18; l.modulate = col.lightened(.4); l.outline_modulate = Color("#10151c"); l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; l.position.y = 2.45; l.visibility_range_end = 45; n.add_child(l)
+		var l := Label3D.new(); l.text = p.name; l.font = font; l.font_size = 72; l.pixel_size = .0042; l.outline_size = 18; l.modulate = col.lightened(.4); l.outline_modulate = Color("#10151c"); l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; l.position.y = 2.45; l.visibility_range_end = 45; n.add_child(l); l.add_to_group("tag")
 
 ## 방 안 좌표 (u 옆, v 안쪽) -> 도시 좌표
 func w(p: Dictionary, u: float, v: float) -> Vector2: return p.at + p.side * u - p.axis * v

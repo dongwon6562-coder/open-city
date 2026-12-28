@@ -25,7 +25,8 @@ static func boot() -> void:
 static func close() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 
-static func head(on: bool, p := Vector3.ZERO, d := Vector3.ZERO, e := 0.0) -> void: _put("head_d", Vector4(d.x, d.y, d.z, e) if on else Vector4.ZERO); _put("head_p", Vector4(p.x, p.y, p.z, 1.0 / 38.0) if on else Vector4(0, -9999, 0, 1)); _head = on
+static func head(on: bool, p := Vector3.ZERO, d := Vector3.ZERO, e := 0.0, reach := 38.0) -> void: _put("head_d", Vector4(d.x, d.y, d.z, e) if on else Vector4.ZERO); _put("head_p", Vector4(p.x, p.y, p.z, 1.0 / reach) if on else Vector4(0, -9999, 0, 1)); _head = on
+static var key := {} ## 대화 장면에서 얼굴을 비추는 빛 {p 자리, c 색, e 세기}
 static func fire(p: Vector3) -> void: flash = Vector4(p.x, p.y, p.z, 0); flash_e = 3.0
 
 static func light(a: PackedFloat32Array, id: int, p: Vector3, far: float, c: Vector3, low := -9999.0, d := Vector3.ZERO, cone := -2.0) -> void:
@@ -81,8 +82,10 @@ static func tick(dt: float, night: float, eye: Vector3, look: Vector3, outside: 
 		WorkerThreadPool.wait_for_task_completion(_job); _job = -1; o = _out.at; dropped = _out.lost; took = _out.ms; bright = _out.bright; _gt.update(_out.glow); _ver = _next.ver; _props = _next.props; _screens = _next.scr; _t = 0
 		var c: PackedByteArray = _out.cell; c.append_array(_cell.slice(G * G * 4)); _cell = c; _night = -1; _out = {}; _n = 1 + _props.size() + _screens.size()
 	if _job < 0 and (on or night > .02): _plan(Vector2(eye.x, eye.z), City.ver, City.lamp_props, City.screens, City.fronts)
-	_put("lamp_c4", rgb(Color("#ffd28a"), flash_e)); _put("lamp_p4", Vector4(flash.x, flash.y, flash.z, 1.0 / 7.0) if flash_e > 0 else Vector4(0, -9999, 0, 1))
-	var lit := on or not dyn.is_empty() and outside or _head or flash_e > 0; if not lit: _put("lamp_o", Vector4(o.x, o.y, 0, 0)); return
+	_put("lamp_c4", rgb(Color("#ffd28a"), flash_e))
+	if key: _put("lamp_c4", rgb(key.c, key.e)); _put("lamp_p4", Vector4(key.p.x, key.p.y, key.p.z, 1.0 / 4.5))
+	else: _put("lamp_p4", Vector4(flash.x, flash.y, flash.z, 1.0 / 7.0) if flash_e > 0 else Vector4(0, -9999, 0, 1))
+	var lit := on or not dyn.is_empty() and outside or _head or flash_e > 0 or not key.is_empty(); if not lit: _put("lamp_o", Vector4(o.x, o.y, 0, 0)); return
 	var i := DYN; for e in dyn:
 		if i >= STREAK: break
 		light(_data, i, e[0], e[1], e[2], e[3], e[4], e[5]); i += 1

@@ -15,7 +15,8 @@ static func tick(game, dt: float) -> void:
 	for p in L: if p.vox and p.vox_t > 0: busy += 1
 	for p in L:
 		if p == me or p.hidden: continue
-		var talk: bool = (p.say_t > 0 or p.call > 0) and p.down <= 0 and not p.ko and p.flee <= 0; p.vox_t -= dt
+		var talk: bool = (p.say_t > 0 or p.call > 0) and p.down <= 0 and not p.ko and (p.flee <= 0 or p.say != "" and p.say_t > 0) and not p.safe; p.vox_t -= dt
+		if p.vox and talk and p.say_t > 0 and p.say != p.vox_s and p.say != "" and p.vox_k != "groan": p.vox.stop(); p.vox = null; p.vox_t = 0 # 새 말을 시작한다
 		if p.vox: # 말이 끊기면 소리도 끊는다
 			if p.vox_t <= 0 or p.vox.get_meta("who", null) != p: p.vox = null
 			elif not talk and not p.vox_k in ["groan"]: p.vox.volume_db -= 90 * dt; if p.vox.volume_db < -40: p.vox.stop(); p.vox = null; p.vox_t = 0
@@ -25,7 +26,7 @@ static func tick(game, dt: float) -> void:
 		if p.vox or p.vox_t > 0 or d2 > EAR * EAR or busy >= MOST: continue
 		if talk:
 			var mad: bool = p.feel in ["angry", "yell"] or p.stance > 0 or p.kind in ["foe", "cop"] and p.say != ""
-			_open(p, "angry" if mad else "talk", (.75 if mad else .5) * (.7 if p.call > 0 and p.say_t <= 0 else 1.0), 5.0 if mad else 3.0); p.vox_t += randf_range(.12, .4); busy += 1
+			_open(p, "angry" if mad else "talk", (1.25 if p.say != "" else .9) * (.75 if mad else .5) * (.7 if p.call > 0 and p.say_t <= 0 else 1.0), 5.0 if mad else 3.0); p.vox_t += randf_range(.12, .4); busy += 1
 		elif not p.ko and p.down > 0 and p.rag == null and p.hp < p.maxhp or p.stag <= 0 and p.down > 0 and p.fall > .8 and not p.ko: # 쓰러져 앓는다
 			if p.groan <= 0: p.groan = randf_range(2.2, 4.5); _open(p, "groan", .5, 4.0); busy += 1
 			else: p.groan -= dt
@@ -33,6 +34,8 @@ static func tick(game, dt: float) -> void:
 	if _panic <= 0 or run >= 4: _was = run
 
 static func _open(p, k: String, vol: float, unit: float) -> void:
-	var s: AudioStreamPlayer3D = Sfx.voice(k, p.long, at(p), vol, tone(p) * (.95 if p.feel == "sad" else 1.0), unit)
+	var c := {} if k == "groan" else Voice.street(p, k == "angry"); var tn := tone(p) * (.95 if p.feel == "sad" else 1.0); p.vox_s = p.say if p.say_t > 0 else ""
+	if c and p.say != "" and p.say_t > 0: p.say_t = maxf(p.say_t, c.len / tn + .1)
+	var s: AudioStreamPlayer3D = Sfx.voice(k, p.long, at(p), vol, tn, unit) if c.is_empty() else Sfx.at("", at(p), vol, tn, unit, load(c.f)); if c and s: Voice.start(p, c, tn)
 	p.vox = s; p.vox_k = k; p.vox_t = 1.2
 	if s: s.set_meta("who", p); p.vox_t = s.stream.get_length() / s.pitch_scale

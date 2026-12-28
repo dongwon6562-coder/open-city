@@ -684,7 +684,7 @@ func _draw_menu() -> void:
 	if game.missions.size(): _button(Rect2(x + h + 14, y + 378, h, 54), "이야기 %d/%d" % [game.story.done.size(), game.missions.size()], func(): story = true)
 	if game.law.feed.size(): _t(txt, Vector2(x, y + 490), "소문", 19, SUNC, 0, -1, false)
 	for i in mini(3, game.law.feed.size()): _t(txt, Vector2(x, y + 516 + i * 25), game.law.feed[i], 16, Color(PAPER, .85), 0, w, false)
-	_t(txt, Vector2(x, y + m - 74), "소리: Nicholas A. Judy, muted.io, USC Cinema, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson  ·  음악: Loyalty Freak Music, HoliznaCC0  ·  사람: MakeHuman  ·  재질, 나무, 가구: Poly Haven", 13, Color(PAPER, .5), 0, w, false)
+	_t(txt, Vector2(x, y + m - 74), "소리: Nicholas A. Judy, muted.io, USC Cinema, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson  ·  음악: Loyalty Freak Music, HoliznaCC0, John Bartmann  ·  목소리: Kokoro-82M (Apache 2.0)  ·  사람: MakeHuman  ·  재질, 나무, 가구: Poly Haven", 13, Color(PAPER, .5), 0, w, false)
 	_button(Rect2(x, y + m - 60, w, 50), "정말 지울까요? 한 번 더 누르면 처음부터" if confirm else "처음부터 다시 시작", _reset)
 
 var todo := false; var story := false

@@ -156,7 +156,7 @@ func play(id: String, vol := 1.0, pitch := 1.0) -> void:
 	p.stream = _pick(id); p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; p.play()
 
 ## 세상 어딘가에서 나는 소리. unit = 제 크기로 들리는 거리(m)
-func at(id: String, pos: Vector3, vol := 1.0, pitch := 1.0, unit := 9.0) -> AudioStreamPlayer3D:
+func at(id: String, pos: Vector3, vol := 1.0, pitch := 1.0, unit := 9.0, clip: AudioStream = null) -> AudioStreamPlayer3D:
 	if not enabled or vol < .02: return null
 	var cam := get_viewport().get_camera_3d()
 	if cam and cam.global_position.distance_to(pos) > unit * 22: return null
@@ -165,7 +165,30 @@ func at(id: String, pos: Vector3, vol := 1.0, pitch := 1.0, unit := 9.0) -> Audi
 		if not p.playing: break
 		p = spots[next3]; next3 = (next3 + 1) % spots.size()
 	p.set_meta("who", null)
-	p.stream = _pick(id); p.position = pos; p.unit_size = unit; p.max_distance = unit * 22; p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; p.play(); return p
+	p.stream = clip if clip else _pick(id); p.position = pos; p.unit_size = unit; p.max_distance = unit * 22; p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; p.play(); return p
+
+## 이야기의 대사. tel이면 전화기 너머의 소리
+var _say: AudioStreamPlayer
+func speech(f: String, tel := false, vol := 1.0) -> void:
+	if not _say: _say = AudioStreamPlayer.new(); add_child(_say); _bus("Voice"); var b := _bus("Phone", "Voice"); var hp := AudioEffectHighPassFilter.new(); hp.cutoff_hz = 420; AudioServer.add_bus_effect(b, hp); var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 3100; AudioServer.add_bus_effect(b, lp)
+	_say.stop(); if f == "" or not enabled: return
+	_say.stream = load(f); _say.bus = "Phone" if tel else "Voice"; _say.volume_db = linear_to_db(vol * (1.5 if tel else 1.25)); _say.play()
+func hush() -> void: if _say: _say.stop()
+
+## 이야기의 긴장 음악. 곡이 바뀔 때는 앞 곡이 잦아든 뒤에 다음 곡이 나온다
+const SCORE := {talk = .34, sneak = .42, chase = .5}
+var _mus: AudioStreamPlayer; var _mus_id := ""; var _mus_v := 0.0
+func score(id: String, dt: float) -> void:
+	if not enabled: id = ""
+	if id != _mus_id:
+		_mus_v = move_toward(_mus_v, 0, dt * .45)
+		if _mus_v > .005: _mus.volume_db = linear_to_db(_mus_v); return
+		if _mus: _mus.stop()
+		_mus_id = id; _mus_v = 0.0
+		if id == "": return
+		if not _mus: _mus = AudioStreamPlayer.new(); add_child(_mus)
+		_mus.stream = _rec("sc_" + id, true); _mus.volume_db = -60; _mus.play()
+	elif id != "": _mus_v = move_toward(_mus_v, SCORE[id], dt * .16); _mus.volume_db = linear_to_db(maxf(_mus_v, .001))
 
 func loop(id: String, vol: float, pitch := 1.0) -> void:
 	var p: AudioStreamPlayer = loops[id]

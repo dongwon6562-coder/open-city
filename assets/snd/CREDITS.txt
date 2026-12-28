@@ -34,3 +34,9 @@
   https://archive.org/details/Red_Library_Crowds_Men  https://archive.org/details/SSE_Library_VOICES  https://archive.org/details/SSE_Library_CROWDS
 공사 장비, 버스, 구경꾼 (USC Cinema, Sunset Editorial 효과음, CC0 1.0)
   https://archive.org/details/SSE_Library_MACHINES  https://archive.org/details/SSE_Library_VEHICLES  https://archive.org/details/SSE_Library_CROWDS
+이야기의 긴장 음악 (이어서 되풀이되게 잘라 붙임)
+  John Bartmann, "Close-Up", "Background Scan", "Dark Highway", CC0 1.0
+  https://freemusicarchive.org/music/John_Bartmann/100-ambient-atmospheric-soundtracks-straylight-drones-collection
+이야기 인물과 거리 사람들의 영어 목소리
+  공개 음성 모델 Kokoro-82M (hexgrad, Apache License 2.0)로 만든 합성 목소리. 실제 사람을 흉내 낸 것이 아님
+  https://huggingface.co/hexgrad/Kokoro-82M

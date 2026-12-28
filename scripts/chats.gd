@@ -88,7 +88,8 @@ func _next(T: Talk) -> void:
 	for p: People.Person in T.who: p.say_t = 0; p.say = ""
 	if T.line >= T.set.size() + 2: T.line = 0; T.set = LINES[T.k].pick_random() # 잠깐 말없이 웃거나 둘러본 뒤 다른 이야기를 한다
 	if T.line >= T.set.size(): T.left = randf_range(1.0, 2.0); return
-	s.say_t = T.left - .5; if Vector2(s.x - game.px, s.z - game.pz).length() < 7.5 and not game.car: s.say = T.set[T.line]
+	if Vector2(s.x - game.px, s.z - game.pz).length() < 7.5 and not game.car: s.say = T.set[T.line]; var c := Voice.street(s); if c: T.left = c.len + randf_range(.55, 1.1)
+	s.say_t = T.left - .5
 	s.feel = (K[0] as Array).pick_random(); s.feel_t = T.left; s.duty.g = [(K[2] as Array).pick_random(), 0.0]
 	for p: People.Person in T.who:
 		if p == s: continue

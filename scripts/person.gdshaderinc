@@ -53,7 +53,7 @@ void fragment() {
 	if (slot == 0) {
 		float fine; c = skin_at(UV, body.x, fine); if (fine < 0.0) { fine = 0.0; wet = .42; } float l = dot(c, vec3(.35, .5, .15));
 		vec3 px = dFdx(VERTEX), py = dFdy(VERTEX); float lx = dFdx(l), ly = dFdy(l); vec3 r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1);
-		N = normalize(abs(det) * N - sign(det) * (lx * r1 + ly * r2) * .0045 * fine / max(l, .12)); // 피부 그림의 밝고 어두움을 모공과 주름의 높낮이로
+		N = normalize(max(abs(det), 1e-20) * N - sign(det) * (lx * r1 + ly * r2) * .0032 * fine / max(l, .12)); // 피부 그림의 밝고 어두움을 모공과 주름의 높낮이로
 		rough = .56 - .1 * (l - .3); spec = .4;
 #ifdef FACE
 		float gr = hash(floor(UV * 1500.0)); float stub = look.x * smoothstep(.05, .75, at.y); vec3 hc = hairc.rgb * .7 + c * .08;
@@ -79,7 +79,7 @@ void fragment() {
 		if (slot == 3) { rough = .5; spec = .4; } else { float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.5); c += c * rim * .35; }
 	}
 	float o = max(clamp(occ * 1.12, 0.0, 1.0), slot == 7 ? .5 : wet); // 입을 벌리면 입 안에도 빛이 든다
-	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.92, .83, .77), smoothstep(.4, .75, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.45, .72, .8)); } // 살: 그늘진 곳은 붉은 기가 남는다
+	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.92, .83, .77), smoothstep(.4, .75, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.72, .80, .84)); } // 살: 그늘진 곳은 붉은 기가 남는다
 	else if (slot == 6) { vec3 r = reflect(-VIEW, N); c = c * o * 1.15 + smoothstep(.95, .975, dot(r, normalize(vec3(.32, .5, .8)))) * .4 * smoothstep(.25, .5, occ); }
 	else c *= mix(.6, 1.0, o);
 	float soak = min(1.0, body.w * 1.3); if (soak > .0 && slot != 6 && slot != 7) { if (slot == 0) { rough = mix(rough, .26, soak); spec = mix(spec, .6, soak); } else { c *= mix(1.0, .50, soak); rough = mix(rough, .46, soak); spec = mix(spec, .42, soak); } } // 물에 젖으면 어둡고 매끈해진다
@@ -89,9 +89,9 @@ void fragment() {
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); vec3 a = vec3(ATTENUATION); vec3 d = vec3(clamp(nl, 0.0, 1.0));
-	if (flesh_ > .5) { vec3 w = vec3(.4, .15, .08); d = clamp((nl + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0); a.r = mix(a.r, sqrt(a.r), .5); } // 붉은 빛이 피부 속으로 더 번진다
+	if (flesh_ > .5) { vec3 w = vec3(.28, .13, .08); d = clamp((nl + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0); a.r = mix(a.r, sqrt(a.r), .25); } // 붉은 빛이 피부 속으로 더 번진다
 	DIFFUSE_LIGHT += d * a * LIGHT_COLOR / PI;
 	vec3 h = normalize(LIGHT + VIEW); float nh = max(dot(NORMAL, h), 0.0), nv = max(dot(NORMAL, VIEW), .05), lh = max(dot(LIGHT, h), 0.0); float r2 = max(ROUGHNESS * ROUGHNESS, .005); float a2 = r2 * r2;
 	float q = nh * nh * (a2 - 1.0) + 1.0; float s = a2 / (PI * q * q); if (flesh_ > .5) { float b2 = a2 * .13; q = nh * nh * (b2 - 1.0) + 1.0; s = s * .8 + .2 * b2 / (PI * q * q); }
-	float f0 = flesh_ > .5 ? .028 : .035; float f = f0 + (1.0 - f0) * pow(1.0 - lh, 5.0); SPECULAR_LIGHT += s * f * max(nl, 0.0) / max(4.0 * mix(nv, 1.0, .5), .1) * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT * (flesh_ > .5 ? 1.0 : .6);
+	float f0 = flesh_ > .5 ? .028 : .035; float f = f0 + (1.0 - f0) * pow(max(1.0 - lh, 0.0), 5.0); SPECULAR_LIGHT += s * f * max(nl, 0.0) / max(4.0 * mix(nv, 1.0, .5), .1) * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT * (flesh_ > .5 ? 1.0 : .6);
 }

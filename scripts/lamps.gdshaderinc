@@ -50,12 +50,12 @@ vec3 lamps(vec3 vert, vec3 nor, vec3 view, mat4 inv_view, vec3 alb, float rough,
 		vec2 gu = vec2(q.x, q.y * .5) / 48.0; vec4 g = texture(lamp_glow, gu); float up = w.y - g.a;
 		if (g.r + g.b > .004 && up < 7.0 && up > -2.0) { vec2 to = texture(lamp_glow, gu + vec2(0.0, .5)).rg; s += g.rgb * far * lamp_o.z * smoothstep(7.0, 1.2, up) * clamp(dot(n, normalize(vec3(to.x, .75, to.y))) * .8 + .2, 0.0, 1.0); }
 	}
-	if (lamp_p4.w < 1.0) s += lamp_hit(lamp_p4.xyz - w, lamp_p4.w, lamp_c4, n, v, gl, sp);
-	if (head_d.w != 0.0) { vec3 d = head_p.xyz - w; float g = dot(-normalize(d), normalize(head_d.xyz)); if (g > .848) { float k = head_d.w * (1.0 - pow((1.0 - g) / .152, .8));
+	if (lamp_p4.w < 1.0) s += lamp_hit(lamp_p4.xyz - w, lamp_p4.w, lamp_c4, n, v, lamp_p4.w > .2 ? min(gl, 24.0) : gl, sp);
+	if (head_d.w != 0.0) { vec3 d = head_p.xyz - w; float g = dot(-normalize(d), normalize(head_d.xyz)); if (g > .848) { float k = head_d.w * (1.0 - pow(max(1.0 - g, 0.0) / .152, .8));
 #ifdef LAMP_SHADOW
 		if (min(q.x, q.y) > .5 && max(q.x, q.y) < 47.5) { ivec4 who = ivec4(texelFetch(lamp_cell, ivec2(q) + ivec2(0, 96), 0) * 255.0 + .5); if (who.x != 0) k *= lamp_shade(w, d, who); }
 #endif
-		s += lamp_hit(d, head_p.w, (head_p.y < -.9 ? vec3(.82, .96, .88) : vec3(1.0, .814, .552)) * k, n, v, gl, sp); } }
+		s += lamp_hit(d, head_p.w, (head_p.y < -.9 ? vec3(.82, .96, .88) : vec3(1.0, .814, .552)) * k, n, v, head_p.w > .05 ? min(gl, 24.0) : gl, sp); } }
 	return s * alb * (1.0 - metal) + sp * mix(vec3(.04), alb, metal);
 }
 // 젖은 길에 세로로 길게 늘어지는 불빛. r = 되비친 방향

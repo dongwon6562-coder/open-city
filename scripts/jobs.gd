@@ -33,7 +33,7 @@ const TRACKS := {
 	race8 = {pay = 2600, via = [Vector2(2780, -4960), Vector2(1750, -5730), Vector2(1240, -6450), Vector2(984, -6581)]},
 	race9 = {pay = 2200, via = [Vector2(-3480, -2620), Vector2(-3350, -2220), Vector2(-3170, -1680), Vector2(-3642, -881)]},
 }
-const RIVALS := [["까치", "#e5b32b"], ["번개", "#1f7a8c"], ["밤톨", "#5b3b8c"]]
+const RIVALS := [["맥스", "#e5b32b"], ["대시", "#1f7a8c"], ["록시", "#5b3b8c"]]
 
 var game; var id := ""; var rec := {}
 var foes := []; var racers: Array[Cars.Car] = []; var mine: Cars.Car = null; var count := 0.0; var t := 0.0; var step := 0; var food := 100.0; var earned := 0; var wave := 0; var rest := 0.0; var full := 1.0; var center := Vector2.ZERO; var house = null; var target_y := -999.0

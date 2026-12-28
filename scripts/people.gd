@@ -24,8 +24,9 @@ class Person:
 	var aw := 0.0; var rel := -1.0; var pump := 0.0; var aq := {}; var aqt := -9 ## 총을 든 정도, 장전 진행(-1이면 아님), 펌프 당김, 부드럽게 따라가는 팔
 	var cs := Vector3.ZERO; var cv := Vector3.ZERO ## 옷자락의 쏠림과 그 빠르기
 	var jolt := Vector3.ZERO; var joltv := Vector3.ZERO ## 맞은 충격으로 몸이 흔들린다 (숙임, 비틂, 기울기)
+	var lip := {} ## 하는 말의 입 모양 (voice.gd)
 	var hoop := {}; var hop := 0.0 ## 농구: {m 자세(drib, two, up, wide), at 공의 자리}, 뛰어오른 높이
-	var vox: AudioStreamPlayer3D; var vox_k := ""; var vox_t := 0.0; var groan := 1.0 ## 지금 내는 목소리와 남은 시간, 다음에 앓을 때까지
+	var vox: AudioStreamPlayer3D; var vox_k := ""; var vox_s := ""; var vox_t := 0.0; var groan := 1.0 ## 지금 내는 목소리와 남은 시간, 다음에 앓을 때까지
 	var duty := {}; var act := {}; var hand := [Transform3D(), Transform3D(), Transform3D()] ## 거리에서 맡은 일(street.gd가 움직인다), 그 몸짓 {r l 손 자리, pr pl 팔꿈치 쪽, lean twist drop hx roll, look, fist}, 두 손목과 가슴의 자리
 	var mo := {}; var roof := false; var wet := false; var jam := 0.0; var soak := 0.0 ## 넘고 오르고 헤엄치는 중(moves.gd), 지붕도 딛는가, 막혀 있은 시간
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
@@ -598,7 +599,7 @@ func draw() -> void:
 			var to := Vector2(game.px - p.x, game.pz - p.z); var l := to.length(); var ay := angle_difference(p.yaw, atan2(to.x, to.y))
 			if l < (9.0 if p.hello > 0 or p.say_t > 0 or p.stance > 0 or p.hands > 0 or p.kind != "ped" else 3.6) and absf(ay) < 1.9 and l > .2: want = Vector2(clampf(ay, -1.05, 1.05), .1 * p.hands)
 		want.x += clampf(p.turn * .13, -.55, .55) # 고개가 먼저 돈다
-		if p.mate and p.kind != "player" and not dn: # 이야기하는 상대의 얼굴을 본다
+		if p.mate and not dn: # 이야기하는 상대의 얼굴을 본다
 			if p.mate.gone or p.mate.down > 0: p.mate = null
 			else: var tm2 := Vector3(p.mate.x - p.x, (p.mate.y + 1.6 * p.mate.size) - (p.y + 1.6 * p.size), p.mate.z - p.z); want = Vector2(clampf(angle_difference(p.yaw, atan2(tm2.x, tm2.z)), -1.1, 1.1), clampf(atan2(tm2.y, Vector2(tm2.x, tm2.z).length()), -.4, .4) - p.nod); if p.duty.is_empty() and p.stop <= 0 and p.hands <= 0: p.mate = null
 		if p.say_t > 0: want += Vector2(sin(t0 * 2.3) * .07, sin(t0 * 3.7) * .06)

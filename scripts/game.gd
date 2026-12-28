@@ -153,7 +153,8 @@ func _lights(dt: float) -> void:
 		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt and p.mms.size(): p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
 	if Geo.made != null: _warm_up()
 	var on := night > .2; var o3 := Vector3(px, 0, pz)
-	if on and car != null and not car.dead: var f := Vector3(sin(car.yaw), 0, cos(car.yaw)); Lamps.head(true, Vector3(car.x, car.y + .75, car.z) + f * (car.spec.L / 2 + .1), (f - Vector3(0, .07, 0)).normalized(), 5.0 * night)
+	if story and story.rim: Lamps.head(true, story.rim[0], story.rim[1], story.rim[2], 12.0) # 대화 장면의 뒷빛
+	elif on and car != null and not car.dead: var f := Vector3(sin(car.yaw), 0, cos(car.yaw)); Lamps.head(true, Vector3(car.x, car.y + .75, car.z) + f * (car.spec.L / 2 + .1), (f - Vector3(0, .07, 0)).normalized(), 5.0 * night)
 	elif on and moves and moves.eye and me: Lamps.head(true, Vector3(me.x + sin(me.yaw) * .35, me.y + 1.05, me.z + cos(me.yaw) * .35), (-cam.global_basis.z + Vector3(0, -.06, 0)).normalized(), 9.0 * night) # 이마에 단 손전등: 보는 쪽을 비춘다
 	else: Lamps.head(false)
 	var out_ := me != null and not me.inside; var dyn := []
@@ -685,7 +686,7 @@ var _far_t := 40.0
 var _call_t := 12.0; var _cough_t := 20.0; var _wet_t := 0.0; var _open := 1.0 ## 짐승 소리와 기침까지 남은 시간, 물가 살피기, 둘레가 트인 정도(바다 1, 강 0)
 var _city := {}
 func _audio() -> void:
-	var title: bool = state == "title"; var paused := get_tree().paused; Sfx.radio(3 if title else Sfx.fm if car else 0, .3 if title else .0 if paused else .2, get_process_delta_time())
+	var title: bool = state == "title"; var paused := get_tree().paused; var mood: String = story.mood() if story and not title else ""; Sfx.score(mood, get_process_delta_time()); Sfx.radio(3 if title else Sfx.fm if car else 0, .3 if title else .0 if paused or mood != "" else .2, get_process_delta_time())
 	if title or paused:
 		Sfx.quiet_drive()
 		if title: Sfx.loop("sea", .35)

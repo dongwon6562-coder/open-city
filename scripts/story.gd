@@ -19,6 +19,11 @@ func setup(g) -> void:
 func on() -> bool: return game.active >= 0
 func held() -> bool: return not talk.is_empty() or not ask.is_empty() ## 조작을 멈추고 듣거나 고르는 중
 func m_() -> Dictionary: return list[game.active] if on() else {}
+func mood() -> String: ## 지금 어울리는 긴장 음악. 대화에서는 말이 날카로워진 때부터
+	if not on() or game.state != "play": return ""
+	if talk.size(): return "talk" if b.lines.slice(0, talk.i + 1).any(func(l): return l[2] in ["angry", "fear", "shock"]) else ""
+	if alarm or guns.any(func(q): return not q.p.ko) or b.get("k", "") in ["fight", "chase"]: return "chase"
+	return "sneak" if watch.size() or b.get("k", "") == "tail" else ""
 func pos(v) -> Vector2:
 	if v is Vector2: return v
 	if cast.has(v): return Vector2(cast[v].x, cast[v].z)
@@ -51,7 +56,7 @@ func host() -> void: ## 다음 미션을 줄 사람을 세워 둔다
 	var m: Dictionary = list[game.mi]; game.npc = body(m.giver, m.at); game.npc.wave = false
 
 func body(k: String, at: Vector2, y := -999.0) -> People.Person:
-	var w: Dictionary = Plot.WHO[k]; var p: People.Person = game.people.make("npc", at.x, at.y, y); p.long = w.get("fem", false); p.style = w.get("style", "hair")
+	var w: Dictionary = Plot.WHO[k]; var p: People.Person = game.people.make("npc", at.x, at.y, y); p.long = w.get("fem", false); p.style = w.get("style", "hair"); p.jacket = false; p.bare = false; p.wear = ["", ""]; p.cut = Vector4(clampf(p.seed * .5, 0, .5), 0, 0, 0)
 	for q in ["top", "legs", "hair", "skin", "inner"]: if w.has(q): p.set(q, Color(w[q]))
 	for q in ["size", "jacket", "job", "old", "specs", "seed"]: if w.has(q): p.set(q, w[q])
 	p.beard = w.get("beard", 0.0); p.iris = 0.0; p.cheer = 0.0; p.shades = false; p.hat = ""; p.cap = false; p.carry = ""; p.shape = Vector4((p.seed - .5) * 1.4, (.5 - p.seed), .2, 0); p.safe = true; p.phase0 = p.seed * 6
@@ -104,7 +109,7 @@ func pick(i: int) -> void:
 
 ## 미션이 만든 것을 치운다. hard가 아니면 사람은 제 갈 길을 간다
 func clear(hard: bool) -> void:
-	end_talk(); ph = {}; phone = []; game.hud.line = ""
+	end_talk(); Sfx.hush(); ph = {}; phone = []; game.hud.line = ""
 	for p: People.Person in cast.values() + men + watch.map(func(w): return w.p) + guns.map(func(w): return w.p):
 		if hard or p.ko: p.gone = hard
 		elif p.y > World.land(p.x, p.z) + 4 or p.kind == "npc": _old.append(p)
@@ -192,7 +197,7 @@ func enter() -> void:
 				for p in men: p.kind = "foe"; p.cool = randf_range(.9, 2.0)
 			else:
 				var v := pos(b.at); var out: Vector2 = P.get(str(b.at) + "_out", Vector2.ZERO); men.append_array(game.fight.spawn(v + out * 1.5, b.n, b.o))
-			if b.has("say") and men.size(): game.law.say(men[-1] if b.has("boss") else men[0], b.say); Sfx.voice("angry", false, Vector3(men[0].x, men[0].y + 1.6, men[0].z), .9)
+			if b.has("say") and men.size(): game.law.say(men[-1] if b.has("boss") else men[0], b.say); # 목소리는 throat.gd가 낸다
 		"tail", "chase":
 			if not rides.has(b.key) or rides[b.key].dead or rides[b.key].gone: _prey()
 			var c: Cars.Car = rides[b.key]; c.mode = "traffic" if b.k == "tail" else "flee"; st = {q = 0.0, hot = 0.0, far = 0.0, i = 0, hp = c.hp}; if b.k == "chase": c.cruise = 1.1
@@ -301,39 +306,87 @@ func start_talk() -> void:
 		var v := a + d.rotated((i + 1) / 2 * (.5 if i % 2 else -.5)) * 1.6
 		if City.hits(v.x, v.y, .3, p.y + .6).is_empty() and not City.blocked(a.x, a.y, v.x, v.y, 1.2, p.y, p.y) and (not p.roof or City.stand(v.x, v.y, p.y + .3) != null): me.x = v.x; me.z = v.y; break
 	game.cover.leave(); me.speed = 0; me.at = 0; me.aim = false; me.safe = true; game.mv = Vector2.ZERO; game.board = null; game.px = me.x; game.pz = me.z; game.hud.touches.clear(); game.hud.stick = Vector2.ZERO; game.hud.fade = 1.0; game.target = null; game.gps = PackedVector2Array(); phone = []; ph = {}
-	var r := Vector2(me.x, me.z) - a; talk = {i = -1, t = 0.0, len = 0.0, k = 0.0, side = Vector3(-r.y, 0, r.x).normalized(), p = p, wp = game.fight.weapon}; game.fight.weapon = "fist"; _line()
+	var r := Vector2(me.x, me.z) - a; talk = {i = -1, t = 0.0, len = 0.0, k = 0.0, side = Vector3(-r.y, 0, r.x).normalized(), p = p, wp = game.fight.weapon}; game.fight.weapon = "fist"; get_tree().call_group("tag", "hide"); _line()
 
 func _line() -> void:
 	talk.i += 1; talk.t = 0.0
 	if talk.i >= b.lines.size(): end_talk(); next(); return
-	var l: Array = b.lines[talk.i]; talk.s = game.me if l[0] == "me" else cast.get(l[0], talk.p); talk.len = 1.5 + l[1].length() * .085; talk.g = l[3]; talk.vt = 0.0; talk.s.feel = l[2]; talk.s.feel_t = talk.len; game.hud.speaker = name_(l[0]); game.hud.line = l[1]
-	if l[1].length() < 3: talk.vt = 99.0
+	var l: Array = b.lines[talk.i]; talk.s = game.me if l[0] == "me" else cast.get(l[0], talk.p); var v := Voice.story(l[0], l[1]); talk.len = v.len + .5 if v else 1.5 + l[1].length() * .085; talk.v = v.get("len", 0.0); Sfx.speech(v.get("f", "")); talk.s.lip = {}; if v: Voice.start(talk.s, v, 1.0, l[1].ends_with("?"))
+	talk.g = l[3]; talk.s.feel = l[2]; talk.s.feel_t = talk.len; game.hud.speaker = name_(l[0]); game.hud.line = l[1]
 
 func _talking(dt: float) -> void:
-	var me: People.Person = game.me; var s: People.Person = talk.s; talk.t += dt; talk.k += dt; talk.vt -= dt; me.speed = 0; game.mv = Vector2.ZERO; var speak: bool = talk.t < talk.len - .5 and b.lines[talk.i][1].length() > 2
+	var me: People.Person = game.me; var s: People.Person = talk.s; talk.t += dt; talk.k += dt; me.speed = 0; game.mv = Vector2.ZERO; var speak: bool = talk.t < talk.v
 	if speak: s.say_t = .2; s.say = ""
-	if speak and talk.vt <= 0: talk.vt = 1.5; Sfx.voice("talk", s.fem, Vector3(s.x, s.y + 1.6, s.z), .55)
 	for p: People.Person in cast.values() + [me]:
 		var to: People.Person = s if p != s else me if p != me else talk.p; _turn(p, Vector2(to.x, to.z), dt); p.mate = to; p.feel_t = maxf(p.feel_t, .1) if p == s else p.feel_t
-		Street.ease_(p, Chats.hands(p, talk.g if p == s else "rest", talk.k, p == s and speak), dt, 6.0); p.nod = 0.0 if p == s else pow(maxf(0, sin(talk.k * 1.1 + p.phase0)), 8) * sin(talk.k * 11) * .1
+		var say: bool = p == s and talk.t > .12 and talk.t < maxf(talk.v - .3, .6) # 말을 시작하면 손이 따라 올라오고, 끝나기 조금 앞서 내려온다
+		var A := Chats.hands(p, talk.g, talk.t, true) if say and talk.g != "rest" else _stance(p, talk.k); var w: float = talk.k * .55 + p.phase0
+		A.hx = sin(w) * .022; A.roll = A.get("roll", 0.0) + sin(w) * .018; A.lean = A.get("lean", 0.0) + (LEAN.get(p.feel, 0.0) if p == s else .012 * sin(w * 1.7)); A.twist = A.get("twist", 0.0) + sin(w * .63) * .03
+		Street.ease_(p, A, dt, 5.0 if say else 3.4)
+		p.nod = (.13 if p.feel == "sad" else 0.0) * smoothstep(.25, .6, sin(talk.t * 1.5 + .4)) + _stress(p) if p == s else pow(maxf(0, sin(talk.k * .8 + p.phase0)), 12) * sin(talk.k * 9) * .09
 	if talk.t > talk.len: _line()
+const LEAN := {angry = .05, yell = .07, fear = -.05, shock = -.06, sad = .03, doubt = .02}
+## 말에 힘을 줄 때 고개가 함께 끄덕인다: 입을 크게 벌리는 소리마다
+static func _stress(p: People.Person) -> float:
+	if p.lip.is_empty(): return 0.0
+	var q = Voice.shape(p, Time.get_ticks_msec() * .001); return 0.0 if q == null else .045 * smoothstep(.3, .6, p.mood.y)
+## 가만히 듣는 자세: 사람마다 다르다
+const STANCE := {me = "side", back = "hips", yuna = "arms", min = "fret", driver = "fret", ma = "back", dh = "side"}
+func _stance(p: People.Person, t: float) -> Dictionary:
+	var k := "side"
+	if p != game.me: for id in cast: if cast[id] == p: k = STANCE.get(id, "side")
+	if p == game.me and p.feel in ["angry", "doubt"]: k = "one_hip"
+	var b := sin(t * .9 + p.phase0) * .006
+	var q: Array = {side = [Vector3(-.215, -.505 + b, .0), Vector3(.215, -.51 - b, .015), .34, Vector3(-.8, -.2, -.9), Vector3(.8, -.2, -.9)], back = [Vector3(-.05, -.43 + b, -.19), Vector3(.05, -.41 + b, -.205), .4, Vector3(-1, -.1, -.5), Vector3(1, -.1, -.5)],
+		fret = [Vector3(-.035 + .014 * sin(t * 5.3), -.335 + .012 * sin(t * 4.1), .215), Vector3(.035, -.345 + .01 * cos(t * 4.7), .225), .55, Vector3(-.8, -.7, -.3), Vector3(.8, -.7, -.3)], one_hip = [Vector3(-.205, -.385 + b, .02), Vector3(.215, -.51, .01), .4, Vector3(-1, .05, -.5), Vector3(.8, -.2, -.9)]}.get(k, [])
+	if q.is_empty(): return Chats.hands(p, k, t, false)
+	return {r = Street.h(p, q[0].x, q[0].y, q[0].z), l = Street.h(p, q[1].x, q[1].y, q[1].z), fist = q[2], pr = q[3], pl = q[4]}
 
 func skip() -> void:
 	if talk.size() and talk.t > .3: _line()
 	elif talk.is_empty() and ph.size() and ph.t > .3: ph.t = 99.0
 func end_talk() -> void:
 	if talk.is_empty(): return
-	for p: People.Person in cast.values() + [game.me]: p.mate = null; p.nod = 0; p.act = {}; p.feel = "" ; p.say_t = 0
-	game.fight.weapon = talk.wp; game.me.safe = false; game.cam_yaw = game.me.yaw; game.cam_pitch = .12; talk = {}; game.hud.line = ""; game.hud.fade = 1.0
+	Sfx.hush(); for p: People.Person in cast.values() + [game.me]: p.lip = {}; p.mate = null; p.nod = 0; p.act = {}; p.feel = "" ; p.say_t = 0
+	get_tree().call_group("tag", "show"); game.fight.weapon = talk.wp; game.me.safe = false; game.cam_yaw = game.me.yaw; game.cam_pitch = .12; talk = {}; game.hud.line = ""; game.hud.fade = 1.0
 
-## 대화하는 동안의 화면: 처음에는 둘을 옆에서, 그다음부터는 듣는 사람 어깨 너머로
+## 대화하는 동안의 화면. 상대를 향한 한쪽에서만 찍고(그래야 서로 마주 보는 것처럼 보인다), 말의 기분에 따라 다가간다
+## two 두 사람, ots 듣는 사람 어깨 너머, mid 허리 위, close 얼굴, low 올려다본 얼굴, react 듣는 사람의 얼굴
+var rim := []
+func _shot() -> String:
+	var f: String = b.lines[talk.i][2]; var n: int = b.lines.size()
+	if talk.i == 0: return "two" if talk.t < minf(1.9, talk.v * .6) else "ots"
+	if talk.v > 3.4 and talk.t > talk.v * .52 and talk.t < talk.v * .52 + 1.5: return "react"
+	if f in ["angry", "yell"]: return "low"
+	if f in ["fear", "shock", "sad"]: return "close"
+	if talk.i == n - 1: return "close"
+	return "ots" if talk.i % 2 else "mid"
 func view(cam: Camera3D) -> bool:
-	if talk.is_empty(): return false
-	var me: People.Person = game.me; var p: People.Person = talk.p; var s: People.Person = talk.s; var a := Vector3(me.x, me.y + 1.60 * me.size, me.z); var c := Vector3(s.x, s.y + 1.60 * s.size, s.z) if s != me else a; var q := Vector3(p.x, p.y + 1.60 * p.size, p.z); var R: Vector3 = talk.side
-	var from := q if s == me else a; var d := (c - from); d.y = 0; d = d.normalized(); var at := from - d * .92 + R * .66 + Vector3(0, .12, 0); var to := c + R * .16 + Vector3(0, -.10, 0); var fov: float = 34.0 - talk.t * .5
-	if talk.i == 0: var mid := (a + q) / 2 + Vector3(0, -.22, 0); var w: Vector3 = mid + R * (3.1 - talk.t * .06) + Vector3(0, .12, 0); if not _shut(mid, w): at = w; to = mid; fov = 42.0
-	if _shut(from, at): at = from - d * .3 + R * .34 + Vector3(0, .12, 0)
-	cam.position = at; cam.look_at(to); cam.fov = fov; game.cam_pos = at; game.cam_dist = 3.0; return true
+	if talk.is_empty():
+		if rim.size(): rim = []; Lamps.key = {}; cam.attributes = null
+		return false
+	var me: People.Person = game.me; var p: People.Person = talk.p; var s: People.Person = talk.s; var k := _shot(); if k != talk.get("shot", ""): talk.shot = k; talk.st = talk.t
+	var on := s; var by: People.Person = p if s == me else me
+	if k == "react": on = by; by = s
+	var c := _eye(on); var q := _eye(by); var R: Vector3 = talk.side; var d := c - q; d.y = 0; var gap := d.length(); d = d.normalized(); var push: float = minf(talk.t - talk.st, 7.0)
+	var at := c; var to := c; var fov := 30.0; var up := Vector3.UP
+	match k:
+		"two": to = (c + q) / 2 - up * .20; at = to + R * (2.9 - push * .05) + up * .10 - (_eye(p) - _eye(me)).normalized() * .5; fov = 38.0
+		"ots": at = q - d * .62 + R * .40 + up * .10; to = c + R * .10 - up * .09; fov = 28.0 - push * .25
+		"mid": at = c - d * 1.35 + R * .85 + up * .02; to = c - d * .18 - up * .13; fov = 30.0 - push * .3
+		"low": at = c - d * 1.0 + R * .55 - up * .17; to = c - d * .13 - up * .035; fov = 31.0 - push * .35
+		_: at = c - d * 1.05 + R * .52 + up * .03; to = c - d * .13 - up * .045; fov = 28.0 - push * .25
+	if s.feel == "yell": at += (at - c) * .35 # 입을 크게 벌리면 얼굴이 길어진다
+	if _shut(c, at): at = c - d * minf(1.15, gap * .75) + R * .22 + up * .04; to = c - d * .1 - up * .05; fov = 32.0
+	var t: float = talk.k; var shake := .0045 if k == "low" else .0022; to += (R * sin(t * 1.13) + up * sin(t * .87 + 1.0)) * shake + (R * sin(t * 2.9) + up * cos(t * 2.3)) * shake * .3 # 손으로 든 카메라
+	cam.position = at; cam.look_at(to); cam.fov = fov; game.cam_pos = at; game.cam_dist = 3.0
+	# 얼굴 빛: 카메라 반대쪽 앞에서 부드럽게, 뒤에서는 머리와 어깨의 윤곽을
+	var dark: float = game.night; Lamps.key = {p = c - d * .95 - R * .75 + up * .55, c = Color("#ffe2c4").lerp(Color("#dfe8ff"), .5 * dark), e = lerpf(.14, .55, dark)}
+	var o := c + d * 1.5 + R * .5 + up * 1.1; rim = [o, (c - o).normalized(), lerpf(.7, 1.1, dark)]
+	var far := at.distance_to(c); var A: CameraAttributesPractical = cam.attributes; if A == null: A = CameraAttributesPractical.new(); cam.attributes = A
+	A.exposure_multiplier = lerpf(.8, 1.0, dark); A.dof_blur_far_enabled = k != "two" and game.quality > 0; A.dof_blur_far_distance = far + .35; A.dof_blur_far_transition = 3.0; A.dof_blur_near_enabled = k == "ots" and game.quality > 0; A.dof_blur_near_distance = far - .75; A.dof_blur_near_transition = .8; A.dof_blur_amount = .07
+	return true
+static func _eye(p: People.Person) -> Vector3: return Vector3(p.x, p.y + 1.62 * p.size, p.z)
 static func _shut(a: Vector3, z: Vector3) -> bool:
 	for i in range(1, 9): var v := a.lerp(z, i / 8.0); if City.solid_at(v.x, v.z, v.y): return true
 	return false
@@ -348,7 +401,9 @@ func _phone(dt: float) -> void:
 		if ph.t < ph.len: return
 		ph = {}; game.hud.line = ""; game.me.call = 0; if phone.size(): _dial(false)
 	elif phone.size() and not game.moves.sunk(): _dial(true)
-func _dial(first: bool) -> void: var l: Array = phone.pop_front(); ph = {who = l[0], t = 0.0, len = 1.7 + l[1].length() * .085}; game.hud.speaker = "검은 세단  (엿듣는 중)" if b.get("k", "") == "tail" else name_(l[0]) + "  (전화)"; game.hud.line = l[1]; if first: Sfx.play("busding", .7, 1.25); Sfx.buzz(60, .5)
+func _dial(first: bool) -> void:
+	var l: Array = phone.pop_front(); var v := Voice.story(l[0], l[1]); ph = {who = l[0], t = 0.0, len = v.len + .45 if v else 1.7 + l[1].length() * .085}; Sfx.speech(v.get("f", ""), l[0] != "me"); if l[0] == "me" and v: Voice.start(game.me, v)
+	game.hud.speaker = "검은 세단  (엿듣는 중)" if b.get("k", "") == "tail" else name_(l[0]) + "  (전화)"; game.hud.line = l[1]; if first: Sfx.play("busding", .7, 1.25); Sfx.buzz(60, .5)
 
 # ---------- 뒤따르기와 쫓기 ----------
 func _tailing(dt: float) -> void:
@@ -362,7 +417,7 @@ func _tailing(dt: float) -> void:
 	if st.hot >= 1: _spotted(); return
 	if d > 230 or st.far > 14: fail("세단을 놓쳤어요"); return
 	if st.q >= 1: next()
-func _spotted() -> void: lost.hid = true; game.hud.toast("들켰어요!"); Sfx.play("star"); phone = []; ph = {}; game.hud.line = ""; next()
+func _spotted() -> void: Sfx.hush(); lost.hid = true; game.hud.toast("들켰어요!"); Sfx.play("star"); phone = []; ph = {}; game.hud.line = ""; next()
 
 func _chasing(dt: float) -> void:
 	var c: Cars.Car = rides[b.key]; var me := Vector2(game.px, game.pz); var v := Vector2(c.x, c.z); var d := me.distance_to(v); game.target = v; ty = c.y; if game.stars > 0: lost.clean = true
@@ -390,7 +445,7 @@ func _watching(dt: float) -> void:
 				var e := Vector2(q.p.x, q.p.z) - o; if e.length() < 11 and absf(Vector2(sin(p.yaw), cos(p.yaw)).angle_to(e)) < .9 and not City.blocked(o.x, o.y, q.p.x, q.p.z, .8): w.seen[q.p.get_instance_id()] = 1; game.law.say(p, "야, 왜 그래? 누구야!"); w.sus = maxf(w.sus, .62)
 		w.sus = clampf(w.sus + up, 0, 1); if w.sus >= 1: shout(); return
 		if w.sus > .32: # 멈춰서 소리 난 쪽을 살핀다
-			if w.base <= 0: game.law.say(p, "거기 누구야?"); Sfx.voice("angry", false, Vector3(p.x, p.y + 1.6, p.z), .5)
+			if w.base <= 0: game.law.say(p, "거기 누구야?");
 			w.base = 1.6; p.speed = 0; if up > 0 or w.sus > .6: _turn(p, at, dt * .5)
 			continue
 		w.base -= dt; if w.base > 0: p.speed = 0; continue
@@ -464,7 +519,7 @@ func _lay(k: String) -> void:
 		"yard": _yard()
 		"ride": # 옥상 아래에 세워 둔 차
 			var r := roof(3); var q := Town.curb(Vector2(r.l.at.x, r.l.at.z) if r.size() else Plot.ROOFS[3]); if not rides.has("car"): _room(q[0]); var c: Cars.Car = game.cars.make("sport", q[0].x, q[0].y, q[1], "park", "#1f6f63"); c.mission = true; rides.car = c
-		"dock": # 마 대표가 타고 온 차 두 대
+		"dock": # 크로퍼드가 타고 온 차 두 대
 			for e: Array in [["suv", Vector2(368.5, 107), PI], ["sedan", Vector2(368.5, 85), .05]]: var id: String = "ma_" + e[0]; if not rides.has(id): _room(e[1]); var c: Cars.Car = game.cars.make(e[0], e[1].x, e[1].y, e[2], "park", "#101216"); c.mission = true; rides[id] = c
 func _unset() -> void:
 	if _kit: _kit.queue_free(); _kit = null
