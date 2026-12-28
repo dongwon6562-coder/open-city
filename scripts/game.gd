@@ -152,7 +152,6 @@ func _lights(dt: float) -> void:
 	for p in City.lamp_props: # 카메라 바로 앞을 가리는 가로등은 잠깐 숨긴다
 		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt and p.mms.size(): p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
 	if Geo.made != null: _warm_up()
-	elif _warm: _warm_late(dt)
 	var on := night > .2; var o3 := Vector3(px, 0, pz)
 	if story and story.rim: Lamps.head(true, story.rim[0], story.rim[1], story.rim[2], 12.0) # 대화 장면의 뒷빛
 	elif on and car != null and not car.dead: var f := Vector3(sin(car.yaw), 0, cos(car.yaw)); Lamps.head(true, Vector3(car.x, car.y + .75, car.z) + f * (car.spec.L / 2 + .1), (f - Vector3(0, .07, 0)).normalized(), 5.0 * night)
@@ -333,29 +332,27 @@ func next_fm() -> void:
 ## 한 번에 다 하면 그래픽 처리가 1초 넘게 밀리므로, 준비 화면 뒤에서 도시를 가리고 몇 개씩 나눠 그린 다음 도시를 보여 준다
 const WARM_L := 1 << 19; const WARM_N := 8 ## 준비용 층, 한 화면에 그리는 가짓수
 var _list := []; var ready_k := 0.0 ## 준비된 정도 0~1. 1이 되어야 시작 버튼이 나온다
-## 바다 밑, 방 안, 농구장처럼 시작하자마자 보이지 않는 것은 시작 버튼이 나온 뒤에 준비한다. 재질 하나를 처음 번역하는 데 오래 걸려서, 다 기다리면 첫 실행이 두 배 가까이 길어진다
-const LATER := ["wreck", "weed", "shoal", "motes", "shaft", "murk", "surf", "furn", "cut", "blob", "net", "ball", "court"]
-var _later := []; var _late := 0.0
+## 처음 켤 때는 그래픽 드라이버가 재질을 하나하나 번역하느라 오래 걸린다. 먼저 모두 카메라 뒤에 놓아(그려지지 않아 화면이 멈추지 않는다) 여러 일꾼이 한꺼번에 번역하게 하고, 그다음 몇 개씩 그려 본다
 func _warm_up() -> void:
 	if _warm == null:
 		_warm = Node3D.new(); cam.add_child(_warm); _warm.position = Vector3(0, 0, -2); _warm.scale = Vector3.ONE * .001; Geo.made.append_array(Deco.warm())
-		var seen := {}; _list = []; _later = []
+		var seen := {}; _list = _held.values(); _fed = 0
 		for e in Geo.made:
 			var k := [e[0].get_rid(), e[1]]; if e[0].get_surface_count() == 0 or seen.has(k): continue
-			seen[k] = true; (_later if _is_late(e[0].surface_get_material(0)) else _list).append(e)
-		for k in _held: (_later if k is Shader and _deep(k) else _list).append(_held[k])
+			seen[k] = true; _list.append(e)
 		_warm_n = 0; var A := CameraAttributesPractical.new(); A.dof_blur_far_enabled = true; A.dof_blur_far_distance = 2.0; A.dof_blur_near_enabled = true; A.dof_blur_near_distance = .5; A.dof_blur_amount = .07; cam.attributes = A # 대화 장면의 배경 흐림도 미리
 	# 불빛은 켜지 않는다. 불빛 수마다의 셰이더까지 한꺼번에 만들면 오히려 10초씩 밀렸다(엔진이 뒤에서 만든다)
-	var per := ceili(_list.size() / float(WARM_N))
-	for c in _warm.get_children(): c.visible = false
-	for i in range(_warm_n * WARM_N, mini((_warm_n + 1) * WARM_N, _list.size())): _wake(_list[i]) # 차례가 된 것만 만든다. 만들기만 해도 준비가 시작되어 화면이 한꺼번에 멈추기 때문이다
+	if _fed < _list.size():
+		for i in range(_fed, mini(_fed + WARM_N, _list.size())): _wake(_list[i])
+		_fed += WARM_N; ready_k = .2 * minf(1, _fed / float(_list.size())); return
+	var L := _warm.get_children(); var per := ceili(L.size() / float(WARM_N))
+	for i in L.size(): L[i].visible = i / WARM_N == _warm_n; L[i].position.z = 0
 	_warm_n += 1; var now := Time.get_ticks_msec()
 	if _warm_n == per + 1: _show(true); _calm = 0; _shown = now # 이제 도시를 그린다
 	if _warm_n > per + 2: _calm = _calm + 1 if now - _last < 90 else 0 # 처음 몇 화면은 무거우니 잔잔해질 때까지 기다린다
-	_last = now; ready_k = minf(.99, _warm_n / float(per) * .7 if _warm_n <= per else .7 + .02 * _calm)
-	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000):
-		for c in _warm.get_children(): c.queue_free()
-		cam.attributes = null; _list = []; _held = {}; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
+	_last = now; ready_k = minf(.99, .2 + _warm_n / float(per) * .5 if _warm_n <= per else .7 + .02 * _calm)
+	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000): _warm.queue_free(); _warm = null; cam.attributes = null; _list = []; _held = {}; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
+var _fed := 0
 func _sample(e: Array) -> GeometryInstance3D:
 	var i: GeometryInstance3D
 	if e[1] == null: i = MeshInstance3D.new(); i.mesh = e[0]
@@ -363,18 +360,10 @@ func _sample(e: Array) -> GeometryInstance3D:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = e[1]; mm.mesh = e[0]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D()); if e[1]: mm.set_instance_color(0, Color.WHITE)
 		i = MultiMeshInstance3D.new(); i.multimesh = mm
 	i.cast_shadow = 1 if e[2] else 0; i.layers = WARM_L; return i
-## 미뤄 둔 것: 카메라 뒤에 하나씩 놓는다. 그려지지는 않으므로 화면은 멈추지 않고, 엔진이 뒤에서 준비한다
-func _warm_late(dt: float) -> void:
-	_late -= dt; if _late > 0: return
-	_late = .35
-	if _later.size(): _wake(_later.pop_back(), 9000.0)
-	else: _warm.queue_free(); _warm = null
-func _is_late(m: Material) -> bool: return m is ShaderMaterial and m.shader and _deep(m.shader)
-func _deep(s: Shader) -> bool: return s.resource_path.get_file().get_basename() in LATER
-func _wake(e: Array, back := 0.0) -> void:
+func _wake(e: Array) -> void:
 	if not e[0] is Mesh:
 		for n in e: if is_instance_valid(n): RenderingServer.instance_set_base(n.get_instance(), n.get_base())
-	else: var i := _sample(e); i.position.z = back; _warm.add_child(i)
+	else: var i := _sample(e); i.position.z = 9000; _warm.add_child(i)
 ## 장면에 이미 있는 모양도 그대로 두면 첫 화면에서 재질을 한꺼번에 번역하느라 멈춘다. 모양을 잠깐 떼어 두었다가 재질마다 차례로 돌려준다
 var _held := {} ## 셰이더(없으면 재질의 갈래) → 그것을 쓰는 것들
 func _hold() -> void:

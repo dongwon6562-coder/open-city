@@ -93,7 +93,7 @@ void fragment() {
 #endif
 		k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, .8) * .82; c = k * t.b * t.b * 4.0; vec2 g = (t.rg * 2.0 - 1.0); N = bend(N, VERTEX, UV, vec2(-g.x, g.y) * 1.1);
 #ifndef FACE
-		if (slot == 1) { float h = crease(at); N = lump(N, VERTEX, h * clamp(1.4 - length(fwidth(at)) * 160.0, 0.0, 1.0)); c *= 1.0 + clamp(h * 45.0, -.12, .07); }
+		if (slot == 1 && VERTEX.z > -12.0) { float h = crease(at); N = lump(N, VERTEX, h * clamp(1.4 - length(fwidth(at)) * 160.0, 0.0, 1.0)); c *= 1.0 + clamp(h * 45.0, -.12, .07); }
 #endif
 		if (slot == 3) { rough = .5; spec = .4; } else { float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.5); c += c * rim * .35; }
 		float hi = max(c.r, max(c.g, c.b)); if (hi > .5) c *= (.5 + .22 * (1.0 - exp((.5 - hi) / .22))) / hi; // 흰 천도 종이처럼 눈부시지 않게
