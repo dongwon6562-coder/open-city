@@ -1,10 +1,10 @@
 extends SceneTree
-## 추격전 검사: -s tests/pursuit.gd -- tyre|spike|chase 별 [차] [씨앗]|hide|nerves
+## 추격전 검사: -s tests/pursuit.gd -- tyre|spike|chase 별 [차] [씨앗]|hide|nerves|fps(화면 필요, 옛 판도 됨)
 var g; var K; var C; var P; var W = load("res://scripts/world.gd"); var bad := 0
 func _initialize() -> void: _go.call_deferred()
 func ok(c: bool, s: String) -> void: print("통과  " if c else "실패  ", s); bad += 0 if c else 1
 func f(n: int) -> void: for i in n: await physics_frame
-func calm() -> void: g.people.list.assign([g.me]); K.list.clear(); g.clear_stars(); g.law.known = {}; g.health = 100; g.car = null; g.me.hidden = false; P.clear()
+func calm() -> void: g.people.list.assign([g.me]); K.list.clear(); g.clear_stars(); g.law.known = {}; g.health = 100; g.car = null; g.me.hidden = false; (P.clear() if P else null)
 func ride(t: String, at: Vector2, yaw: float): # 차를 만들어 탄다
 	g.respawn(at); calm(); var m = K.make(t, at.x, at.y, yaw, "park"); m.lock = false; g.me.x = m.x + 2; g.me.z = m.z; g.px = g.me.x; g.pz = g.me.z; g.toggle_car(); await f(90); m.x = at.x; m.z = at.y; m.yaw = yaw; return m
 func long_edge(): # 도심의 길고 곧은 큰길
@@ -13,7 +13,7 @@ func long_edge(): # 도심의 길고 곧은 큰길
 	return e
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); C = root.get_node("City"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); seed(int(a[3]) if a.size() > 3 else 1)
-	g = load("res://main.tscn").instantiate(); root.add_child(g); g.hud.set_process(false); g.auto_quality = false; g.start(); await f(3); K = g.cars; P = g.pursuit
+	g = load("res://main.tscn").instantiate(); root.add_child(g); g.hud.set_process(false); g.auto_quality = false; g.start(); await f(3); K = g.cars; P = g.get("pursuit")
 	await call("t_" + a[0], a); print("실패 ", bad); quit(bad)
 
 func t_tyre(_a) -> void: # 터진 바퀴
@@ -84,3 +84,13 @@ func t_hide(_a) -> void:
 	ok(g.stars == 0, "숨어서 %.0f초 뒤 풀림" % (n / 60.0)); await f(3); ok(not m.hush, "풀리면 시동이 다시 걸림")
 	# 정비소에서 색 바꾸기
 	g.heat = 2; g._set_stars(2); g.seen = false; g.cash = 1000; m.flat = 3; g.shops.open_bay(); g.shops._repair(); ok(g.stars == 0 and m.flat == 0, "정비소에서 색을 바꾸면 풀림")
+
+func t_fps(_a) -> void: # 별 넷으로 도심을 달아나며 화면 속도를 잰다
+	var e = long_edge(); var l = e.at(20); var m = await ride("sedan", l[0], atan2(l[1].x, l[1].y)); K.join_lane(m); for q in 200: await process_frame
+	g.heat = 4.5; g._set_stars(4); var t0 := Time.get_ticks_usec(); var last := t0; var n := 0; var slow := []; var cops := 0
+	while last - t0 < 45000000 and g.car == m:
+		m.mode = "flee"; K.drive_lane(m, 1 / 60.0); m.mode = "player"; g.hud.steer = m.st; g.hud.gas = m.thr; g.hud.brake = m.brake; g.stars = 4; g.heat = 4.5; g.health = 100; m.hp = m.spec.hp; g.bust = 0; g.seen = true
+		if n % 600 == 0 and m.get("flat"): m.fix()
+		await process_frame; var now := Time.get_ticks_usec(); n += 1; if now - last > 50000: slow.append((now - last) / 1000)
+		last = now; cops += K.list.filter(func(c): return c.mode == "police").size()
+	print("달리기 추격 %.1f fps, 경찰차 평균 %.1f대, 0.05초 넘은 화면 %d, 가장 느림 %dms" % [n * 1e6 / (last - t0), float(cops) / n, slow.size(), slow.max() if slow else 0])
