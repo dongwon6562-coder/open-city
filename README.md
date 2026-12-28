@@ -2,7 +2,7 @@
 
 항구 도시를 달리는 iPhone용 3D 오픈월드 게임. Godot 4.8로 만들었고 3D 모양과 텍스처는 코드로 만들고(사람은 공개 인체 모델이 바탕), 소리는 저작권이 풀린 녹음을 다듬어 쓴다(출처 `assets/snd/CREDITS.txt`).
 
-- `scripts/city.gd` 도시와 충돌, 길 찾기 / `cars.gd` 자동차, 교통, 경찰 / `people.gd` 사람 / `missions.gd` 미션 자리(지금은 비어 있음) / `game.gd` 진행, 카메라, 수배 / `hud.gd` 화면과 터치 / `sfx.gd` 소리 / `fight.gd` 싸움과 무기 / `shops.gd` 가게, 집, 차고 / `jobs.gd` 부업 / `weather.gd` 날씨 / `law.gd` 신고, 인상착의, 추적, 평판, 소문, 장물 / `rooms.gd` 걸어 들어가는 가게와 강도
+- `scripts/city.gd` 도시와 충돌, 길 찾기 / `cars.gd` 자동차, 교통, 경찰 / `people.gd` 사람 / `plot.gd`와 `story.gd` 미션 / `game.gd` 진행, 카메라, 수배 / `hud.gd` 화면과 터치 / `sfx.gd` 소리 / `fight.gd` 싸움과 무기 / `shops.gd` 가게, 집, 차고 / `jobs.gd` 부업 / `weather.gd` 날씨 / `law.gd` 신고, 인상착의, 추적, 평판, 소문, 장물 / `rooms.gd` 걸어 들어가는 가게와 강도
 - 넓은 도시: `world.gd` 구운 지도(땅 높이, 도로망, 건물 자리)를 읽고 길을 찾는다 / `town.gd` 가게와 수리점 자리 / `builder.gd` 조각 하나를 만드는 일(다른 스레드) / `sites.gd` 새 동네 건물 / `deck.gd` 고속도로와 다리 / `sights.gd` 볼거리, 과속 카메라, 놀이기구
 - 살아 있는 도시: `folk.gd` 주민 명부(집, 일터, 단골집, 하루 일정, 나에 대한 기억, 날치기) / `rooms.gd` 걸어 들어가는 방과 강도, `furnish.gd` 방 종류별 가구 / `metro.gd` 지하철 노선과 역, 승강장, 열차. 방은 땅속 -40m, 지하철은 -70m에 있고 바깥 도시는 그대로 움직인다
 - 도시는 섬이다: 바깥은 모두 바다이고 울타리가 없다. 고속도로 끝은 해안도로로 내려온다(`bake.py`의 LOW)
@@ -49,3 +49,4 @@
 - 몸으로 누비기(1.2.3): `scripts/moves.gd`(담과 차 넘기, 턱에 매달려 오르기, 사다리, 수영과 잠수, 낙하 피해. 하는 중이면 `Person.mo`가 차 있고 자세는 `Person.act`로 그린다), `scripts/under.gdshader`(물속에서 올려다본 수면). 지붕을 딛는 것은 `City.stand`, 난간은 충돌 네모의 `par`, 옥상 물건은 `kids`, 사다리는 `builder.gd ladder()`가 세우고 `City.ladders`에 모인다. 검사: `godot --headless --path . --fixed-fps 60 -s tests/moves.gd -- wall` (roof, swim, cops)
 - 바다 밑, 옥상, 수집(1.2.4): `scripts/relics.gd`(가라앉은 곳 여덟 개와 보물, 건지는 물건, 옥상의 지도 조각 열두 개, 옥상 사람과 소문, 물결 고리와 젖은 옷. 기록은 `jobs.rec`의 `wr` `rel` `map` `mk` `haul_` `got_` `tank`), `scripts/wrecks.gd`(모양과 부딪히는 점들), `scripts/seabed.gd`(물속에서만 보이는 해초, 바위, 물고기 떼, 빛줄기, 안개 벽. 땅이 없는 조각의 바닥도 여기서 깐다), 옥상 건너뛰기는 `moves.gd _leap_to`. 검사: `-s tests/relics.gd -- sea` (haul, maps, leap, camp, save, cost, wild 씨앗)
 - 안내와 상어(1.2.5): `scripts/guide.gd`(그 자리에 갔을 때 한 번씩 나오는 도움말 `TIPS`, 일시정지의 "할 거리 찾기" 목록 `things()`. 본 것은 `jobs.rec`의 `tip_이름`), `scripts/shark.gd`(깊은 바다의 상어: 돌기, 달려들기, 밀쳐내기). 밤 물속의 손전등은 자동차 전조등 값(`Lamps.head`)을 함께 쓴다. 충돌 네모의 `host`는 서로 붙잡지 않게 번호로만 적는다. 검사: `-s tests/care.gd -- shark` (tips, map, soak 바퀴 town|sea|all), 물속 속도 `-s tests/dive.gd`
+- 미션(1.3.0): 내용은 `scripts/plot.gd`(인물 `WHO`, 자리 `places`, 미션마다 할 일 목록 `beats`), 틀은 `scripts/story.gd`(대화, 전화, 뒤따르기, 숨어들기, 확인 지점, 보상과 도전, 저장). 미션을 더하거나 빼려면 `Plot.all()`의 목록만 고친다. 비워 두어도 게임은 그대로 돌아간다. 다른 파일은 `game.story`로만 부른다. 검사: `-s tests/story.gd -- first|tail|yard|loud|roof|river|deal|retry|save|empty|text`(뒤에 `real`을 붙이면 다친다), 속도 `-s tests/story_fps.gd -- yard roof`, 아무거나 누르기 `-s tests/monkey.gd -- 씨앗 55 story`

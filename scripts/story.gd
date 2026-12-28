@@ -383,7 +383,7 @@ func _watching(dt: float) -> void:
 		var o := Vector2(p.x, p.z); var d := at - o; var l := d.length(); var an := absf(Vector2(sin(p.yaw), cos(p.yaw)).angle_to(d)); var up := -dt * .22
 		if p.hp < p.maxhp or p.down > 0: shout(); return
 		var clear := l < SEE + 3 and not City.blocked(o.x, o.y, at.x, at.y, 1.3)
-		if clear and l < SEE and an < CONE: up = dt * lerpf(3.2, .42, l / SEE) * (.55 if crouch else 1.0 if not game.car else 1.6)
+		if clear and l < SEE and an < CONE: up = dt * lerpf(2.6, .34, l / SEE) * (.5 if crouch else 1.0 if not game.car else 1.6) * (.55 if w.sus > .32 and l > 3 else 1.0) # 수상하다고 말한 뒤에는 피할 틈을 준다
 		elif clear and l < loud: up = maxf(up, dt * .7)
 		for q: Dictionary in watch: # 쓰러진 동료를 봤다
 			if q.p.ko and not q.p.gone and not w.seen.has(q.p.get_instance_id()):
@@ -484,7 +484,7 @@ func _wall(x: float, z: float, w: float, d: float, yaw: float, y: float, h: floa
 
 ## 창고 마당: 컨테이너 넷, 서류함과 책상, 작업등
 func _yard() -> void:
-	_kit = Node3D.new(); add_child(_kit); var g := Geo.new(); var box := func(v: Vector2, yaw: float, col: String) -> void: _container(g, Transform3D(Basis(Vector3.UP, yaw), Vector3(v.x, City.ground(v.x, v.y), v.y)), Color(col)); _wall(v.x, v.y, 2.44, 6.1, yaw, City.ground(v.x, v.y), 2.6)
+	_unset(); _kit = Node3D.new(); add_child(_kit); var g := Geo.new(); var box := func(v: Vector2, yaw: float, col: String) -> void: _container(g, Transform3D(Basis(Vector3.UP, yaw), Vector3(v.x, City.ground(v.x, v.y), v.y)), Color(col)); _wall(v.x, v.y, 2.44, 6.1, yaw, City.ground(v.x, v.y), 2.6)
 	for e: Array in [[Vector2(740, 454.5), .72, "#2f5f86"], [Vector2(738, 465), 2.29, "#a8472c"], [Vector2(752, 431.5), 2.29, "#4d6b45"], [Vector2(758.4, 443.4), 2.29, "#c9c4b8"]]: box.call(e[0], e[1], e[2])
 	var d: Vector2 = P.desk; var y := City.ground(d.x, d.y); var T := Transform3D(Basis(Vector3.UP, .72 + PI / 2), Vector3(d.x, y, d.y)); var k0 := g.p.size(); var iron := Color("#6d7568"); var wood := Color("#8a6a48")
 	for q in 3: var x := -.52 + q * .52; g.box(x, 0, -.35, .48, 1.32, .5, iron); for j in 4: g.box(x, .06 + j * .32, -.095, .42, .28, .02, iron.lightened(.12)); g.box(x, .22 + j * .32, -.075, .14, .03, .03, Color("#c8c8c0"))
