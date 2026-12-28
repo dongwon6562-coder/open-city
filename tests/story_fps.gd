@@ -6,9 +6,10 @@ func _run() -> void:
 	for i in 5: await process_frame
 	g.auto_quality = false; g.start(); g.weather.set_kind("clear", true)
 	for n in OS.get_cmdline_user_args():
-		var S = g.story; var mi: int = {yard = 2, roof = 3, talk = 0}[n]; S.quit(); if n == "talk": g.hour = 15.0; g._set_env(); g.respawn(S.list[0].at); for q in 120: await process_frame
+		var S = g.story; var mi: int = {yard = 2, roof = 3, talk = 0}[n]; S.quit(); if n == "talk": g.hour = 15.0; g._set_env(); g.respawn(S.list[0].at)
+		for q in 120: await process_frame
 		S.begin(mi); if n != "talk": S.end_talk()
-		 var L: Array = S.list[mi].beats
+		var L: Array = S.list[mi].beats
 		for k in L.size(): if (n == "roof" and L[k].k == "guns") or (n == "yard" and L[k].k == "set"): S.bi = k - 1; break
 		if n != "talk": g.respawn(Vector2(716, 455) if n == "yard" else Vector2(-212, 500)); S.next(); g.hour = 23.0; g._set_env()
 		for q in 60: await process_frame
