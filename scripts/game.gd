@@ -344,7 +344,7 @@ func _warm_up() -> void:
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = e[1]; mm.mesh = e[0]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D()); if e[1]: mm.set_instance_color(0, Color.WHITE)
 				i = MultiMeshInstance3D.new(); i.multimesh = mm
 			i.cast_shadow = 1 if e[2] else 0; i.layers = WARM_L; _list.append(i)
-		_warm_n = 0
+		_warm_n = 0; var A := CameraAttributesPractical.new(); A.dof_blur_far_enabled = true; A.dof_blur_far_distance = 2.0; A.dof_blur_near_enabled = true; A.dof_blur_near_distance = .5; A.dof_blur_amount = .07; cam.attributes = A # 대화 장면의 배경 흐림도 미리
 	# 불빛은 켜지 않는다. 불빛 수마다의 셰이더까지 한꺼번에 만들면 오히려 10초씩 밀렸다(엔진이 뒤에서 만든다)
 	var per := ceili(_list.size() / float(WARM_N))
 	for i in _list.size(): # 차례가 된 것만 장면에 넣는다. 넣기만 해도 준비가 시작되기 때문이다
@@ -354,7 +354,7 @@ func _warm_up() -> void:
 	if _warm_n == per + 1: _show(true); _calm = 0; _shown = now # 이제 도시를 그린다
 	if _warm_n > per + 2: _calm = _calm + 1 if now - _last < 90 else 0 # 처음 몇 화면은 무거우니 잔잔해질 때까지 기다린다
 	_last = now; ready_k = minf(.99, _warm_n / float(per) * .7 if _warm_n <= per else .7 + .02 * _calm)
-	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000): _warm.queue_free(); _warm = null; _list = []; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
+	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000): _warm.queue_free(); _warm = null; cam.attributes = null; _list = []; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
 var _calm := 0; var _shown := 0; var _last := 0
 
 ## 도시를 그릴지, 준비용 모양만 그릴지
