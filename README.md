@@ -26,7 +26,7 @@
 - 가볍게: `scripts/meter.gd`(속도, 끊긴 곳, 꺼진 곳을 기기 안에만 기록. 일시정지 → 조작 설정 → 속도 기록. 검사 `tests/meter.gd`), `scripts/idle.gd`(하나도 없는 무리를 그리지 않게 층을 끔). 먼 나무는 조각마다 한 무리로 그린다(`treefar.gdshader`의 COLOR)
 - 사람의 움직임: 쓰러지는 몸은 `scripts/ragdoll.gd`(관절 13개), 문을 열고 타고 내리기는 `scripts/doors.gd`, 겨누기와 장전, 옷자락은 `scripts/people.gd`. 필름처럼 찍기: `godot --path . -s tests/motion.gd -- 출력폴더 fall,rise,gun` (car, faint, hit, long, load, cloth, mount, horse)
 - 들어가는 방 검사: `godot --headless --path . --fixed-fps 60 -s tests/rooms.gd`. 가구는 Poly Haven의 CC0 자료를 줄인 것(출처 `assets/rooms/CREDITS.txt`, 만드는 법 `tools/rooms`)
-- 시작과 끊김 재기(화면이 있는 컴퓨터에서): `godot --path . --rendering-method mobile -s tests/boot.gd` 시작 준비, `tests/gpu.gd -- town` 종류별 그리는 시간(wood, farm), `tests/cost.gd -- drive` 달릴 때(walk, wood)
+- 시작과 끊김 재기(화면이 있는 컴퓨터에서): `godot --path . --rendering-method mobile -s tests/boot.gd` 시작 준비, `tests/ready.gd` 시작 버튼까지 걸린 시간, `tests/gpu.gd -- town` 종류별 그리는 시간(wood, farm), `tests/cost.gd -- drive` 달릴 때(walk, wood)
 - 운전 검사: `godot --headless --path . --fixed-fps 60 -s tests/drive.gd` / 사람만 빨리 찍기: `godot --path . -s tests/people.gd -- 출력폴더 heads` (close, walk, run, fight, idle, wear)
 - 고속도로와 다리 검사: `godot --headless --path . --fixed-fps 60 -s tests/roads.gd -- hw` (drive, flee, race, traffic, doors, chase, sights도 가능, 뒤에 씨앗)
 - 넓은 도시 화면: `godot --path . -s tests/world.gd -- 출력폴더 plaza,span 21.5`(장면 이름은 파일 앞부분) / 달리면서 프레임 시간: 장면 자리에 `loop` 또는 `town` / 조각 만드는 시간: `-- -`
