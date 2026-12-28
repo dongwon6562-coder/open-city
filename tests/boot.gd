@@ -20,5 +20,5 @@ func _go() -> void:
 		if not played and Time.get_ticks_msec() - begin > 5000 and (g.ready_k >= 1 or Time.get_ticks_msec() - begin > 15000): played = true; printerr("시작 누름 %.1f초" % ((Time.get_ticks_msec() - begin) / 1000.0)); g.start()
 		if how == "lowshow" and g.ready_k >= 1 and root.scaling_3d_scale < .5: root.scaling_3d_scale = .85
 		if dt > .12:
-			bad += 1; slow += dt; late += dt if played else 0.0; var k := KEYS.map(func(q): return int(Performance.get_monitor(q))); printerr("  %d번째 %.2f초 (때 %.1f) 파이프라인 %s 불빛 %d 조각 %d" % [n, dt, (Time.get_ticks_msec() - begin) / 1000.0, str(range(4).map(func(i): return k[i] - was[i])), g.lit, root.get_node("City").live.size()]); was = k
+			bad += 1; slow += dt; late += dt if played else 0.0; var k := KEYS.map(func(q): return int(Performance.get_monitor(q))); printerr("  %d번째 %.2f초 (때 %.1f) 파이프라인 %s 조각 %d" % [n, dt, (Time.get_ticks_msec() - begin) / 1000.0, str(range(4).map(func(i): return k[i] - was[i])), root.get_node("City").live.size()]); was = k
 	printerr("부팅 %s: 화면 %d장, 0.12초 넘은 것 %d번 모두 %.1f초, 시작 뒤 %.1f초" % [how, n, bad, slow, late]); quit()

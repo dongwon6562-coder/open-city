@@ -5,6 +5,7 @@ extends Node
 
 const VER := "1.3.1"; const PATH := "user://meter.json"; const HITCH := .12; const KEEP := 24
 var game; var d := {} ## {v, sec, zone {이름: [초, 화면 수, 느린 화면 수]}, hitch [[ms, 곳, 시각, 비, x, z, 하던 일]], hn 끊긴 횟수, crash [[곳, 시각, 비, 분, MB]], open, now}
+var _up := false ## 이번에 켜는 데 걸린 시간을 적었나
 var _last := 0; var _save := 0.0; var _moved := 0.0; var _px := Vector2.ZERO
 
 func setup(g) -> void:
@@ -15,12 +16,15 @@ func setup(g) -> void:
 	if d.get("v", "") != VER: d = fresh()
 	d.crash = crash; d.open = false; store()
 static func fresh() -> Dictionary: return {v = VER, sec = 0.0, zone = {}, hitch = [], hn = 0, crash = [], open = false}
-func clear() -> void: d = fresh(); store()
+func clear() -> void:
+	var b: Array = d.get("boot", []); d = fresh(); if b: d.boot = b
+	store()
 func store() -> void: var f := FileAccess.open(PATH, FileAccess.WRITE); if f: f.store_string(JSON.stringify(d))
 
 func on() -> bool: return game.state == "play" and game.ready_k >= 1 and not get_tree().paused
 func _process(_dt: float) -> void:
 	var t := Time.get_ticks_usec(); var dt := (t - _last) / 1e6; _last = t
+	if not _up and game.ready_k >= 1: _up = true; var s := snappedf(Time.get_ticks_msec() / 1000.0, .1); d.boot = [d.boot[0] if d.has("boot") else s, s]; store() # [이 버전을 처음 켰을 때, 이번]
 	if not on(): _moved = 1.5; return # 메뉴에서 돌아온 직후의 한 화면은 세지 않는다
 	var p := Vector2(game.px, game.pz); if p.distance_to(_px) > 40: _moved = 3.0
 	_px = p; _moved -= dt; if dt > 5: return # 앱이 잠들었다 깨어난 것
@@ -46,6 +50,7 @@ func lines() -> Array:
 	var o := [["%s  ·  %s  ·  화질 %s  ·  %d분 플레이" % [VER, OS.get_model_name(), ["낮음", "보통", "높음"][game.quality], roundi(d.sec / 60)], "dim"], ["평균 %d fps  ·  느린 화면 %.1f%%  ·  끊김 %d번" % [roundi(n / maxf(.01, d.sec)), slow * 100.0 / maxi(1, n), int(d.hn)], "sun"]]
 	var zs: Array = d.zone.keys(); zs.sort_custom(func(a, b): return d.zone[a][0] > d.zone[b][0])
 	for i in range(0, mini(8, zs.size()), 2): o.append(["     ".join(zs.slice(i, i + 2).map(func(k): return "%s %d fps (%d분)" % [k, roundi(d.zone[k][1] / maxf(.01, d.zone[k][0])), roundi(d.zone[k][0] / 60)])), ""])
+	if d.has("boot"): o.append(["켜는 데 걸린 시간: 업데이트 뒤 처음 %.0f초  ·  이번 %.0f초" % d.boot, ""])
 	o.append(["갑자기 꺼진 곳: " + ("없음" if d.crash.is_empty() else "  /  ".join(d.crash.slice(-2).map(func(c): return "%s %d시%s, %d분째, %dMB" % [c[0], int(c[1]), " 비" if c[2] else "", int(c[3]), int(c[4])]))), "red" if d.crash.size() else ""])
 	o.append(["가장 길게 끊긴 곳", "sun"]); var h: Array = d.hitch.duplicate(); h.sort_custom(func(a, b): return a[0] > b[0])
 	for q in h.slice(0, 6): o.append(["%.2f초  %s (%d, %d)  %d시%s  %s" % [q[0] / 1000.0, q[1], int(q[4]), int(q[5]), int(q[2]), " 비" if q[3] else "", q[6]], ""])
