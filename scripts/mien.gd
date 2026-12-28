@@ -29,6 +29,7 @@ static func of(p, tm: float, game) -> Array:
 	var a: Vector4 = SET[k][0]; var b: Vector4 = SET[k][1]
 	if k == "calm": # 가만히 있을 때도 사람마다 다르고 조금씩 바뀐다
 		var c: float = p.cheer; a.z += maxf(c, 0) * .5 + .25 * pow(maxf(0, sin(t * .23 + p.phase0 * 2)), 6); a.w += .07 * sin(t * .7); b.x += maxf(-c, 0) * .7; b.y += maxf(-c - .1, 0) * .5
+		if p.kind == "player": a.x -= .07; a.w += .05 # 주인공은 눈을 조금 더 또렷하게 뜬다
 	elif k == "fear": a.y += .12 * sin(t * 7)
 	elif k == "laugh": a.y += .16 * sin(t * 15) * maxf(0, sin(t * 2.1)); a.z += .08 * sin(t * 2.1)
 	if talk and not p.lip.is_empty() and k not in ["out", "pain"]: # 목소리에 맞춘 입
