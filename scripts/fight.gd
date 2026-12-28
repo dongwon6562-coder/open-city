@@ -104,7 +104,7 @@ func pick_lock(r: float) -> void:
 		if sc < best and not City.blocked(me.x, me.z, p.x, p.z, 1.3, me.y, p.y): best = sc; lock = p
 	if lock or not on_ or game.stars == 0: return
 	for c: Cars.Car in game.cars.list: # 탄 채로는 쫓아오는 경찰차도 겨눈다
-		if c.mode != "police" or c.dead or c == game.car: continue
+		if c.mode not in ["police", "goon"] or c.dead or c == game.car: continue
 		var d := Vector2(c.x - me.x, c.z - me.z); var l := d.length(); var an := absf(f.angle_to(d))
 		if l < r and l * (1 + an * 2.5) < best and an < [.12, .3, .5][int(game.opt.assist)] and not City.blocked(me.x, me.z, c.x, c.z, 1.3, me.y, c.y): best = l * (1 + an * 2.5); carlock = c
 

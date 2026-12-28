@@ -13,7 +13,7 @@ func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json")
 	g = load("res://main.tscn").instantiate(); root.add_child(g); h = g.hud; g.auto_quality = false; await wait(5)
 	while g.ready_k < 1: await wait(1) # 준비가 끝나야 시작 버튼이 나온다
-	h._draw_title(); touch(0, h._btn[0][0].get_center()); touch(0, Vector2.ZERO, false); ok(g.state == "play", "시작 버튼"); await wait(3)
+	h._draw_title(); touch(0, h._btn[0][0].get_center()); touch(0, Vector2.ZERO, false); ok(g.state == "play" and g.story.on(), "시작 버튼을 누르면 첫 미션이 열림"); g.story.quit(); g.respawn(Town.start); await wait(3)
 	var C = root.get_node("City"); var W = load("res://scripts/world.gd"); var e = null
 	for q in W.edges: if q.k == "main" and q.len > 150 and absf(q.at(q.len / 2)[0].x) < 300 and absf(q.at(q.len / 2)[0].y) < 400 and (e == null or q.len > e.len): e = q
 	var E: Array = e.at(e.len * .3); var S: Vector2 = E[0]; var yw: float = atan2(E[1].x, E[1].y); g.respawn(S); g.cars.list.clear()
@@ -56,4 +56,4 @@ func _feel(S: Vector2, d: Vector2, yw: float, C) -> void:
 	g.opt.arrows = true; c.vx = d.x * 10; c.vz = d.y * 10; touch(7, h._pads().left[0]); await wait(4); ok(h.steer < -.9, "좌우 버튼 운전"); up(7); g.opt.arrows = false
 	c.x = S.x; c.z = S.y; c.yaw = yw; c.w = 0; c.vx = d.x * 30; c.vz = d.y * 30; touch(8, Vector2(200, 500)); drag(8, Vector2(280, 500), Vector2(80, 0)); var top := 0.0
 	for i in 30: await physics_frame; top = maxf(top, absf(c.w) * Vector2(c.vx, c.vz).length())
-	ok(top < 20 and top > 8, "빠를 때 확 꺾이지 않음 (옆으로 %.1fm/s²)" % top); up(8); var fm: int = root.get_node("Sfx").fm; touch(9, h._pads().radio[0]); up(9); ok(root.get_node("Sfx").fm != fm, "라디오 바꾸기")
+	ok(top < 20 and top > 8, "빠를 때 확 꺾이지 않음 (옆으로 %.1fm/s²)" % top); up(8); var fm: int = root.get_node("Sfx").fm; touch(9, (func(): h.more_t = 6.0; return h._pads().radio[0]).call()); up(9); ok(root.get_node("Sfx").fm != fm, "라디오 바꾸기")

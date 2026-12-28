@@ -22,7 +22,7 @@ func m_() -> Dictionary: return list[game.active] if on() else {}
 func mood() -> String: ## 지금 어울리는 긴장 음악. 대화에서는 말이 날카로워진 때부터
 	if not on() or game.state != "play": return ""
 	if talk.size(): return "talk" if b.lines.slice(0, talk.i + 1).any(func(l): return l[2] in ["angry", "fear", "shock"]) else ""
-	if alarm or guns.any(func(q): return not q.p.ko) or b.get("k", "") in ["fight", "chase"]: return "chase"
+	if alarm or guns.any(func(q): return not q.p.ko) or b.get("k", "") in ["fight", "chase"] or st.has("cars"): return "chase"
 	return "sneak" if watch.size() or b.get("k", "") == "tail" else ""
 func pos(v) -> Vector2:
 	if v is Vector2: return v
@@ -47,6 +47,12 @@ func resume() -> void:
 	var i := list.find_custom(func(m): return m.id == pend.id); if i < 0: pend = {}; return
 	put_ask(list[i].name, "하던 미션이 있어요. 이어서 할까요?", [["이어서 하기", _load], ["나중에 하기", func(): pend = {}; game.save()]], SUN)
 const SUN := Color("#ffc22e")
+## 처음 시작: 돌아다니며 헤매지 않게 첫 미션 앞에서 바로 연다
+func opening() -> void:
+	if list.is_empty() or done.size() or on() or not pend.is_empty(): return
+	var at: Vector2 = list[0].at; var o: Vector2 = P.get("back0_out", Vector2(0, 1)); var v := at + o * 2.4
+	if City.solid_at(v.x, v.y, City.ground(v.x, v.y) + 1.0): v = at + Vector2(1.8, 1.8)
+	game.respawn(v); game.me.yaw = atan2(at.x - v.x, at.y - v.y); game.cam_yaw = game.me.yaw; heard[list[0].id] = 1; game.hud._toast_t = 0; begin(0)
 func _load() -> void: cp = pend; pend = {}; restore()
 
 # ---------- 시작과 끝 ----------
@@ -202,6 +208,11 @@ func enter() -> void:
 			if not rides.has(b.key) or rides[b.key].dead or rides[b.key].gone: _prey()
 			var c: Cars.Car = rides[b.key]; c.mode = "traffic" if b.k == "tail" else "flee"; st = {q = 0.0, hot = 0.0, far = 0.0, i = 0, hp = c.hp}; if b.k == "chase": c.cruise = 1.1
 		"stars": game._set_stars(b.n); next()
+		"hunt": st = {o = Vector2(game.px, game.pz), t = 0.0, far = 0.0}; game.hud.objective = "부두 정비소로 가세요"
+		"cut":
+			var c: Cars.Car = game.car; if c == null: for k in rides: if Rides.boat(rides[k]) and not rides[k].dead: c = rides[k]
+			if c: var v: Vector2 = b.at; game.moves.stop(game.me); c.x = v.x; c.z = v.y; c.yaw = b.yaw; c.vx = 0; c.vz = 0; c.y = World.SEA; game.me.x = v.x; game.me.z = v.y; game.px = v.x; game.pz = v.y; City.stream(v.x, v.y, true); if game.car != c: game.enter_t = 0; game._enter(c); game.me.via = {}
+			game.cam_yaw = b.yaw; game.hud.fade = 2.6; game.hud.toast(b.text); next()
 		"grab": _drop()
 		"guns": _snipers(b.n); next()
 		"choose": put_ask(b.t, "", b.o.map(func(e): return [e[1], func(): flags[e[0]] = true; next(), e[2]]), SUN)
@@ -252,7 +263,7 @@ func step(dt: float) -> void:
 			game.target = Vector2(c.x, c.z); ty = maxf(c.y, World.SEA); if game.car == c: next()
 		"go":
 			var v := pos(b.at); if b.has("wet"): ty = maxf(World.land(v.x, v.y), World.SEA)
-			if b.has("intact") and rides[b.car].hp < rides[b.car].spec.hp - 3: lost[b.intact] = true
+			if b.has("intact") and rides[b.car].hp < rides[b.car].spec.hp * .5: lost[b.intact] = true
 			if b.has("car") and game.car != rides[b.car]: game.target = Vector2(rides[b.car].x, rides[b.car].z); H.objective = "배로 돌아가세요" if Rides.boat(rides[b.car]) else "차로 돌아가세요"; return
 			game.target = v; H.objective = b.text; if me.distance_to(v) < b.r and (not b.has("foot") or free) and (not game.car or absf(game.car.speed()) < 7): Sfx.play("coin", .6); next()
 		"fight":
@@ -261,6 +272,7 @@ func step(dt: float) -> void:
 			var v := Vector2(left[0].x, left[0].z); game.target = v if me.distance_to(v) > 26 else null; if me.distance_to(v) > 170: fail("싸움터에서 너무 멀어졌어요")
 		"tail": _tailing(dt)
 		"chase": _chasing(dt)
+		"hunt": _hunted(dt)
 		"lose":
 			st.t = st.get("t", 0.0) + dt; game.target = null
 			if game.stars == 0 and st.t > 1.5:
@@ -305,7 +317,8 @@ func start_talk() -> void:
 	for i in 13: # 마주 설 빈자리
 		var v := a + d.rotated((i + 1) / 2 * (.5 if i % 2 else -.5)) * 1.6
 		if City.hits(v.x, v.y, .3, p.y + .6).is_empty() and not City.blocked(a.x, a.y, v.x, v.y, 1.2, p.y, p.y) and (not p.roof or City.stand(v.x, v.y, p.y + .3) != null): me.x = v.x; me.z = v.y; break
-	game.cover.leave(); me.speed = 0; me.at = 0; me.aim = false; me.safe = true; game.mv = Vector2.ZERO; game.board = null; game.px = me.x; game.pz = me.z; game.hud.touches.clear(); game.hud.stick = Vector2.ZERO; game.hud.fade = 1.0; game.target = null; game.gps = PackedVector2Array(); phone = []; ph = {}
+	for q: People.Person in game.people.list: if q.kind == "ped" and q.duty.is_empty() and Vector2(q.x, q.z).distance_to(a) < 4.0 and game.folk.like(q) < 1: q.gone = true # 화면이 어두운 사이 옆에 서 있던 행인을 비킨다
+	game.people.list = game.people.list.filter(func(q): return not q.gone); game.cover.leave(); me.speed = 0; me.at = 0; me.aim = false; me.safe = true; game.mv = Vector2.ZERO; game.board = null; game.px = me.x; game.pz = me.z; game.hud.touches.clear(); game.hud.stick = Vector2.ZERO; game.hud.fade = 1.0; game.target = null; game.gps = PackedVector2Array(); phone = []; ph = {}
 	var r := Vector2(me.x, me.z) - a; talk = {i = -1, t = 0.0, len = 0.0, k = 0.0, side = Vector3(-r.y, 0, r.x).normalized(), p = p, wp = game.fight.weapon}; game.fight.weapon = "fist"; get_tree().call_group("tag", "hide"); _line()
 
 func _line() -> void:
@@ -418,6 +431,33 @@ func _tailing(dt: float) -> void:
 	if d > 230 or st.far > 14: fail("세단을 놓쳤어요"); return
 	if st.q >= 1: next()
 func _spotted() -> void: Sfx.hush(); lost.hid = true; game.hud.toast("들켰어요!"); Sfx.play("star"); phone = []; ph = {}; game.hud.line = ""; next()
+
+## 뒤쫓아 와서 들이받는 차들. 부수거나, 멀리 떨어뜨리거나, sec초를 버티면 물러난다
+func _hunted(dt: float) -> void:
+	var me := Vector2(game.px, game.pz); var in_: bool = game.car == rides[b.car]
+	game.target = pos(b.at) if in_ else Vector2(rides[b.car].x, rides[b.car].z)
+	if not in_: game.hud.objective = "차로 돌아가세요"
+	elif not st.has("cars"): game.hud.objective = "부두 정비소로 가세요"
+	if not st.has("cars"):
+		if not in_: return
+		if me.distance_to(st.o) < b.after or absf(game.car.speed()) < 6: return
+		st.cars = []; var v := Vector2(game.car.vx, game.car.vz).normalized()
+		for i in b.n: # 지나온 길의 뒤쪽에서 나타난다
+			var c: Cars.Car = null
+			for q in 10:
+				var e: Cars.Car = game.cars.spawn_road("suv", "traffic", 38, 95, ["st", "main", "bridge"])
+				if e == null: continue
+				if v.dot(Vector2(e.x, e.z) - me) < -12 or q > 7: c = e; break
+				e.gone = true
+			if c == null: continue
+			c.color = Color("#0d0f12"); c.mode = "goon"; c.mission = true; c.driver = true; c.spec = c.spec.duplicate(); c.spec.hp = 70.0; c.hp = 70.0; c.yaw = atan2(me.x - c.x, me.y - c.z); st.cars.append(c)
+		game.cars.list = game.cars.list.filter(func(c): return not c.gone); for s: String in b.say: phone.append([b.from, s])
+		game.hud.toast(b.tip); return
+	st.t += dt; var left: Array = st.cars.filter(func(c): return not c.dead and not c.gone and c.driver and c.mode == "goon"); var d := 1e9; for c in left: d = minf(d, me.distance_to(Vector2(c.x, c.z)))
+	st.far = st.far + dt if d > 130 else 0.0; if in_: game.hud.objective = "%s  남은 차 %d" % [b.text, left.size()]
+	if left.is_empty() or st.far > 3.5 or st.t > b.sec or me.distance_to(pos(b.at)) < 90:
+		for c in st.cars: c.mission = false; if c in left: c.mode = "traffic"; game.cars.join_lane(c)
+		Sfx.play("win", .6); phone.append([b.from, "잘했다! 이제 정비소로 와라."]); next()
 
 func _chasing(dt: float) -> void:
 	var c: Cars.Car = rides[b.key]; var me := Vector2(game.px, game.pz); var v := Vector2(c.x, c.z); var d := me.distance_to(v); game.target = v; ty = c.y; if game.stars > 0: lost.clean = true

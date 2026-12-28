@@ -44,7 +44,7 @@ func want() -> String:
 	if not s.is_empty(): return ("job" if not seen("job") else "") if s.k == "job" else "shop" if not seen("shop") else ""
 	if not seen("sea") and World.land(v.x, v.y) < 1.6 and me.y < 2.5 and _shore(v): return "sea"
 	if not seen("car") and game.nearest_car() != null: return "car"
-	return "menu" if not seen("menu") and _play > 70 else ""
+	return "menu" if not seen("menu") and _play > 240 else ""
 func _shore(v: Vector2) -> bool:
 	for q in 8: var o := v + Vector2.from_angle(q * TAU / 8) * 9; if World.land(o.x, o.y) < World.SEA - .5: return true
 	return false

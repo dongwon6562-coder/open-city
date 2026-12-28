@@ -51,9 +51,9 @@ func shot(c, o: Vector2, f: Vector2, by) -> void:
 			var d := wheel(c, q) - o; if d.dot(f) > Vector2(c.x - o.x, c.z - o.y).dot(f) + .5: continue
 			var off := absf(d.cross(f)); if off < bd: bd = off; best = q
 	if best >= 0 and (mine or c == game.car and game.stars >= 3) and randf() < (.34 if mine else .07): pop(c, best)
-	if not mine or c.mission or not c.driver or c == game.car or c.spec.has("big"): return
-	if c.mode in ["traffic", "police"] and not c.spec.has("cls") and c.slump <= 0 and c.officer == null and randf() < .07: # 핸들 위로 쓰러진다
-		c.slump = 3.2; c.side = 1.0 if randf() < .5 else -1.0; Sfx.at("hornlong", Vector3(c.x, c.y + .8, c.z), .9); game.crime(.6 if c.mode == "traffic" else 1.0, "shot"); return
+	if not mine or c.mission and c.mode != "goon" or not c.driver or c == game.car or c.spec.has("big"): return
+	if c.mode in ["traffic", "police", "goon"] and not c.spec.has("cls") and c.slump <= 0 and c.officer == null and randf() < .07: # 핸들 위로 쓰러진다
+		c.slump = 3.2; c.side = 1.0 if randf() < .5 else -1.0; Sfx.at("hornlong", Vector3(c.x, c.y + .8, c.z), .9); (game.crime(.6 if c.mode == "traffic" else 1.0, "shot") if c.mode != "goon" else null); return
 	if c.mode == "traffic": scare(c, .9)
 
 # ---------- 겁먹은 운전자 ----------
@@ -121,11 +121,11 @@ func _tactics(dt: float) -> void:
 	_plan_t -= dt; if _plan_t > 0: return
 	_plan_t = .3; var free := []
 	for c in game.cars.list:
-		if c.mode != "police" or c.type != "police": continue
-		var ok: bool = game.car != null and game.stars > 0 and not c.dead and c.driver and c.hold <= 0 and c.officer == null and c.slump <= 0 and absf(c.y - game.car.y) < 3.5 and Vector2(c.x - game.px, c.z - game.pz).length() < 75
+		var goon: bool = c.mode == "goon"; if (c.mode != "police" or c.type != "police") and not goon: continue
+		var ok: bool = game.car != null and (game.stars > 0 or goon) and not c.dead and c.driver and c.hold <= 0 and c.officer == null and c.slump <= 0 and absf(c.y - game.car.y) < 3.5 and Vector2(c.x - game.px, c.z - game.pz).length() < 75
 		if ok: free.append(c)
 		else: c.slot = ""
-	var want: Array = ["rear", "rear2", "rear3"] if game.stars < 2 else ["ram", "rear", "rear2", "rear3"] if game.stars < 3 else NAMES
+	var want: Array = ["ram", "side", "rear"] if game.stars == 0 else ["rear", "rear2", "rear3"] if game.stars < 2 else ["ram", "rear", "rear2", "rear3"] if game.stars < 3 else NAMES
 	for k in want:
 		if free.is_empty(): break
 		var p := spot(k); var best = null; var bd := 1e9

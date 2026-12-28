@@ -1,7 +1,7 @@
 class_name Plot
 ## 미션의 내용: 자리, 사람, 대사, 할 일의 순서. 진행은 story.gd가 한다. all()이 []를 돌려주면 게임에서 미션이 모두 빠진다.
 ## 할 일(k): talk 마주 보고 대화, call 전화, cast 사람 세우기, gone 사람 보내기, car 차에 타기, go 가기, fight 싸움, men 서 있는 무리, tail 뒤따르며 엿듣기, chase 쫓아가 세우기,
-## stars 별, lose 따돌리기, hour 시각, give 무기, watch 경비, grab 챙기기, leave 벗어나기, roof 옥상, guns 옥상의 총잡이, choose 고르기, set 물건 놓기
+## stars 별, lose 따돌리기, hunt 뒤쫓는 차 떨쳐 내기(after 미터를 간 뒤), cut 화면이 어두워진 사이 배를 타고 옮겨 가기, hour 시각, give 무기, watch 경비, grab 챙기기, leave 벗어나기, roof 옥상, guns 옥상의 총잡이, choose 고르기, set 물건 놓기
 ## cp가 있으면 실패했을 때 거기서 다시 한다. on이 있으면 그 답을 골랐을 때만 한다
 
 ## 이름, 말할 때 손짓이 없을 때의 표정, 생김새
@@ -28,24 +28,24 @@ const ROOFS: Array[Vector2] = [Vector2(-212, 500), Vector2(-221, 492), Vector2(-
 
 static func all() -> Array: return [_first(), _tail(), _yard(), _roof(), _river()]
 
-static func _first() -> Dictionary: return {id = "first", name = "돌아온 동생", giver = "back", at = "back0", pay = 500, about = "월트의 밴을 부두 정비소로 옮기기",
+static func _first() -> Dictionary: return {id = "first", name = "돌아온 동생", giver = "back", at = "back0", pay = 800, about = "월트의 밴을 부두 정비소로 옮기기",
 	ring = [["yuna", "라이언, 나 엘라야. 도착했구나."], ["yuna", "월트가 근처에서 기다리고 있어. 지도에 노란 표시로 가 봐."]],
-	bonus = [["dent", "밴에 흠집 내지 않기"], ["time", "5분 안에 끝내기", 300]], beats = [
+	bonus = [["dent", "밴을 절반 넘게 멀쩡하게 지키기"], ["time", "5분 안에 끝내기", 300]], beats = [
 	{k = "talk", with = "back", lines = [
 		["back", "네가 라이언이구나. 대니얼 동생.", "smile", "open"], ["me", "형은요? 전화는 꺼져 있고 집도 비었던데요.", "doubt", "one"],
-		["back", "석 달째야. 다들 회사 돈을 들고 튀었다고 하지.", "sad", "rest"], ["me", "형은 그럴 사람이 아니에요.", "angry", "chest"],
-		["back", "나도 그렇게 본다. 우선 저 밴 좀 부두 정비소로 옮겨 줘. 거기서 얘기하자.", "calm", "point"]]},
+		["back", "석 달째 안 보여. 여기서는 말 못 한다. 저 밴을 부두 정비소로 몰아라. 어서.", "fear", "point"]]},
 	{k = "car", key = "van", type = "van", col = "#d9a03a", at = "back0", text = "노란 밴에 타세요", cp = true},
+	{k = "hunt", n = 2, car = "van", at = "shop", after = 70, sec = 70, text = "검은 차들을 따돌리거나 부수세요", from = "back", say = ["뒤에 검은 차 보이지? 하버라인 놈들이다.", "세우면 끝이야. 밟아!"], cp = true, tip = "옆에서 밀면 상대 차를 돌려세울 수 있어요"},
 	{k = "call", from = "yuna", lines = ["형이 다니던 회사 알지? 하버라인 개발.", "요즘 부두 땅을 다 사들이고 있어. 안 판 가게는 꼭 불이 났고.", "월트 정비소가 마지막으로 남았대. 조심해."]},
 	{k = "go", at = "shop", car = "van", r = 11, text = "밴을 부두 정비소로 옮기세요", intact = "dent"},
-	{k = "fight", at = "shop", off = 7, n = 3, o = {hp = 42.0, skill = .8}, text = "행패 부리는 일당을 쓰러뜨리세요", say = "여기 오늘부터 하버라인 땅이야. 꺼져!", cp = true},
+	{k = "fight", at = "shop", off = 7, n = 3, o = {hp = 36.0, skill = .75}, text = "행패 부리는 일당을 쓰러뜨리세요", say = "여기 오늘부터 하버라인 땅이야. 꺼져!", cp = true},
 	{k = "cast", who = [["back", "shop"]]},
 	{k = "talk", with = "back", text = "월트와 이야기하세요", lines = [
 		["back", "제법이구나. 형보다 낫다.", "laugh", "wide"], ["me", "저 사람들 누구예요?", "doubt", "open"],
 		["back", "하버라인이 보낸 애들이야. 크로퍼드가 이 부두를 통째로 원하거든.", "angry", "chop"], ["back", "대니얼이 그 회사 장부를 맡고 있었다. 사라지기 전날 나한테 그러더라.", "calm", "close"],
 		["back", "“월트, 저 이제 못 하겠어요.”", "sad", "rest"], ["me", "형이 뭔가를 본 거네요.", "shock", "rest"]]}]}
 
-static func _tail() -> Dictionary: return {id = "tail", name = "꼬리 밟기", giver = "yuna", at = "cafe", pay = 1200, about = "검은 세단을 뒤따르며 통화 엿듣기",
+static func _tail() -> Dictionary: return {id = "tail", name = "꼬리 밟기", giver = "yuna", at = "cafe", pay = 1500, about = "검은 세단을 뒤따르며 통화 엿듣기",
 	ring = [["yuna", "하버라인 사람 하나를 찾았어. 날마다 검은 세단을 몰고 부두를 돌아."], ["yuna", "얼굴 보고 얘기하자. 지도에 찍어 둘게."]],
 	bonus = [["hid", "들키지 않고 끝까지 듣기"], ["clean", "경찰에게 쫓기지 않기"]], beats = [
 	{k = "talk", with = "yuna", lines = [
@@ -99,7 +99,7 @@ static func _roof() -> Dictionary: return {id = "roof", name = "지붕 위로", 
 
 static func _river() -> Dictionary: return {id = "river", name = "강바닥의 장부", giver = "back", at = "pier", pay = 5000, about = "강에 가라앉은 형의 차에서 장부를 찾아오기",
 	ring = [["back", "배를 구해 놨다. 기름도 가득 채웠고."], ["back", "하버 선착장이다. 오늘 끝내자."]],
-	bonus = [["breath", "숨을 삼분의 일 넘게 남기고 찾기"], ["time", "8분 안에 끝내기", 480]], beats = [
+	bonus = [["breath", "숨을 삼분의 일 넘게 남기고 찾기"], ["time", "7분 안에 끝내기", 420]], beats = [
 	{k = "talk", with = "back", lines = [
 		["back", "북쪽 강, 버려진 차들이 가라앉은 데다. 가까우면 표시가 보일 거야.", "calm", "point"], ["me", "장부만 찾으면 끝나는 거죠?", "smile", "open"],
 		["back", "아니. 크로퍼드가 그걸 그냥 둘 리가 없지. 이것도 가져가라.", "doubt", "chop"]]},
@@ -108,6 +108,7 @@ static func _river() -> Dictionary: return {id = "river", name = "강바닥의 �
 	{k = "go", at = "river", car = "boat", r = 20, wet = true, text = "배를 몰고 북쪽 강으로 가세요"},
 	{k = "grab", at = "trunk", h = .3, wet = true, text = "물에 뛰어들어 강바닥의 상자를 찾으세요", label = "장부 챙기기", box = true, cp = true, air = "breath", tip = "배에서 내리면 물로 뛰어들어요. 웅크리기를 누르면 잠수해요"},
 	{k = "call", from = "ma", lines = ["장부를 찾았다면서? 형제가 똑같이 부지런하군.", "형을 보고 싶으면 하버 선착장으로 가져와. 경찰은 빼고."]},
+	{k = "cut", at = Vector2(392, -70), yaw = PI, text = "강을 따라 선착장 가까이 내려왔다"},
 	{k = "go", at = "pier", r = 13, foot = true, wet = true, text = "하버 선착장으로 돌아가세요", cp = true},
 	{k = "set", id = "dock"},
 	{k = "cast", who = [["ma", Vector2(373, 97)], ["dh", Vector2(371.4, 99.5)]]},

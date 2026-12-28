@@ -5,9 +5,10 @@ ella|라이언, 나 엘라야. 도착했구나.|Ryan, it's Ella. So, you made it
 ella|월트가 근처에서 기다리고 있어. 지도에 노란 표시로 가 봐.|Walt's waiting for you nearby. Head for the yellow mark on your map.
 walt|네가 라이언이구나. 대니얼 동생.|So you're Ryan. Daniel's little brother.
 ryan|형은요? 전화는 꺼져 있고 집도 비었던데요.|Where is he? His phone's off, and his place is empty.
-walt|석 달째야. 다들 회사 돈을 들고 튀었다고 하지.|Three months now. Folks say he ran off with the company's money.
-ryan|형은 그럴 사람이 아니에요.|My brother would never do that.
-walt|나도 그렇게 본다. 우선 저 밴 좀 부두 정비소로 옮겨 줘. 거기서 얘기하자.|No, I don't think so either. Do me a favor. Take that van down to my shop on the docks. We'll talk there.
+walt|석 달째 안 보여. 여기서는 말 못 한다. 저 밴을 부두 정비소로 몰아라. 어서.|Nobody's seen him in three months. Not here, kid. Take that van down to my shop on the docks. Go, now.
+walt|뒤에 검은 차 보이지? 하버라인 놈들이다.|See those black trucks behind you? That's Harborline.
+walt|세우면 끝이야. 밟아!|If you stop, you're done. Step on it!
+walt|잘했다! 이제 정비소로 와라.|Ha! You lost 'em! Now get to the shop.
 ella|형이 다니던 회사 알지? 하버라인 개발.|You know the company he worked for? Harborline Development.
 ella|요즘 부두 땅을 다 사들이고 있어. 안 판 가게는 꼭 불이 났고.|They're buying up the whole waterfront. And the shops that won't sell? They always seem to burn down.
 ella|월트 정비소가 마지막으로 남았대. 조심해.|Walt's garage is the last one left. Be careful.

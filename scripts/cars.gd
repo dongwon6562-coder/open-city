@@ -112,11 +112,11 @@ func step(c: Car, dt: float) -> void:
 	var off: bool = not World.paved(c.x, c.z) and World.on_way(c.x, c.z, c.y).is_empty()
 	c.skid = false; var vf0 := vf
 	if c.dead or c.down: c.thr = 0; c.brake = 0; c.st = 0
-	var top: float = s.max * (1.22 if c.boost else 1.0) * (.72 if off else 1.0) * (1.0 if c.mode in ["player", "police", "flee", "race"] else .8)
+	var top: float = s.max * (1.22 if c.boost else 1.0) * (.72 if off else 1.0) * (1.0 if c.mode in ["player", "police", "flee", "race", "goon"] else .8)
 	var pops := Pursuit.count(c) if c.flat else 0; top *= 1 - .12 * pops; c.slip -= dt
 	_gearbox(c, vf, s.max, dt)
 	if c.grounded:
-		var wet: float = game.weather.grip() if c == game.car or c.mode in ["race", "police"] else 1.0
+		var wet: float = game.weather.grip() if c == game.car or c.mode in ["race", "police", "goon"] else 1.0
 		if c.thr > 0: vf += (s.acc * (1.9 if c.boost else 1.0) * c.thr * maxf(0, 1 - vf / top) * (.3 if c.shift > 0 else 1.08) if vf >= -.5 else 22.0) * dt
 		if c.brake > 0:
 			if vf > .5: c.rw = .28 if c == game.car else 0.0; vf = maxf(0, vf - (17 + s.gp * .22) * s.get("stop", 1.0) * lerpf(.75, 1.0, wet) * c.brake * dt)
@@ -368,7 +368,8 @@ func _throttle(c: Car, want: float, v: float, dt: float) -> void:
 
 func drive_police(c: Car, dt: float) -> void:
 	# 눈에서 놓치면 마지막으로 본 자리로 간다
-	var tx: float = game.px if game.seen else game.last_seen.x; var tz: float = game.pz if game.seen else game.last_seen.y; var v := c.speed(); var d := Vector2(tx - c.x, tz - c.z).length()
+	var goon := c.mode == "goon"; var see: bool = game.seen or goon; var lv: int = 2 if goon else game.stars # goon: 하버라인의 차
+	var tx: float = game.px if see else game.last_seen.x; var tz: float = game.pz if see else game.last_seen.y; var v := c.speed(); var d := Vector2(tx - c.x, tz - c.z).length()
 	if c.hold > 0: # 길막이: 지나쳐 가거나 가까이 와서 멈추면 쫓아간다
 		c.hold -= dt; c.thr = 0; c.brake = 0; c.st = 0; c.hand = true
 		var pv := Vector2(game.car.vx, game.car.vz) if game.car else Vector2.ZERO
@@ -376,20 +377,20 @@ func drive_police(c: Car, dt: float) -> void:
 		return
 	if c.officer:
 		c.thr = 0; c.brake = 1.0 if v > .3 else 0.0; c.st = 0; return
-	if game.stars == 0: # 순찰로 복귀
+	if lv == 0: # 순찰로 복귀
 		if c.path.size(): c.path = PackedVector2Array(); join_lane(c)
 		drive_lane(c, dt); return
 	var t := Vector2(tx, tz); var want := 38.0
 	var foot: bool = game.car == null
 	var ty: float = game.me.y; var apart := absf(c.y - ty) > 3.5 # 고속도로 위와 아래처럼 높이가 다르면 길로 돌아간다
-	if not game.seen and d < 25: # 마지막으로 본 자리 근처를 뒤진다
+	if not see and d < 25: # 마지막으로 본 자리 근처를 뒤진다
 		if c.path.size(): c.path = PackedVector2Array(); join_lane(c)
 		drive_lane(c, dt); return
 	var pv := Vector2(game.car.vx, game.car.vz) if not foot else Vector2.ZERO; var ps := pv.length()
-	if game.seen and c.role % 3 == 1 and ps > 9 and d > 34: # 앞질러 막기: 달아나는 쪽 교차로로 먼저 간다
+	if game.seen and not goon and c.role % 3 == 1 and ps > 9 and d > 34: # 앞질러 막기: 달아나는 쪽 교차로로 먼저 간다
 		var ah := Vector2(tx, tz) + pv * clampf(d / 26, 1.2, 4.0); var ae := World.near(ah.x, ah.y, ty, true); var an2 := World.nodes[end_node(ae.e, 1.0 if ae.e.dir(ae.s).dot(pv) > 0 else -1.0)]; tx = an2.x; tz = an2.y; d = 99.0
 	if d < 60 and not apart and (d < 9 or not City.blocked(c.x, c.z, tx, tz, 1.2, c.y, ty)):
-		if not foot and ps > 8 and d < 45 and c.type == "police" and c.fwd().dot(pv / ps) > .3: # 맡은 자리로: 뒤, 옆, 앞, 밀어 돌리기
+		if not foot and ps > 8 and d < 45 and (c.type == "police" or goon) and c.fwd().dot(pv / ps) > .3: # 맡은 자리로: 뒤, 옆, 앞, 밀어 돌리기
 			var o: Array = game.pursuit.tactic(c, dt); t = o[0]; want = o[1]
 		elif not foot: t += Vector2(game.car.vx, game.car.vz) * clampf(d / 40, 0, .8)
 		c.path = PackedVector2Array([t])
@@ -405,7 +406,7 @@ func drive_police(c: Car, dt: float) -> void:
 			if turn > .6: want = 14
 	var an := _aim(c, t); c.st = clampf(an * 2.2, -1, 1)
 	if absf(an) > .7: want = minf(want, 11)
-	_throttle(c, want * (.74 + .045 * game.stars) if want >= 38 or foot else minf(want, 38 * (.76 + .045 * game.stars)), v, dt)
+	_throttle(c, want * (.74 + .045 * lv) if want >= 38 or foot else minf(want, 38 * (.76 + .045 * lv)), v, dt)
 	if c.rev <= 0 and absf(an) > 1.0 and v > 11: c.hand = true
 
 const TRAFFIC := ["sedan", "sedan", "hatch", "suv", "suv", "taxi", "van", "truck", "sport"]
@@ -516,6 +517,7 @@ func tick(dt0: float) -> void:
 			match c.mode:
 				"traffic", "flee": drive_lane(c, dt)
 				"race": game.jobs.drive(c, dt)
+				"goon": drive_police(c, dt)
 				"police": rides.hunt(c, dt) if c.type == "patrol" else drive_police(c, dt)
 				"cruise": rides.cruise(c, dt)
 				_: c.thr = 0; c.brake = 0; c.st = 0

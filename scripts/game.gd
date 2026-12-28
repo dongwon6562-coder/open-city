@@ -73,6 +73,7 @@ func load_save() -> void:
 	if not FileAccess.file_exists(SAVE): return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if not d is Dictionary: return
+	fresh = int(d.get("cash", 0)) == 0 and d.get("story", {}).get("done", {}).is_empty() and d.get("story", {}).get("cp", {}).is_empty()
 	cash = int(d.get("cash", 0)); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); var od: Dictionary = d.get("opt", {}); Sfx.haptic = bool(d.get("haptic", true)); Sfx.fm = 1 if od.get("radio", true) else 0
 	for k in opt: if od.has(k): opt[k] = od[k]
 	quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
@@ -380,6 +381,8 @@ func _show(on: bool) -> void:
 	cam.cull_mask = 0xFFFFF if on else WARM_L; sun.shadow_caster_mask = 0xFFFFFFFF if on else WARM_L
 	if on: for c in _hide: if is_instance_valid(c): c.visible = true
 	_hide = [] if on else get_children().filter(func(c): return c is Node3D and c.visible and c != cam and not c is Light3D); for c in _hide: c.visible = false # 숨긴 것은 준비도 미뤄진다
+var fresh := true ## 저장된 것이 없는 첫 시작
+func start_new() -> void: start(); story.opening()
 func start() -> void:
 	if ready_k < 1: for e in _held.values(): _wake(e) # 준비를 기다리지 않고 시작하면 떼어 둔 모양을 모두 돌려준다
 	_show(true); hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요"); story.resume()

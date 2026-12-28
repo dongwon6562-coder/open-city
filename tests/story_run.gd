@@ -101,6 +101,10 @@ func brawl(L: Array) -> void:
 		var was := me(); await walk(v, 13.0 if gun else 1.5, 12)
 		if was.distance_to(me()) < .1: await walk(me() + (v - me()).normalized().rotated([1.4, -1.4].pick_random()) * 5, .5, 50) # 밴처럼 낮은 것에 막히면 돌아간다
 	else: H.stick = Vector2.ZERO; g.do_punch(); await f(12)
+func do_hunt() -> void:
+	for i in 60: if S.b.k == "hunt" and g.car and not S.ask.size(): drive(P("shop")); await f()
+	if S.b.k == "hunt" and not g.car: await do_car_(S.rides[S.b.car])
+func do_car_(c: Cars.Car) -> void: await walk(Vector2(c.x, c.z), 3.2, 500); g.enter_t = 0; g._enter(c); await f(20)
 func do_tail() -> void:
 	var c: Cars.Car = S.rides.sedan; g.clear_stars(); if me().distance_to(Vector2(c.x, c.z)) > 100: await warp(Vector2(c.x, c.z) - c.fwd() * 40); g.car.yaw = c.yaw
 	for i in 60: if S.b.k == "tail" and not S.ask.size(): drive(Vector2(c.x, c.z), 30.0); await f()
@@ -238,7 +242,7 @@ func _retry() -> void:
 func _lay_only(e: Dictionary) -> void: S.bi = -1; S.b = e; S.only = true; S.enter(); S.only = false; await f(1)
 func _save() -> void:
 	await upto(1); await play(1, "war", "tail"); g.save(); var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://save.json")); ok("하던 미션이 저장됨", d.story.cp.get("id", "") == "tail", str(d.story.cp.get("i", -1))); var c := S.cp.duplicate(true); S.clear(true); S.unpack(d.story); ok("끝낸 미션", g.mi == 1 and S.done.has("first")); S.resume(); ok("이어서 할지 묻는다", S.ask.size() == 4 and t0.paused); S.pick(0); await f(10); ok("이어서 한다", S.on() and S.b.k == "tail" and g.car != null and g.car.mission, "%s %s" % [S.b.get("k", ""), g.car]); ok("같은 자리", me().distance_to(Vector2(c.me[0], c.me[2])) < 6); S.quit(); await f(3); S.unpack({}); ok("처음부터", g.mi == 0 and S.done.is_empty())
-	S.unpack({done = {first = {n = 1, t = 9.0, b = []}}, cp = {id = "없는 미션", i = 3}}); S.resume(); ok("없는 미션은 건너뛴다", S.ask.is_empty() and g.mi == 1); H._reset(); H._reset(); ok("처음부터 다시 시작", g.mi == 0 and S.heard.is_empty())
+	S.unpack({done = {first = {n = 1, t = 9.0, b = []}}, cp = {id = "없는 미션", i = 3}}); S.resume(); ok("없는 미션은 건너뛴다", S.ask.is_empty() and g.mi == 1); H._reset(); H._reset(); ok("처음부터 다시 시작하면 첫 미션이 열림", g.mi == 0 and S.on() and S.m_().id == "first" and g.cash == 0); S.quit(); await f(3)
 	S.begin(0, true); S.end_talk(); g.jobs.start(g.shops.places.filter(func(p): return p.id == "arena")[0]); ok("미션 중에는 부업을 못 한다", not g.jobs.on()); S.quit()
 ## 미션을 모두 뺐을 때도 게임이 그대로 돈다
 func _empty() -> void:
@@ -258,3 +262,20 @@ func _text() -> void:
 	print("  강까지 물길 "); var o: Vector2 = P("berth"); var z := P("river"); var A := AStarGrid2D.new(); A.region = Rect2i(0, 0, 150, 200); A.update(); var tl := Vector2(100, -950); 
 	for i in 150: for j in 200: if World.land(tl.x + i * 6, tl.y + j * 6) > World.SEA - 1.2: A.set_point_solid(Vector2i(i, j))
 	var way := A.get_id_path(Vector2i((o - tl) / 6), Vector2i((z - tl) / 6)); ok("배로 갈 수 있다", way.size() > 10, "%dm" % (way.size() * 6))
+
+## 처음 켠 사람의 첫 3분: 대사를 건너뛰지 않고 듣고, 차에 타고, 뒤쫓는 차를 만난다
+func _open() -> void:
+	S.opening(); await f(2); ok("바로 첫 미션이 열린다", S.on() and S.talk.size() > 0 or S.on(), str(S.b.get("k", ""))); var t1 := -1.0; var t2 := -1.0; var n := 0; var hit := 0; var low := 1.0; var last: float = 0.0
+	while n < 60 * 170 and S.on() and S.b.k != "fight":
+		n += 1
+		if S.talk.size(): await f(); continue
+		if S.b.k == "talk" and me().distance_to(g.target if g.target else me()) > 2.6: await walk(g.target, 2.6, 60); continue
+		if S.b.k == "car": var k0 := Engine.get_physics_frames(); await do_car(); n += Engine.get_physics_frames() - k0
+		if g.car == null: await f(); continue
+		if t1 < 0 and absf(g.car.speed()) > 5: t1 = n / 60.0
+		if S.st.has("cars") and t2 < 0: t2 = n / 60.0; last = g.car.hp; print("   뒤쫓는 차 ", S.st.cars.size(), " 거리 ", S.st.cars.map(func(c): return int(me().distance_to(Vector2(c.x, c.z)))))
+		if g.car.hit_t > .1 and S.st.has("cars"): hit += 1
+		if S.b.k == "hunt" and n % 300 == 0 and S.st.has("cars"): print("   %d초 %.0fkm/h 내구 %.2f 거리 %s" % [n / 60, g.car.speed() * 3.6, g.car.hp / g.car.spec.hp, S.st.cars.map(func(c): return "%d%s%s" % [me().distance_to(Vector2(c.x, c.z)), "" if c.driver and not c.dead else "x", c.slot])])
+		low = minf(low, g.car.hp / g.car.spec.hp); if S.ask.size(): ok("실패하지 않는다", false, S.ask.s); return
+		drive(P("shop")); await f()
+	ok("40초 안에 운전", t1 > 0 and t1 < 40, "%.0f초" % t1); ok("90초 안에 추격", t2 > 0 and t2 < 90, "%.0f초" % t2); ok("정비소까지 감", S.on() and S.b.k == "fight", "%.0f초, 부딪힌 화면 %d, 밴 내구 %.2f" % [n / 60.0, hit, low])

@@ -374,6 +374,17 @@ static func honk_of(i: int) -> Array: return [["hornlong", .7, 1.0], ["hornlong"
 func honk(i: int) -> void: var h := honk_of(i); Sfx.play(h[0], h[1], h[2])
 
 # ---------- 내 차 부르기 ----------
+## 다음에 살 만한 것 하나: 집과 차를 번갈아 조금씩 비싼 것으로 [n 이름, p 값, at 자리]
+const LADDER := ["home0", "hatch", "home1", "sedan", "suv", "home8", "sport", "home2", "home3", "home4", "home5"]
+func goal() -> Dictionary:
+	for k: String in LADDER:
+		if k.begins_with("home"):
+			if homes.has(k): continue
+			var i := places.find_custom(func(p): return p.id == k); if i >= 0: return {n = places[i].name, p = places[i].price, at = places[i].at}
+		elif not garage.any(func(g): return value(g.t) >= value(k) and g.t not in Rides.BOATS):
+			var here := Vector2(game.px, game.pz); var at := Vector2.INF; for p in places: if p.k == "cars" and p.at.distance_to(here) < at.distance_to(here): at = p.at
+			return {n = "내 차 " + Cars.TYPES[k].name, p = value(k), at = at}
+	return {}
 func open_mine() -> void:
 	cur = {k = "mine", name = "내 차", at = Vector2(game.px, game.pz), out = Vector2(1, 0)}; tab = ""; page = 0; show = {}; note = ""; spin = 0; game.hud.open_shop()
 func _mine_items() -> Array:

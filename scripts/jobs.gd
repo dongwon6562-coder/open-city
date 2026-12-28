@@ -235,7 +235,7 @@ func _arena(dt: float) -> void:
 		return
 	var n := foes.filter(func(f): return not f.ko).size(); game.hud.objective = "%d단계   ·   남은 상대 %d명" % [wave, n]
 	if n == 0:
-		var pay := 60 * wave; earned += pay; game.cash += pay; game.health = minf(game.shops.max_hp, game.health + 30); rest = 6; Sfx.play("win", .7); say("%d단계 통과  +$%s%s" % [wave, game.hud.won(pay), "  새 기록!" if best("arena", wave) else ""]); game.save()
+		var pay := 35 * wave; earned += pay; game.cash += pay; game.health = minf(game.shops.max_hp, game.health + 30); rest = 6; Sfx.play("win", .7); say("%d단계 통과  +$%s%s" % [wave, game.hud.won(pay), "  새 기록!" if best("arena", wave) else ""]); game.save()
 
 # ---------- 현상금 ----------
 func _hideout() -> void:
