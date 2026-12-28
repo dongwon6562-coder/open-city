@@ -69,7 +69,7 @@ static func _yard() -> Dictionary: return {id = "yard", name = "불 꺼진 창�
 		["back", "천천히 걸으면 발소리가 안 난다. 불빛 아래는 피하고.", "doubt", "chop"], ["back", "이거 가져가라. 안 쓰는 게 제일 좋다.", "sad", "open"]]},
 	{k = "give", w = "pistol", n = 48}, {k = "hour", h = 22.4, text = "밤이 될 때까지 기다렸다"}, {k = "set", id = "yard"},
 	{k = "watch", men = [["pistol", [Vector2(724, 452), Vector2(734.5, 448.5), Vector2(747, 438)]], ["bat", [Vector2(722, 462), Vector2(733, 473), Vector2(742, 474)]], ["bat", [Vector2(752, 452), Vector2(747, 447), Vector2(746, 459)]], ["bat", [Vector2(708, 462), Vector2(708, 449), Vector2(714, 456)]], ["pistol", [Vector2(757, 460), Vector2(748, 468)]]]},
-	{k = "go", at = "gate", r = 9, foot = true, text = "창고 마당 앞까지 걸어가세요", cp = true, tip = "천천히 걸으면 들키지 않아요. 뒤에서 다가가면 제압할 수 있어요"},
+	{k = "go", at = "gate", r = 9, foot = true, text = "창고 마당 앞까지 걸어가세요", cp = true, tip = "지도의 노란 시야를 피해 천천히 걸으세요. 뒤에서 다가가면 제압해요"},
 	{k = "grab", at = "desk", h = 1.0, text = "서류함에서 서류를 챙기세요", label = "서류 챙기기", cp = true},
 	{k = "leave", at = "yard", r = 62, text = "창고에서 멀리 벗어나세요", cp = true},
 	{k = "call", from = "yuna", hold = true, text = "유나의 전화를 받으세요", lines = ["사진 잘 받았어. 불난 가게 이름이 전부 여기 있네. 날짜는 불나기 전날이고.", "형 서명은 없어. 대신 “민 과장”이라는 이름이 계속 나와.", "내가 연락해 볼게. 넌 눈 좀 붙여."]}]}
