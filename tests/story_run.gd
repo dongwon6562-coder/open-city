@@ -97,7 +97,9 @@ func brawl(L: Array) -> void:
 	var gun: bool = g.fight.owned.has("pistol"); g.fight.weapon = "pistol" if gun else "fist"; if gun: g.fight.ammo.pistol = 60
 	var v := Vector2(q.x, q.z); g.cam_yaw = atan2(v.x - g.px, v.y - g.pz)
 	if S.watch.size() and (me().distance_to(v) > 14 or City.blocked(g.px, g.pz, v.x, v.y, 1.2)): await sneak(v)
-	elif me().distance_to(v) > (14.0 if gun else 1.6) or City.blocked(g.px, g.pz, v.x, v.y, 1.2): await walk(v, 13.0 if gun else 1.5, 12)
+	elif me().distance_to(v) > (14.0 if gun else 1.6) or City.blocked(g.px, g.pz, v.x, v.y, 1.2):
+		var was := me(); await walk(v, 13.0 if gun else 1.5, 12)
+		if was.distance_to(me()) < .1: await walk(me() + (v - me()).normalized().rotated([1.4, -1.4].pick_random()) * 5, .5, 50) # 밴처럼 낮은 것에 막히면 돌아간다
 	else: H.stick = Vector2.ZERO; g.do_punch(); await f(12)
 func do_tail() -> void:
 	var c: Cars.Car = S.rides.sedan; g.clear_stars(); if me().distance_to(Vector2(c.x, c.z)) > 100: await warp(Vector2(c.x, c.z) - c.fwd() * 40); g.car.yaw = c.yaw

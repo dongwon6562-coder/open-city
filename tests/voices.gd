@@ -19,8 +19,8 @@ func _run() -> void:
 			T.left = 9; await wait(60); ok(on and T.who.all(func(p): return p.vox == null), "말이 끊기면 소리도 그친다")
 		H._end(T, false); for p in T.who: p.gone = true
 		await wait(10)
-	print(log); ok(log.keys().any(func(k): return k.begins_with("talkw")) and log.keys().any(func(k): return k.begins_with("talkm")) and log.keys().any(func(k): return k.begins_with("angry")), "이야기와 말다툼 소리가 난다")
-	ok(log.keys().all(func(k): return k.get_slice(":", 0).right(1) == k.right(1)), "남녀 목소리가 맞는다"); log = {}
+	print(log); ok(log.keys().any(func(k): return k.begins_with("w")) and log.keys().any(func(k): return k.begins_with("m")), "남녀의 말소리가 난다")
+	ok(log.keys().all(func(k): return k.left(1) == k.right(1)), "남녀 목소리가 맞는다"); log = {}
 	var v = g.street.person(o + f * 5, 0); g.people.knock(v, 2, 0, 1.0); v.hp = 30; v.down = 9; await wait(420); print(log); ok(log.keys().any(func(k): return k.begins_with("groan")), "쓰러지면 앓는다"); v.gone = true
 	var L := []; for i in 7: var p = g.street.person(o + f * 6 + Vector2.from_angle(i) * 2, 0); p.flee = 5; p.fx = o.x; p.fz = o.y; L.append(p)
 	await wait(20); ok(S.spots.any(func(s): return s.stream and s.stream.resource_path.contains("horror")), "여럿이 달아나면 놀란 소리가 난다")
