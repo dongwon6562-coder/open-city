@@ -62,7 +62,7 @@ func _ready() -> void:
 	chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
 	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
-	story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false)
+	story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
 
 # ---------- 저장 ----------
 func save() -> void:
@@ -152,6 +152,7 @@ func _lights(dt: float) -> void:
 	for p in City.lamp_props: # 카메라 바로 앞을 가리는 가로등은 잠깐 숨긴다
 		if absf(p.pos.x - cam_pos.x) < 2.6 and absf(p.pos.z - cam_pos.z) < 2.6 and state == "play" and not p.tilt and p.mms.size(): p.mms[0].set_instance_transform(p.idx, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))); _hid.append(p)
 	if Geo.made != null: _warm_up()
+	elif _warm: _warm_late(dt)
 	var on := night > .2; var o3 := Vector3(px, 0, pz)
 	if story and story.rim: Lamps.head(true, story.rim[0], story.rim[1], story.rim[2], 12.0) # 대화 장면의 뒷빛
 	elif on and car != null and not car.dead: var f := Vector3(sin(car.yaw), 0, cos(car.yaw)); Lamps.head(true, Vector3(car.x, car.y + .75, car.z) + f * (car.spec.L / 2 + .1), (f - Vector3(0, .07, 0)).normalized(), 5.0 * night)
@@ -332,29 +333,55 @@ func next_fm() -> void:
 ## 한 번에 다 하면 그래픽 처리가 1초 넘게 밀리므로, 준비 화면 뒤에서 도시를 가리고 몇 개씩 나눠 그린 다음 도시를 보여 준다
 const WARM_L := 1 << 19; const WARM_N := 8 ## 준비용 층, 한 화면에 그리는 가짓수
 var _list := []; var ready_k := 0.0 ## 준비된 정도 0~1. 1이 되어야 시작 버튼이 나온다
+## 바다 밑, 방 안, 농구장처럼 시작하자마자 보이지 않는 것은 시작 버튼이 나온 뒤에 준비한다. 재질 하나를 처음 번역하는 데 오래 걸려서, 다 기다리면 첫 실행이 두 배 가까이 길어진다
+const LATER := ["wreck", "weed", "shoal", "motes", "shaft", "murk", "surf", "furn", "cut", "blob", "net", "ball", "court"]
+var _later := []; var _late := 0.0
 func _warm_up() -> void:
 	if _warm == null:
 		_warm = Node3D.new(); cam.add_child(_warm); _warm.position = Vector3(0, 0, -2); _warm.scale = Vector3.ONE * .001; Geo.made.append_array(Deco.warm())
-		var seen := {}; _list = []
+		var seen := {}; _list = []; _later = []
 		for e in Geo.made:
 			var k := [e[0].get_rid(), e[1]]; if e[0].get_surface_count() == 0 or seen.has(k): continue
-			seen[k] = true; var i: GeometryInstance3D
-			if e[1] == null: i = MeshInstance3D.new(); i.mesh = e[0]
-			else:
-				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = e[1]; mm.mesh = e[0]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D()); if e[1]: mm.set_instance_color(0, Color.WHITE)
-				i = MultiMeshInstance3D.new(); i.multimesh = mm
-			i.cast_shadow = 1 if e[2] else 0; i.layers = WARM_L; _list.append(i)
+			seen[k] = true; (_later if _is_late(e[0].surface_get_material(0)) else _list).append(e)
+		for k in _held: (_later if _is_late(k) else _list).append(_held[k])
 		_warm_n = 0; var A := CameraAttributesPractical.new(); A.dof_blur_far_enabled = true; A.dof_blur_far_distance = 2.0; A.dof_blur_near_enabled = true; A.dof_blur_near_distance = .5; A.dof_blur_amount = .07; cam.attributes = A # 대화 장면의 배경 흐림도 미리
 	# 불빛은 켜지 않는다. 불빛 수마다의 셰이더까지 한꺼번에 만들면 오히려 10초씩 밀렸다(엔진이 뒤에서 만든다)
 	var per := ceili(_list.size() / float(WARM_N))
-	for i in _list.size(): # 차례가 된 것만 장면에 넣는다. 넣기만 해도 준비가 시작되기 때문이다
-		var on: bool = i / WARM_N == _warm_n; if on and not _list[i].is_inside_tree(): _warm.add_child(_list[i])
-		_list[i].visible = on
+	for c in _warm.get_children(): c.visible = false
+	for i in range(_warm_n * WARM_N, mini((_warm_n + 1) * WARM_N, _list.size())): _wake(_list[i]) # 차례가 된 것만 만든다. 만들기만 해도 준비가 시작되어 화면이 한꺼번에 멈추기 때문이다
 	_warm_n += 1; var now := Time.get_ticks_msec()
 	if _warm_n == per + 1: _show(true); _calm = 0; _shown = now # 이제 도시를 그린다
 	if _warm_n > per + 2: _calm = _calm + 1 if now - _last < 90 else 0 # 처음 몇 화면은 무거우니 잔잔해질 때까지 기다린다
 	_last = now; ready_k = minf(.99, _warm_n / float(per) * .7 if _warm_n <= per else .7 + .02 * _calm)
-	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000): _warm.queue_free(); _warm = null; cam.attributes = null; _list = []; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
+	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000):
+		for c in _warm.get_children(): c.queue_free()
+		cam.attributes = null; _list = []; _held = {}; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
+func _sample(e: Array) -> GeometryInstance3D:
+	var i: GeometryInstance3D
+	if e[1] == null: i = MeshInstance3D.new(); i.mesh = e[0]
+	else:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = e[1]; mm.mesh = e[0]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D()); if e[1]: mm.set_instance_color(0, Color.WHITE)
+		i = MultiMeshInstance3D.new(); i.multimesh = mm
+	i.cast_shadow = 1 if e[2] else 0; i.layers = WARM_L; return i
+## 미뤄 둔 것: 카메라 뒤에 하나씩 놓는다. 그려지지는 않으므로 화면은 멈추지 않고, 엔진이 뒤에서 준비한다
+func _warm_late(dt: float) -> void:
+	_late -= dt; if _late > 0: return
+	_late = .35
+	if _later.size(): _wake(_later.pop_back(), 9000.0)
+	else: _warm.queue_free(); _warm = null
+func _is_late(m: Material) -> bool: return m is ShaderMaterial and m.shader and m.shader.resource_path.get_file().get_basename() in LATER
+func _wake(e: Array, back := 0.0) -> void:
+	if not e[0] is Mesh:
+		for n in e: if is_instance_valid(n): RenderingServer.instance_set_base(n.get_instance(), n.get_base())
+	else: var i := _sample(e); i.position.z = back; _warm.add_child(i)
+## 장면에 이미 있는 모양도 그대로 두면 첫 화면에서 재질을 한꺼번에 번역하느라 멈춘다. 모양을 잠깐 떼어 두었다가 재질마다 차례로 돌려준다
+var _held := {} ## 재질 → 그 재질을 쓰는 것들
+func _hold() -> void:
+	for n: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var me_: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null; if me_ == null or me_.get_surface_count() == 0: continue
+		if n is MeshInstance3D and range(n.get_surface_override_material_count()).any(func(i): return n.get_surface_override_material(i) != null): continue # 떼면 면마다 덮어쓴 재질을 잃는다
+		var k: Material = n.material_override if n.material_override else me_.surface_get_material(0); if not _held.has(k): _held[k] = []
+		_held[k].append(n); RenderingServer.instance_set_base(n.get_instance(), RID())
 var _calm := 0; var _shown := 0; var _last := 0
 
 ## 도시를 그릴지, 준비용 모양만 그릴지
@@ -363,7 +390,9 @@ func _show(on: bool) -> void:
 	cam.cull_mask = 0xFFFFF if on else WARM_L; sun.shadow_caster_mask = 0xFFFFFFFF if on else WARM_L
 	if on: for c in _hide: if is_instance_valid(c): c.visible = true
 	_hide = [] if on else get_children().filter(func(c): return c is Node3D and c.visible and c != cam and not c is Light3D); for c in _hide: c.visible = false # 숨긴 것은 준비도 미뤄진다
-func start() -> void: _show(true); hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요"); story.resume()
+func start() -> void:
+	if ready_k < 1: for e in _held.values(): _wake(e) # 준비를 기다리지 않고 시작하면 떼어 둔 모양을 모두 돌려준다
+	_show(true); hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요"); story.resume()
 
 func nearest_car() -> Cars.Car:
 	var best: Cars.Car = null; var bd := 4.2
