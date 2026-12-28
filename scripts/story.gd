@@ -372,12 +372,12 @@ func view(cam: Camera3D) -> bool:
 	var at := c; var to := c; var fov := 30.0; var up := Vector3.UP
 	match k:
 		"two": to = (c + q) / 2 - up * .20; at = to + R * (2.9 - push * .05) + up * .10 - (_eye(p) - _eye(me)).normalized() * .5; fov = 38.0
-		"ots": at = q - d * .62 + R * .40 + up * .10; to = c + R * .10 - up * .09; fov = 28.0 - push * .25
-		"mid": at = c - d * 1.35 + R * .85 + up * .02; to = c - d * .18 - up * .13; fov = 30.0 - push * .3
-		"low": at = c - d * 1.0 + R * .55 - up * .17; to = c - d * .13 - up * .035; fov = 31.0 - push * .35
-		_: at = c - d * 1.05 + R * .52 + up * .03; to = c - d * .13 - up * .045; fov = 28.0 - push * .25
+		"ots": at = q - d * .62 + R * .40 + up * .10; to = c + R * .10 - up * .06; fov = 31.0 - push * .25
+		"mid": at = c - d * 1.35 + R * .85 + up * .02; to = c - d * .18 - up * .10; fov = 34.0 - push * .3
+		"low": at = c - d * 1.0 + R * .55 - up * .17; to = c - d * .13 - up * .005; fov = 36.0 - push * .35
+		_: at = c - d * 1.05 + R * .52 + up * .03; to = c - d * .13 - up * .012; fov = 33.0 - push * .25
 	if s.feel == "yell": at += (at - c) * .35 # 입을 크게 벌리면 얼굴이 길어진다
-	if _shut(c, at): at = c - d * minf(1.15, gap * .75) + R * .22 + up * .04; to = c - d * .1 - up * .05; fov = 32.0
+	if _shut(c, at): at = c - d * minf(1.15, gap * .75) + R * .22 + up * .04; to = c - d * .1 - up * .02; fov = 36.0
 	var t: float = talk.k; var shake := .0045 if k == "low" else .0022; to += (R * sin(t * 1.13) + up * sin(t * .87 + 1.0)) * shake + (R * sin(t * 2.9) + up * cos(t * 2.3)) * shake * .3 # 손으로 든 카메라
 	cam.position = at; cam.look_at(to); cam.fov = fov; game.cam_pos = at; game.cam_dist = 3.0
 	# 얼굴 빛: 카메라 반대쪽 앞에서 부드럽게, 뒤에서는 머리와 어깨의 윤곽을
