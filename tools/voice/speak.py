@@ -10,7 +10,7 @@ SR = 24000; FR = 600  # 음소 길이 한 칸의 표본 수
 # 인물: 목소리 섞기, 빠르기, 높이(반음)
 CAST = dict(ryan=([('am_michael', .55), ('am_puck', .45)], 1.04, 0), walt=([('am_fenrir', .65), ('am_onyx', .35)], .93, -1.6), ella=([('af_heart', .75), ('af_bella', .25)], 1.03, 0), carter=([('am_eric', .5), ('am_michael', .5)], 1.05, .8),
 	crawford=([('bm_george', 1.0)], .92, -.8), daniel=([('am_michael', .7), ('am_fenrir', .3)], 1.0, -.6), driver=([('am_puck', .6), ('am_eric', .4)], 1.08, .3), thug=([('am_fenrir', 1.0)], 1.05, -1.2),
-	m0=([('am_michael', 1.0)], 1.05, 0), m1=([('am_puck', 1.0)], 1.05, 0), m2=([('am_fenrir', 1.0)], 1.02, -.8), w0=([('af_bella', 1.0)], 1.05, 0), w1=([('af_sarah', 1.0)], 1.05, 0), w2=([('af_kore', 1.0)], 1.03, .4))
+	m0=([('am_michael', 1.0)], 1.05, 0), m1=([('am_puck', .6), ('am_michael', .4)], .97, .5), m2=([('am_fenrir', 1.0)], 1.02, -.8), w0=([('af_bella', 1.0)], 1.05, 0), w1=([('af_sarah', 1.0)], 1.05, 0), w2=([('af_kore', 1.0)], 1.03, .4))
 # 음소 → 입 모양 글자. a 아, e 에, i 이, o 오, u 우, m 다문 입, f 아랫입술, s 이, r 내민 입술, l 혀, k 조금 벌림, _ 쉼
 V = {**dict.fromkeys('ɑæaɐ', 'a'), **dict.fromkeys('ɛəʌɜᵊɚ', 'e'), **dict.fromkeys('iɪj', 'i'), **dict.fromkeys('ɔɒ', 'o'), **dict.fromkeys('uʊw', 'u'), **dict.fromkeys('mbp', 'm'), **dict.fromkeys('fv', 'f'), **dict.fromkeys('szn', 's'), **dict.fromkeys('td', 's'), **dict.fromkeys('ʃʒʧʤɹ', 'r'), **dict.fromkeys('lθðɾT', 'l'), **dict.fromkeys('kɡghŋʔ', 'k'), 'I': 'ai', 'W': 'au', 'A': 'ei', 'O': 'ou', 'Q': 'ou', 'Y': 'oi'}
 M = None
