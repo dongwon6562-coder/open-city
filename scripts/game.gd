@@ -343,7 +343,7 @@ func _warm_up() -> void:
 		for e in Geo.made:
 			var k := [e[0].get_rid(), e[1]]; if e[0].get_surface_count() == 0 or seen.has(k): continue
 			seen[k] = true; (_later if _is_late(e[0].surface_get_material(0)) else _list).append(e)
-		for k in _held: (_later if _is_late(k) else _list).append(_held[k])
+		for k in _held: (_later if k is Shader and _deep(k) else _list).append(_held[k])
 		_warm_n = 0; var A := CameraAttributesPractical.new(); A.dof_blur_far_enabled = true; A.dof_blur_far_distance = 2.0; A.dof_blur_near_enabled = true; A.dof_blur_near_distance = .5; A.dof_blur_amount = .07; cam.attributes = A # 대화 장면의 배경 흐림도 미리
 	# 불빛은 켜지 않는다. 불빛 수마다의 셰이더까지 한꺼번에 만들면 오히려 10초씩 밀렸다(엔진이 뒤에서 만든다)
 	var per := ceili(_list.size() / float(WARM_N))
@@ -369,18 +369,19 @@ func _warm_late(dt: float) -> void:
 	_late = .35
 	if _later.size(): _wake(_later.pop_back(), 9000.0)
 	else: _warm.queue_free(); _warm = null
-func _is_late(m: Material) -> bool: return m is ShaderMaterial and m.shader and m.shader.resource_path.get_file().get_basename() in LATER
+func _is_late(m: Material) -> bool: return m is ShaderMaterial and m.shader and _deep(m.shader)
+func _deep(s: Shader) -> bool: return s.resource_path.get_file().get_basename() in LATER
 func _wake(e: Array, back := 0.0) -> void:
 	if not e[0] is Mesh:
 		for n in e: if is_instance_valid(n): RenderingServer.instance_set_base(n.get_instance(), n.get_base())
 	else: var i := _sample(e); i.position.z = back; _warm.add_child(i)
 ## 장면에 이미 있는 모양도 그대로 두면 첫 화면에서 재질을 한꺼번에 번역하느라 멈춘다. 모양을 잠깐 떼어 두었다가 재질마다 차례로 돌려준다
-var _held := {} ## 재질 → 그 재질을 쓰는 것들
+var _held := {} ## 셰이더(없으면 재질의 갈래) → 그것을 쓰는 것들
 func _hold() -> void:
 	for n: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		var me_: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null; if me_ == null or me_.get_surface_count() == 0: continue
 		if n is MeshInstance3D and range(n.get_surface_override_material_count()).any(func(i): return n.get_surface_override_material(i) != null): continue # 떼면 면마다 덮어쓴 재질을 잃는다
-		var k: Material = n.material_override if n.material_override else me_.surface_get_material(0); if not _held.has(k): _held[k] = []
+		var m: Material = n.material_override if n.material_override else me_.surface_get_material(0); var k = m.shader if m is ShaderMaterial and m.shader else str([m.transparency, m.shading_mode, m.cull_mode, m.blend_mode, m.billboard_mode, m.vertex_color_use_as_albedo, m.albedo_texture != null, m.emission_enabled, m.normal_enabled, m.rim_enabled]) if m is StandardMaterial3D else null; if not _held.has(k): _held[k] = []
 		_held[k].append(n); RenderingServer.instance_set_base(n.get_instance(), RID())
 var _calm := 0; var _shown := 0; var _last := 0
 
