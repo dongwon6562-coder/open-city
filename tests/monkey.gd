@@ -58,6 +58,7 @@ func _go() -> void:
 				touch(1, Vector2(700, 250)); drag(1, Vector2(800, 250), Vector2(rng.randf_range(-300, 300), rng.randf_range(-60, 60))); touch(1, Vector2.ZERO, false)
 			else:
 				var P: Dictionary = h._pads(); var ks := P.keys(); if g.car: ks += ["gas", "gas", "gas"]
+				if ks.is_empty(): did("화면 누르기"); touch(2, Vector2(640, 300)); touch(2, Vector2.ZERO, false); continue # 대화 장면
 				if ks.has("shop"): ks += ["shop", "shop"]
 				var k: String = ks[rng.randi() % ks.size()]; did(k); var i := 2 + rng.randi() % 4; touch(i, Vector2.ZERO, false); touch(i, P[k][0])
 				if rng.randf() < .45: touch(i, Vector2.ZERO, false)
