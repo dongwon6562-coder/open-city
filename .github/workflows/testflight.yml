@@ -64,6 +64,7 @@ jobs:
           set -o pipefail
           xcodebuild archive -project ios/opencity.xcodeproj -scheme opencity -configuration Release -destination 'generic/platform=iOS' -archivePath app.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 | tail -40
       - name: 서명하고 TestFlight로 올리기
+        timeout-minutes: 15 # 보통 5분. Apple로 보내다 멈추면 45분을 다 쓰지 않고 다른 Mac으로 넘어간다
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
