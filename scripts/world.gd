@@ -30,7 +30,7 @@ class Way:
 		var i := clampi(s.bsearch(q) - 1, 0, p.size() - 2); var t := clampf((q - s[i]) / maxf(s[i + 1] - s[i], .001), 0, 1); return [p[i].lerp(p[i + 1], t), (p[i + 1] - p[i]).normalized(), lerpf(h[i], h[i + 1], t)]
 
 static var stops := [] ## 할 일이 있는 길가 자리 {k, at, c, a}: 서는 자리, 가운데, 길을 보는 방향
-static var hgt := PackedFloat32Array(); static var sdf2 := PackedByteArray(); static var gnd2 := PackedByteArray(); static var gnd3 := PackedByteArray(); static var fields := []; static var lakes := []; static var spots := []; static var nlots := 0; static var sdfd := PackedByteArray(); static var gnd := PackedByteArray(); static var plc := PackedByteArray(); static var prk := PackedByteArray(); static var drys := PackedByteArray()
+static var hgt := PackedFloat32Array(); static var sdf2 := PackedByteArray(); static var gnd2 := PackedByteArray(); static var gnd3 := PackedByteArray(); static var walkd := PackedByteArray(); static var walks := {}; static var fields := []; static var lakes := []; static var spots := []; static var nlots := 0; static var sdfd := PackedByteArray(); static var gnd := PackedByteArray(); static var plc := PackedByteArray(); static var prk := PackedByteArray(); static var drys := PackedByteArray()
 static var nodes := PackedVector2Array(); static var adj := []; static var sig := PackedByteArray(); static var edges: Array[Edge] = []; static var ways: Array[Way] = []; static var cells := {}; static var ecell := {}; static var echunk := {}
 static var lots := []; static var lchunk := {}; static var places := []; static var parks := []; static var exits := []; static var stad := []; static var sites := {}; static var blocks := []
 static var open := PackedByteArray() ## 갈 수 있는 교차로
@@ -56,8 +56,14 @@ static var shade_tex: ImageTexture # 자리마다 하늘이 보이는 정도 (to
 static func _bin(f: String, n: int) -> PackedByteArray: return FileAccess.get_file_as_bytes("res://assets/world/" + f).decompress(n, FileAccess.COMPRESSION_DEFLATE)
 
 static func _load() -> bool:
-	hgt = _bin("height.bin", HN * HN * 4).to_float32_array(); sdf2 = _bin("sdf2.bin", SN2 * SN2 * 2); gnd2 = _bin("ground2.bin", GN2 * GN2 * 4); gnd3 = _bin("ground3.bin", GN2 * GN2 * 4); sdfd = _bin("sdf.bin", SN * SN * 2); gnd = _bin("ground.bin", GN * GN * 4); shades = _bin("shade.bin", GN * GN * 4); shade_tex = ImageTexture.create_from_image(Image.create_from_data(GN, GN, false, Image.FORMAT_RGBA8, shades)); plc = _bin("place.bin", PN * PN); prk = _bin("park.bin", PN * PN); drys = _bin("dry.bin", PN * PN * 4)
+	hgt = _bin("height.bin", HN * HN * 4).to_float32_array(); sdf2 = _bin("sdf2.bin", SN2 * SN2 * 2); gnd2 = _bin("ground2.bin", GN2 * GN2 * 4); gnd3 = _bin("ground3.bin", GN2 * GN2 * 4); sdfd = _bin("sdf.bin", SN * SN * 2); gnd = _bin("ground.bin", GN * GN * 4); shades = _bin("shade.bin", GN * GN * 4); walkd = _bin("walk.bin", GN * GN); shade_tex = ImageTexture.create_from_image(Image.create_from_data(GN, GN, false, Image.FORMAT_RGBA8, shades)); plc = _bin("place.bin", PN * PN); prk = _bin("park.bin", PN * PN); drys = _bin("dry.bin", PN * PN * 4)
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/world.json")); lots = d.lots; places = d.places; parks = d.parks; exits = d.exits; stad = d.stad; sites = d.sites; blocks = d.blocks; fields = d.fields; lakes = d.lakes; spots = d.spots; nlots = d.nlots
+	var wj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/walks.json")); walks = {} # 조각마다 [종류, x, z, 방향]
+	for k: String in wj:
+		for q in wj[k]:
+			var ck := chunk_of(q[0], q[1])
+			if not walks.has(ck): walks[ck] = []
+			walks[ck].append([k, float(q[0]), float(q[1]), float(q[2])])
 	for v in d.nodes: nodes.append(Vector2(v[0], v[1])); adj.append([])
 	for q in d.edges:
 		var e := Edge.new(); e.i = edges.size(); e.a = int(q.a); e.b = int(q.b); e.k = q.k; e.w = q.w; e.one = q.one > 0; e.dirt = q.get("d", 0) > 0; e.nm = q.get("nm", "루프 고속도로"); e.sa = q.sa; e.sb = q.sb
@@ -162,12 +168,14 @@ static func sdf(x: float, z: float) -> float:
 static func soil(x: float, z: float, c: int) -> int:
 	if out(x, z): return gnd2[_g2(x, z) + c]
 	return gnd[(clampi(roundi((z + R) / 2.5), 0, GN - 1) * GN + clampi(roundi((x + R) / 2.5), 0, GN - 1)) * 4 + c]
+## 공원 산책로 가장자리까지의 거리 (안쪽은 음수, 멀면 10)
+static func walk(x: float, z: float) -> float: return 10.0 if out(x, z) else walkd[clampi(roundi((z + R) / 2.5), 0, GN - 1) * GN + clampi(roundi((x + R) / 2.5), 0, GN - 1)] * .05 - 2.5
 static func out(x: float, z: float) -> bool: return absf(x) > R or absf(z) > R
 static func _g2(x: float, z: float) -> int: return (clampi(roundi((z - Z0) / 5), 0, GN2 - 1) * GN2 + clampi(roundi((x - X0) / 5), 0, GN2 - 1)) * 4
 ## 시골 바닥 [붉은 땅, 밭, 흙길, 밭 방향] 0~255
 static func wild(x: float, z: float, c: int) -> int: return gnd3[_g2(x, z) + c]
 ## 차가 제 힘으로 달릴 수 있는 바닥인가: 차도 둘레, 광장과 콘크리트, 활주로
-static func paved(x: float, z: float) -> bool: return sdf(x, z) < 4.8 or maxi(soil(x, z, 0), soil(x, z, 2)) > 110 or (absf(x - sites.runway[0]) < 24 and absf(z - sites.runway[1]) < 300)
+static func paved(x: float, z: float) -> bool: return sdf(x, z) < 4.8 or walk(x, z) < 0 or maxi(soil(x, z, 0), soil(x, z, 2)) > 110 or (absf(x - sites.runway[0]) < 24 and absf(z - sites.runway[1]) < 300)
 static func _p(x: float, z: float) -> int: return clampi(roundi((z - Z0) / 10), 0, PN - 1) * PN + clampi(roundi((x - X0) / 10), 0, PN - 1)
 static func dry(x: float, z: float, _m := 0.0) -> bool: return land(x, z) > .35
 static func on_grid(x: float, z: float) -> bool: return sdf(x, z) < 6

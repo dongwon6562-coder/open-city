@@ -182,7 +182,7 @@ func build(parent: Node3D) -> void:
 	_mats.pave = Geo.mat({albedo_texture = tex("pave"), normal_enabled = true, normal_texture = tex("pave_n"), roughness_texture = tex("pave_r"), roughness_texture_channel = 1, roughness = 1.0, metallic_specular = .25})
 	_mats.metal = _sm("matte", {tex = tex("metal"), rough = .55, spec = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
-	_mats.mark = ShaderMaterial.new(); _mats.mark.shader = load("res://scripts/mark.gdshader")
+	_mats.mark = ShaderMaterial.new(); _mats.mark.shader = load("res://scripts/mark.gdshader"); _mats.mark.set_shader_parameter("tex", tex("conc"))
 	_mats.prop = _sm("matte", {rough = .75, spec = .3}); _mats.litter = _sm("matte", {tex = tex("litter"), cut = .5}); _mats.board = _sm("matte", {tex = tex("board")}); _mats.rail = _sm("matte2", {tex = tex("rail"), cut = .35, rough = .7}); _mats.road = _sm("matte", {tex = tex("road"), cut = .4, rough = .5});
 	_mats.asphalt = Geo.mat({albedo_texture = tex("asphalt"), normal_enabled = true, normal_texture = tex("asphalt_n"), normal_scale = .8, roughness_texture = tex("asphalt_r"), roughness_texture_channel = 1, uv1_scale = Vector3(86, 86, 1), roughness = 1.0, metallic_specular = .4}); _mats.deck = _mats.asphalt.duplicate(); _mats.deck.uv1_scale = Vector3.ONE
 	var gm := _sm("ground", {}); _mats.ground = gm
@@ -190,6 +190,7 @@ func build(parent: Node3D) -> void:
 	gm.set_shader_parameter("land", arr("land")); gm.set_shader_parameter("land_n", arr("land_n"))
 	for q in [["sdf2", World.SN2, Image.FORMAT_RH, World.sdf2], ["gnd2", World.GN2, Image.FORMAT_RGBA8, World.gnd2], ["gnd3", World.GN2, Image.FORMAT_RGBA8, World.gnd3]]: gm.set_shader_parameter(q[0], ImageTexture.create_from_image(Image.create_from_data(q[1], q[1], false, q[2], q[3]))) # 도시 바깥
 	gm.set_shader_parameter("sdf", ImageTexture.create_from_image(Image.create_from_data(World.SN, World.SN, false, Image.FORMAT_RH, World.sdfd))); gm.set_shader_parameter("gnd", ImageTexture.create_from_image(Image.create_from_data(World.GN, World.GN, false, Image.FORMAT_RGBA8, World.gnd)))
+	gm.set_shader_parameter("walk_d", ImageTexture.create_from_image(Image.create_from_data(World.GN, World.GN, false, Image.FORMAT_R8, World.walkd)))
 	_mats.sand = Geo.mat({albedo_texture = tex("conc"), uv1_triplanar = true, uv1_world_triplanar = true, uv1_scale = Vector3.ONE * .16})
 	var wi := Image.create(4, 1, false, Image.FORMAT_RGB8); var we := Image.create(4, 1, false, Image.FORMAT_RGB8); for q in 4: wi.set_pixel(q, 0, Color("#33434c") if q < 2 else Color("#c9b88a")); we.set_pixel(q, 0, Color.BLACK if q < 2 else Color("#ffcf86")) # 왼쪽은 꺼진 창, 오른쪽은 켜진 창
 	_lit("win", {albedo_texture = ImageTexture.create_from_image(wi), emission_texture = ImageTexture.create_from_image(we), roughness = .25, metallic_specular = .7, texture_filter = 0}, 1.6, .05)

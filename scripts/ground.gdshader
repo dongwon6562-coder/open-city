@@ -13,6 +13,7 @@ uniform sampler2D conc : source_color, filter_linear_mipmap_anisotropic;
 #include "res://scripts/deep.gdshaderinc"
 global uniform float rain_k;
 uniform sampler2D sdf2 : filter_linear, repeat_disable; uniform sampler2D gnd2 : filter_linear, repeat_disable; uniform sampler2D gnd3 : filter_linear, repeat_disable; // 도시 바깥 10km: 길 거리(4m), 바닥(5m), 시골 바닥(붉은 땅, 밭, 흙길, 밭 방향)
+uniform sampler2D walk_d : filter_linear, repeat_disable; // 공원 산책로까지의 거리
 varying vec3 wp; varying vec3 wn;
 // 젖은 길에서 되비친 빛을 따라가 길가 건물에 닿는 곳을 찾는다. 닿으면 가게 불빛과 창문, 못 닿으면 하늘
 vec3 street_at(vec3 o, vec3 r) {
@@ -46,7 +47,7 @@ void fragment() {
 	float big = texture(conc, p * .011).r; float mid = texture(conc, p * .047).g; float v = (big * .6 + mid * .4) * 2.0; // 넓은 얼룩
 	// 풀, 숲, 모래, 바위: 가까이서는 사진 그대로, 멀리서는 넓게 편 사진으로 바꿔 되풀이를 숨긴다
 	float far1 = smoothstep(14.0, 60.0, dist); float dry_ = smoothstep(.42, .62, big * .7 + mid * .3 + (wild ? .06 : -.06)); vec4 l0 = lay(0.0, p, 3.1, far1); vec4 l1 = lay(1.0, p, 3.6, far1);
-	vec3 gt = l0.rgb * mix(vec3(.66, 1.22, .50), vec3(1.05, 1.36, .62), clamp(v - .5, 0.0, 1.0)); float w1 = clamp((dry_ - .5) * 2.0 + (l1.a - l0.a) * 1.2 - .15, 0.0, 1.0) * (wild ? .75 : .22); vec3 c = mix(gt, l1.rgb * vec3(.78, .76, .62), w1); vec3 nm = texture(land_n, vec3(p / 3.1, 0.0)).rgb; float bump = 1.0;
+	vec3 gt = l0.rgb * (wild ? mix(vec3(.66, 1.22, .50), vec3(1.05, 1.36, .62), clamp(v - .5, 0.0, 1.0)) : mix(vec3(.40, .98, .44), vec3(.62, 1.14, .54), clamp(v - .5, 0.0, 1.0))); float w1 = clamp((dry_ - .5) * 2.0 + (l1.a - l0.a) * 1.2 - .15, 0.0, 1.0) * (wild ? .75 : .16); vec3 c = mix(gt, l1.rgb * vec3(.78, .76, .62), w1); vec3 nm = texture(land_n, vec3(p / 3.1, 0.0)).rgb; float bump = 1.0;
 	if (g.a > .02) { vec4 l2 = lay(2.0, p, 2.6, far1); float w2 = clamp(g.a * 2.2 - .7 + (l2.a - l0.a) * .8 + (mid - .5) * .6, 0.0, 1.0); c = mix(c, mix(vec3(dot(l2.rgb, vec3(.3, .6, .1))), l2.rgb, .55) * vec3(1.45, 1.35, 1.2), w2 * .9); nm = mix(nm, texture(land_n, vec3(p / 2.6, 2.0)).rgb, w2); }
 	vec2 fu = abs(n.x) > abs(n.z) ? vec2(p.y, -wp.y) : vec2(p.x, -wp.y); float red = k3.r; vec3 rock = vec3(.2);
 	if (steep > .01 || wp.y < 2.2 || n.y < .93) { vec4 r0 = lay(4.0, fu, 7.0, smoothstep(40.0, 160.0, dist)); rock = mix(vec3(dot(r0.rgb, vec3(.33))), r0.rgb, .35) * .95; vec3 rn = texture(land_n, vec3(fu / 7.0, 4.0)).rgb; if (red > .02) { rock = mix(rock, lay(5.0, fu, 11.0, smoothstep(60.0, 200.0, dist)).rgb * 1.15, red); rn = mix(rn, texture(land_n, vec3(fu / 11.0, 5.0)).rgb, red); }
@@ -69,7 +70,11 @@ void fragment() {
 	c = mix(c, texture(conc, p / 8.0).rgb * mix(vec3(.30, .30, .29), mix(vec3(.40, .32, .22), vec3(.48, .28, .18), k3.r), smoothstep(.1, .5, k3.b)) * (.75 + .35 * v), smoothstep(.0, 1.0, g.b + (mid - .5) * .7 * step(.02, g.b)));
 	float rough = 1.0; float spec = .15;
 	// 보도
-	float walk = clamp(g.r * 1.3, 0.0, 1.0) * step(0.0, d + .3); vec3 pv = texture(pave, p / 4.0).rgb * (.70 + .22 * v); c = mix(c, pv, walk); nm = mix(nm, texture(pave_n, p / 4.0).rgb, walk); bump = mix(bump, 1.0, walk);
+	float wk = 9.0; if (!wild) { // 공원 산책로: 오래된 아스팔트, 가장자리는 밟혀서 흙이 드러난다
+		wk = texture(walk_d, (p / 2.5 + 600.5) / 1201.0).r * 12.75 - 2.5; float wa = clamp(dist * .004, .04, 1.2);
+		c = mix(c, texture(land, vec3(p / 3.4, 3.0)).rgb * vec3(.30, .34, .34), smoothstep(1.1, .0, wk + (mid - .5) * 1.6) * .75); float on = smoothstep(wa, -wa, wk);
+		vec3 pa = texture(asph, p / 5.0).rgb; pa = mix(vec3(dot(pa, vec3(.33))), pa, .5) * vec3(2.05, 2.0, 1.9) * (.80 + .22 * v); c = mix(c, pa, on); nm = mix(nm, texture(asph_n, p / 5.0).rgb, on); bump = mix(bump, .7, on); }
+	float walk = (wild ? clamp(g.r * 1.3, 0.0, 1.0) : smoothstep(.36, .62, g.r + (mid - .5) * .12)) * step(0.0, d + .3); vec3 pv = texture(pave, p / 4.0).rgb * (.70 + .22 * v); c = mix(c, pv, walk); nm = mix(nm, texture(pave_n, p / 4.0).rgb, walk); bump = mix(bump, 1.0, walk);
 	// 차도와 연석
 	float aa = clamp(dist * .004, .02, 1.5); float road = smoothstep(aa, -aa, d);
 	if (d < 1.6 + aa) {

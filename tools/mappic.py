@@ -10,6 +10,8 @@ CM = Image.new("L", (1001, 1001)); _d = ImageDraw.Draw(CM) # 건물이 모인 �
 for l in d["lots"]: _x, _z = (l[0] + 5000) / 10, (l[1] + 7800) / 10; _d.ellipse((_x - 3.4, _z - 3.4, _x + 3.4, _z + 3.4), fill=1)
 CM = nd.gaussian_filter(np.asarray(CM, np.float32), 2.2)
 B = dict(tower=(150, 146, 150), old=(176, 142, 122), row=(182, 150, 130), mid=(170, 156, 142), fact=(160, 160, 160), sub=(190, 168, 146), beach=(206, 178, 148))
+import subprocess
+_o = np.frombuffer(zlib.decompress(subprocess.run(["git", "show", "3fd4a79:assets/world/ground.bin"], capture_output=True, check=True).stdout), np.uint8).reshape(1201, 1201, 4); LAWN = ((_o[..., 0] > 60) & (g1[..., 0] == 0)).astype(np.float32); WALK = np.frombuffer(raw("walk.bin"), np.uint8).reshape(1201, 1201)
 def draw(out, X0, Z0, L, W, SS, big):
     """왼쪽 위 (X0, Z0)에서 한 변 L미터를 W픽셀로"""
     S = W * SS; k = S / L; m = L / W; P = lambda x, z: ((x - X0) * k, (z - Z0) * k)
@@ -19,11 +21,13 @@ def draw(out, X0, Z0, L, W, SS, big):
     G = np.stack([np.where(city, grid(g1[..., c], -1500, -1500, 2.5), grid(g2[..., c], -5000, -7800, 5.0)) / 255 for c in range(4)], -1); wild = np.stack([grid(g3[..., c], -5000, -7800, 5.0) / 255 * ~city for c in range(3)], -1); mix = lambda c, a, t: c * (1 - a[..., None]) + np.array(t, np.float32) * a[..., None]
     col = mix(col, wild[..., 0], (216, 172, 130)); col = mix(col, np.clip((H - 60) / 40, 0, 1) * wild[..., 0], (190, 126, 94))
     for c, t in ((3, (134, 160, 112)), (1, (232, 214, 164)), (0, (206, 201, 190)), (2, (188, 187, 182))): col = mix(col, G[..., c], t)
+    col = mix(col, np.where(city, grid(LAWN, -1500, -1500, 2.5), 0), (150, 170, 122)) # park.py가 콘크리트에서 잔디로 바꾼 땅
     rock = np.clip((H - 220) / 80, 0, 1) * (1 - wild[..., 0]); col = mix(col, rock, (170, 166, 158)); col = mix(col, np.clip((H - 310) / 40, 0, 1), (244, 246, 249))
     sea = np.clip((.1 - H) / .5, 0, 1)[..., None]; deep = np.clip(-H / 9, 0, 1)[..., None]; col = col * sh * (1 - sea) + (np.array((122, 170, 186)) * (1 - deep) + np.array((74, 122, 146)) * deep) * sea
     im = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).resize((S, S), Image.BILINEAR); D = ImageDraw.Draw(im, "RGBA")
     for x, z, y, u, v, c in d["fields"]: s_, c_ = math.sin(-y), math.cos(-y); D.polygon([P(x + a * u / 2 * c_ - b * v / 2 * s_, z + a * u / 2 * s_ + b * v / 2 * c_) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=[(214, 198, 122), (158, 178, 98), (188, 164, 112), (138, 162, 92), (184, 188, 116)][c])
     for _, p in d["parks"]: D.polygon([P(p[i], p[i + 1]) for i in range(0, len(p), 2)], fill=(126, 160, 104, 150))
+    if not big: wk = np.where(city, np.clip(.5 - (grid(WALK, -1500, -1500, 2.5) / 20 - 2.5) / m, 0, 1), 0); im.paste((222, 214, 190), (0, 0), Image.fromarray((wk * 235).astype("u1")).resize((S, S), Image.BILINEAR)); D = ImageDraw.Draw(im, "RGBA") # 산책로
     for l in d["lots"]: x, z, yaw, w, dd = l[:5]; c, s = math.cos(yaw), math.sin(yaw); D.polygon([P(x + a * w / 2 * c + b * dd / 2 * s, z - a * w / 2 * s + b * dd / 2 * c) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=B[l[5]] + (255,))
     wide = 1.9 if big else 1.0 # 큰 지도에서는 길을 굵게 그려야 보인다
     def road(kinds, extra, c, dirt=0):
