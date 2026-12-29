@@ -149,7 +149,10 @@ func preview() -> void:
 
 # ---------- 목록 ----------
 func tabs() -> Array:
-	var o := _tabs(); if Estate.sells(cur.get("k", "")) and game.estate.has(cur.id): if o.is_empty(): o = [["buy", "물건"]] if cur.k != "gem" else []; o.append(["own", "내 가게" if game.estate.mine.has(cur.id) else "인수"]); return o
+	var o := _tabs()
+	if Estate.sells(cur.get("k", "")) and game.estate.has(cur.id):
+		if o.is_empty() and cur.k != "gem": o = [["buy", "물건"]]
+		o.append(["own", "내 가게" if game.estate.mine.has(cur.id) else "인수"])
 	return o
 func _tabs() -> Array:
 	match cur.get("k", ""):
