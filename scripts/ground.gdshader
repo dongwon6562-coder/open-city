@@ -78,7 +78,7 @@ void fragment() {
 	// 차도와 연석
 	float aa = clamp(dist * .004, .02, 1.5); float road = smoothstep(aa, -aa, d);
 	if (d < 1.6 + aa) {
-		vec3 a = texture(asph, p / 8.0).rgb * vec3(1.12, 1.13, 1.17); // 사진 아스팔트. 넓은 얼룩을 얹어 되풀이를 숨긴다
+		vec3 a = texture(asph, p / 8.0).rgb * vec3(.97, 1.03, 1.15); // 사진 아스팔트. 넓은 얼룩을 얹어 되풀이를 숨긴다
 		a *= .72 + .56 * clamp(texture(asph, vec2(p.y, p.x) / 37.0).g / .075, .3, 1.7) * .5;
 		float patch_ = smoothstep(.60, .64, big + mid * .25); a *= mix(1.0, .86, patch_) * (.93 + .12 * v);
 		float lane = abs(fract((-d - .2) / 3.4) - .5) * 3.4; float wear = smoothstep(.42, .12, abs(lane - .82)); a *= 1.0 - .13 * wear * step(d, -.6); a *= 1.0 - .20 * smoothstep(.45, .0, lane) * step(d, -1.2) * (.4 + .6 * mid); // 바퀴가 지나 매끈해진 자국과 가운데 기름때

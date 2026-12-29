@@ -126,6 +126,8 @@ func _set_env() -> void:
 	var dir := Vector3(cos(ang) * .85, maxf(sin(ang) * .95, .13), .5).normalized() if day else Vector3(-.5, .52, .45).normalized()
 	sun.look_at_from_position(dir * 100, Vector3.ZERO); sun.light_color = c.call(3); sun.light_energy = lerpf(a[4], b[4], t)
 	env.ambient_light_color = c.call(5); env.ambient_light_energy = lerpf(a[6], b[6], t)
+	var lit := 1 - night; sun.light_energy *= 1 + .85 * lit; env.ambient_light_energy *= 1 - .22 * lit; env.ambient_light_color = env.ambient_light_color.lerp(Color(.55, .72, 1.0), .32 * lit) # 낮: 햇빛은 세고 그늘은 하늘빛으로 푸르고 어둡게
+	env.tonemap_agx_contrast = lerpf(1.45, 1.57, lit); env.adjustment_saturation = lerpf(1.12, 1.15, lit)
 	var hz: Color = c.call(2)
 	env.fog_light_color = hz
 	sky.set_shader_parameter("top", c.call(1)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("sun_col", c.call(3) if day else Color("#cfd9ff")); sky.set_shader_parameter("sun_dir", dir); sky.set_shader_parameter("stars", night); sky.set_shader_parameter("drift", hour * .4)
@@ -147,7 +149,7 @@ func _lights(dt: float) -> void:
 	# 눈이 익듯이: 높은 건물 사이에서는 조금 밝게, 탁 트인 곳에서는 조금 어둡게
 	var o := 0.0
 	for v in [Vector2.ZERO, Vector2(18, 0), Vector2(-18, 0), Vector2(0, 18), Vector2(0, -18)]: o += World.sky_open(px + v.x, pz + v.y) * .2
-	var ex := lerpf(1.45, .92, smoothstep(.3, .9, o) * (1 - night)); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); snap_eye = false
+	var ex := lerpf(lerpf(1.60, .78, smoothstep(.3, .9, o)), 1.45, night); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); snap_eye = false
 	if weather.bolt > 0: env.background_energy_multiplier = 1 + weather.bolt * 3; env.ambient_light_energy = 1.6 * weather.bolt + .5
 	elif env.background_energy_multiplier > 1: env.background_energy_multiplier = 1; _set_env()
 	for p in _hid: City._set_prop(p)
