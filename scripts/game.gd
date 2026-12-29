@@ -12,7 +12,7 @@ var weather: Weather
 var jobs: Jobs
 var law: Law
 var rooms: Rooms
-var folk: Folk; var estate: Estate; var chase: Chase; var metro: Metro; var tipsy := 0.0; var pursuit: Pursuit
+var folk: Folk; var estate: Estate; var crew: Crew; var chase: Chase; var metro: Metro; var tipsy := 0.0; var pursuit: Pursuit
 var pick := false; var clock := 0.0; var brk: Cars.Car = null; var brk_t := 0.0
 var hud: Hud
 var cam: Camera3D
@@ -60,7 +60,7 @@ func _ready() -> void:
 	px = me.x; pz = me.z
 	law = Law.new(); add_child(law); law.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
-	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
+	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); crew = Crew.new(); add_child(crew); crew.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
 	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
 	story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
@@ -68,14 +68,14 @@ func _ready() -> void:
 # ---------- 저장 ----------
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({v = 2, cash = cash, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
+	if f: f.store_string(JSON.stringify({v = 2, cash = cash, clock = clock, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
 
 func load_save() -> void:
 	if not FileAccess.file_exists(SAVE): return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if not d is Dictionary: return
 	fresh = int(d.get("cash", 0)) == 0 and d.get("story", {}).get("done", {}).is_empty() and d.get("story", {}).get("cp", {}).is_empty()
-	cash = int(d.get("cash", 0)); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); var od: Dictionary = d.get("opt", {}); Sfx.haptic = bool(d.get("haptic", true)); Sfx.fm = 1 if od.get("radio", true) else 0
+	clock = float(d.get("clock", 0)); cash = int(d.get("cash", 0)); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); var od: Dictionary = d.get("opt", {}); Sfx.haptic = bool(d.get("haptic", true)); Sfx.fm = 1 if od.get("radio", true) else 0
 	for k in opt: if od.has(k): opt[k] = od[k]
 	quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
 	story.unpack(d.get("story", {})); health = shops.max_hp
@@ -659,7 +659,7 @@ func _physics_process(dt: float) -> void:
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	else: _unwall()
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; chase.tick(dt); pursuit.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; chase.tick(dt); pursuit.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); crew.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:

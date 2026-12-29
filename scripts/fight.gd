@@ -150,7 +150,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 		if City.solid_at(o.x + f.x * step, o.y + f.y * step, p.y + 1.3): best = step; break
 	for q in game.people.list:
 		if absf(q.y - p.y) > 2: continue
-		if q == p or q.hidden or q.ko or q.down > .8 or (p.kind == q.kind and p.kind in ["foe", "cop", "guard"]) or q.ally and p == game.me or q == game.npc or q.safe: continue
+		if q == p or q.hidden or q.ko or q.down > .8 or (p.kind == q.kind and p.kind in ["foe", "cop", "guard"]) or q.ally and p == game.me or q == game.npc or q.safe or p.ally and q.kind != "foe": continue
 		var d := Vector2(q.x, q.z) - o; var a := d.dot(f)
 		if a > .3 and a < best and absf(d.cross(f)) < (.62 if q == aim else .38):
 			if Cover.shut(q, o): best = maxf(.3, a - .5); who = null # 숨은 곳에 맞는다
@@ -236,7 +236,7 @@ func _side(src: People.Person) -> float: return {jab = -1.0, foe_jab = -1.0, cro
 func knock_out(v: People.Person, push: Vector2, src = null) -> void:
 	v.ko = true; game.people.knock(v, push.x, push.y, .9); v.down = 11; v.at = 0; v.stance = 0
 	if v == lock: lock = null
-	game.folk.hurt(v)
+	game.folk.hurt(v); game.crew.learn(v)
 	if src == game.me:
 		slow = .18 if not in_fight() else 0.0; kos += 1
 		if v.kind in ["foe", "guard"] and v.grudge <= 0: var m := randi_range(5, 25) * (6 if v.boss else 1); game.cash += m; game.hud.toast("+$" + game.hud.won(m)); if is_gun(v.weapon) and owned.has("pistol"): ammo.pistol += 8
@@ -267,7 +267,7 @@ func foe(p: People.Person, dt: float) -> void:
 		p.grudge -= dt
 		if p.grudge <= 0 or game.state != "play": p.kind = "ped"; p.tx = p.x; p.tz = p.z; p.stance = 0; p.grudge = 0; return
 	var tg: People.Person = game.me
-	for q in game.people.list: if q.ally and q.down <= 0 and Vector2(q.x - p.x, q.z - p.z).length() < Vector2(tg.x - p.x, tg.z - p.z).length() * .5: tg = q
+	for q in game.people.list: if q.ally and not q.hidden and q.down <= 0 and Vector2(q.x - p.x, q.z - p.z).length() < Vector2(tg.x - p.x, tg.z - p.z).length() * .5: tg = q
 	var d := Vector2(tg.x - p.x, tg.z - p.z); var l := d.length() + .001; d /= l
 	if p.wait: # 아직 눈치채지 못함
 		p.stance = 0

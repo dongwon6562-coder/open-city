@@ -339,6 +339,7 @@ func tick(dt: float) -> void:
 		match p.kind:
 			"foe": game.fight.foe(p, dt)
 			"ally": _ally(p, dt)
+			"crew": game.crew.act(p, dt)
 			"ped": _ped(p, dt)
 			"cop": _cop(p, dt)
 			"thief": game.folk.thief(p, dt)

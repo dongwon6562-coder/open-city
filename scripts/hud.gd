@@ -239,7 +239,7 @@ func open_shop() -> void: shop = true; touches.clear(); stick = Vector2.ZERO; Sf
 func close_shop() -> void: shop = false; get_tree().paused = false; game.shops.close(); queue_redraw()
 func open_menu() -> void:
 	if game.state == "title" or shop or game.story.held(): return
-	menu = true; confirm = false; folks = false; wealth = false; tune = false; book = false; meter = false; todo = false; story = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
+	menu = true; confirm = false; folks = false; wealth = false; gang = false; tune = false; book = false; meter = false; todo = false; story = false; mc = Vector2(game.px, game.pz); _map_fit(); touches.clear(); stick = Vector2.ZERO; Sfx.quiet(); get_tree().paused = true; game.save(); queue_redraw()
 func close_menu() -> void: menu = false; get_tree().paused = false; queue_redraw()
 
 # ---------- 그리기 도구 ----------
@@ -655,6 +655,7 @@ func _draw_map(r: Rect2) -> void:
 		if on.call(Relics.WRECKS[i].at) and (game.relics.known(i) or game.relics.has("wr%d" % i)): _blip(at.call(Relics.WRECKS[i].at), SUNC if game.relics.has("rel%d" % i) else Color("#6fd3e8"), 7) if small else _sign(at.call(Relics.WRECKS[i].at), "배", SUNC if game.relics.has("rel%d" % i) else Color("#6fd3e8"))
 	for i in Relics.MAPS.size(): if game.relics.has("mm%d" % i) and not game.relics.has("map%d" % i): put.call(Relics.MAPS[i], "?", Color("#d8c49a"))
 	for q in game.shops.places: put.call(q.at, Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
+	for i in game.crew.open_lairs(): put.call(game.crew.spots[i], "적", RED)
 	for id in game.estate.mine: put.call(game.estate.place(id).at, "내", SUNC)
 	for id in game.shops.homes: put.call(game.estate.place(id).at, "집", SUNC)
 	for i in game.sights.list.size():
@@ -680,6 +681,7 @@ func _draw_menu() -> void:
 	_t(big, Vector2(x, y + 38), "일시정지", 44, SUNC, 0, -1, false)
 	_t(txt, Vector2(x, y + 76), "부표 %d/20   $%s   평판: %s" % [game.found(), won(game.cash), Law.REP[game.law.level()]], 21, PAPER, 0, -1, false)
 	if folks: _folks(x, y + 100, w, m); return
+	if gang: _crew(x, y + 100, w, m); return
 	if wealth: _wealth(x, y + 100, w, m); return
 	if tune: _tune(x, y + 100, w, m); return
 	if book: _book(x, y + 100, w, m); return
@@ -737,6 +739,28 @@ func _meter(x: float, y: float, w: float, m: float) -> void:
 	for i in L.size(): _t(txt, Vector2(x, y + 18 + i * hh), L[i][0], 17, {sun = SUNC, dim = Color(PAPER, .7), red = RED}.get(L[i][1], PAPER), 0, w, false)
 	_button(Rect2(x, y + m - 160, w * .5, 50), "돌아가기", func(): meter = false; _wipe = false; tune = true, true); _button(Rect2(x + w * .55, y + m - 160, w * .45, 50), "한 번 더 누르면 지움" if _wipe else "기록 지우기", _wipe_meter)
 
+var gang := false; var _cut := ""
+func _crew(x: float, y: float, w: float, m: float) -> void: ## 내 부하
+	var C: Crew = game.crew; _t(txt, Vector2(x, y + 22), "하루 일당 $%s   ·   %s" % [won(C.wages()), {pay = "핀치 패에게 수입의 %d%%를 내는 중" % roundi(C.cut() * 100), war = "핀치 패와 싸우는 중 %d/4" % C.lairs.size(), done = "핀치 패를 몰아냈어요", ask = "핀치 패가 답을 기다려요"}.get(C.deal, "아침 7시에 줘요")], 19, SUNC, 0, w, false)
+	if C.men.is_empty(): _t(txt, Vector2(x, y + 70), "아직 부하가 없어요.", 22, PAPER, 0, -1, false); _t(txt, Vector2(x, y + 102), "술집 계산대의 '사람'에서 구할 수 있어요", 18, Color(PAPER, .7), 0, -1, false)
+	var i := 0
+	for k in C.men:
+		var q: Dictionary = C.men[k]; var o := Vector2(x, y + 38 + i * 112); var n := C.tier(k); _box(Rect2(o, Vector2(w, 104)), Color(PAPER, .1), 12); i += 1
+		_t(txt, o + Vector2(16, 27), "%s  ·  %s" % [Crew.ROSTER[k][0], Crew.TIER[n]], 21, PAPER, 0, -1, false)
+		_t(txt, o + Vector2(w - 16, 27), "병원에 있어요" if q.st == "hurt" else "따라다니는 중" if q.st == "with" else game.estate.place(q.id).get("name", "") + " 지키는 중", 17, TEAL if q.st != "hurt" else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
+		_t(txt, o + Vector2(16, 50), Crew.ROSTER[k][2] if q.owe == 0 else "일당이 밀렸어요. 내일도 못 주면 떠나요", 15, Color(PAPER, .7) if q.owe == 0 else RED, 0, w - 32, false)
+		var h := (w - 44) / 2; _button(Rect2(o + Vector2(16, 60), Vector2(h, 38)), "따라와" if q.st == "post" else "가까운 내 가게로", func(): _send(k))
+		_button(Rect2(o + Vector2(28 + h, 60), Vector2(h, 38)), "정말 내보낼까요?" if _cut == k else "내보내기", func(): _let_go(k))
+	_button(Rect2(x, y + m - 160, w * .5, 50), "돌아가기", _crew_back, true)
+func _send(k: String) -> void:
+	_cut = ""; if game.crew.men[k].st == "post": game.crew.order(k, "with"); return
+	var b := ""; var bd := 1e9; for id in game.estate.mine: var d: float = game.estate.place(id).at.distance_to(Vector2(game.px, game.pz)); if d < bd: bd = d; b = id
+	if b == "": toast("지킬 가게가 아직 없어요")
+	else: game.crew.order(k, "post", b)
+func _crew_back() -> void: gang = false; _cut = ""
+func _let_go(k: String) -> void:
+	if _cut == k: _cut = ""; game.crew.fire(k)
+	else: _cut = k
 var wealth := false; var _wp := 0
 func _wealth(x: float, y: float, w: float, m: float) -> void: ## 내 가게와 집
 	var E: Estate = game.estate; var l: Array = E.mine.keys() + game.shops.homes.keys(); var per := int((m - 210) / 66); var pages := maxi(1, ceili(float(l.size()) / per)); _wp = clampi(_wp, 0, pages - 1)
@@ -748,8 +772,8 @@ func _wealth(x: float, y: float, w: float, m: float) -> void: ## 내 가게와 �
 		_t(txt, rr.position + Vector2(16, 26), p.name, 20, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(16, 49), ("금고가 가득 찼어요. 들러서 걷으세요" if full else "하루 $%s" % won(E.daily(id))) if shop_ else "세놓음 · 하루 $%s" % won(E.rent(id)) if E.let_.has(id) else "내가 사는 집", 16, RED if full else Color(PAPER, .7), 0, -1, false)
 		if held > 0: _t(txt, rr.position + Vector2(w - 16, 37), "$" + won(held), 20, SUNC, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		_btn.append([rr, _goto.bind(p.at)])
-	var by := y + m - 160; _button(Rect2(x, by, w * .5, 50), "돌아가기", func(): wealth = false, true)
-	if pages > 1: _button(Rect2(x + w * .55, by, w * .45, 50), "다음  %d / %d" % [_wp + 1, pages], func(): _wp = (_wp + 1) % pages)
+	var by := y + m - 160; _button(Rect2(x, by, w * .5, 50), "돌아가기", func(): wealth = false, true); _button(Rect2(x + w * .52, by, w * (.22 if pages > 1 else .48), 50), "부하 %d" % game.crew.men.size(), func(): gang = true)
+	if pages > 1: _button(Rect2(x + w * .76, by, w * .24, 50), "%d / %d" % [_wp + 1, pages], func(): _wp = (_wp + 1) % pages)
 
 var book := false
 ## 물고기 도감과 농구 기록

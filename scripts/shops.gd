@@ -96,7 +96,7 @@ func wear(o := {}) -> void:
 	me.legs = Color(WEAR.legs[k.legs][2]); me.shoes = Color(WEAR.shoes[k.shoes][2]); me.hat = WEAR.hat[k.hat][2][0]; me.hatc = Color(WEAR.hat[k.hat][2][1]); me.shades = WEAR.eye[k.eye][2]; me.hair = Color(WEAR.hair[k.hair][2][0]); me.long = WEAR.hair[k.hair][2][1]; var st: String = WEAR.cut[k.cut][2]; me.style = {hair = "hairl", part = "bob", buzz = "bun"}.get(st, st) if me.long else st; me.beard = 0.0 if me.long else WEAR.beard[k.beard][2]
 
 ## 가게가 나를 기억해서 깎아 주거나 더 받는다
-func cost(n: int) -> int: return n if n <= 0 or cur.get("k", "") not in ["food", "wear", "gun", "bar", "cafe"] or tab == "own" else maxi(1, roundi(n * game.folk.cut()))
+func cost(n: int) -> int: return n if n <= 0 or cur.get("k", "") not in ["food", "wear", "gun", "bar", "cafe"] or tab in ["own", "crew"] else maxi(1, roundi(n * game.folk.cut()))
 func pay(n: int) -> bool:
 	n = cost(n)
 	if game.cash < n: note = "돈이 $%s 모자라요" % game.hud.won(n - game.cash); Sfx.play("fail", .5, 1.6); return false
@@ -149,7 +149,10 @@ func preview() -> void:
 
 # ---------- 목록 ----------
 func tabs() -> Array:
-	var o := _tabs(); if Estate.sells(cur.get("k", "")) and game.estate.has(cur.id): if o.is_empty(): o = [["buy", "물건"]] if cur.k != "gem" else []; o.append(["own", "내 가게" if game.estate.mine.has(cur.id) else "인수"]); return o
+	var o := _tabs(); if cur.get("k", "") == "bar": o = (o if o.size() else [["buy", "물건"]]) + [["crew", "사람"]]
+	if Estate.sells(cur.get("k", "")) and game.estate.has(cur.id):
+		if o.is_empty() and cur.k != "gem": o = [["buy", "물건"]]
+		o.append(["own", "내 가게" if game.estate.mine.has(cur.id) else "인수"])
 	return o
 func _tabs() -> Array:
 	match cur.get("k", ""):
@@ -175,6 +178,7 @@ func set_tab(k: String) -> void:
 
 func items() -> Array:
 	var o := []; if tab == "own": return game.estate.items(cur)
+	if tab == "crew": return game.crew.hire_items(cur.id)
 	match cur.k:
 		"wear", "barber": return _wear_items(false)
 		"home":
