@@ -788,7 +788,7 @@ func _split(me: Mesh, at: Array, shadow := true, far := 0.0, near := 0.0, colors
 ## 길가 물건을 가까운 그물과 먼 그물로 겹쳐 놓는다. [가까운 묶음, 번호, 먼 묶음]
 func _pair(n: String, at: Array, far: float, colors := false) -> Array:
 	var w := 75.0; var nk := NEARKIT
-	if n == "bench": w = 37.5; nk = 45.0 # 공원에 많고 그물이 촘촘해(약 2,900개) 가까운 것만 자세히
+	if not n in ["lamppost", "signal"]: w = 37.5; nk = 45.0 # 그물이 촘촘해(쓰레기통 5,100개, 벤치 2,900개) 가까운 것만 자세히
 	var a := _split(City.shared.kit[n][0], at, true, nk, 0.0, colors, w); var b := _split(City.shared.kit[n][1], at, n in ["lamppost", "signal"], far, nk, colors, w); for q in a.size(): a[q].append(b[q][0])
 	return a
 const NEARKIT := 78.0 ## 묶음 가운데까지의 거리(묶음 한 변 75m)
