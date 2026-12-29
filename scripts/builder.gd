@@ -124,7 +124,15 @@ func circle_col(x: float, z: float, r: float, h: float, prop: City.Prop = null) 
 	var o := F * Vector3(x, 0, z) if _in else Vector3(x, 0, z)
 	var k := City.Col.new(); k.x0 = o.x - r; k.x1 = o.x + r; k.z0 = o.z - r; k.z1 = o.z + r; k.y0 = o.y - 6; k.h = o.y + h; k.r = r; k.cx = o.x; k.cz = o.z; k.prop = prop; _add_col(k)
 
+## 물건이 땅에 닿는 곳의 어두운 그늘
+func _foot(x: float, z: float, r: float, k: float) -> void: _shade(x, z, r, r, r * 1.6 + .12, World.land(x, z) + .05, k, true)
 func commit() -> void:
+	if not lite:
+		for v: Vector2 in _bins: _foot(v.x, v.y, .42, .6)
+		for v: Vector2 in _hyd: _foot(v.x, v.y, .26, .6)
+		for v: Array in _lamps: if v.size() < 4: _foot(v[0], v[1], .26, .6)
+		for v: Array in _sigs: _foot(v[0], v[1], .28, .6)
+		for v: Array in _kits: if v[0] != "manhole": _foot(v[1], v[2], {bench = .7, mailbox = .5, newsbox = .45}.get(v[0], .18), .5)
 	for k in _batches:
 		var nm: String = k.get_slice("|", 0); var g: Geo = _batches[k]
 		if g.p.is_empty(): continue
@@ -555,7 +563,7 @@ func _clutter(x: float, z: float, w: float, d: float, side: int) -> void:
 		var k := _dr.randf(); var at := c0 + al * t; var g := _b("prop", at.x, at.y); var y := .16 + gy(at.x, at.y)
 		var bx := func(u: float, yy: float, o: float, wu: float, h: float, wo: float, c: Color) -> void: var v := at + al * u + out * o; g.box(v.x, y + yy, v.y, wu if absf(al.x) > .5 else wo, h, wo if absf(al.x) > .5 else wu, c)
 		if k < .13: # 쓰레기봉투
-			for q in 2 + _dr.randi() % 3: var v := at + al * (_dr.randf() * 1.1) + out * (.3 + _dr.randf() * .3); var r := .2 + _dr.randf() * .1; var c: Color = Color(["#23262a", "#2b2e33", "#8b8f8a", "#6f7c5c"][_dr.randi() % 4]); g.ball(Vector3(v.x, y + r * .72, v.y), Vector3(r, r * .85, r), c, 7); g.ball(Vector3(v.x, y + r * 1.55, v.y), Vector3(.045, .07, .045), c, 6)
+			for q in 2 + _dr.randi() % 3: var v := at + al * (_dr.randf() * 1.1) + out * (.3 + _dr.randf() * .3); var r := .2 + _dr.randf() * .1; _shade(v.x, v.y, r, r, .24, .178, .55, true); var c: Color = Color(["#23262a", "#2b2e33", "#8b8f8a", "#6f7c5c"][_dr.randi() % 4]); g.ball(Vector3(v.x, y + r * .72, v.y), Vector3(r, r * .85, r), c, 7); g.ball(Vector3(v.x, y + r * 1.55, v.y), Vector3(.045, .07, .045), c, 6)
 			_litter(at.x + out.x * .5, at.y + out.y * .5, .8)
 		elif k < .24: # 종이 상자와 음료 궤짝
 			for q in 3: var s := .36 + _dr.randf() * .14; bx.call(q * .5, 0, .32, s, s * .8, s * .9, Color("#b08a5c").darkened(_dr.randf() * .25)); bx.call(q * .5, s * .8, .32, .06, .006, s * .9, Color("#d8c9a4"))
@@ -564,7 +572,7 @@ func _clutter(x: float, z: float, w: float, d: float, side: int) -> void:
 			var c := Color(["#b8392e", "#2f5fa0", "#d9a12e", "#3c7d58"][_dr.randi() % 4]); for q in 2 + _dr.randi() % 3: bx.call(0, q * .29, .3, .5, .26, .36, c.darkened(_dr.randf() * .15)); bx.call(0, q * .29 + .26, .3, .44, .03, .3, Color("#22262a"))
 		elif k < .52: # 화분
 			for q in 1 + _dr.randi() % 3:
-				var v := at + al * q * .55 + out * .32; var h := .3 + _dr.randf() * .14; g.body([[y, .13, .13, v.x, v.y], [y + h, .18, .18, v.x, v.y]], Color(["#9c5a3c", "#d8d2c4", "#4d5458", "#7c6a58"][_dr.randi() % 4]), 2, 10)
+				var v := at + al * q * .55 + out * .32; _shade(v.x, v.y, .2, .2, .22, .178, .55, true); var h := .3 + _dr.randf() * .14; g.body([[y, .13, .13, v.x, v.y], [y + h, .18, .18, v.x, v.y]], Color(["#9c5a3c", "#d8d2c4", "#4d5458", "#7c6a58"][_dr.randi() % 4]), 2, 10)
 				for e in 7: var a := _dr.randf() * TAU; var len := .22 + _dr.randf() * .34; var b := Vector3(v.x, y + h - .02, v.y); var tip := b + Vector3(cos(a) * len * .6, len, sin(a) * len * .6); var sd := Vector3(-sin(a), 0, cos(a)) * .05; var lc := Color(["#4f7a45", "#5f8a4a", "#3f6b45"][_dr.randi() % 3]); var md := b.lerp(tip, .55) + Vector3.UP * .05; g.tri(b, md + sd, md - sd, lc); g.tri(md - sd, md + sd, tip, lc.lightened(.1)); g.tri(b, md - sd, md + sd, lc.darkened(.2)); g.tri(md + sd, md - sd, tip, lc.darkened(.1))
 		elif k < .62: # 입간판
 			var o := out * 1.0; var v := at + o; var kk := _dr.randi() % 4; var ry := Vector3(al.x, 0, al.y) * .27; var up := Vector3(0, .42, 0); var bd := _b("board", v.x, v.y); var n3 := Vector3(out.x, 0, out.y)
@@ -588,13 +596,17 @@ static func _rod(g: Geo, a: Vector3, b: Vector3, r: float, c: Color) -> void:
 	for e in [a, b]: var ring := PackedVector3Array(); for q in 4: var an := TAU * q / 4; ring.append(e + (s * cos(an) + t * sin(an)) * r); rings.append(ring)
 	g.loft(rings, c, false)
 
-func _shade(x: float, z: float, w: float, d: float, r := 1.5, y := .165, k := .5) -> void:
+func _shade(x: float, z: float, w: float, d: float, r := 1.5, y := .165, k := .5, fill := false) -> void:
 	var g := _b("ao", x, z); var a := w / 2; var b := d / 2
 	var c := [Vector3(x - a, y, z + b), Vector3(x + a, y, z + b), Vector3(x + a, y, z - b), Vector3(x - a, y, z - b)]
 	var o := [Vector3(x - a - r, y, z + b + r), Vector3(x + a + r, y, z + b + r), Vector3(x + a + r, y, z - b - r), Vector3(x - a - r, y, z - b - r)]
 	for q in 4:
 		var e := (q + 1) % 4; var m := g.p.size()
 		for v in [[o[q], 0.0], [o[e], 0.0], [c[e], k], [c[q], k]]: g.p.append(v[0]); g.n.append(Vector3.UP); g.u.append(Vector2.ZERO); g.c.append(Color(.03, .03, .05, v[1])); g.t.append_array([1.0, 0.0, 0.0, 1.0])
+		g.i.append_array([m, m + 2, m + 1, m, m + 3, m + 2])
+	if fill:
+		var m := g.p.size()
+		for q in 4: g.p.append(c[q]); g.n.append(Vector3.UP); g.u.append(Vector2.ZERO); g.c.append(Color(.03, .03, .05, k)); g.t.append_array([1.0, 0.0, 0.0, 1.0])
 		g.i.append_array([m, m + 2, m + 1, m, m + 3, m + 2])
 
 ## 가게 앞면이 인도로 내는 빛
@@ -609,6 +621,7 @@ func _awning(x: float, z: float, w: float, d: float, side: int) -> void:
 		if R() < .22: continue
 		var o := Vector3(x, 0, z) + a * (-L / 2 + (q + .5) * L / m) + nn * dep; var hw := L / m / 2 - .25; var v := (_rng.randi() % 8) / 8.0
 		var up := Vector3(0, .32, 0) - nn * .6
+		if not lite: var ac := o + nn * .55; var aw := hw * 2 - .3; _shade(ac.x, ac.z, aw if side % 2 == 0 else .7, .7 if side % 2 == 0 else aw, .8, .17, .34, true) # 차양 밑 그늘
 		g.quad(o + Vector3(0, 3.18, 0) + nn * .6, a * hw, up, (nn * .47 + Vector3.UP * .88).normalized(), Color.WHITE, Vector4(0, 1 - v - .12, hw / 1.2, 1 - v - .005))
 		g.quad(o + Vector3(0, 2.75, 0) + nn * 1.2, a * hw, Vector3(0, .11, 0), nn, Color(.86, .86, .86), Vector4(0, 1 - v - .12, hw / 1.2, 1 - v - .08))
 
