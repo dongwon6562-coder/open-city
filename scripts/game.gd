@@ -12,12 +12,13 @@ var weather: Weather
 var jobs: Jobs
 var law: Law
 var rooms: Rooms
-var folk: Folk; var estate: Estate; var chase: Chase; var metro: Metro; var tipsy := 0.0; var pursuit: Pursuit
+var folk: Folk; var estate: Estate; var crew: Crew; var chase: Chase; var metro: Metro; var tipsy := 0.0; var pursuit: Pursuit
 var pick := false; var clock := 0.0; var brk: Cars.Car = null; var brk_t := 0.0
 var hud: Hud
 var cam: Camera3D
 var sun: DirectionalLight3D
 var env: Environment
+var glow_map: Bounce
 var sky: ShaderMaterial
 
 var state := "title" # title, play, down
@@ -59,7 +60,7 @@ func _ready() -> void:
 	px = me.x; pz = me.z
 	law = Law.new(); add_child(law); law.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
-	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
+	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); crew = Crew.new(); add_child(crew); crew.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
 	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
 	story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
@@ -67,14 +68,14 @@ func _ready() -> void:
 # ---------- 저장 ----------
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({v = 2, cash = cash, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
+	if f: f.store_string(JSON.stringify({v = 2, cash = cash, clock = clock, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
 
 func load_save() -> void:
 	if not FileAccess.file_exists(SAVE): return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if not d is Dictionary: return
 	fresh = int(d.get("cash", 0)) == 0 and d.get("story", {}).get("done", {}).is_empty() and d.get("story", {}).get("cp", {}).is_empty()
-	cash = int(d.get("cash", 0)); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); var od: Dictionary = d.get("opt", {}); Sfx.haptic = bool(d.get("haptic", true)); Sfx.fm = 1 if od.get("radio", true) else 0
+	clock = float(d.get("clock", 0)); cash = int(d.get("cash", 0)); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); var od: Dictionary = d.get("opt", {}); Sfx.haptic = bool(d.get("haptic", true)); Sfx.fm = 1 if od.get("radio", true) else 0
 	for k in opt: if od.has(k): opt[k] = od[k]
 	quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
 	story.unpack(d.get("story", {})); health = shops.max_hp
@@ -100,7 +101,7 @@ func _environment() -> void:
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12; env.fog_aerial_perspective = .55
 	env.glow_enabled = true; env.glow_intensity = .6; env.glow_bloom = .04; env.glow_hdr_threshold = 1.0
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.0
-	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we); glow_map = Bounce.new(); add_child(glow_map)
 
 # 시각, 하늘 위, 지평선, 해 색, 해 세기, 주변광 색, 주변광 세기, 밤 정도
 const DAY := [
@@ -125,6 +126,8 @@ func _set_env() -> void:
 	var dir := Vector3(cos(ang) * .85, maxf(sin(ang) * .95, .13), .5).normalized() if day else Vector3(-.5, .52, .45).normalized()
 	sun.look_at_from_position(dir * 100, Vector3.ZERO); sun.light_color = c.call(3); sun.light_energy = lerpf(a[4], b[4], t)
 	env.ambient_light_color = c.call(5); env.ambient_light_energy = lerpf(a[6], b[6], t)
+	var lit := 1 - night; sun.light_energy *= 1 + .85 * lit; env.ambient_light_energy *= 1 - .22 * lit; env.ambient_light_color = env.ambient_light_color.lerp(Color(.55, .72, 1.0), .32 * lit) # 낮: 햇빛은 세고 그늘은 하늘빛으로 푸르고 어둡게
+	env.tonemap_agx_contrast = lerpf(1.45, 1.57, lit); env.adjustment_saturation = lerpf(1.12, 1.15, lit)
 	var hz: Color = c.call(2)
 	env.fog_light_color = hz
 	sky.set_shader_parameter("top", c.call(1)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("sun_col", c.call(3) if day else Color("#cfd9ff")); sky.set_shader_parameter("sun_dir", dir); sky.set_shader_parameter("stars", night); sky.set_shader_parameter("drift", hour * .4)
@@ -132,9 +135,10 @@ func _set_env() -> void:
 	var tp: Color = c.call(1).lerp(grey * .75, cl * .85); hz = hz.lerp(grey, maxf(cl * .8, fg * .9)); sun.light_energy *= 1 - .82 * cl; sun.light_color = sun.light_color.lerp(Color.WHITE, cl * .6); env.ambient_light_color = env.ambient_light_color.lerp(Color(.8, .85, .95), cl * .5); env.ambient_light_energy *= 1 + cl * .55 * (1 - night)
 	if me and me.inside: env.ambient_light_color = Color("#e8e4da"); env.ambient_light_energy = .36; sun.light_energy = 0
 	env.ambient_light_sky_contribution = 0.0 if me and me.inside else .45
+	RenderingServer.global_shader_parameter_set("indoor_k", float(me != null and me.inside))
 	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(2300, 120, fg); env.fog_density = lerpf(.78, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", smoothstep(.7, 1.0, night) * (1 - maxf(cl, fg))); sky.set_shader_parameter("night", night); sky.set_shader_parameter("city", lerpf(1.0, .12, smoothstep(1300, 3200, maxf(absf(px), absf(pz))))) # 도시에서는 불빛이 하늘에 번져 별이 적다
-	City.set_night(night)
+	glow_map.aim(dir, sun.light_color, sun.light_energy * float(day)); City.set_night(night)
 	if moves and moves.eye: var w := Color(.10, .37, .40).lerp(Color(.012, .045, .06), night); env.fog_light_color = w; env.fog_depth_begin = .5; env.fog_depth_end = 26; env.fog_density = 1.0; env.fog_depth_curve = .75; env.fog_sky_affect = 1.0; env.fog_aerial_perspective = 0.0; env.fog_sun_scatter = 0.0; sun.light_energy *= .45 # 물속은 몇 걸음 앞만 보인다
 	else: env.fog_sky_affect = 0.0; env.fog_aerial_perspective = .55; env.fog_sun_scatter = .12
 	for e in [["sky_top", tp.lerp(hz, fg * .8)], ["sky_hor", hz]]: var q: Color = e[1].srgb_to_linear(); RenderingServer.global_shader_parameter_set(e[0], Vector3(q.r, q.g, q.b))
@@ -145,7 +149,7 @@ func _lights(dt: float) -> void:
 	# 눈이 익듯이: 높은 건물 사이에서는 조금 밝게, 탁 트인 곳에서는 조금 어둡게
 	var o := 0.0
 	for v in [Vector2.ZERO, Vector2(18, 0), Vector2(-18, 0), Vector2(0, 18), Vector2(0, -18)]: o += World.sky_open(px + v.x, pz + v.y) * .2
-	var ex := lerpf(1.45, .92, smoothstep(.3, .9, o) * (1 - night)); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); snap_eye = false
+	var ex := lerpf(lerpf(1.60, .78, smoothstep(.3, .9, o)), 1.45, night); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); snap_eye = false
 	if weather.bolt > 0: env.background_energy_multiplier = 1 + weather.bolt * 3; env.ambient_light_energy = 1.6 * weather.bolt + .5
 	elif env.background_energy_multiplier > 1: env.background_energy_multiplier = 1; _set_env()
 	for p in _hid: City._set_prop(p)
@@ -655,7 +659,7 @@ func _physics_process(dt: float) -> void:
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	else: _unwall()
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; chase.tick(dt); pursuit.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; chase.tick(dt); pursuit.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); crew.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:

@@ -43,7 +43,7 @@ const VILLAGE := ["old", "mid", "row", "sub"]
 const TABS := {top = "상의", legs = "하의", shoes = "신발", hat = "모자", eye = "안경", hair = "머리색"}
 const BARBER := {cut = "머리 모양", hair = "머리색", beard = "수염"} ## 이발소의 칸
 const WEAR := {
-	top = [["주황 후드와 배낭", 0, {top = "#d9822b", kit = true}], ["검은 후드와 배낭", 90, {top = "#2b2e35", kit = true, kitc = "#5a6270"}], ["흰 티셔츠", 40, {top = "#f0efe9", bare = true}], ["초록 셔츠", 90, {top = "#2f8f7d", bare = true, jacket = true, inner = "#efece4"}], ["빨간 운동복", 120, {top = "#b8322c"}], ["야구 점퍼", 160, {top = "#24406e", jacket = true, inner = "#e8e4da"}], ["가죽 재킷", 240, {top = "#1d1a1b", jacket = true, inner = "#d8d4c8"}], ["흰 정장", 900, {top = "#ece7dc", jacket = true, inner = "#1c1e23"}], ["검은 정장", 700, {top = "#1a1d24", jacket = true, inner = "#f4f2ec"}]],
+	top = [["주황 후드와 배낭", 0, {top = "#b3682f", kit = true}], ["검은 후드와 배낭", 90, {top = "#2b2e35", kit = true, kitc = "#5a6270"}], ["흰 티셔츠", 40, {top = "#f0efe9", bare = true}], ["초록 셔츠", 90, {top = "#2f8f7d", bare = true, jacket = true, inner = "#efece4"}], ["빨간 운동복", 120, {top = "#b8322c"}], ["야구 점퍼", 160, {top = "#24406e", jacket = true, inner = "#e8e4da"}], ["가죽 재킷", 240, {top = "#1d1a1b", jacket = true, inner = "#d8d4c8"}], ["흰 정장", 900, {top = "#ece7dc", jacket = true, inner = "#1c1e23"}], ["검은 정장", 700, {top = "#1a1d24", jacket = true, inner = "#f4f2ec"}]],
 	legs = [["짙은 청바지", 0, "#26303c"], ["파란 청바지", 50, "#3b5e8c"], ["베이지 바지", 60, "#a08a68"], ["회색 운동복", 40, "#7c8086"], ["검은 정장 바지", 200, "#15171c"], ["흰 바지", 220, "#ece7dc"]],
 	shoes = [["흰 운동화", 0, "#e9e6de"], ["빨간 운동화", 90, "#c23a2e"], ["갈색 구두", 150, "#5c3a22"], ["검은 구두", 150, "#17171a"]],
 	hat = [["없음", 0, ["", "#ffffff"]], ["검은 야구모자", 40, ["ball", "#23262c"]], ["빨간 야구모자", 40, ["ball", "#b8322c"]], ["회색 비니", 45, ["beanie", "#7c8086"]], ["남색 비니", 45, ["beanie", "#24406e"]]],
@@ -96,7 +96,7 @@ func wear(o := {}) -> void:
 	me.legs = Color(WEAR.legs[k.legs][2]); me.shoes = Color(WEAR.shoes[k.shoes][2]); me.hat = WEAR.hat[k.hat][2][0]; me.hatc = Color(WEAR.hat[k.hat][2][1]); me.shades = WEAR.eye[k.eye][2]; me.hair = Color(WEAR.hair[k.hair][2][0]); me.long = WEAR.hair[k.hair][2][1]; var st: String = WEAR.cut[k.cut][2]; me.style = {hair = "hairl", part = "bob", buzz = "bun"}.get(st, st) if me.long else st; me.beard = 0.0 if me.long else WEAR.beard[k.beard][2]
 
 ## 가게가 나를 기억해서 깎아 주거나 더 받는다
-func cost(n: int) -> int: return n if n <= 0 or cur.get("k", "") not in ["food", "wear", "gun", "bar", "cafe"] or tab == "own" else maxi(1, roundi(n * game.folk.cut()))
+func cost(n: int) -> int: return n if n <= 0 or cur.get("k", "") not in ["food", "wear", "gun", "bar", "cafe"] or tab in ["own", "crew"] else maxi(1, roundi(n * game.folk.cut()))
 func pay(n: int) -> bool:
 	n = cost(n)
 	if game.cash < n: note = "돈이 $%s 모자라요" % game.hud.won(n - game.cash); Sfx.play("fail", .5, 1.6); return false
@@ -149,7 +149,10 @@ func preview() -> void:
 
 # ---------- 목록 ----------
 func tabs() -> Array:
-	var o := _tabs(); if Estate.sells(cur.get("k", "")) and game.estate.has(cur.id): if o.is_empty(): o = [["buy", "물건"]] if cur.k != "gem" else []; o.append(["own", "내 가게" if game.estate.mine.has(cur.id) else "인수"]); return o
+	var o := _tabs(); if cur.get("k", "") == "bar": o = (o if o.size() else [["buy", "물건"]]) + [["crew", "사람"]]
+	if Estate.sells(cur.get("k", "")) and game.estate.has(cur.id):
+		if o.is_empty() and cur.k != "gem": o = [["buy", "물건"]]
+		o.append(["own", "내 가게" if game.estate.mine.has(cur.id) else "인수"])
 	return o
 func _tabs() -> Array:
 	match cur.get("k", ""):
@@ -175,6 +178,7 @@ func set_tab(k: String) -> void:
 
 func items() -> Array:
 	var o := []; if tab == "own": return game.estate.items(cur)
+	if tab == "crew": return game.crew.hire_items(cur.id)
 	match cur.k:
 		"wear", "barber": return _wear_items(false)
 		"home":

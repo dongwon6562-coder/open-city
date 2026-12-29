@@ -116,7 +116,7 @@ func make(kind: String, x: float, z: float, y := -999.0) -> Person:
 	if p.long and randf() < .38: p.cut.w = 1; p.cut.z = .62; p.skirt = Color([p.top.to_html(false), "#23262c", "#6b3a42", "#c9b48c", "#38506e", "#7a8a5a"].pick_random())
 	elif not p.jacket and randf() < .22: p.cut.z = .47
 	if kind == "cop": p.cut = Vector4(.35, 0, 0, 0); p.top = Color("#3f6f9f"); p.legs = Color("#1d2530"); p.cap = true; p.long = false; p.jacket = false; p.size = 1.03; p.beard = .2
-	if kind == "player": p.cut = Vector4.ZERO; p.cheer = .3; p.top = Color("#d9822b"); p.legs = Color("#26303c"); p.skin = Color("#e2b48c"); p.hair = Color("#17140f"); p.long = false; p.jacket = false; p.size = 1.02; p.shape = Vector4(.1, -.1, 0, 0); p.beard = .22; p.iris = .1; p.cheer = 0; p.style = "hair"; p.kit = true; p.hp = 100
+	if kind == "player": p.cut = Vector4.ZERO; p.cheer = .3; p.top = Color("#b3682f"); p.legs = Color("#26303c"); p.skin = Color("#e2b48c"); p.hair = Color("#17140f"); p.long = false; p.jacket = false; p.size = 1.02; p.shape = Vector4(.1, -.1, 0, 0); p.beard = .22; p.iris = .1; p.cheer = 0; p.style = "hair"; p.kit = true; p.hp = 100
 	list.append(p); return p
 
 # ---------- 보행자 ----------
@@ -339,6 +339,7 @@ func tick(dt: float) -> void:
 		match p.kind:
 			"foe": game.fight.foe(p, dt)
 			"ally": _ally(p, dt)
+			"crew": game.crew.act(p, dt)
 			"ped": _ped(p, dt)
 			"cop": _cop(p, dt)
 			"thief": game.folk.thief(p, dt)

@@ -26,7 +26,7 @@ float lamp_shade(vec3 w, vec3 d, ivec4 who) {
 	return k;
 }
 #endif
-vec3 lamps(vec3 vert, vec3 nor, vec3 view, mat4 inv_view, vec3 alb, float rough, float metal) {
+vec3 lamps_(vec3 vert, vec3 nor, vec3 view, mat4 inv_view, vec3 alb, float rough, float metal) {
 	if (lamp_o.z < .004) return vec3(0.0);
 	vec3 w = (inv_view * vec4(vert, 1.0)).xyz; vec3 n = normalize((inv_view * vec4(nor, 0.0)).xyz); vec3 v = (inv_view * vec4(view, 0.0)).xyz; vec3 sp = vec3(0.0); float a = max(rough * rough, .03); float gl = min(2.0 / (a * a) - 1.0, 900.0); vec3 s = vec3(0.0);
 	vec2 q = (w.xz - lamp_o.xy) * .125; float far = smoothstep(150.0, 105.0, length(vert));
@@ -57,6 +57,17 @@ vec3 lamps(vec3 vert, vec3 nor, vec3 view, mat4 inv_view, vec3 alb, float rough,
 #endif
 		s += lamp_hit(d, head_p.w, (head_p.y < -.9 ? vec3(.82, .96, .88) : vec3(1.0, .814, .552)) * k, n, v, head_p.w > .05 ? min(gl, 24.0) : gl, sp); } }
 	return s * alb * (1.0 - metal) + sp * mix(vec3(.04), alb, metal);
+}
+global uniform sampler2D sun_map : filter_linear, repeat_disable; // R 바닥에서 올라오는 햇빛, G 벽에서 오는 햇빛, BA 그 벽이 있는 쪽 (bounce.gd)
+global uniform vec3 sun_rgb;
+// 햇빛을 받은 바닥과 벽에서 튕겨 온 빛
+vec3 bounce(vec3 w, vec3 n) {
+	if (sun_rgb.r < .01) return vec3(0.0);
+	vec4 b = texture(sun_map, (w.xz + n.xz * 2.0) / 3002.5 + .5); vec2 d = b.ba * 2.0 - 1.0;
+	return sun_rgb * (vec3(.20, .19, .17) * b.r * (.62 - .5 * n.y) + vec3(.36, .31, .25) * b.g * clamp(.42 + dot(n.xz, d) * .75, 0.0, 1.0));
+}
+vec3 lamps(vec3 vert, vec3 nor, vec3 view, mat4 inv_view, vec3 alb, float rough, float metal) {
+	return lamps_(vert, nor, view, inv_view, alb, rough, metal) + bounce((inv_view * vec4(vert, 1.0)).xyz, normalize((inv_view * vec4(nor, 0.0)).xyz)) * alb * (1.0 - metal);
 }
 // 젖은 길에 세로로 길게 늘어지는 불빛. r = 되비친 방향
 vec3 lamp_streak(vec3 w, vec3 r) {

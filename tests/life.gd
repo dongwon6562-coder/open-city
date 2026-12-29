@@ -30,7 +30,7 @@ func estate() -> void:
 	S.homes["home0"] = true; var h: Dictionary = E.place("home0"); E.let_item("home0").f.call(); ok(E.let_.has("home0"), "세놓기"); g.clock += 24; await wait(70); ok(E.let_["home0"] >= E.rent("home0") * .9, "월세 %d" % E.let_["home0"]); await to(h.at + h.street); g.rooms.enter(h); await process_frame; ok(g.rooms.cur == null and g.hud.shop, "세놓은 집은 들어가지 않고 화면이 뜸"); S.items()[0].f.call(); ok(E.let_.is_empty(), "세입자 내보내기"); g.hud.close_shop()
 	var js := JSON.stringify(S.pack()); S.unpack(JSON.parse_string(js)); ok(E.mine.has(id) and E.mine[id].up.has("sign"), "저장하고 불러오기"); g.hud.open_menu(); g.hud.wealth = true; g.hud.queue_redraw(); await process_frame; await process_frame; g.hud.close_menu()
 	for k in ["cars0", "wear0", "gun0", "food0", "gem0", "boat%d" % range(W.piers.size()).filter(func(i): return W.piers[i].has("shop"))[0]]: # 가게마다 화면
-		var u: Dictionary = E.place(k); await to(u.at); S.open(u if u.k != "gem" else {id = k, k = "gem", name = u.name, at = u.at, out = u.out}); await process_frame; S.set_tab("own"); ok(S.items().size() == 1 and S.items()[0].p > 0, "%s 인수 $%d" % [u.name, S.items()[0].p]); await process_frame; g.hud.close_shop()
+		var u: Dictionary = E.place(k); await to(u.at); S.open(u if u.k != "gem" else {id = k, k = "gem", name = u.name, at = u.at, out = u.out}); await process_frame; ok(S.tabs().any(func(q): return q[0] == "own"), "인수 탭 " + k); S.set_tab("own"); ok(S.items().size() == 1 and S.items()[0].p > 0, "%s 인수 $%d" % [u.name, S.items()[0].p]); await process_frame; g.hud.close_shop()
 	S.wipe(); ok(E.mine.is_empty(), "처음부터")
 
 func chase() -> void:

@@ -345,7 +345,6 @@ func _pond() -> void:
 	b.circle_col(0, 0, 17.4, 1.2); var g := b._b("plain", 0, 0)
 	for q in 30: var a := q * TAU / 30; var s := .55 + b._dr.randf() * .4; g.ball(Vector3(cos(a) * 17.2, .2, sin(a) * 17.2), Vector3(s, s * .6, s), Color("#8f8b80").darkened(b._dr.randf() * .2), 6)
 	g.body([[.2, 1.6, 1.6], [1.0, .5, .5], [2.4, .4, .4], [2.5, 1.5, 1.5], [2.8, 1.6, 1.6], [3.6, .25, .25]], Color("#cfc9ba"), 2, 14)
-	for q in 24: var a := q * TAU / 24; var o := Vector3(cos(a), 0, sin(a)); b._b("mark", 0, 0).quad(o * 21.0, Vector3(-sin(a), 0, cos(a)) * 2.9, o * -1.4, Vector3.UP, Color("#cdb98f")); if q % 3 == 1: bench(o.x * 23.4, o.z * 23.4, Vector2(-signf(o.x), 0) if absf(o.x) > absf(o.z) else Vector2(0, -signf(o.z)))
 	var px := 34.0; var y := b.gy(px, 0) # 정자
 	for a: float in [-4, 4]: for s: float in [-4, 4]: g.box(px + a, y - 1, s, .6, 5.15, .6, Color("#b5442f")); b.box_col(px + a, s, .6, .6, 5)
 	var rf := Color("#39534f"); g.box(px, y - 1, 0, 9.6, 1.3, 9.6, Color("#a39c8c")); g.box(px, y + 4.1, 0, 11, .5, 11, rf); g.box(px, y + 4.6, 0, 8, .9, 8, rf); g.box(px, y + 5.5, 0, 4.4, .9, 4.4, rf); g.box(px, y + 6.4, 0, 1, 1, 1, Color("#d8b25a"))
