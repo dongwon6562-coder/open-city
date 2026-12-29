@@ -60,7 +60,8 @@ vec3 bend(vec3 n, vec3 v, vec2 uv, vec2 g) { // 접선 없이 노멀맵 쓰기
 float crease(vec3 p) {
 	float ax = abs(p.x), s = ax * .72 - p.y * .69, arm = smoothstep(.20, .27, ax); float w = sin(p.z * 26.0 + p.x * 9.0) * .9 + sin(p.y * 13.0 - p.z * 17.0 + p.x * 7.0) * 1.3;
 	float a = sin(s * 118.0 + w * 1.7) * (.35 + .65 * sin(s * 31.0 + w) * sin(p.z * 19.0 + s * 9.0)); float t = sin(p.y * 74.0 + ax * 46.0 + w * 2.1) * smoothstep(-.2, .9, sin(p.y * 15.0 + p.x * 12.0 + w));
-	float low = smoothstep(1.22, 1.0, p.y) * .8 + .22 + smoothstep(.10, .2, ax) * .4; return mix(t * low * .0019, a * .0028, arm);
+	float low = smoothstep(1.22, 1.0, p.y) * .8 + .22 + smoothstep(.10, .2, ax) * .4; float big = sin(p.y * 27.0 + ax * 24.0 * sign(p.x + .02) + w * 1.9 + p.z * 11.0) * (.5 + .5 * sin(p.y * 9.0 - p.x * 14.0 + w * 1.3)); // 천이 접힌 큰 주름
+	return mix(t * low * .0016 + big * low * .0052, a * .0017 + big * .0040, arm);
 }
 vec3 lump(vec3 n, vec3 v, float h) {
 	vec3 px = dFdx(v), py = dFdy(v); vec3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); return normalize(max(abs(det), 1e-20) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
@@ -95,7 +96,7 @@ void fragment() {
 #endif
 		k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, .8) * .82; c = k * t.b * t.b * 4.0; vec2 g = (t.rg * 2.0 - 1.0); N = bend(N, VERTEX, UV, vec2(-g.x, g.y) * 1.1);
 #ifndef FACE
-		if (slot == 1 && VERTEX.z > -12.0) { float h = crease(at); N = lump(N, VERTEX, h * clamp(1.4 - length(fwidth(at)) * 160.0, 0.0, 1.0)); c *= 1.0 + clamp(h * 45.0, -.12, .07); }
+		if (slot == 1 && VERTEX.z > -12.0) { float h = crease(at); N = lump(N, VERTEX, h * clamp(1.4 - length(fwidth(at)) * 160.0, 0.0, 1.0)); c *= 1.0 + clamp(h * 42.0, -.24, .10); }
 #endif
 		if (slot == 3) { rough = .5; spec = .4; } else { float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.5); c += c * rim * .35; }
 		float hi = max(c.r, max(c.g, c.b)); if (hi > .5) c *= (.5 + .22 * (1.0 - exp((.5 - hi) / .22))) / hi; // 흰 천도 종이처럼 눈부시지 않게

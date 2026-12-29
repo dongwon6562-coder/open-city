@@ -54,6 +54,10 @@ sun_map={
 "type": "sampler2D",
 "value": ""
 }
+sun_dir={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 sun_rgb={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
