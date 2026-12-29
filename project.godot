@@ -46,6 +46,10 @@ environment/defaults/default_clear_color=Color(0.6, 0.7, 0.75, 1)
 
 [shader_globals]
 
+indoor_k={
+"type": "float",
+"value": 0.0
+}
 sun_map={
 "type": "sampler2D",
 "value": ""

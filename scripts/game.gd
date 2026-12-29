@@ -133,6 +133,7 @@ func _set_env() -> void:
 	var tp: Color = c.call(1).lerp(grey * .75, cl * .85); hz = hz.lerp(grey, maxf(cl * .8, fg * .9)); sun.light_energy *= 1 - .82 * cl; sun.light_color = sun.light_color.lerp(Color.WHITE, cl * .6); env.ambient_light_color = env.ambient_light_color.lerp(Color(.8, .85, .95), cl * .5); env.ambient_light_energy *= 1 + cl * .55 * (1 - night)
 	if me and me.inside: env.ambient_light_color = Color("#e8e4da"); env.ambient_light_energy = .36; sun.light_energy = 0
 	env.ambient_light_sky_contribution = 0.0 if me and me.inside else .45
+	RenderingServer.global_shader_parameter_set("indoor_k", float(me != null and me.inside))
 	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(2300, 120, fg); env.fog_density = lerpf(.78, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", smoothstep(.7, 1.0, night) * (1 - maxf(cl, fg))); sky.set_shader_parameter("night", night); sky.set_shader_parameter("city", lerpf(1.0, .12, smoothstep(1300, 3200, maxf(absf(px), absf(pz))))) # 도시에서는 불빛이 하늘에 번져 별이 적다
 	glow_map.aim(dir, sun.light_color, sun.light_energy * float(day)); City.set_night(night)

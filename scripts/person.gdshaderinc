@@ -1,4 +1,6 @@
 #include "res://scripts/lamps.gdshaderinc"
+#include "res://scripts/shade.gdshaderinc"
+global uniform float indoor_k;
 // 사람의 살과 옷. 정점 색 = (그림 층, 부위). FACE가 켜지면 얼굴(표정, 두피, 수염)까지 다룬다
 uniform sampler2DArray face_t : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray skin_t : source_color, filter_linear_mipmap, repeat_disable;
@@ -102,12 +104,12 @@ void fragment() {
 #ifndef FACE
 	if (slot == 0) { float chest = smoothstep(1.22, 1.32, at.y) * smoothstep(.20, .12, abs(at.x)); o = max(o, .78 * chest); c = mix(c, dot(c, vec3(.35, .5, .15)) * vec3(1.42, .86, .68), .45 * chest); } // 옷깃 사이로 보이는 가슴: 목과 살색을 맞춘다
 #endif
-	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.92, .83, .77), smoothstep(.4, .75, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.80, .84, .86)); c.b = max(c.b, c.r * .25); } // 살: 그늘진 곳은 붉은 기가 남는다
+	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.80, .73, .67), smoothstep(.22, .55, dot(c, vec3(.35, .5, .15)))) * mix(vec3(1.0), vec3(.96, 1.36, 1.12), smoothstep(.20, .06, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.80, .84, .86)); c.b = max(c.b, c.r * .20); } // 살: 그늘진 곳은 붉은 기가 남는다. 짙은 살은 자주색이 돌지 않게 갈색으로, 밝은 살은 하얗게 날아가지 않게
 	else if (slot == 6) { vec3 r = reflect(-VIEW, N); c = c * o * 1.15 + smoothstep(.95, .975, dot(r, normalize(vec3(.32, .5, .8)))) * .4 * smoothstep(.25, .5, occ); }
 	else c *= mix(.6, 1.0, o);
 	float soak = min(1.0, body.w * 1.3); if (soak > .0 && slot != 6 && slot != 7) { if (slot == 0) { rough = mix(rough, .26, soak); spec = mix(spec, .6, soak); } else { c *= mix(1.0, .50, soak); rough = mix(rough, .46, soak); spec = mix(spec, .42, soak); } } // 물에 젖으면 어둡고 매끈해진다
 	if (!FRONT_FACING) { N = -N; c *= .5; }
-	ALBEDO = c; NORMAL = N; ROUGHNESS = rough; SPECULAR = spec * o; AO = o * o; AO_LIGHT_AFFECT = .25;
+	ALBEDO = c; NORMAL = N; ROUGHNESS = rough; SPECULAR = spec * o; vec3 wn_ = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz); float open_ = mix(sky_vis((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, vec3(0.0)), 1.0, indoor_k); AO = o * o * mix(.42, 1.0, open_) * mix(1.0, .62 + .38 * smoothstep(-.7, .8, wn_.y), 1.0 - indoor_k); AO_LIGHT_AFFECT = .22;
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }
 void light() {
