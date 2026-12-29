@@ -363,11 +363,11 @@ func update_lawn(cam: Vector3) -> void:
 		var q := posmod(i, LN) * LN + posmod(j, LN); var k := Vector2i(i, j)
 		if _lawn_at.get(q) == k: continue
 		if n > 420: return # 나머지는 다음 화면에서
-		n += 1; _lawn_at[q] = k; var h := hash(k); var x := (i + (h & 255) / 255.0) * LS; var z := (j + (h >> 8 & 255) / 255.0) * LS; var y := World.land(x, z); var s := .55 + (h >> 16 & 255) / 380.0
+		n += 1; _lawn_at[q] = k; var h := hash(k); var x := (i + (h & 255) / 255.0) * LS; var z := (j + (h >> 8 & 255) / 255.0) * LS; var y := World.land(x, z); var s := .42 + (h >> 16 & 255) / 460.0
 		var g := Builder.growth(x, z, y, h);
 		var lb = live.get(World.chunk_of(x, z)); if lb and not lb.full: wait_ = true; _lawn_at.erase(q); g = [] # 조각이 다 지어진 뒤에 심는다
 		elif lb and lb.full.bare.has(Vector2i(roundi(x), roundi(z))): g = []
-		if g.is_empty() or World.sdf(x, z) < 1.2 or solid_at(x, z, y + .3, false) or not World.on_way(x, z, y + 3).is_empty(): s = 0.0001; g = [0, 1.0, 1.0, Color.WHITE]
+		if g.is_empty() or World.sdf(x, z) < 1.2 or World.walk(x, z) < .5 or not World.out(x, z) and World.soil(x, z, 0) > 50 or World.courts.any(func(q): return absf(World.on_court(q, x, z).x) < 19 and absf(World.on_court(q, x, z).y) < 13) or solid_at(x, z, y + .3, false) or not World.on_way(x, z, y + 3).is_empty(): s = 0.0001; g = [0, 1.0, 1.0, Color.WHITE]
 		_lawn.set_instance_transform(q, Transform3D(Basis(Vector3.UP, h % 628 / 100.0).scaled(Vector3(s * g[1], s * g[2], s * g[1])), Vector3(x, y, z))); _lawn.set_instance_color(q, g[3]); _lawn.set_instance_custom_data(q, Color(g[0] / 8.0, 0, 0, 0))
 	if not wait_: _lawn_at["c"] = Vector2i(cx, cz)
 
