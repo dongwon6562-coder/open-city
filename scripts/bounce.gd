@@ -9,5 +9,5 @@ func _ready() -> void:
 	_m[1].set_shader_parameter("sun", _v[0].get_texture()); RenderingServer.global_shader_parameter_set("sun_map", _v[1].get_texture())
 func aim(d: Vector3, c: Color, e: float) -> void: ## 해 쪽, 해의 색과 세기
 	var l := c.srgb_to_linear(); RenderingServer.global_shader_parameter_set("sun_rgb", Vector3(l.r, l.g, l.b) * e * maxf(d.y, .15)); RenderingServer.global_shader_parameter_set("sun_dir", d if e > .3 else Vector3.ZERO)
-	if e < .3 or _was.distance_to(d) < .012: return
+	if e < .3 or _was.distance_to(d) < .025: return
 	_was = d; _m[0].set_shader_parameter("to_sun", d); for v in _v: v.render_target_update_mode = SubViewport.UPDATE_ONCE
