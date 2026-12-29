@@ -160,9 +160,11 @@ func act(p: People.Person, dt: float) -> void:
 		return
 	if game.me.inside != p.inside or _odd(): return
 	var i := body.keys().find(k); var f := Vector2(sin(game.me.yaw), cos(game.me.yaw)); var to: Vector2 = me - f * [.6, .8, 1.3][i % 3] + Vector2(-f.y, f.x) * [1.7, -1.7, 2.8][i % 3] # 화면 가운데를 가리지 않게 옆에 선다
+	if City.hits(to.x, to.y, .4, p.y + .5).size(): to = me - f * (1.4 + .9 * i) - Vector2(-f.y, f.x) * [1.5, -1.5, 2.2][i % 3] # 벽이면 반대쪽에
 	var l := o.distance_to(me)
-	if l > 3.2 or p.did == "go" and o.distance_to(to) > .7:
+	if l > 3.8 or p.did == "go" and o.distance_to(to) > .7:
 		p.did = "go"; var sp: float = 7.6 if l > 9 else maxf(game.me.speed, 2.2) if l < 4.5 else maxf(game.me.speed + .6, 4.6); _walk(p, to if not City.blocked(o.x, o.y, to.x, to.y, 1.0, p.y, p.y) else _trace(o), sp, dt)
+		if l < 3.8 and game.me.speed < .2 and Vector2(p.x, p.z).distance_to(o) < sp * dt * .4: p.did = "" # 더 못 가면 제자리걸음하지 않고 선다
 	else: p.did = ""; if l < 3 and game.me.speed < .2: p.yaw = lerp_angle(p.yaw, game.me.yaw + [.5, -.5, 0.0][i % 3], minf(1, 2 * dt))
 ## 벽에 가렸으면 내가 지나온 자국 가운데 보이는 가장 새 것으로
 func _trace(o: Vector2) -> Vector2:
