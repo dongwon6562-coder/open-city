@@ -8,12 +8,12 @@ const NEED := [0, 4, 10, 20, 35] ## 등급마다 쓰러뜨린 상대의 수
 const TIER := ["신참", "제 몫", "믿을 만함", "베테랑", "오른팔"]
 ## 구할 수 있는 사람: 이름, 특기, 설명, 뽑는 돈, 일당, 체력, 무기, 생김새
 const ROSTER := {
-	marcus = ["마커스", "fist", "주먹이 세고 잘 버텨요", 900, 90, 240.0, "fist", {long = false, style = "buzz", skin = "#8a5a3c", hair = "#14110f", beard = .3, top = "#2f3b46", legs = "#23262c", size = 1.05, jacket = false}],
+	bruno = ["브루노", "fist", "주먹이 세고 잘 버텨요", 900, 90, 240.0, "fist", {long = false, style = "buzz", skin = "#8a5a3c", hair = "#14110f", beard = .3, top = "#2f3b46", legs = "#23262c", size = 1.05, jacket = false}],
 	dana = ["데이나", "gun", "권총을 잘 쏴요. 맞으면 약해요", 1800, 160, 130.0, "pistol", {long = true, style = "bun", skin = "#e0b08c", hair = "#5a3a22", beard = 0.0, top = "#3a2c2a", legs = "#1e2229", size = 1.0, jacket = true}],
 	eddie = ["에디", "fix", "함께 타면 달리는 동안 차를 고쳐요", 1200, 110, 150.0, "bat", {long = false, style = "part", skin = "#d9a982", hair = "#3a2a1c", beard = .12, top = "#46566a", legs = "#2c3038", size = 1.0, jacket = false}],
-	rosa = ["로사", "deal", "흥정을 잘해요. 모든 가게 수입 +15%", 1500, 140, 120.0, "fist", {long = true, style = "bob", skin = "#c98f68", hair = "#17120f", beard = 0.0, top = "#6a2f38", legs = "#23262c", size = .98, jacket = true}],
-	walt = ["월트", "fist", "야구 방망이를 들고 앞장서요", 1100, 100, 200.0, "bat", {long = false, style = "hair", skin = "#e2b896", hair = "#8a8580", beard = .85, top = "#4b4a3c", legs = "#2b2f36", size = 1.04, jacket = true}],
-	june = ["준", "heal", "싸움이 끝나면 상처를 돌봐 줘요", 1400, 130, 130.0, "fist", {long = true, style = "hairl", skin = "#f0c8a8", hair = "#1a1512", beard = 0.0, top = "#6f8a86", legs = "#2a3442", size = .97, jacket = false}],
+	mila = ["카밀라", "deal", "흥정을 잘해요. 모든 가게 수입 +15%", 1500, 140, 120.0, "fist", {long = true, style = "bob", skin = "#c98f68", hair = "#17120f", beard = 0.0, top = "#6a2f38", legs = "#23262c", size = .98, jacket = true}],
+	gus = ["거스", "fist", "야구 방망이를 들고 앞장서요", 1100, 100, 200.0, "bat", {long = false, style = "hair", skin = "#e2b896", hair = "#8a8580", beard = .85, top = "#4b4a3c", legs = "#2b2f36", size = 1.04, jacket = true}],
+	may = ["메이", "heal", "싸움이 끝나면 상처를 돌봐 줘요", 1400, 130, 130.0, "fist", {long = true, style = "hairl", skin = "#f0c8a8", hair = "#1a1512", beard = 0.0, top = "#6f8a86", legs = "#2a3442", size = .97, jacket = false}],
 	theo = ["시오", "gun", "침착한 총잡이예요", 2100, 180, 150.0, "pistol", {long = false, style = "curl", skin = "#6f4630", hair = "#120f0d", beard = .12, top = "#22262e", legs = "#1c1e23", size = 1.02, jacket = true}]}
 const LINE := {hire = ["좋아요. 어디부터 갈까요?", "잘 골랐어요, 사장님."], come = ["바로 갈게요.", "같이 가요."], post = ["여긴 저한테 맡겨요.", "아무도 못 들어오게 할게요."], fight = ["제가 맡을게요!", "뒤로 물러나 있어요!", "이쪽이다!"], won = ["끝났네요. 다친 데 없죠?", "별것 아니네요."], up = ["이제 좀 손발이 맞는데요?"], hello = ["별일 없어요, 사장님.", "조용한 날이에요."]}
 
