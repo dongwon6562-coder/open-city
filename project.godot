@@ -46,6 +46,14 @@ environment/defaults/default_clear_color=Color(0.6, 0.7, 0.75, 1)
 
 [shader_globals]
 
+sun_map={
+"type": "sampler2D",
+"value": ""
+}
+sun_rgb={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 shade_map={
 "type": "sampler2D",
 "value": ""

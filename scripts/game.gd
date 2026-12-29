@@ -18,6 +18,7 @@ var hud: Hud
 var cam: Camera3D
 var sun: DirectionalLight3D
 var env: Environment
+var glow_map: Bounce
 var sky: ShaderMaterial
 
 var state := "title" # title, play, down
@@ -100,7 +101,7 @@ func _environment() -> void:
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12; env.fog_aerial_perspective = .55
 	env.glow_enabled = true; env.glow_intensity = .6; env.glow_bloom = .04; env.glow_hdr_threshold = 1.0
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.0
-	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we); glow_map = Bounce.new(); add_child(glow_map)
 
 # 시각, 하늘 위, 지평선, 해 색, 해 세기, 주변광 색, 주변광 세기, 밤 정도
 const DAY := [
@@ -134,7 +135,7 @@ func _set_env() -> void:
 	env.ambient_light_sky_contribution = 0.0 if me and me.inside else .45
 	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(2300, 120, fg); env.fog_density = lerpf(.78, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", smoothstep(.7, 1.0, night) * (1 - maxf(cl, fg))); sky.set_shader_parameter("night", night); sky.set_shader_parameter("city", lerpf(1.0, .12, smoothstep(1300, 3200, maxf(absf(px), absf(pz))))) # 도시에서는 불빛이 하늘에 번져 별이 적다
-	City.set_night(night)
+	glow_map.aim(dir, sun.light_color, sun.light_energy * float(day)); City.set_night(night)
 	if moves and moves.eye: var w := Color(.10, .37, .40).lerp(Color(.012, .045, .06), night); env.fog_light_color = w; env.fog_depth_begin = .5; env.fog_depth_end = 26; env.fog_density = 1.0; env.fog_depth_curve = .75; env.fog_sky_affect = 1.0; env.fog_aerial_perspective = 0.0; env.fog_sun_scatter = 0.0; sun.light_energy *= .45 # 물속은 몇 걸음 앞만 보인다
 	else: env.fog_sky_affect = 0.0; env.fog_aerial_perspective = .55; env.fog_sun_scatter = .12
 	for e in [["sky_top", tp.lerp(hz, fg * .8)], ["sky_hor", hz]]: var q: Color = e[1].srgb_to_linear(); RenderingServer.global_shader_parameter_set(e[0], Vector3(q.r, q.g, q.b))
