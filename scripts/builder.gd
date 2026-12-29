@@ -419,7 +419,7 @@ func _wild(x0: float, z0: float) -> void:
 		if h < 1.9 or World.sdf(x, z) < 4 or World.walk(x, z) < 7.5: continue
 		var far_ := World.out(x, z); var pk := World.prk[World._p(x, z)]
 		if pk == 20 or World.soil(x, z, 0) > 60 or World.soil(x, z, 1) > 80 or World.soil(x, z, 2) > 60: continue
-		var p := .78 if World.soil(x, z, 3) > 120 else .02 + .05 * float(h > 40) if far_ else (.22 if pk == 1 else .34 if pk else (.3 if World.district(x, z) == "sub" else .16)); if h > 45 and not pk and not far_: p = .8
+		var p := .78 if World.soil(x, z, 3) > 120 else .02 + .05 * float(h > 40) if far_ else (.34 if pk else (.3 if World.district(x, z) == "sub" else .16)); if h > 45 and not pk and not far_: p = .8
 		if far_ and (h > 285 + 40 * rg.randf() or World.wild(x, z, 1) > 20 or World.wild(x, z, 0) > 90): p = 0
 		if k > p or World.normal(x, z).y < .72: continue
 		var ok := true
@@ -771,21 +771,25 @@ func _ramp(x: float, z: float, dx: float, dz: float) -> void:
 
 # ---------- 되풀이되는 물건 ----------
 ## 같은 물건 여러 개를 구역별로 나눠, 보이는 구역만 그린다. 돌려주는 값은 자리마다 [묶음, 번호]
-func _split(me: Mesh, at: Array, shadow := true, far := 0.0, near := 0.0, colors := false) -> Array:
-	var cells := {}; var out := []
+func _split(me: Mesh, at: Array, shadow := true, far := 0.0, near := 0.0, colors := false, w := 75.0) -> Array:
+	var lo := {}; var hi := {}; var cells := {}; var out := []
 	for v: Vector2 in at:
-		var k := Vector2i(floori(v.x / 75), floori(v.y / 75))
+		var k := Vector2i(floori(v.x / w), floori(v.y / w))
 		if not cells.has(k): cells[k] = [null, 0]
 		out.append([k, cells[k][1]]); cells[k][1] += 1
+		if w < 75: var y := World.land(v.x, v.y); lo[k] = minf(lo.get(k, INF), y); hi[k] = maxf(hi.get(k, -INF), y)
 	for k: Vector2i in cells:
-		var mm := Geo.multi(root, me, cells[k][1], colors, shadow); mm.custom_aabb = AABB(Vector3(k.x * 75 - 7, -3, k.y * 75 - 7), Vector3(89, 120, 89)); cells[k][0] = mm
+		var mm := Geo.multi(root, me, cells[k][1], colors, shadow); mm.custom_aabb = AABB(Vector3(k.x * w - 7, -3, k.y * w - 7), Vector3(w + 14, 120, w + 14)); cells[k][0] = mm
+		if w < 75: mm.custom_aabb = AABB(Vector3(k.x * w - 2, lo[k] - 1, k.y * w - 2), Vector3(w + 4, hi[k] - lo[k] + 3, w + 4)) # 거리는 상자 가운데까지 재므로 땅에 붙인다
 		if far > 0: var n: MultiMeshInstance3D = root.get_child(-1); n.visibility_range_end = far; n.visibility_range_begin = near
 	for e in out: e[0] = cells[e[0]][0]
 	return out
 
 ## 길가 물건을 가까운 그물과 먼 그물로 겹쳐 놓는다. [가까운 묶음, 번호, 먼 묶음]
 func _pair(n: String, at: Array, far: float, colors := false) -> Array:
-	var a := _split(City.shared.kit[n][0], at, true, NEARKIT, 0.0, colors); var b := _split(City.shared.kit[n][1], at, n in ["lamppost", "signal"], far, NEARKIT, colors); for q in a.size(): a[q].append(b[q][0])
+	var w := 75.0; var nk := NEARKIT
+	if n == "bench": w = 37.5; nk = 45.0 # 공원에 많고 그물이 촘촘해(약 2,900개) 가까운 것만 자세히
+	var a := _split(City.shared.kit[n][0], at, true, nk, 0.0, colors, w); var b := _split(City.shared.kit[n][1], at, n in ["lamppost", "signal"], far, nk, colors, w); for q in a.size(): a[q].append(b[q][0])
 	return a
 const NEARKIT := 78.0 ## 묶음 가운데까지의 거리(묶음 한 변 75m)
 ## 끝난 뒤 한꺼번에 놓을 물건 [이름, x, z, 방향, 색]
