@@ -102,7 +102,7 @@ void fragment() {
 	}
 	float o = max(clamp(occ * 1.12, 0.0, 1.0), slot == 7 ? .5 : wet); // 입을 벌리면 입 안에도 빛이 든다
 #ifndef FACE
-	if (slot == 0) { float chest = smoothstep(1.22, 1.32, at.y) * smoothstep(.20, .12, abs(at.x)); o = max(o, .78 * chest); c = mix(c, dot(c, vec3(.35, .5, .15)) * vec3(1.42, .86, .68), .45 * chest); } // 옷깃 사이로 보이는 가슴: 목과 살색을 맞춘다
+	if (slot == 0) { o = max(o, mix(.95, .5, smoothstep(.0, .25, 1.25 - at.y))); float chest = smoothstep(1.22, 1.32, at.y) * smoothstep(.20, .12, abs(at.x)); c = mix(c, dot(c, vec3(.35, .5, .15)) * vec3(1.42, .86, .68), .45 * chest); } // 옷깃 사이로 보이는 가슴: 목과 살색을 맞춘다
 #endif
 	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.80, .73, .67), smoothstep(.22, .55, dot(c, vec3(.35, .5, .15)))) * mix(vec3(1.0), vec3(.96, 1.36, 1.12), smoothstep(.20, .06, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.80, .84, .86)); c.b = max(c.b, c.r * .20); } // 살: 그늘진 곳은 붉은 기가 남는다. 짙은 살은 자주색이 돌지 않게 갈색으로, 밝은 살은 하얗게 날아가지 않게
 	else if (slot == 6) { vec3 r = reflect(-VIEW, N); c = c * o * 1.15 + smoothstep(.95, .975, dot(r, normalize(vec3(.32, .5, .8)))) * .4 * smoothstep(.25, .5, occ); }
