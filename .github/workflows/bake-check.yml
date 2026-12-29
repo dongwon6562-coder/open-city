@@ -1,0 +1,29 @@
+name: Bake check
+on:
+  push:
+    branches: [bake-check]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bake:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: imp, run-id: 52506371890, github-token: "${{ github.token }}" }
+      - run: |
+          tar xf imp.tar; A=$(uname -m); echo "기계 $A"; rm imp.tar; rm -rf old; base=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -fsSL -o g.zip $base/Godot_v4.8-stable_macos.$A.zip & curl -fsSL -o t.tpz $base/Godot_v4.8-stable_export_templates.tpz & wait
+          unzip -q g.zip -d ..; G=$PWD/../Godot.app/Contents/MacOS/Godot; d="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"; mkdir -p "$d"; unzip -qj t.tpz templates/macos.zip templates/ios.zip templates/version.txt -d "$d"; rm g.zip t.tpz
+          set +e; xcodebuild -version; echo 'int x;' | xcrun -sdk iphoneos metal -E -x metal - >/dev/null 2>&1 && echo "도구 있음" || { xcodebuild -downloadComponent MetalToolchain 2>&1 | tail -2; echo 'int x;' | xcrun -sdk iphoneos metal -E -x metal - >/dev/null 2>&1 && echo "도구 받음"; }
+          t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          t 60 $G --path . --rendering-method mobile --audio-driver Dummy --quit-after 5 2>&1 | grep -aiE "metal|vulkan|error|device" | head -8 | cut -c1-250 | sed "s/^/| 켜기 /"; for k in off on; do [ $k = on ] && sed -i '' 's|^shader_baker/enabled=false|shader_baker/enabled=true|' export_presets.cfg; mkdir -p ../$k; s=$SECONDS; t 1200 $G --path . --rendering-method mobile --audio-driver Dummy --export-release macOS $PWD/../$k/a.zip > exp_$k.txt 2>&1; echo "내보내기 $k 끝=$? $((SECONDS-s))초 $(du -m ../$k/a.zip | cut -f1)MB"; ls -l ../$k/a.zip; grep -aiE "shader|metal|error" exp_$k.txt | grep -av baking_shaders | sort | uniq -c | sort -rn | head -12 | cut -c1-260; grep -ac 'limited to SPIR' exp_$k.txt; (cd ../$k; unzip -q a.zip; du -sm *.app; [ $k = on ] && python3 -I $GITHUB_WORKSPACE/pat.py *.app/Contents/Resources/*.pck && codesign -f -s - --deep *.app 2>&1 | tail -1); done
+          U="$HOME/Library/Application Support"; C=$(getconf DARWIN_USER_CACHE_DIR)
+          wipe() { find "$U" -name shader_cache -not -path "*/export_templates/*" -exec rm -rf {} + ; find $C -maxdepth 2 -iname "*metal*" -exec rm -rf {} + 2>/dev/null; }
+          export GODOT_MTL_SHADER_LOAD_STRATEGY=lazy
+          go() { b=$(ls ../$1/*.app/Contents/MacOS/* | head -1); t 240 "$b" --rendering-method mobile --audio-driver Dummy --resolution 1280x592 > o.txt 2>&1; echo "판 $1 $2 끝=$?"; grep -aE '달리기|SCRIPT|SHADER|hader' o.txt | sort | uniq -c | head -5 | cut -c1-600 | sed 's/^/| /'; }
+          for r in 0 1; do if [ $r = 1 ]; then O="on off"; else O="off on"; fi; for D in $O; do wipe; go $D 처음; [ $r != 1 ] && go $D 두번째; done; done
+          true

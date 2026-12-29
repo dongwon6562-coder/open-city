@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="open-city"
-run/main_scene="res://main.tscn"
+run/main_scene="res://bt.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://assets/icon.png"
 boot_splash/bg_color=Color(0.105, 0.133, 0.2, 1)
