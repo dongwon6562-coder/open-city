@@ -53,8 +53,8 @@ jobs:
         with: { name: ios, path: ios.tgz, retention-days: 3 }
   upload:
     needs: export
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     steps: &build
       - uses: actions/download-artifact@v4
         with: { name: ios }
@@ -84,16 +84,16 @@ jobs:
           </dict></plist>
           X
           xcodebuild -exportArchive -archivePath app.xcarchive -exportOptionsPlist opts.plist -exportPath out -allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-  # 빈 Mac이 없어 배정에 실패하면(결과는 failure로 온다) 다른 Mac으로 이어서 신청한다. arm64가 모자랄 때가 많아 Intel을 먼저 쓴다
-  uploadintel:
+  # 빈 Mac이 없어 배정에 실패하면(결과는 failure로 온다) 다른 Mac으로 이어서 신청한다. arm64는 모자랄 때가 많아 15분씩 기다리다 취소되므로 Intel을 맨 먼저 쓴다
+  upload26:
     needs: [export, upload]
     if: ${{ always() && needs.export.result == 'success' && needs.upload.result != 'success' }}
-    runs-on: macos-26-intel
-    timeout-minutes: 45
+    runs-on: macos-26
+    timeout-minutes: 30
     steps: *build
   upload15:
-    needs: [export, upload, uploadintel]
-    if: ${{ always() && needs.export.result == 'success' && needs.upload.result != 'success' && needs.uploadintel.result != 'success' }}
+    needs: [export, upload, upload26]
+    if: ${{ always() && needs.export.result == 'success' && needs.upload.result != 'success' && needs.upload26.result != 'success' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps: *build
