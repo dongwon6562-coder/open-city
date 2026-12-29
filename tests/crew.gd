@@ -9,7 +9,7 @@ func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); W = load("res://scripts/world.gd"); Tn = load("res://scripts/town.gd"); C = root.get_node("City"); root.disable_3d = true
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await wait(4); g.start(); await wait(4); B = g.crew
 	var a := OS.get_cmdline_user_args()
-	for k in ["hire", "follow", "ride", "fight", "raid", "lair", "save"]: if a.is_empty() or k in a: fresh(); await call(k)
+	for k in ["hire", "follow", "ride", "fight", "raid", "lair", "trade", "save"]: if a.is_empty() or k in a: fresh(); await call(k)
 	print("결과 ", "모두 통과" if bad == 0 else "%d개 실패" % bad); quit(bad)
 func fresh() -> void: g.clear_stars(); g.state = "play"; g.health = 100.0; g.estate.wipe(); g.job = {}; g.cash = 200000; for p in g.people.list: if p.kind == "foe": p.gone = true
 func to(v: Vector2) -> void: g.respawn(v); g.me.down = 0; await wait(3)
@@ -57,6 +57,20 @@ func lair() -> void:
 		var c0: int = g.cash; var fs: Array = B.gang.foes; g.fight.damage(fs[0], 5.0, g.me); await wait(40); ok(g.job.has("own"), "싸움이 시작됨"); for f in fs: g.fight.knock_out(f, Vector2.ZERO, g.me)
 		await wait(5); ok(B.lairs.has(i) and g.job.is_empty() and g.cash > c0, "무너뜨림 +%d" % (g.cash - c0)); ok(g.stars == 0, "별 없음")
 	ok(B.deal == "done" and g.estate.daily("bar0") > d0 * 1.3, "수입 %d → %d" % [d0, g.estate.daily("bar0")])
+func trade() -> void:
+	var E = g.estate; var X = E.trade; print(X.WANT.keys().filter(func(k): return not load("res://scripts/cars.gd").TYPES.has(k)))
+	for id in ["cars0", "food0", "bar0"]: E.mine[id] = {held = 0.0, up = {}, boost = 0.0}
+	var p: Dictionary = E.place("cars0"); await to(p.at + p.get("street", p.out) * 2); var d0: int = E.daily("cars0"); print(X.items("cars0", "cars")); X.start("cars0", "cars"); await wait(3); ok(X.on() and g.hud.objective != "", g.hud.objective)
+	var q: Array = Tn.curb(p.at); var c = g.cars.make(X.cur.type, q[0].x, q[0].y, q[1], "park"); g._enter(c); g.clear_stars(); await wait(10); g.clear_stars(); await wait(60); ok(not X.on() and X.fame.get("cars0", 0) == 1 and g.car == null, "차를 넘김"); ok(E.daily("cars0") > d0, "단골 수입 %d → %d" % [d0, E.daily("cars0")]); ok(X.items("cars0", "cars")[0].get("on", false), "오늘은 끝")
+	await wait(60); p = E.place("food0"); await to(p.at + p.get("street", p.out) * 2); X.start("food0", "food"); await wait(2); var c0: int = g.cash
+	for i in 3: ok(g.target != null and W.land(g.target.x, g.target.y) > .5, "배달 %d" % (i + 1)); var v: Vector2 = g.target; g.me.x = v.x; g.me.z = v.y; g.px = v.x; g.pz = v.y; g.me.y = C.ground(v.x, v.y); await wait(4)
+	ok(X.fame.get("food0", 0) == 1 and g.cash > c0 + 300, "배달 +%d" % (g.cash - c0)); X.last = {}; X.start("food0", "food"); await wait(2); g.timer = .05; await wait(5); ok(not X.on() and g.job.is_empty(), "늦으면 취소")
+	p = E.place("bar0"); await to(p.at + p.street * 3); g.hour = 21.0; X.start("bar0", "bar"); add("walt"); var seen := 0
+	for i in 3000:
+		await physics_frame; g.health = 100.0; seen = maxi(seen, X.cur.get("foes", []).size())
+		if not X.on(): break
+		if i % 200 == 199: for f in X.cur.foes: g.fight.knock_out(f, Vector2.ZERO, g.me)
+	ok(X.fame.get("bar0", 0) == 1 and seen >= 3, "밤 가게 보기, 많을 때 %d명" % seen); ok(g.stars == 0, "별 없음")
 func save() -> void:
-	g.estate.mine["bar0"] = {held = 10.0, up = {}, boost = 0.0}; add("dana", "post", "bar0"); B.men.dana.xp = 12; B.deal = "war"; B.lairs[1] = true; g.clock = 77.0; g.save(); g.estate.wipe(); g.clock = 0; ok(B.men.is_empty(), "지움"); g.load_save()
-	ok(B.men.has("dana") and B.men.dana.xp == 12 and B.tier("dana") == 2 and B.lairs.has(1) and B.deal == "war" and g.clock == 77.0, "저장하고 불러오기 " + str(B.men))
+	g.estate.mine["bar0"] = {held = 10.0, up = {}, boost = 0.0}; add("dana", "post", "bar0"); B.men.dana.xp = 12; B.deal = "war"; B.lairs[1] = true; g.estate.trade.fame["bar0"] = 3; g.clock = 77.0; g.save(); g.estate.wipe(); g.clock = 0; ok(B.men.is_empty(), "지움"); g.load_save()
+	ok(B.men.has("dana") and B.men.dana.xp == 12 and B.tier("dana") == 2 and B.lairs.has(1) and B.deal == "war" and g.clock == 77.0 and g.estate.trade.fame["bar0"] == 3, "저장하고 불러오기 " + str(B.men))

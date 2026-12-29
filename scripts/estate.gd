@@ -15,7 +15,8 @@ var let_ := {} ## 세놓은 집 id -> 쌓인 돈
 var raid := {}; var haul := {}; var _at := -1.0; var _t := 0.0; var _raid_t := 420.0; var _day := -1
 
 static func sells(k: String) -> bool: return PRICE.has(k)
-func setup(g) -> void: game = g
+var trade: Trade ## 가게마다 직접 할 일
+func setup(g) -> void: game = g; trade = Trade.new(); add_child(trade); trade.setup(g)
 ## 살 수 있는 가게인가 (떠돌이 상점이나 일자리는 아니다)
 func has(id: String) -> bool: return not place(id).is_empty()
 func place(id: String) -> Dictionary:
@@ -23,7 +24,7 @@ func place(id: String) -> Dictionary:
 	return {}
 func price(p: Dictionary) -> int: return int(snappedf(PRICE[p.k] * AREA.get(World.district(p.at.x, p.at.y), 1.0), 100))
 func daily(id: String) -> int:
-	var m: Dictionary = mine[id]; return int(price(place(id)) * RATE * (1 + .3 * int(m.up.has("sign")) + .3 * int(m.up.has("staff"))) * (1.6 if m.boost > game.clock else 1.0) * game.crew.trade())
+	var m: Dictionary = mine[id]; return int(price(place(id)) * RATE * (1 + .3 * int(m.up.has("sign")) + .3 * int(m.up.has("staff"))) * (1.6 if m.boost > game.clock else 1.0) * game.crew.trade() * trade.mul(id))
 func today() -> int: ## 아침 7시에 바뀌는 날
 	var d := int((game.clock - game.hour + 24.0) / 24.0 + .01); return d - 1 if game.hour < 7 else d
 func rent(id: String) -> int: return int(place(id).price * RENT)
@@ -51,7 +52,7 @@ func items(cur: Dictionary) -> Array:
 	var m: Dictionary = mine[id]; var o := [{n = "하루 수입 $%s" % game.hud.won(daily(id)), d = "재료가 넉넉해서 장사가 잘돼요" if m.boost > game.clock else "금고에는 %d일 치까지 쌓여요" % int(FULL), p = -1, on = true, f = func(): pass}]
 	for k in UP: o.append({n = UP[k][0], d = UP[k][1], p = -1 if m.up.has(k) else int(snappedf(v * UP[k][2], 50)), on = m.up.has(k), f = _grow.bind(id, k)})
 	if m.boost <= game.clock: o.append({n = "재료 실어 오기", d = "차로 도매 창고에 다녀오면 이틀 동안 수입 +60%", p = -1, f = _supply.bind(id)})
-	var W: Crew = game.crew; o += W.deal_items() # 지킬 사람과 핀치 패
+	o += trade.items(id, p.k); var W: Crew = game.crew; o += W.deal_items() # 지킬 사람과 핀치 패
 	for w in W.men:
 		var q: Dictionary = W.men[w]; var here: bool = q.st == "post" and q.id == id; if q.st == "hurt": continue
 		o.append({n = "%s 세우기" % (Crew.ROSTER[w][0] + Folk.josa(Crew.ROSTER[w][0], "을", "를")) if not here else "%s 지키는 중" % (Crew.ROSTER[w][0] + Folk.josa(Crew.ROSTER[w][0], "이", "가")), d = "한 번 더 누르면 다시 나를 따라와요" if here else "가게 앞을 지키고, 습격이 오면 함께 싸워요", p = -1, on = here, f = W.order.bind(w, "with" if here else "post", id)})
@@ -138,17 +139,17 @@ func _haul_step() -> void:
 func step() -> void:
 	if raid.size(): _raid_step()
 	elif haul.size(): _haul_step()
-	elif game.crew.step(): pass
+	elif trade.step() or game.crew.step(): pass
 	else: game.job = {}
 func drop() -> void: ## 쓰러지거나 그만둘 때
 	if haul.size() and haul.car: haul.car.mission = false
-	haul = {}; game.crew.drop(); if raid.size(): _raid_end(false)
+	haul = {}; trade.drop(); game.crew.drop(); if raid.size(): _raid_end(false)
 	if game.job.has("own"): _clear()
 
 # ---------- 저장 ----------
 func pack() -> Dictionary:
 	var o := {}; for id in mine: o[id] = {held = int(mine[id].held), up = mine[id].up.keys(), boost = mine[id].boost}
-	return {mine = o, let_ = let_, crew = game.crew.pack()}
+	return {mine = o, let_ = let_, crew = game.crew.pack(), trade = trade.pack()}
 func unpack(d: Dictionary) -> void:
 	mine = {}; let_ = {}; _at = -1.0; _day = -1; var o: Dictionary = d.get("mine", {})
 	for id in o: # 지도가 바뀌어 사라진 가게는 건너뛴다
@@ -156,5 +157,5 @@ func unpack(d: Dictionary) -> void:
 		var u := {}; for k in o[id].get("up", []): if UP.has(k): u[k] = true
 		mine[id] = {held = maxf(0, float(o[id].get("held", 0))), up = u, boost = minf(game.clock + 48.0, float(o[id].get("boost", 0)))}
 	var r: Dictionary = d.get("let_", {}); for id in r: if place(id).get("k", "") == "home": let_[id] = float(r[id])
-	game.crew.unpack(d.get("crew", {}))
-func wipe() -> void: drop(); game.crew.wipe(); mine = {}; let_ = {}; raid = {}; haul = {}
+	game.crew.unpack(d.get("crew", {})); trade.unpack(d.get("trade", {}))
+func wipe() -> void: drop(); game.crew.wipe(); trade.unpack({}); mine = {}; let_ = {}; raid = {}; haul = {}

@@ -159,7 +159,8 @@ func act(p: People.Person, dt: float) -> void:
 			p.yaw = lerp_angle(p.yaw, atan2(w.x, w.y), minf(1, 4 * dt))
 		return
 	if game.me.inside != p.inside or _odd(): return
-	var i := body.keys().find(k); var f := Vector2(sin(game.me.yaw), cos(game.me.yaw)); var to: Vector2 = me - f * 1.7 + Vector2(-f.y, f.x) * [1.1, -1.1, 0.0][i % 3] * 1.2 - f * (1.0 if i == 2 else 0.0); var l := o.distance_to(me)
+	var i := body.keys().find(k); var f := Vector2(sin(game.me.yaw), cos(game.me.yaw)); var to: Vector2 = me - f * [.6, .8, 1.3][i % 3] + Vector2(-f.y, f.x) * [1.7, -1.7, 2.8][i % 3] # 화면 가운데를 가리지 않게 옆에 선다
+	var l := o.distance_to(me)
 	if l > 3.2 or p.did == "go" and o.distance_to(to) > .7:
 		p.did = "go"; var sp: float = 7.6 if l > 9 else maxf(game.me.speed, 2.2) if l < 4.5 else maxf(game.me.speed + .6, 4.6); _walk(p, to if not City.blocked(o.x, o.y, to.x, to.y, 1.0, p.y, p.y) else _trace(o), sp, dt)
 	else: p.did = ""; if l < 3 and game.me.speed < .2: p.yaw = lerp_angle(p.yaw, game.me.yaw + [.5, -.5, 0.0][i % 3], minf(1, 2 * dt))
@@ -268,7 +269,7 @@ func step() -> bool:
 		var i: int = gang.i; var pay := 1200 if i < 3 else 6000; lairs[i] = true; gang = {}; game.estate._clear(); game.cash += pay; game.law.shame(-5)
 		if i == 3: deal = "done"; game.hud.passed("사일러스 핀치를 몰아냈어요", pay); game.hud._title = "이제 이 도시의 가게는 안전해요"
 		else: game.hud.passed("핀치 패 근거지 %d/3" % lairs.size(), pay); game.hud._title = "근거지를 무너뜨렸어요"
-		game.hud._sub = "모든 가게 수입 +10%"; Sfx.play("win"); game.save()
+		game.hud._sub = "모든 가게 수입 +10%%  ·  +$%s" % game.hud.won(pay); Sfx.play("win"); game.save()
 	elif spots[gang.i].distance_to(Vector2(game.px, game.pz)) > 130: drop(); game.estate._clear(); game.hud.toast("근거지에서 물러났어요")
 	return true
 func drop() -> void:

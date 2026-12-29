@@ -584,6 +584,11 @@ func draw(night: float) -> void:
 		if on_ and not c.dead and not far and not (door.get("c") == c and door.v.t < door.v.end):
 			var who: String = "hero" if c == game.car else DRIVERS[1 + id % 4]; var di: int = dn[who]
 			if di < 24: _dr[who].set_instance_transform(di, T * Transform3D(Basis.from_scale(Vector3.ONE * (.92 if c.type == "sport" else 1.0)), Vector3(q0.seat[0], q0.seat[1], q0.seat[2]))); _dr[who].set_instance_custom_data(di, game.me.top if c == game.car else Color("#1d2f4d") if c.type == "police" else Color(SHIRT[id % SHIRT.size()])); dn[who] = di + 1
+			if c == game.car: # 함께 탄 부하: 조수석, 뒷자리 둘
+				var ab: Array = game.crew.aboard()
+				for i in mini(3, ab.size()):
+					var pk2: String = DRIVERS[1 + (1 if Crew.ROSTER[ab[i]][7].long else 0) + 2 * (i % 2)]; var pi: int = dn[pk2]; if pi >= 24: continue
+					_dr[pk2].set_instance_transform(pi, T * Transform3D(Basis.from_scale(Vector3.ONE * (1.0 if i == 0 else .88)), Vector3(q0.seat[0] * (-1.0 if i < 2 else 1.0), q0.seat[1] - (.0 if i == 0 else .06), q0.seat[2] - (.0 if i == 0 else .6)))); _dr[pk2].set_instance_custom_data(pi, Color(Crew.ROSTER[ab[i]][7].top)); dn[pk2] = pi + 1
 		if si < CAP: _blob.set_instance_transform(si, Transform3D(base * Basis.from_scale(Vector3(c.spec.W * 1.75, 1, c.spec.L * 1.4)), Vector3(c.x, City.ground(c.x, c.z, c.y) + .04, c.z))); si += 1
 		if night > .05 and c.driver and not c.dead and not c.hush and bi < CAP:
 			_beam.set_instance_transform(bi, Transform3D(base * Basis.from_scale(Vector3(8, 1, 17)), o + base * Vector3(0, .09, c.spec.L / 2 + 8.2))); bi += 1
