@@ -419,7 +419,7 @@ func _wild(x0: float, z0: float) -> void:
 		if h < 1.9 or World.sdf(x, z) < 4 or World.walk(x, z) < 7.5: continue
 		var far_ := World.out(x, z); var pk := World.prk[World._p(x, z)]
 		if pk == 20 or World.soil(x, z, 0) > 60 or World.soil(x, z, 1) > 80 or World.soil(x, z, 2) > 60: continue
-		var p := .78 if World.soil(x, z, 3) > 120 else .02 + .05 * float(h > 40) if far_ else (.34 if pk else (.3 if World.district(x, z) == "sub" else .16)); if h > 45 and not pk and not far_: p = .8
+		var p := .78 if World.soil(x, z, 3) > 120 else .02 + .05 * float(h > 40) if far_ else (.22 if pk == 1 else .34 if pk else (.3 if World.district(x, z) == "sub" else .16)); if h > 45 and not pk and not far_: p = .8
 		if far_ and (h > 285 + 40 * rg.randf() or World.wild(x, z, 1) > 20 or World.wild(x, z, 0) > 90): p = 0
 		if k > p or World.normal(x, z).y < .72: continue
 		var ok := true

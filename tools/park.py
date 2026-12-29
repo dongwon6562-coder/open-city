@@ -62,7 +62,7 @@ def place(name, lo, hi, gap, far=()):
         if any(((np.array(o)[:, :2] - (x, z)) ** 2).sum(1).min() < r * r for o, r in far if len(o)): continue
         cell.setdefault(c, []).append((x, z)); got.append([round(float(x), 1), round(float(z), 1), round(math.atan2(-gx[j, i], -gz[j, i]), 2)])
     out[name] = got; return got
-L = place("lamp", .3, 1.9, 34); B = place("bench", .3, 1.6, 23, [(L, 5)]); T = place("tree", 3.2, 6.0, 10.5, [(L, 4), (B, 3.5)])
+L = place("lamp", .3, 1.9, 34); B = place("bench", .3, 1.6, 23, [(L, 5)]); T = place("tree", 3.2, 6.0, 13.5, [(L, 4), (B, 3.5)])
 print({k: len(v) for k, v in out.items()})
 wr = lambda f, a: open("assets/world/" + f, "wb").write(zlib.compress(a.tobytes(), 9)); wr("ground.bin", g); wr("park.bin", pk); wr("walk.bin", (np.clip(W + 2.5, 0, 12.7) * 20).astype("u1")); json.dump(out, open("assets/world/walks.json", "w"), separators=(",", ":"))
 if len(sys.argv) > 1:
