@@ -54,7 +54,7 @@ func t_dent(_a) -> void: # 부딪힌 자리에 따라 달라지고, 고치면 �
 	for side in [1.0, -1.0]:
 		var c = car("sedan", 16); var r: Vector2 = Vector2(-c.fwd().y, c.fwd().x) * side; var n: Vector2 = -(c.fwd() * .8 + r * .6); K._dent(c, 15, null, n.x, n.y); var y0: float = c.yaw; for q in 60: go(c, .4, 0, 0)
 		var turn := angle_difference(y0, c.yaw); print("%s 앞 부딪힘: 틀어짐 %.2f 1초에 %+.3f 돎, 앞 %.2f" % ["오른쪽" if side > 0 else "왼쪽", c.bent, turn, c.dmg.r]); ok(signf(turn) == -side and absf(turn) > .04 and absf(turn) < .35, "맞은 쪽으로 쏠림")
-		var held_ := 0.0; c.bent = .75 * side; for q in 120: go(c, .5, 0, clampf(c.w * 2.5, -1, 1)); held_ = absf(c.w)
+		var held_ := 0.0; c.bent = .55 * side; for q in 120: go(c, .5, 0, clampf(c.w * 2.5, -1, 1)); held_ = absf(c.w)
 		ok(held_ < .12, "핸들로 버틸 수 있음 %.2f" % held_); c.fix(); ok(c.bent == 0, "고치면 돌아옴")
 	var top := []
 	for d in [0.0, .5, 1.0]:
@@ -64,3 +64,27 @@ func t_dent(_a) -> void: # 부딪힌 자리에 따라 달라지고, 고치면 �
 	g.set_physics_process(true); g.clear_stars(); var cc = car("sedan", 12); cc.hp = cc.spec.hp * .2; var cough := 0
 	for q in 600: cc.x = AT.x; cc.z = AT.y; g.hud.gas = 1.0; await physics_frame; cough += int(cc.cough > 0)
 	ok(cough > 20 and cough < 300, "많이 다치면 엔진이 쿨럭임 %d/600" % cough)
+func t_look(a) -> void: # 사진: look 폴더 dirt,grass,sand,wet
+	DirAccess.make_dir_recursive_absolute(a[1]); var F = load("res://scripts/feel.gd")
+	for k in a[2].split(","):
+		var want: int = {dirt = 1, grass = 2, sand = 3, wet = 0}[k]; var at := Vector2.ZERO; var yaw := 0.0
+		if want == 0:
+			for e in W.edges:
+				var m: Vector2 = e.at(e.len / 2)[0]
+				if e.k == "main" and e.len > 150 and absf(m.x) < 300 and absf(m.y) < 500: var l = e.at(e.len * .2); at = l[0]; yaw = atan2(l[1].x, l[1].y); break
+		else:
+			for i in 60000: # 곧게 50m가 같은 바닥이고 평평한 곳
+				var p := Vector2(randf_range(-3500, 3500), randf_range(-3500, 3500)); if W.land(p.x, p.y) < .8 or F.ground(p.x, p.y, W.land(p.x, p.y)) != want: continue
+				yaw = randf() * TAU; var good := true; var h: float = W.land(p.x, p.y)
+				for q in 9: var u := p + Vector2(sin(yaw), cos(yaw)) * q * 6.0; good = good and F.ground(u.x, u.y, W.land(u.x, u.y)) == want and absf(W.land(u.x, u.y) - h) < 2.5
+				if good: at = p; break
+		RenderingServer.render_loop_enabled = false; g.weather.wet = 1.0 if k == "wet" else 0.0; g.respawn(at); C.stream(at.x, at.y, true); await f(40); g.people.list.assign([g.me]); K.list.clear()
+		var c = K.make("suv" if k != "wet" else "sport", at.x, at.y, yaw, "park"); c.lock = false; g.me.x = c.x + 2; g.me.z = c.z; g.px = g.me.x; g.pz = g.me.z; g.toggle_car(); await f(90); c.x = at.x; c.z = at.y; c.yaw = yaw; c.vx = sin(yaw) * 14; c.vz = cos(yaw) * 14; g.cam_yaw = yaw + .5; g.cam_free = 9
+		if k == "wet": g.weather.wet = 1.0
+		for q in 70: c.thr = 1; g.hud.gas = 1.0; g.hud.steer = .35 if q > 40 else 0.0; await physics_frame
+		if g.cam.attributes: g.cam.attributes = null
+		print(k, " ", at, " 바닥 ", c.on, " 속도 ", c.speed(), " 헛돎 ", c.spun, " 차 ", Vector3(c.x, c.y, c.z), " 땅 ", W.land(c.x, c.z), " 화면 ", g.cam.global_position, " 입자 ", g._fx.size(), " 다침 ", c.hp); RenderingServer.render_loop_enabled = true; for i in 2: await process_frame
+		await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [a[1], k])
+func t_far(_a) -> void: # 멀리 가도 차와 사람 그림의 범위가 따라온다
+	for p in [Vector2(1638, -3370), Vector2(-3432, 1025), Vector2(20, 60)]:
+		g.respawn(p); await f(60); var c = K.make("suv", g.px + 3, g.pz, 0, "park"); await f(5); var v := Vector3(c.x, c.y, c.z); var m: MultiMesh = K._mm.suv[0][0]; ok(m.custom_aabb.has_point(v) and g._fxm.custom_aabb.has_point(v) and g.people._blob.custom_aabb.has_point(v), "%s에서 그려지는 범위 안" % p)

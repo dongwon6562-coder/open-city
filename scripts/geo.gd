@@ -149,13 +149,21 @@ static func mat(o := {}) -> StandardMaterial3D:
 	return m
 
 static var made = [] ## 첫 화면에서 미리 한 번 그려 둘 것들 [모양, 색 사용, 그림자]. 준비가 끝나면 null
+## 차, 사람, 먼지처럼 자리가 늘 바뀌는 그림의 "보이는 범위". 내 둘레를 따라다닌다. 예전에는 도시 한가운데에 멈춰 있어 시골에서 도시를 등지면 내 차가 사라졌다
+static var _box := AABB(Vector3(-600, -120, -600), Vector3(1200, 500, 1200)); static var _near: Array[WeakRef] = []
+static func follow(p: Vector3) -> void:
+	if (p - _box.get_center()).abs()[(p - _box.get_center()).abs().max_axis_index()] < 150: return
+	var b := AABB(p.snappedf(1.0) - Vector3(600, 250, 600), Vector3(1200, 500, 1200)); var keep_: Array[WeakRef] = []
+	for w in _near: var m: MultiMesh = w.get_ref(); if m and m.custom_aabb == _box: m.custom_aabb = b; keep_.append(w)
+	_near = keep_; _box = b
 static func multi(parent: Node, me: Mesh, count: int, colors := false, shadow := true) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = colors
 	mm.mesh = me
 	mm.instance_count = count
-	mm.custom_aabb = AABB(Vector3(-600, -20, -600), Vector3(1200, 200, 1200))
+	mm.custom_aabb = _box
+	if OS.get_thread_caller_id() == OS.get_main_thread_id(): _near.append(weakref(mm))
 	var ins := MultiMeshInstance3D.new()
 	ins.multimesh = mm
 	ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

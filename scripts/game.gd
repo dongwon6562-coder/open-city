@@ -671,7 +671,7 @@ func _physics_process(dt: float) -> void:
 			else: wake()
 	hurt_t -= dt
 	if hurt_t < 0 and moves.air > .3 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)
-	City.at = 14; _camera(dt); (pursuit.view(cam, dt) if state == "play" else null); brawl.view(cam, dt); _tick_fx(dt); City.at = 15; cars.draw(night); fight.pose(); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw(); street.pose(); brawl.draw()
+	City.at = 14; _camera(dt); (pursuit.view(cam, dt) if state == "play" else null); brawl.view(cam, dt); Geo.follow(cam.global_position); _tick_fx(dt); City.at = 15; cars.draw(night); fight.pose(); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw(); street.pose(); brawl.draw()
 	_marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
 
 ## 쓰러지거나 붙잡힌 뒤: 돈을 내고 병원이나 경찰서 앞에서 깨어난다
