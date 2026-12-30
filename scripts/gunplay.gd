@@ -11,7 +11,7 @@ const FEEL := {
 	rifle = {snd = "rifle", up = .038, side = .006, back = .92, arm = 1.3, shake = .24, punch = .30, bloom = .55, flash = .44, smoke = 2, buzz = [50, .9], hush = 55, brass = Color("#c79a4a"), bl = .038, jolt = 2.0},
 }
 ## 두 손으로 드는 총: 앞손 자리(총 좌표), 총구까지
-const LONG := {shotgun = [Vector3(0, -.74, -.005), 1.10], smg = [Vector3(0, -.60, .005), .86], rifle = [Vector3(0, -.70, .0), 1.24]}
+const LONG := {shotgun = [Vector3(0, -.74, .018), 1.10], smg = [Vector3(0, -.63, .030), .86], rifle = [Vector3(0, -.68, .022), 1.24]}
 ## 자리마다 [피해 배수, 두목의 배수]
 const ZONE := {head = [2.5, 1.6], chest = [1.0, 1.0], gut = [.9, .9], arm = [.7, .7], leg = [.72, .72]}
 const YIELD := ["쏘지 마! 항복이야!", "총 버렸어! 제발 쏘지 마!", "졌어! 손 들었잖아!"]

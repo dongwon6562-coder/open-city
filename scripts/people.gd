@@ -529,7 +529,7 @@ static func _mix(a: Basis, b: Basis, w: float) -> Basis:
 func _gun(p: Person, t2: Transform3D, sh: Vector3, aw: float, long_: bool) -> Transform3D:
 	var k := p.kick * p.kick; var load_ := sin(clampf(p.rel, 0, 1) * PI) if p.rel >= 0 else 0.0; var a := lerpf(.85, 0.0, aw) - k * (.10 if long_ else .22) + load_ * .3 * (1.0 if long_ else -1.0); var y := lerpf(.55, 0.0, aw) if long_ else load_ * .35
 	var b := Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, a) * Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)) # 총열이 앞, 총 위쪽이 위
-	if long_: return Transform3D(b, sh + t2.basis * Vector3(.075, .015, .03) + Vector3(0, -.05 * (1 - aw), -.035 * k) - b * Vector3(0, -.13, 0))
+	if long_: return Transform3D(b, sh + t2.basis * Vector3(.075, .015, .03) + Vector3(-.01 * (1 - aw), -.13 * (1 - aw), .165 * (1 - aw) - .035 * k) - b * Vector3(0, -.13 + .02 * (1 - aw), 0))
 	return Transform3D(b, Vector3(-.045, sh.y + .075 - load_ * .12, sh.z + .46 - .05 * k - load_ * .1) - b * Vector3(0, -.345, -.03))
 
 func _mood(p: Person, tm: float) -> Array: return Mien.of(p, tm, game)
@@ -759,7 +759,7 @@ func draw() -> void:
 				var rr := Figure.reach(Vector3(cv * R.arm[q]), t2 * Vector3(hp.x, s0.y + hp.y, s0.z + hp.z), t2.basis * po, R.up[q], R.fore[q]); ar.basis = Basis(ar.basis.get_rotation_quaternion().slerp(rr[0].basis.get_rotation_quaternion(), p.pw)); fo = Transform3D(Basis(fo.basis.get_rotation_quaternion().slerp(rr[1].basis.get_rotation_quaternion(), p.pw)), ar * Vector3(0, -R.up[q], 0))
 			if hold > 0:
 				if q == 0: gt = _gun(p, t2, cv * R.arm[0], aw, long_)
-				var g0: Vector3 = gt * (Vector3(0, -.40, -.035) if long_ else Vector3(0, -.345, -.03)); var g1: Vector3 = gt * ((Gunplay.LONG[p.weapon][0] as Vector3) + Vector3(0, .1 * p.pump, -.02) if long_ else Vector3(.03, -.35, -.06)); var hg := g0 if q == 0 else g1
+				var g0: Vector3 = gt * (Vector3(0, -.40, -.035) if long_ else Vector3(0, -.345, -.03)); var g1: Vector3 = gt * ((Gunplay.LONG[p.weapon][0] as Vector3) + Vector3(0, .1 * p.pump + (.19 if p.weapon != "smg" else .02) * (1 - aw), -.02) if long_ else Vector3(.03, -.35, -.06)); var hg := g0 if q == 0 else g1
 				if q == 1 and p.rel >= 0: # 탄창을 갈거나 한 발씩 밀어 넣는다
 					var belt := t2 * Vector3(.17, R.clav[1].y + R.arm[1].y - .5, .08); var slot := gt * (Vector3(0, -.5, -.05) if p.weapon == "shotgun" else Vector3(0, -.57, -.14) if p.weapon == "smg" else Vector3(0, -.48, -.06) if long_ else Vector3(0, -.35, -.12)); var u1 := fmod(p.rel * 3, 1.0) if p.weapon == "shotgun" else p.rel
 					hg = hg.lerp(belt, smoothstep(.05, .4, u1)) if u1 < .45 else belt.lerp(slot, smoothstep(.45, .75, u1)) if u1 < .8 else slot.lerp(hg, smoothstep(.8, 1.0, u1))
@@ -780,6 +780,7 @@ func draw() -> void:
 			if rw > 0: ar.basis = _mix(ar.basis, rp.ar[q], rw); fo = Transform3D(_mix(fo.basis, rp.fo[q], rw), ar * Vector3(0, -R.up[q], 0))
 			var hn := fo * Transform3D(Basis(Vector3.BACK, sd * -.06) * Basis(Vector3.RIGHT, (.16 * fl * walk - .06) * (1 - p.pw)), Vector3(0, -R.fore[q], 0)); var carry := q == 1 and p.carry != "" or p.bag == 2 and q == 1 or q == 0 and (p.weapon != "fist" or p.umb or p.rod)
 			var fist := .3 if hm != "" or dn else 1.0 if rq or ready or mvn != "" or p.guard or carry or p.aim else maxf(.75 * jog, .9 if p.feel == "angry" else 0.0); if p.hands > 0 or p.wave or (p.hello > 0 and q == 0): fist = -.2
+			if long_ and hold > 0: fist = 1.0
 			if act: fist = act.get("fist", .6); if act.has("fl") and q == 1: fist = act.fl
 			var c0 := lerpf(.45, 1.35, fist) if fist >= 0 else .05; var c3 := lerpf(.55, 1.6, fist) if fist >= 0 else .08; var f1 := hn * Transform3D(Basis(R.kax[q], sd * c0), R.k1[q])
 			if act or p.duty: p.hand[q] = base * hn
