@@ -1,6 +1,6 @@
 extends SceneTree
 ## 아무 버튼이나 누르며 오래 놀아 보고 이상한 일을 찾는다: godot --headless --path . --fixed-fps 60 -s tests/monkey.gd -- [씨앗] [놀이 초] [horse: 말을 자주 태운다 | guns: 총을 들고 경찰과 싸운다]
-var g; var h; var C; var W; var rng := RandomNumberGenerator.new(); var seen := {}; var last := []; var slow := []
+var g; var h; var C; var W; var rng := RandomNumberGenerator.new(); var seen := {}; var last := []; var slow := []; var _ms := []
 func _initialize() -> void: _go.call_deferred()
 func touch(i: int, p: Vector2, on := true) -> void:
 	var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = on; h._input(e)
@@ -16,10 +16,14 @@ func _go() -> void:
 	g = load("res://main.tscn").instantiate(); root.add_child(g); h = g.hud; g.auto_quality = false; for i in 5: await physics_frame
 	g.start(); g.cash = 30000; for w in ["bat", "pistol"]: g.fight.give(w, 90)
 	var n0 := 0; var still := 0.0; var at := Vector2.ZERO; var act := 0.0; var hop := 0.0; var wait := 0.0; var t0 := Time.get_ticks_msec(); var f0 := Engine.get_physics_frames()
-	while (Engine.get_physics_frames() - f0) / 60.0 < secs and Time.get_ticks_msec() - t0 < 100000:
+	while (Engine.get_physics_frames() - f0) / 60.0 < secs and Time.get_ticks_msec() - t0 < int(OS.get_environment("WALL") if OS.has_environment("WALL") else "100000"):
 		var u := Time.get_ticks_usec(); var pv := Vector2(g.px, g.pz); await physics_frame; await process_frame; var ms := (Time.get_ticks_usec() - u) / 1000.0
 		if ms > 120 and hop < 19.5: slow.append("%.0fms %s 옮김 %.0fm" % [ms, last.slice(-2), pv.distance_to(Vector2(g.px, g.pz))])
 		var dt := 1 / 60.0; act -= dt; hop -= dt
+		_ms.append(ms)
+		if _ms.size() >= 18000: # 5분마다 상태 (오래 돌릴 때)
+			_ms.sort(); var P := func(k: int) -> int: return int(Performance.get_monitor(k))
+			print("상태 %d분  평균 %.1fms  95%% %.1fms  메모리 %dMB  물건 %d  노드 %d  떠도는 노드 %d  사람 %d  차 %d  돈 %d" % [(Engine.get_physics_frames() - f0) / 3600, _ms.reduce(func(q, w): return q + w) / _ms.size(), _ms[int(_ms.size() * .95)], P.call(Performance.MEMORY_STATIC) / 1048576, P.call(Performance.OBJECT_COUNT), P.call(Performance.OBJECT_NODE_COUNT), P.call(Performance.OBJECT_ORPHAN_NODE_COUNT), g.people.list.size(), g.cars.list.size(), g.cash]); _ms.clear()
 		if h.shop:
 			var it: Array = g.shops.items().filter(func(e): return e.f != null); wait += dt
 			if wait > .6 or it.is_empty(): wait = 0; did("가게 닫기"); h.close_shop()

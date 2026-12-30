@@ -27,6 +27,7 @@ func brawl(lim: float) -> String: ## 총이나 방망이로 가까운 적부터
 		if g.state == "down": H.fire = false; await wait(260); return "졌음"
 		if g.job.is_empty() and (g.crew.gang.is_empty() or g.crew.deal == "done") and g.estate.raid.is_empty(): return "이김"
 		var fs: Array = g.fight.near_foes(70.0)
+		if g.crew.gang.size(): fs = g.crew.gang.foes.filter(func(q): return not q.ko and not q.gone)
 		if fs.is_empty(): if g.target != null: walk(g.target)
 		if fs.is_empty(): continue
 		fs.sort_custom(func(p, q): return Vector2(p.x, p.z).distance_to(me) < Vector2(q.x, q.z).distance_to(me)); var f = fs[0]; var l := Vector2(f.x, f.z).distance_to(me)

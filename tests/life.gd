@@ -33,6 +33,7 @@ func estate() -> void:
 		var u: Dictionary = E.place(k); await to(u.at); S.open(u if u.k != "gem" else {id = k, k = "gem", name = u.name, at = u.at, out = u.out}); await process_frame; ok(S.tabs().any(func(q): return q[0] == "own"), "인수 탭 " + k); S.set_tab("own"); ok(S.items().size() == 1 and S.items()[0].p > 0, "%s 인수 $%d" % [u.name, S.items()[0].p]); await process_frame; g.hud.close_shop()
 	S.wipe(); ok(E.mine.is_empty(), "처음부터")
 
+	E.mine = {bar0 = {held = 0.0, up = {}, boost = 0.0}}; g.stars = 0; S.cur = E.place("bar0"); E.tick(9.0); S._slept = -99.0; g.hour = 12.0; S._sleep(17.5); E.tick(9.0); var h0: float = E.mine.bar0.held; ok(h0 > 50, "자는 동안 장사 +%d" % h0); S.cur = E.place("bar0"); S._sleep(7.5); E.tick(9.0); ok(absf(E.mine.bar0.held - h0) < 5, "바로 또 자면 안 쌓임 %d" % E.mine.bar0.held)
 func chase() -> void:
 	var H = g.chase; var o: Vector2 = load("res://scripts/town.gd").start; await to(o); g._set_stars(3); g.seen = true; H._wait = .1; await wait(20); ok(H.on(), "별 셋이면 헬기가 뜸")
 	var mn := 1e9; var hit := 0; var saw := false
