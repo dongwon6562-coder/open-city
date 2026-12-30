@@ -18,7 +18,7 @@ func hire() -> void:
 	var E = g.estate; var p: Dictionary = E.place("bar0"); await to(p.at + p.street * 2); g.shops.open(p); await process_frame
 	ok(g.shops.tabs().any(func(t): return t[0] == "crew"), "술집의 사람 탭"); g.shops.set_tab("crew"); var l: Array = g.shops.items(); print(l.map(func(q): return q.n)); var m0: int = g.cash; l[0].f.call(); ok(B.men.size() == 1 and g.cash < m0, "한 명 구함 -%d" % (m0 - g.cash)); await process_frame
 	E._buy("bar0"); g.shops.set_tab("own"); print(g.shops.items().map(func(q): return q.n)); await process_frame; g.shops.set_tab("crew"); ok(g.shops.items().size() == 3, "내 술집에는 세 명"); g.hud.close_shop(); await wait(120); ok(B.body.size() == 1, "밖에서 기다림")
-	m0 = g.cash; g.clock += 24; await wait(90); ok(g.cash < m0 and B.deal == "ask", "일당 -%d, 핀치 패의 요구" % (m0 - g.cash)); var d0: int = E.daily("bar0"); B.settle("pay"); ok(E.daily("bar0") < d0, "보호비를 내면 수입이 줆 %d → %d" % [d0, E.daily("bar0")])
+	m0 = g.cash; E.mine["food0"] = {held = 0.0, up = {}, boost = 0.0}; g.clock += 24; await wait(90); ok(g.cash < m0 and B.deal == "ask", "일당 -%d, 핀치 패의 요구" % (m0 - g.cash)); var d0: int = E.daily("bar0"); B.settle("pay"); ok(E.daily("bar0") < d0, "보호비를 내면 수입이 줆 %d → %d" % [d0, E.daily("bar0")])
 	g.cash = 0; for i in 2: g.clock += 24; E.mine["bar0"].held = 0.0; await wait(90)
 	ok(B.men.is_empty(), "일당을 이틀 못 주면 떠남"); add("gus"); g.hud.open_menu(); g.hud.gang = true; g.hud.queue_redraw(); await process_frame; await process_frame; ok(g.hud.gang, "부하 화면"); g.hud.close_menu()
 func follow() -> void:

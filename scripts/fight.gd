@@ -69,6 +69,7 @@ func cycle() -> void:
 	weapon = ORDER[i]; reload = 0; combo = 0; Sfx.play("cloth", .7); game.hud.toast(WEAPONS[weapon].name)
 
 func _refill(w: String) -> void:
+	if not is_gun(w): return # 장전하던 중에 무기가 바뀌었을 때
 	var n := mini(WEAPONS[w].mag - mag[w], ammo[w]); mag[w] += n; ammo[w] -= n
 
 func attack() -> void: # 버튼을 누른 순간

@@ -4,7 +4,7 @@ extends Node3D
 
 const R := 30.0; const STEP := 2.5 ## 꾸미는 반지름과 칸의 크기. 물속 안개는 26m에서 끝난다
 const FISHES := [["고등어", 22, .34, 2.6, 4.2], ["줄무늬농어", 13, .62, 1.5, 2.6], ["붉돔", 10, .50, 1.0, 1.6], ["고등어", 16, .26, 2.4, 2.4]] ## 이름, 마리, 길이, 빠르기, 떼의 크기
-const MAX := {kelp = 150, grass = 420, rock = 70, star = 40, urchin = 46}
+const MAX := {kelp = 150, grass = 420, rock = 150, star = 40, urchin = 46}
 var game; var on := false
 var _mm := {}; var _at := Vector2(1e9, 0); var _new := {}; var _row := 999; var _to := Vector2.ZERO; var _schools := []; var _bub: MultiMesh; var _bubs := []; var _exh := 0.0; var _murk: MeshInstance3D; var _far := 0.0
 ## 물속에서는 안개 너머를 그리지 않는다
