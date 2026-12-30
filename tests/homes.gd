@@ -144,3 +144,14 @@ func _fps(a: Array) -> void: # 방마다 서서 재기: fps 폴더. Mac에서 �
 		for i in 240: await process_frame; var now := Time.get_ticks_usec(); worst = maxi(worst, now - was); was = now
 		L.append("%s %.1ffps 가장 느림 %dms 짓기 %dms" % [k, 240e6 / (was - t0), worst / 1000, t]); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, k]); g.rooms.leave()
 	print("달리기 실내 ", L)
+func _leak(a: Array) -> void: # 같은 집들을 드나들어도 마디와 자원이 쌓이지 않나(거리는 비우고 한 자리에서)
+	var c := []; var L := []; for k in ["house", "hall", "office"]: L.append(find(k, 0))
+	g.respawn(L[0].at + L[0].street); await f(1500)
+	for r in 12:
+		for p in L: calm(); g.homes.open[p.id] = 1e9; await _in(p, a); g.respawn(L[0].at + L[0].street); await f(3)
+		calm(); await f(30); var n := 0; for q in g.get_children(): n += 1 + q.get_child_count()
+		c.append([n, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6, .1)])
+	ok(c[11][1] - c[4][1] < 60 and c[11][2] - c[4][2] < 12, "집을 드나들어도 쌓이지 않음 [게임 마디, 모든 마디, 자원, MB] %s" % [c])
+func _in(p: Dictionary, a: Array) -> void:
+	if a.size() > 2: await f(10); return
+	g.homes.go(p); await f(10); g.rooms.leave(true)
