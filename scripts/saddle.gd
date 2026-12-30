@@ -15,7 +15,7 @@ func setup(g) -> void:
 	game = g; var m := Geo.mat({roughness = .62, metallic_specular = .4, vertex_color_is_srgb = true})
 	_tack = MeshInstance3D.new(); _tack.mesh = load("res://assets/animals/saddle.res"); _head = MeshInstance3D.new(); _head.mesh = load("res://assets/animals/bridle.res")
 	for q in [_tack, _head]: q.material_override = m; q.visible = false; add_child(q)
-	var r := MeshInstance3D.new(); r.mesh = _rein; r.material_override = Geo.mat({albedo_color = Color("#2c1a0d"), roughness = .7, cull_mode = 2}); r.custom_aabb = AABB(Vector3(-6500, -100, -6500), Vector3(13000, 700, 13000)); add_child(r)
+	var r := MeshInstance3D.new(); r.mesh = _rein; r.material_override = Geo.mat({albedo_color = Color("#2c1a0d"), roughness = .7, cull_mode = 2}); r.custom_aabb = Geo.ALL; add_child(r)
 
 # ---------- 타고 내리기 ----------
 func label() -> String:

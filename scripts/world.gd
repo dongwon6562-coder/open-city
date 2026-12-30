@@ -47,6 +47,7 @@ static func _court(q: Array) -> void:
 	c.y /= l.size(); for k in l: hgt[k] = c.y
 static func on_court(c: Dictionary, x: float, z: float) -> Vector2: var d := Vector2(x - c.at.x, z - c.at.y); return Vector2(d.x * cos(c.yaw) - d.y * sin(c.yaw), d.x * sin(c.yaw) + d.y * cos(c.yaw)) ## 코트에서 본 자리 (길이, 폭)
 static var shades := PackedByteArray()
+static var trails := [] ## 산길 [점들]. _load()가 채우므로 그보다 위에 있어야 한다
 static var ready := _load()
 
 ## 이 자리에서 하늘이 트인 정도 0~1
@@ -268,7 +269,10 @@ static func _roadside() -> void:
 				_stand(k, v, c, all); if k == "camp": _pave(v, c, 9.0, 2)
 				break
 ## 숲길: 들머리에서 길 반대쪽으로 굽이굽이 들어가 모닥불 자리에서 끝난다
-static var trails := [] ## [점들]
+static func _housed(v: Vector2) -> bool:
+	var c := chunk_of(v.x, v.y)
+	for a in range(-1, 2): for b in range(-1, 2): for j: int in lchunk.get(c + Vector2i(a, b), []): if Vector2(lots[j][0], lots[j][1]).distance_to(v) < maxf(lots[j][3], lots[j][4]) / 2 + 9: return true
+	return false
 static func _trail(o: Vector2, road: Vector2, all: Array[Vector2], rg: RandomNumberGenerator) -> bool:
 	var d := (o - road).normalized(); var P := PackedVector2Array([road, o]); var p := o + d * 9
 	for q in rg.randi_range(9, 16):
@@ -278,6 +282,7 @@ static func _trail(o: Vector2, road: Vector2, all: Array[Vector2], rg: RandomNum
 			var k := absf(g - h) * 1.5 + absf(a - 3) * .4 + (3.0 if soil(v.x, v.y, 3) < 100 else 0.0) + rg.randf() * 1.5; if k < bk: bk = k; best = u
 		if bk > 12: break
 		d = best; p += d * 18
+	for q in range(2, P.size()): if all.any(func(x): return x.distance_to(P[q]) < 17) or _housed(P[q]): P = P.slice(0, q); break # 남의 집 마당 앞에서 멈춘다
 	if P.size() < 7: return false
 	var e := P[-1]
 	if not _fits(e, 8.0) or not all.all(func(x): return x.distance_to(e) > 40): return false

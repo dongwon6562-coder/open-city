@@ -22,7 +22,7 @@ func setup(g) -> void:
 		m.set_shader_parameter("piv", pv); m.set_shader_parameter("tall", SPEC[k][8]); m.set_shader_parameter("down_n", SPEC[k][6]); m.set_shader_parameter("down_h", SPEC[k][7]); m.set_shader_parameter("kind", float([0, 1, 2, 2, 3][k])); _mm.append([]); _mi.append([])
 		for L in 3:
 			var q := MultiMesh.new(); q.transform_format = MultiMesh.TRANSFORM_3D; q.use_colors = true; q.use_custom_data = true; q.mesh = ms[L]; q.instance_count = 32; q.visible_instance_count = 0
-			var mi := MultiMeshInstance3D.new(); mi.multimesh = q; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-6500, -100, -6500), Vector3(13000, 700, 13000)); mi.visible = false; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if L < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _mm[k].append(q); _mi[k].append(mi)
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = q; mi.material_override = m; mi.custom_aabb = Geo.ALL; mi.visible = false; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if L < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _mm[k].append(q); _mi[k].append(mi)
 	_cm = Geo.mat({albedo_color = Color("#7a2f2a")}); var l := MeshInstance3D.new(); l.mesh = _cord; l.material_override = _cm; add_child(l)
 
 func make(k: int, x: float, z: float, r: RandomNumberGenerator) -> Beast:

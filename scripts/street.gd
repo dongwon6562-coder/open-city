@@ -39,7 +39,7 @@ func setup(g) -> void:
 	chats = Chats.new(); chats.st = self; chats.game = g
 	shows = Buskers.new(); shows.st = self; shows.game = g; add_child(shows); works = Works.new(); works.st = self; works.game = g; add_child(works); works.setup(); transit = Transit.new(); transit.st = self; transit.game = g; add_child(transit); transit.setup()
 
-func _wide(mm: MultiMesh) -> void: mm.custom_aabb = AABB(Vector3(-6000, -20, -8000), Vector3(12000, 640, 12000))
+func _wide(mm: MultiMesh) -> void: mm.custom_aabb = Geo.ALL
 
 ## 물건 하나를 이번 화면에 그린다
 func put(k: String, T: Transform3D, c := Color(1, 1, 1, .7)) -> void:

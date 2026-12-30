@@ -25,7 +25,7 @@ func setup(g) -> void:
 
 func _multi(me: Mesh, n: int, custom: bool) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.mesh = me; if Geo.made != null: Geo.made.append([me, false, false]) # 처음 물에 들어갈 때 멈칫하지 않게 미리 그려 둔다
-	mm.instance_count = n; mm.visible_instance_count = 0; mm.custom_aabb = AABB(Vector3(-6000, -60, -6000), Vector3(12000, 120, 12000))
+	mm.instance_count = n; mm.visible_instance_count = 0; mm.custom_aabb = Geo.ALL
 	var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); return mm
 
 static func _fish(k: String) -> Mesh:

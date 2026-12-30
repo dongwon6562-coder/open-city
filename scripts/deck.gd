@@ -69,7 +69,7 @@ static func _piers(B: Builder, w: World.Way) -> void:
 static func _towers(B: Builder) -> void:
 	var sp := []
 	var cs := [Color("#4d7078"), Color("#8a5a48"), Color("#5c6f86"), Color("#6f7a5c")]
-	for w in World.ways: if w.k == "span": sp.append([w, 0.0, w.length(), 26.0 + clampf(w.length() / 30, 0, 14), cs[w.e.i % 4]])
+	for w in World.ways: if w.k == "span" and w.length() > 75: sp.append([w, 0.0, w.length(), 26.0 + clampf(w.length() / 30, 0, 14), cs[w.e.i % 4]])
 	for w in World.ways: # 고속도로가 강을 건너는 구간
 		if w.k != "hw": continue
 		var a := -1.0; var s := 0.0

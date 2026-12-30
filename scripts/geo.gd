@@ -150,6 +150,7 @@ static func mat(o := {}) -> StandardMaterial3D:
 
 static var made = [] ## 첫 화면에서 미리 한 번 그려 둘 것들 [모양, 색 사용, 그림자]. 준비가 끝나면 null
 ## 차, 사람, 먼지처럼 자리가 늘 바뀌는 그림의 "보이는 범위". 내 둘레를 따라다닌다. 예전에는 도시 한가운데에 멈춰 있어 시골에서 도시를 등지면 내 차가 사라졌다
+const ALL := AABB(Vector3(-6500, -120, -9300), Vector3(13000, 760, 13000)) ## 섬 전체와 둘레 바다. 늘 움직이는 여럿 묶음의 보이는 범위
 static var _box := AABB(Vector3(-600, -120, -600), Vector3(1200, 500, 1200)); static var _near: Array[WeakRef] = []
 static func follow(p: Vector3) -> void:
 	if (p - _box.get_center()).abs()[(p - _box.get_center()).abs().max_axis_index()] < 150: return

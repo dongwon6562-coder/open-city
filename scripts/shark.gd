@@ -7,7 +7,7 @@ var game; var st := ""; var p := Vector3.ZERO; var v := Vector3.ZERO ## st: ì—†ì
 var cool := 45.0; var swum := 0.0; var bites := 0; var shoved := 0; var push_t := 0.0; var _t := 0.0; var _a := 0.0; var _s := 1.0; var _ph := 0.0; var _mm: MultiMesh; var _hit := false; var _roll := 0.0
 
 func setup(g) -> void:
-	game = g; _mm = MultiMesh.new(); _mm.transform_format = MultiMesh.TRANSFORM_3D; _mm.use_custom_data = true; _mm.mesh = body(); _mm.instance_count = 1; _mm.visible_instance_count = 0; _mm.custom_aabb = AABB(Vector3(-6000, -60, -6000), Vector3(12000, 120, 12000))
+	game = g; _mm = MultiMesh.new(); _mm.transform_format = MultiMesh.TRANSFORM_3D; _mm.use_custom_data = true; _mm.mesh = body(); _mm.instance_count = 1; _mm.visible_instance_count = 0; _mm.custom_aabb = Geo.ALL
 	if Geo.made != null: Geo.made.append([_mm.mesh, false, false])
 	var i := MultiMeshInstance3D.new(); i.multimesh = _mm; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i)
 

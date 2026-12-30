@@ -9,7 +9,7 @@ var ev := {}; var cool := 40.0; var _t := 0.0; var act := 0.0; var _box: MultiMe
 
 func setup(g) -> void:
 	game = g; var G := Geo.new(); G.box(0, 0, 0, .7, .6, .7, Color("#b08a58")); G.box(0, .25, 0, .72, .08, .72, Color("#8a6a42")); G.box(0, .55, 0, .74, .08, .74, Color("#8a6a42"))
-	_box = MultiMesh.new(); _box.transform_format = MultiMesh.TRANSFORM_3D; _box.mesh = G.mesh(Geo.mat()); _box.instance_count = 6; _box.visible_instance_count = 0; var mi := MultiMeshInstance3D.new(); mi.multimesh = _box; mi.custom_aabb = AABB(Vector3(-6000, -10, -8000), Vector3(12000, 600, 12000)); add_child(mi)
+	_box = MultiMesh.new(); _box.transform_format = MultiMesh.TRANSFORM_3D; _box.mesh = G.mesh(Geo.mat()); _box.instance_count = 6; _box.visible_instance_count = 0; var mi := MultiMeshInstance3D.new(); mi.multimesh = _box; mi.custom_aabb = Geo.ALL; add_child(mi)
 
 func _free() -> bool: return game.active < 0 and game.job.is_empty() and not game.jobs.on() and game.stars == 0
 func near() -> Dictionary:
