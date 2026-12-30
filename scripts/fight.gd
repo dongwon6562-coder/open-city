@@ -6,21 +6,33 @@ const WEAPONS := {
 	fist = {name = "맨주먹", price = 0},
 	bat = {name = "야구방망이", price = 150},
 	pistol = {name = "권총", price = 600, dmg = 26.0, r = 42.0, cd = .3, mag = 12, load = 1.2, box = 36, box_price = 60, spread = .02},
+	bottle = {name = "빈 병", price = 0}, lid = {name = "쓰레기통 뚜껑", price = 0}, plank = {name = "각목", price = 0}, chair = {name = "의자", price = 0}, club = {name = "떨어진 방망이", price = 0}, # 주워 쓰는 것(brawl.gd)
 	shotgun = {name = "산탄총", price = 1400, dmg = 72.0, r = 20.0, cd = .9, mag = 6, load = 1.8, box = 18, box_price = 90, spread = .05},
 }
 const ORDER := ["fist", "bat", "pistol", "shotgun"]
-# d 길이, h 맞는 순간, dmg 피해, r 거리, push 밀기, ko 넘어뜨림
+# d 길이, h 맞는 순간, dmg 피해, r 거리, push 밀기, ko 넘어뜨림, z 맞는 자리, ps 몸짓(brawl.gd), up 띄움, brk 막기를 깬다
 const MOVES := {
 	jab = {d = .3, h = .12, dmg = 11.0, r = 1.75, push = 2.0, ko = false},
 	cross = {d = .34, h = .14, dmg = 13.0, r = 1.8, push = 2.5, ko = false},
-	kick = {d = .56, h = .24, dmg = 22.0, r = 2.1, push = 6.0, ko = true},
-	bat1 = {d = .46, h = .2, dmg = 24.0, r = 2.2, push = 3.5, ko = false},
+	kick = {d = .56, h = .24, dmg = 22.0, r = 2.1, push = 6.0, ko = true, z = "gut"},
+	bat1 = {d = .46, h = .2, dmg = 24.0, r = 2.2, push = 3.5, ko = false, z = "side"},
 	bat2 = {d = .7, h = .32, dmg = 38.0, r = 2.3, push = 8.0, ko = true},
-	foe_jab = {d = .85, h = .5, dmg = 8.0, r = 1.8, push = 2.0, ko = false},
-	foe_kick = {d = 1.05, h = .66, dmg = 14.0, r = 2.1, push = 5.0, ko = true},
-	foe_bat = {d = 1.0, h = .62, dmg = 15.0, r = 2.25, push = 4.0, ko = false},
+	foe_jab = {d = .85, h = .5, dmg = 9.0, r = 1.8, push = 2.0, ko = false},
+	foe_kick = {d = 1.05, h = .66, dmg = 15.0, r = 2.1, push = 5.0, ko = true, z = "gut"},
+	foe_bat = {d = 1.0, h = .62, dmg = 15.0, r = 2.25, push = 4.0, ko = false, z = "side"},
+	hook = {d = .42, h = .17, dmg = 15.0, r = 1.8, push = 2.5, ko = false, z = "side", ps = "hook"},
+	body = {d = .38, h = .15, dmg = 14.0, r = 1.8, push = 2.0, ko = false, z = "gut", ps = "body"},
+	upper = {d = .6, h = .23, dmg = 23.0, r = 1.85, push = 5.0, ko = true, z = "chin", ps = "upper", up = true},
+	counter = {d = .58, h = .24, dmg = 34.0, r = 2.3, push = 7.0, ko = true, z = "side", ps = "wild"},
+	shove = {d = .46, h = .15, dmg = 3.0, r = 1.95, push = 8.0, ko = false, z = "push", ps = "push"},
+	slash = {d = .46, h = .19, dmg = 27.0, r = 2.05, push = 3.5, ko = false, z = "side", ps = "slash"},
+	heave = {d = .8, h = .36, dmg = 40.0, r = 2.2, push = 8.0, ko = true, z = "side", ps = "heave"},
+	throw = {d = .46, h = .2, dmg = 0.0, r = 0.0, push = 0.0, ko = false, ps = "throw", out = true},
+	foe_hook = {d = .95, h = .58, dmg = 12.0, r = 1.8, push = 3.0, ko = false, z = "side", ps = "hook"},
+	foe_wild = {d = 1.35, h = .85, dmg = 20.0, r = 2.0, push = 6.0, ko = true, z = "side", ps = "wild", brk = true},
+	foe_throw = {d = .95, h = .62, dmg = 0.0, r = 0.0, push = 0.0, ko = false, ps = "throw", out = true},
 }
-const COMBO := {fist = ["jab", "cross", "jab", "kick"], bat = ["bat1", "bat1", "bat2"]}
+const COMBO := {fist = ["jab", "cross", "body", "kick", "jab", "hook", "body", "upper"], bat = ["bat1", "bat1", "bat2"], club = ["bat1", "bat1", "bat2"], plank = ["bat1", "bat1", "bat2"], bottle = ["slash"], lid = ["slash", "slash", "heave"], chair = ["heave"]}
 
 var game
 var weapon := "fist"; var owned := {fist = true}; var ammo := {pistol = 0, shotgun = 0}; var mag := {pistol = 0, shotgun = 0}
@@ -62,6 +74,7 @@ func give(w: String, n := 0) -> void:
 		if mag[w] == 0: _refill(w)
 
 func cycle() -> void:
+	if game.brawl.holds(): game.brawl.drop(); Sfx.play("cloth", .7); game.hud.toast(WEAPONS[weapon].name); return # 주운 것은 내려놓는다
 	var i := ORDER.find(weapon)
 	for _q in ORDER.size():
 		i = (i + 1) % ORDER.size()
@@ -78,6 +91,7 @@ func attack() -> void: # 버튼을 누른 순간
 		if can_ride() and game.state == "play" and me.down <= 0: _fire()
 		return
 	if game.state != "play" or me.down > 0 or me.stag > 0 or guard: return
+	if game.brawl.slip > .12: queued = .3; return
 	if is_gun(weapon):
 		if not game.cover.on.is_empty() and game.cover.peek < .75 and mag[weapon] > 0 and reload <= 0: queued = .3; return # 몸을 내민 다음에 쏜다
 		_fire(); return
@@ -89,7 +103,9 @@ func attack() -> void: # 버튼을 누른 순간
 	if lock: me.yaw = atan2(lock.x - me.x, lock.z - me.z)
 	var c: Array = COMBO[weapon]
 	if combo_t <= 0: combo = 0
-	start_move(me, c[combo % c.size()]); combo += 1; combo_t = .85; me.stance = 4; Sfx.play("swing", 1, 1.0 if weapon == "fist" else .7)
+	var ctr: bool = game.brawl.open > 0 and lock != null and not is_gun(weapon)
+	if ctr: game.brawl.open = 0.0; combo = 0
+	start_move(me, "counter" if ctr and weapon in ["fist", "bottle"] else c[-1] if ctr else c[combo % c.size()]); combo += 1; combo_t = .85; me.stance = 4; Sfx.play("swing", 1, 1.0 if weapon == "fist" else .7)
 
 func pick_lock(r: float) -> void:
 	var me: People.Person = game.me; var best := 1e9; lock = null; carlock = null; var on_ := riding(); var f := Vector2(sin(game.cam_yaw), cos(game.cam_yaw)); var gun := is_gun(weapon)
@@ -185,14 +201,17 @@ func start_move(p: People.Person, mv: String) -> void:
 func progress(p: People.Person, dt: float) -> void:
 	if p.at <= 0: return
 	var m: Dictionary = MOVES[p.atk]; p.at -= dt
+	if not p.struck and p == game.me and lock and not lock.gone and not is_gun(weapon): p.yaw = lerp_angle(p.yaw, atan2(lock.x - p.x, lock.z - p.z), minf(1, 14 * dt)) # 치는 동안 상대를 따라 돈다
 	if p.struck or p.ad - p.at < m.h: return
 	p.struck = true; var f := Vector2(sin(p.yaw), cos(p.yaw)); var hit := false
+	if m.has("out"): game.brawl.release(p); return
 	for q in game.people.list:
 		if q == p or q.hidden or q.ko or q.down > .8 or q == game.npc or q.safe or (p.kind == "foe" and q != game.me and not q.ally) or (q.ally and p == game.me) or p.ally and q.kind != "foe": continue
 		var d := Vector2(q.x - p.x, q.z - p.z); var l := d.length()
 		if l < m.r and absf(q.y - p.y) < 1.2 and (d / maxf(l, .01)).dot(f) > .35:
 			damage(q, m.dmg, p, m.ko); hit = true
-			if p != game.me or m.dmg < 20: break
+			if p != game.me or m.dmg < 20 or m.has("up"): break
+	if hit and p == game.me and game.brawl.holds() and m.get("z", "") != "push": game.brawl.wear()
 	if not hit and p == game.me and p.inside: game.rooms.smash(p.x + f.x * .9, p.z + f.y * .9)
 	elif not hit and p == game.me: # 자동차를 때리면 찌그러진다
 		for c in game.cars.list: if Vector2(c.x - p.x - f.x * 1.3, c.z - p.z - f.y * 1.3).length() < 1.5: game.cars.hurt(c, m.dmg * .3); Sfx.play("bump", .8); break
@@ -200,19 +219,25 @@ func progress(p: People.Person, dt: float) -> void:
 func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gun := false) -> void:
 	var d := Vector2(v.x - src.x, v.z - src.z).normalized(); var at := Vector3(v.x - d.x * .25, v.y + 1.25, v.z - d.y * .25)
 	if v == game.me:
-		if game.state != "play": return
-		if guard and not gun and Vector2(sin(v.yaw), cos(v.yaw)).dot(-d) > .1:
-			if guard_t < .28: src.stag = 1.5; src.at = 0; slow = .25; Sfx.play("parry"); hits_row += 1; hits_t = 2.5; combo = COMBO[weapon].size() - 1 if not is_gun(weapon) else 0; combo_t = 1.4; game.puff(at, Vector3.ZERO, .7, 3, .2, Color(1.5, 2.6, 3)); return
+		if game.state != "play" or game.brawl.safe() and not gun: return
+		if guard and not gun and MOVES.get(src.atk, {}).has("brk") and src.at > 0: guard = false; Sfx.play("parry", .5, .6); dmg *= .6 # 큰 주먹은 막기를 깬다. 몸을 빼서 피해야 한다
+		elif guard and not gun and Vector2(sin(v.yaw), cos(v.yaw)).dot(-d) > .1:
+			if guard_t < .28: game.brawl.reel(src, "off", -1.0, 1.5); slow = .25; Sfx.play("parry"); hits_row += 1; hits_t = 2.5; combo = COMBO[weapon].size() - 1 if not is_gun(weapon) else 0; combo_t = 1.4; game.puff(at, Vector3.ZERO, .7, 3, .2, Color(1.5, 2.6, 3)); return
+			if weapon == "lid": game.brawl.wear(); Sfx.play("ping", .9, .8); return
 			game.harm(dmg * .15); Sfx.play("hit", .5, 1.4); v.kx = d.x * 1.5; v.kz = d.y * 1.5; return
 		var a := minf(armor, dmg * .7); armor -= a; game.harm(dmg - a); hits_row = 0; Sfx.play("hit", 1, .85); game.shake = minf(.7, game.shake + .25); v.at = 0
 		bleed(at, d, 3)
 		if game.state != "play": return
 		game.people.jar(v, d, 4.5 if not gun else 6.0, _side(src))
 		if heavy: game.people.knock(v, d.x * 6, d.y * 6, .8); v.down = 1.3
-		elif not gun: v.stag = .28; v.kx = d.x * 2.5; v.kz = d.y * 2.5
+		elif not gun: game.brawl.reel(v, MOVES.get(src.atk, {}).get("z", "head"), _side(src), .32); v.kx = d.x * 2.5; v.kz = d.y * 2.5; game.brawl.punch(.35, _side(src))
 		return
+	if not gun and game.brawl.blocks(v, src, heavy, d): return
 	game.squad.hurt(v)
-	game.people.jar(v, d, (clampf(3.5 + dmg * .17, 4, 10)) * (.6 if v.boss else 1.0), _side(src)); var ped := v.kind == "ped"; v.hp -= dmg; v.stag = .42 if not v.boss else .18; v.at = 0; v.kx = d.x * 3; v.kz = d.y * 3; v.hurt_t = 4; v.cool = maxf(v.cool, .35)
+	game.people.jar(v, d, (clampf(3.5 + dmg * .17, 4, 10)) * (.6 if v.boss else 1.0), _side(src)); var ped := v.kind == "ped"; v.hp -= dmg
+	var firm: bool = v.kind == "foe" and not gun and not heavy and v.hp > 0 and v.at > 0 and not v.struck and v.ad - v.at > MOVES[v.atk].h * .25 and v.temper != "cheap" and MOVES.get(src.atk, {}).get("z", "") != "push" # 이미 내지르는 중이면 가벼운 주먹으로는 못 끊는다
+	if not firm: v.stag = .42 if not v.boss else .18; v.at = 0
+	v.kx = d.x * 3; v.kz = d.y * 3; v.hurt_t = 4; v.cool = maxf(v.cool, .35)
 	if src == game.me: hits_row += 1; hits_t = 2.5; mark = .25; mark_ko = v.hp <= 0; slow = slow if gun else maxf(slow, .045 if dmg < 20 else .08); Sfx.buzz(25, .6 if dmg < 20 else 1.0)
 	Sfx.voice("ugh" if v.hp > 0 else "scream" if gun else "yell", v.fem, Vector3(v.x, v.y + 1.6, v.z), .8)
 	bleed(at, d, 9 if gun or dmg > 30 else 4)
@@ -222,7 +247,10 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 		elif ped or v.kind == "clerk": game.law.crime(.4); game.law.shame(1.5 if v.hp > 0 else 4.0)
 		if ped or v.kind == "clerk": game.folk.feel(v, -3, "hit")
 		if v.inside: game.rooms.start_rob()
-	if v.hp <= 0: knock_out(v, d * 7, src)
+	var done: bool = not firm and game.brawl.hit(v, d, dmg, src, heavy, gun)
+	if v.ko: pass
+	elif v.hp <= 0: knock_out(v, d * 7, src)
+	elif done: pass
 	elif heavy and not v.boss: game.people.knock(v, d.x * 7, d.y * 7, .8); v.down = 1.8
 	v.call = 0; v.hands = 0
 	if v.inside and not v.ko and ped and game.rooms.cur and game.rooms.cur.k != "sub": v.hands = 1e9
@@ -232,10 +260,11 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 		else: v.flee = 8; v.fx = src.x; v.fz = src.z
 
 ## 어느 손으로 쳤나: 맞은 몸이 반대쪽으로 돈다
-func _side(src: People.Person) -> float: return {jab = -1.0, foe_jab = -1.0, cross = 1.0, bat1 = 1.2, bat2 = 1.4, foe_bat = 1.2}.get(src.atk if src.at > 0 else "", randf_range(-.6, .6))
+func _side(src: People.Person) -> float: return {jab = -1.0, foe_jab = -1.0, cross = 1.0, bat1 = 1.2, bat2 = 1.4, foe_bat = 1.2, hook = -1.3, foe_hook = -1.2, body = .5, upper = .3, counter = 1.4, slash = 1.2, heave = .4, foe_wild = 1.4}.get(src.atk if src.at > 0 else "", randf_range(-.6, .6))
 
 func knock_out(v: People.Person, push: Vector2, src = null) -> void:
-	v.ko = true; game.people.knock(v, push.x, push.y, .9); v.down = 11; v.at = 0; v.stance = 0
+	v.ko = true; v.reel = {}; if v.kind == "foe" and v.weapon in ["bat", "bottle"] and not v.gone and v.down <= 0 and v.y > .3: game.brawl.put("club" if v.weapon == "bat" else "bottle", Vector3(v.x - push.x * .06, v.y, v.z - push.y * .06)); v.weapon = "fist"
+	game.people.knock(v, push.x, push.y, .9); v.down = 11; v.at = 0; v.stance = 0
 	if v == lock: lock = null
 	game.folk.hurt(v); game.crew.learn(v)
 	if src == game.me:
@@ -252,7 +281,8 @@ func spawn(at: Vector2, n: int, o := {}) -> Array:
 			var a := TAU * i / n + randf(); var r := 1.2 + randf() * float(o.get("r", 3.0)); x = at.x + cos(a) * r; z = at.y + sin(a) * r
 			if City.hits(x, z, .5, City.ground(x, z) + .6).is_empty() and World.land(x, z) > .5 and not City.blocked(at.x, at.y, x, z, 1.0): break
 		var p: People.Person = game.people.make("foe", x, z); p.top = Color(["#25272d", "#33363e", "#3a2a2c"][i % 3]); p.jacket = true; p.inner = Color("#b02a2e"); p.legs = Color("#1c1e23"); p.long = i % 4 == 3; p.hp = o.get("hp", 48.0); p.maxhp = p.hp
-		var ws: Array = o.get("w", ["fist"]); p.weapon = ws[i % ws.size()]; p.skill = o.get("skill", 1.0); p.wait = o.get("wait", false); p.yaw = atan2(game.px - x, game.pz - z)
+		var ws: Array = o.get("w", ["fist"]); p.weapon = ws[i % ws.size()]; if not is_gun(p.weapon): p.hp *= 1.65; p.maxhp = p.hp
+		p.skill = o.get("skill", 1.0); p.wait = o.get("wait", false); p.yaw = atan2(game.px - x, game.pz - z)
 		if o.has("boss") and i == 0: p.boss = true; p.job = "suit"; p.hp = o.boss; p.maxhp = p.hp; p.top = Color("#e6e1d6"); p.legs = Color("#e6e1d6"); p.inner = Color("#7a1c22"); p.size = 1.12; p.hair = Color("#b9b9b9"); p.long = false; p.shades = true; p.skill = 1.5
 		out.append(p)
 	return out
@@ -263,7 +293,7 @@ func bleed(at: Vector3, d: Vector2, n: int) -> void:
 
 # ---------- 적 AI ----------
 func foe(p: People.Person, dt: float) -> void:
-	p.cool -= dt; p.speed = 0; p.stance = 1; p.warn = maxf(0, p.warn - dt); if not p.wait and not p.met: p.met = true; game.folk.rally(p)
+	p.cool -= dt * (1.7 if game.me.at > 0 and p != lock else 1.0); p.speed = 0; p.stance = 1; p.warn = maxf(0, p.warn - dt); if not p.wait and not p.met: p.met = true; game.folk.rally(p)
 	if p.grudge > 0:
 		p.grudge -= dt
 		if p.grudge <= 0 or game.state != "play": p.kind = "ped"; p.tx = p.x; p.tz = p.z; p.stance = 0; p.grudge = 0; return
@@ -275,7 +305,8 @@ func foe(p: People.Person, dt: float) -> void:
 		if (l < 13 and not p.guardian) or p.hp < p.maxhp: for q in game.people.list: if q.kind == "foe" and Vector2(q.x - p.x, q.z - p.z).length() < 25: q.wait = false; q.cool = randf_range(.4, 1.6)
 		return
 	if game.state != "play" or l > 90: return
-	var gun := is_gun(p.weapon); var clear := not City.blocked(p.x, p.z, tg.x, tg.z, 1.3, p.y, tg.y)
+	var gun := is_gun(p.weapon); var clear := not City.blocked(p.x, p.z, tg.x, tg.z, 1.3, p.y, tg.y); if p.temper == "": game.brawl.temper(p)
+	if not gun and tg == game.me and game.brawl.mind(p, l, d, clear, dt): return
 	if gun and not p.inside and p.at <= 0 and game.squad.tick(p, tg, 8.0 * p.skill, dt): return
 	p.duck = move_toward(p.duck, 0, dt * 5)
 	if p.at <= 0: p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt))
@@ -296,7 +327,7 @@ func foe(p: People.Person, dt: float) -> void:
 		p.aim = false; var busy := 0
 		for q in game.people.list: if q.kind == "foe" and q != p and q.token: busy += 1
 		if p.token and (p.cool > 1.0 or l > 6): p.token = false
-		elif not p.token and busy < 2 and l < 7 and p.cool <= 0: p.token = true
+		elif not p.token and busy < 3 and l < 7 and p.cool <= 0: p.token = true
 		var want := 1.35 if p.token or gun else 3.1
 		if not clear or l > 14: # 건물을 돌아서 간다
 			p.pt -= dt
@@ -304,9 +335,9 @@ func foe(p: People.Person, dt: float) -> void:
 			p.path = City.trim(p.path, p.x, p.z, p.y); go = (p.path[0] - Vector2(p.x, p.z)).normalized() if p.path.size() else d; sp = 5.6; p.yaw = atan2(go.x, go.y)
 		elif l > want + .25: go = d; sp = 5.2 if l > 5 else 3.4
 		elif l < want - .5: go = -d; sp = 2.2
-		elif not p.token: go = Vector2(-d.y, d.x) * (1.0 if p.phase0 > 3 else -1.0); sp = 1.4
-		if p.token and l < 1.75 and p.cool <= 0 and clear and tg.down <= 0:
-			var mv := "foe_bat" if p.weapon == "bat" else ("foe_kick" if randf() < (.45 if p.boss else .22) else "foe_jab"); start_move(p, mv); p.warn = MOVES[mv].h; p.cool = randf_range(1.0, 2.0) / p.skill; p.yaw = atan2(d.x, d.y); return
+		elif not p.token: go = game.brawl.flank(p, d, tg); sp = 1.9
+		if p.token and l < 1.9 and p.cool <= 0 and clear and tg.down <= 0:
+			var mv: String = game.brawl.attack_of(p); start_move(p, mv); p.warn = MOVES[mv].h; p.cool = randf_range(.8, 1.6) / p.skill * (.55 if p.temper == "boxer" and mv == "foe_jab" and randf() < .5 else 1.0); p.yaw = atan2(d.x, d.y); return
 	for q in game.people.list: # 서로 겹치지 않기
 		if q != p and not q.hidden and not q.ko and absf(q.x - p.x) < .9 and absf(q.z - p.z) < .9:
 			var e := Vector2(p.x - q.x, p.z - q.z); var el := e.length() + .01
@@ -328,7 +359,7 @@ func cop_gun(p: People.Person, l: float, dt: float) -> bool:
 func tick(dt: float) -> void:
 	combo_t -= dt; cool -= dt; hits_t -= dt; slow = maxf(0, slow - dt / maxf(Engine.time_scale, .1)); mark -= dt; bloom = maxf(0, bloom - dt * 2.2); queued -= dt
 	if hits_t <= 0: hits_row = 0
-	_swap(); var me: People.Person = game.me; me.weapon = weapon if me.mo.is_empty() else "fist"; var on_ := riding(); ride_aim -= dt
+	game.brawl.tick(dt); _swap(); var me: People.Person = game.me; me.weapon = weapon if me.mo.is_empty() else "fist"; var on_ := riding(); ride_aim -= dt
 	if queued > 0 and me.at <= .1 and me.stag <= 0 and me.down <= 0: attack()
 	aiming = me.mo.is_empty() and game.hud.guard and is_gun(weapon) and not on_ and me.down <= 0 and game.state == "play"
 	if aiming: # 버튼을 누르고 있으면 겨눈다. 가까운 표적 쪽으로 시점이 살짝 끌린다

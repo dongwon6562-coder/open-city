@@ -39,6 +39,7 @@ class Person:
 	var maxhp := 60.0; var atk := ""; var at := 0.0; var ad := 1.0; var struck := false; var stag := 0.0; var stance := 0.0; var guard := false; var aim := false; var kick := 0.0; var weapon := "fist"
 	var ko := false; var boss := false; var ally := false; var wait := false; var token := false; var cool := 0.0; var warn := 0.0; var shot_t := 0.0; var skill := 1.0; var grudge := 0.0; var hurt_t := 0.0; var phase0 := randf() * 6
 	var path := PackedVector2Array(); var pt := 0.0; var follow = null
+	var reel := {}; var dodge := 0.0; var dodge_s := 0.0; var temper := ""; var throws := 0; var quit := false; var held := ""; var guard_t := 0.0; var dazed := false ## 싸움(brawl.gd): 휘청임, 피하는 중과 그 옆, 성격, 던질 병, 그만둘지 정했나, 던지기 전 무기, 막는 시간, 정신을 못 차렸나
 
 var list: Array[Person] = []
 var game
@@ -90,7 +91,7 @@ func setup(g) -> void:
 	var paper := Geo.new(); paper.box(0, -.42, 0, .14, .3, .26, w); paper.box(0, -.119, 0, .13, .002, .25, w.darkened(.6)); for s in [-1, 1]: paper.box(s * .06, -.12, -.05, .006, .1, .006, d1); paper.box(s * .06, -.12, .05, .006, .1, .006, d1); paper.box(s * .06, -.024, 0, .006, .006, .1, d1); paper.box(s * .0705, -.33, 0, .001, .1, .12, w.darkened(.35))
 
 	var tel := Geo.new(); tel.box(0, -.355, .02, .072, .15, .009, Color("#15171b")); tel.box(0, -.355, .0255, .066, .138, .002, Color("#9fb6c9"))
-	for e in [["tel", tel, 1, hold], ["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["helm", helm, 1, hold], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["hard", hard, 1, hold], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]]:
+	for e in [["tel", tel, 1, hold], ["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["helm", helm, 1, hold], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["hard", hard, 1, hold], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]] + Brawl.meshes(bat, hold):
 		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["shades", "pistol", "tel"])
 	for e in [["cloche", cloth], ["fedora", cloth], ["specs", hm]]: # 구워 둔 모자와 안경
 		var gm: ArrayMesh = load("res://assets/people/gear_%s.res" % e[0]).duplicate(); gm.surface_set_material(0, e[1]); _m[e[0]] = Geo.multi(self, gm, CAP, true, e[0] != "specs")
@@ -339,10 +340,11 @@ func tick(dt1: float) -> void:
 				if p.kind == "ped": p.flee = 6; p.fx = game.px; p.fz = game.pz
 			elif p.down < .7: p.fall = p.down / .7
 			continue
-		if p.rag: p.rag = null
+		if p.rag: p.rag = null; p.reel = {}
 		p.rise = 0
 		if p.stag > 0:
-			p.stag -= dt; move(p, p.kx, p.kz, 1, dt); var k2 := exp(-7.0 * dt); p.kx *= k2; p.kz *= k2; p.speed = 0; continue
+			p.stag -= dt; move(p, p.kx, p.kz, 1, dt); var k2 := exp(-7.0 * dt); p.kx *= k2; p.kz *= k2; p.speed = 0; if p.stag <= 0: p.reel = {}
+			continue
 		if p.toward != INF: # 말을 걸면 돌아선다
 			face(p, p.toward, dt, 4.2); if absf(angle_difference(p.yaw, p.toward)) < .04 or p.speed > .5 or p.flee > 0: p.toward = INF
 		match p.kind:
@@ -568,6 +570,7 @@ func draw() -> void:
 		var base := Transform3D(Basis(Vector3.UP, p.yaw), Vector3(p.x, p.y + p.hop, p.z)); var hm: String = p.hoop.get("m", "") if p.down <= 0 and p.stag <= 0 else ""
 		# 쓰러진 동안은 관절 계산이 몸을 움직이고, 일어날 때는 웅크린 자세를 거쳐 선다
 		var act := p.act if p.down <= 0 and p.stag <= 0 and (p.flee <= 0 or p.fright) and p.hands <= 0 and p.at <= 0 and p.rag == null and p.hello <= 0 else {}
+		if (p.at > 0 or p.stag > 0 or p.dodge > 0) and p.down <= 0 and p.rag == null and p.ride.is_empty(): var bp := Brawl.pose(p); if bp: act = bp
 		var dn := p.down > 0 and p.rise <= 0; var fallen := 0.0 if p.rag else p.fall; var up1 := 1 - p.rise; var rw := 0.0 if p.rag == null else smoothstep(0.0, .06, p.rag.age) if dn else 1 - smoothstep(0.0, .5, up1); var cr := 0.0 if p.rag == null or dn else 1 - smoothstep(.3, 1.0, up1)
 		if act.has("T"): base = base * (act.T as Transform3D)
 		if fallen > 0: base = base * Transform3D(Basis(Vector3.RIGHT, -1.5 * fallen), Vector3(0, .14 * fallen, 0))

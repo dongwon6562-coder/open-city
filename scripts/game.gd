@@ -6,7 +6,7 @@ const SHOP_COST := 100
 
 var cars: Cars
 var people: People
-var fight: Fight; var cover: Cover; var squad: Squad
+var fight: Fight; var brawl: Brawl; var cover: Cover; var squad: Squad
 var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var saddle: Saddle; var street: Street; var shops: Shops; var homes: Homes
 var weather: Weather
 var jobs: Jobs
@@ -53,7 +53,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.far = 3600; cam.near = .15; add_child(cam); cam.current = true
 	cars = Cars.new(); add_child(cars); cars.setup(self)
 	people = People.new(); add_child(people); people.setup(self)
-	fight = Fight.new(); add_child(fight); fight.setup(self); cover = Cover.new(); cover.game = self; add_child(cover); moves = Moves.new(); add_child(moves); moves.setup(self); squad = Squad.new(); squad.game = self; add_child(squad)
+	fight = Fight.new(); add_child(fight); fight.setup(self); brawl = Brawl.new(); add_child(brawl); brawl.setup(self); cover = Cover.new(); cover.game = self; add_child(cover); moves = Moves.new(); add_child(moves); moves.setup(self); squad = Squad.new(); squad.game = self; add_child(squad)
 	weather = Weather.new(); add_child(weather); weather.setup(self)
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
 	me = people.make("player", Town.start.x, Town.start.y); me.yaw = Town.curb(Town.start)[1]
@@ -479,7 +479,7 @@ func do_jump() -> void:
 	if me.mo: jump_t = .12; return
 	if saddle.on: saddle.jump(); return
 	if not cover.on.is_empty(): cover.leave(); return
-	if not hoops.act(): jump_t = .18
+	if not hoops.act() and not brawl.do_slip(): jump_t = .18
 func _jump() -> void:
 	if car or me.air or me.down > 0 or state != "play": return
 	jump_t = 0
@@ -496,6 +496,7 @@ func _walk(dt: float) -> void:
 	jump_t -= dt
 	if jump_t > 0: _jump()
 	if me.down > 0 or me.stag > 0: mv = Vector2.ZERO; board = null; return
+	if brawl.walk(dt): board = null; return
 	var s: Vector2 = hud.stick; var l := minf(s.length(), 1); var f := Vector2(sin(cam_yaw), cos(cam_yaw)); var d := (f * -s.y + Vector2(-f.y, f.x) * s.x).normalized(); var top := 0.0
 	if l > .12: top = lerpf(1.1, 2.0, (l - .12) / .4) if l < .52 else lerpf(3.4, 6.2, clampf((l - .52) / .36, 0, 1)); if hud.sprint: top = 7.3
 	if hoops.busy(): top = 0.0
@@ -512,7 +513,7 @@ func _walk(dt: float) -> void:
 		else: d = to.normalized(); top = 5.2
 	if me.at > 0 and fight.lock and not fight.is_gun(fight.weapon): # 주먹이 닿게 한 발 파고든다
 		var to := Vector2(fight.lock.x - px, fight.lock.z - pz)
-		if to.length() > 1.25 and to.length() < 3.6 and not me.struck: d = to.normalized(); top = 6.0
+		if to.length() > 1.25 and to.length() < 3.6 and not me.struck: d = to.normalized(); top = 6.0 if me.atk != "counter" else 11.0
 	# 몸에는 무게가 있다: 돌거나 멈출 때 속도가 이어진다
 	var go := d * top; var rate := (30.0 if top > 0 and mv.dot(go) < 0 else 24.0 if top > 0 else 26.0) * (.35 if me.air else 1.0); mv = mv.move_toward(go, rate * dt)
 	me.speed = mv.length()
@@ -669,7 +670,7 @@ func _physics_process(dt: float) -> void:
 			else: wake()
 	hurt_t -= dt
 	if hurt_t < 0 and moves.air > .3 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)
-	City.at = 14; _camera(dt); (pursuit.view(cam, dt) if state == "play" else null); _tick_fx(dt); City.at = 15; cars.draw(night); fight.pose(); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw(); street.pose()
+	City.at = 14; _camera(dt); (pursuit.view(cam, dt) if state == "play" else null); brawl.view(cam, dt); _tick_fx(dt); City.at = 15; cars.draw(night); fight.pose(); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw(); street.pose(); brawl.draw()
 	_marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
 
 ## 쓰러지거나 붙잡힌 뒤: 돈을 내고 병원이나 경찰서 앞에서 깨어난다

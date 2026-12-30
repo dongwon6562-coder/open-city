@@ -48,6 +48,10 @@ func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 			"wm", "wm2", "wf", "wf2": # 새 옷
 				var W: Array = {wm = [["coat", "wool"], ["rain", "rboot"], ["hoodp", "jeans"], ["denim", "denim"], ["dsuit", "suit3"], ["jacket", "rboot"]], wf = [["coat", "fjeans"], ["rain", "rboot"], ["hoodp", "legg"], ["shift", "bare"], ["sun", "bare2"], ["flap", "bare2"]], wf2 = [["coat", "fjeans"], ["coat2", "legg"], ["coat2", "wool"], ["coat", "bare"], ["rain", "rboot"], ["rain", "fjeans"]], wm2 = [["coat", "suit"], ["coat", "jeans"], ["coat2", "wool"], ["coat2", "jeans"], ["rain", "rboot"], ["rain", "jeans"]]}[w]
 				p.kind = "ped"; p.kit = false; p.long = w[1] == "f"; p.cut = Vector4(0, 0, 0, 1.0 if W[k][1] == "skater" else 0.0); p.skirt = p.legs; p.wear = W[k]; p.hat = ["fedora", "", "", "", "", ""][k] if not p.long else ["cloche", "", "", "", "", ""][k]; p.hatc = p.top.darkened(.5); p.specs = k in [2, 3]; p.carry = ""; p.yaw = [.3, -.4, .5, -.3, .4, 2.6][k]; p.speed = 1.3 if k in [1, 4] else 0.0; p.phase = 1.2
+			"swing", "swing2", "reel", "reel2": # 싸움(brawl.gd)
+				p.yaw = PI / 2 - .5; p.stance = 2; p.phase0 = 1.0
+				if w.begins_with("swing"): var mv: String = ["hook", "body", "upper", "counter", "shove", "slash", "heave", "throw"][k]; var m: Dictionary = load("res://scripts/fight.gd").MOVES[mv]; p.atk = mv; p.ad = m.d; p.at = m.d - m.h * (1.0 if w == "swing" else .58); p.weapon = {slash = "bottle", heave = "chair", throw = "lid"}.get(mv, "fist")
+				if w.begins_with("reel"): var rk: String = ["head", "side", "gut", "push", "wall", "daze", "off", "arm"][k]; p.stag = 1.0; p.stance = 0; p.reel = {k = rk, d = 1.0 + (.2 if w == "reel" else .5), s = 1.0}; if k == 7: p.stag = 0; p.dodge = .19; p.dodge_s = 1.0 if w == "reel" else 0.0
 			"fight":
 				p.yaw = PI / 2 - .5; p.stance = 2; var mv: String = ["", "jab", "cross", "kick", "bat1", "", "", ""][k]
 				if mv != "": var m: Dictionary = load("res://scripts/fight.gd").MOVES[mv]; p.atk = mv; p.ad = m.d; p.at = m.d - m.h; if mv == "bat1": p.weapon = "bat"
