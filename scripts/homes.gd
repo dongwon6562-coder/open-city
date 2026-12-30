@@ -22,7 +22,7 @@ var hid := -1; var saw := false ## 숨은 곳의 번호, 숨는 것을 경찰이
 var folks := [] ## 안에 있는 사람 [{p, st, t, k}]. st: ok 편히 있음, sleep, guest 나를 반김, call 신고하려 함, cow 겁에 질림, foe 덤빔, walk 나가는 이웃
 var hunt := INF; var left := 0; var swept := false; var looked := false ## 경찰이 들어오기까지, 더 들어올 경찰, 다 뒤졌나
 var noise := 0.0; var act := ""; var act_p := 0.0; var took := 0; var broke := false; var stash := false
-var _used := {}; var _made := {}; var _near := {}; var _nt := 0; var _by := {}; var _adj := []; var _dummy: Node3D; var _gun := 0.0; var _push := 0.0; var _guard := -1.0; var _vault := 0.0
+var _used := {}; var _made := {}; var _near := {}; var _nt := 0; var _by := {}; var _adj := []; var _li := 0; var _dummy: Node3D; var _gun := 0.0; var _push := 0.0; var _guard := -1.0; var _vault := 0.0
 
 func setup(g) -> void:
 	game = g; _dummy = Node3D.new(); add_child(_dummy)
@@ -114,7 +114,7 @@ func go(d: Dictionary) -> void:
 
 # ---------- 안에 들어가면 ----------
 func fill(p: Dictionary) -> void:
-	folks = []; hid = -1; saw = false; noise = 0; act = ""; act_p = 0; took = 0; stash = false; _guard = -1; _vault = 0; _adj = []; broke = p.k == "office" and not (game.hour >= 8 and game.hour < 19) or p.k in ["flat", "house"] and not _pal(p)
+	folks = []; hid = -1; saw = false; noise = 0; act = ""; act_p = 0; took = 0; stash = false; _guard = -1; _vault = 0; _adj = []; _li = 0; broke = p.k == "office" and not (game.hour >= 8 and game.hour < 19) or p.k in ["flat", "house"] and not _pal(p)
 	if robbed.has(p.id) and game.clock - robbed[p.id].t > REST: robbed.erase(p.id)
 	if p.k == "hall": _signs(p); _neighbor(p)
 	elif p.k == "office": _staff(p)
@@ -239,13 +239,19 @@ func sees(q: People.Person) -> bool:
 	if hid >= 0 or q.down > 0 or q.gone: return false
 	var a := Vector2(q.x, q.z); var b := Vector2(game.px, game.pz); var d := b - a; var l := d.length(); if l < 1.2: return true
 	return (l < 2.6 or absf(angle_difference(q.yaw, atan2(d.x, d.y))) < 1.15) and clear(a, b)
+## 걸어갈 점들을 잇기. 한꺼번에 하면 들어갈 때 멈칫해서 한 화면에 조금씩 한다
+func _link(rows: int) -> bool:
+	var N: Array = game.rooms.cur.nav; var n := N.size()
+	while _adj.size() < n: _adj.append([])
+	while _li < n and rows > 0:
+		for j in range(_li + 1, n): if N[_li].distance_to(N[j]) < 7.5 and clear(N[_li], N[j], .3): _adj[_li].append(j); _adj[j].append(_li)
+		_li += 1; rows -= 1
+	return _li >= n
 ## 방의 점들을 이어 걸어갈 길
 func path(a: Vector2, b: Vector2) -> Array:
 	if clear(a, b, .3): return [b]
 	var N: Array = game.rooms.cur.nav; var n := N.size()
-	if _adj.is_empty():
-		for i in n: _adj.append([])
-		for i in n: for j in range(i + 1, n): if N[i].distance_to(N[j]) < 7.5 and clear(N[i], N[j], .3): _adj[i].append(j); _adj[j].append(i)
+	_link(n)
 	var cost := []; var from := []; var left_n := {}
 	for i in n: cost.append(a.distance_to(N[i]) if clear(a, N[i], .27) else 1e9); from.append(-1); left_n[i] = true
 	while left_n.size():
@@ -394,7 +400,8 @@ func tick(dt: float) -> void:
 		else:
 			act_p += dt / {vault = 9.0, fridge = 2.4, coffee = 2.0}.get(act, 2.2); if act != "fridge" and act != "coffee": noise = minf(1.2, noise + dt * (.21 if act != "vault" else .3))
 			if act_p >= 1: var k := act; act = ""; act_p = 0; _finish(k)
-	for e in folks: _life(e, dt)
+	if _link(1):
+		for e in folks: _life(e, dt)
 	folks = folks.filter(func(e): return not e.p.gone)
 	if _guard > 0: _guard -= dt; if _guard <= 0: _guard = 0; var q: People.Person = game.rooms._person("foe", p.door, 0); _guardify(q); q.weapon = "bat"; q.wait = false; _add(q, "foe").job = "guard"; game.law.say(q, "보안입니다! 멈추세요!"); Sfx.play("shopdoor", .6)
 	if game.stars > 0 and hunt == INF and (folks.any(func(e): return e.st == "told") and not swept): hunt = 13.0
