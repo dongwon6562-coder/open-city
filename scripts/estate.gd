@@ -12,7 +12,7 @@ const UP := {sign = ["새 간판", "손님이 늘어요. 수입 +30%", .22], sta
 
 var game; var mine := {} ## 가게 id -> {held 쌓인 돈, up {키운 것}, boost 재료가 넉넉한 때까지(clock)}
 var let_ := {} ## 세놓은 집 id -> 쌓인 돈
-var raid := {}; var haul := {}; var _at := -1.0; var _t := 0.0; var _raid_t := 420.0; var _day := -1
+var raid := {}; var haul := {}; var _at := -1.0; var _t := 0.0; var _raid_t := 420.0; var plan := ""; var _day := -1
 
 static func sells(k: String) -> bool: return PRICE.has(k)
 var trade: Trade ## 가게마다 직접 할 일
@@ -24,7 +24,7 @@ func place(id: String) -> Dictionary:
 	return {}
 func price(p: Dictionary) -> int: return int(snappedf(PRICE[p.k] * AREA.get(World.district(p.at.x, p.at.y), 1.0), 100))
 func daily(id: String) -> int:
-	var m: Dictionary = mine[id]; return int(price(place(id)) * RATE * (1 + .3 * int(m.up.has("sign")) + .3 * int(m.up.has("staff"))) * (1.6 if m.boost > game.clock else 1.0) * game.crew.trade() * trade.mul(id))
+	var m: Dictionary = mine[id]; return int(price(place(id)) * RATE * (1 + .3 * int(m.up.has("sign")) + .3 * int(m.up.has("staff"))) * (1.6 if m.boost > game.clock else 1.0) * game.crew.trade() * trade.mul(id) * game.ties.mood(place(id).at) * (.6 if m.get("mess", false) else 1.0))
 func today() -> int: ## 아침 7시에 바뀌는 날
 	var d := int((game.clock - game.hour + 24.0) / 24.0 + .01); return d - 1 if game.hour < 7 else d
 func rent(id: String) -> int: return int(place(id).price * RENT)
@@ -52,16 +52,19 @@ func items(cur: Dictionary) -> Array:
 	var m: Dictionary = mine[id]; var o := [{n = "하루 수입 $%s" % game.hud.won(daily(id)), d = "재료가 넉넉해서 장사가 잘돼요" if m.boost > game.clock else "금고에는 %d일 치까지 쌓여요" % int(FULL), p = -1, on = true, f = func(): pass}]
 	for k in UP: o.append({n = UP[k][0], d = UP[k][1], p = -1 if m.up.has(k) else int(snappedf(v * UP[k][2], 50)), on = m.up.has(k), f = _grow.bind(id, k)})
 	if m.boost <= game.clock: o.append({n = "재료 실어 오기", d = "차로 도매 창고에 다녀오면 이틀 동안 수입 +60%", p = -1, f = _supply.bind(id)})
+	var fx: int = int(snappedf(v * .03, 50)); if m.get("mess", false): o.append({n = "깨진 유리창 고치기", d = "누가 앙심을 품고 깼어요. 고칠 때까지 수입 -40%", p = fx, f = _mend.bind(id, fx)})
 	o += trade.items(id, p.k); var W: Crew = game.crew; o += W.deal_items() # 지킬 사람과 핀치 패
 	for w in W.men:
 		var q: Dictionary = W.men[w]; var here: bool = q.st == "post" and q.id == id; if q.st == "hurt": continue
-		o.append({n = "%s 세우기" % (Crew.ROSTER[w][0] + Folk.josa(Crew.ROSTER[w][0], "을", "를")) if not here else "%s 지키는 중" % (Crew.ROSTER[w][0] + Folk.josa(Crew.ROSTER[w][0], "이", "가")), d = "한 번 더 누르면 다시 나를 따라와요" if here else "가게 앞을 지키고, 습격이 오면 함께 싸워요", p = -1, on = here, f = W.order.bind(w, "with" if here else "post", id)})
+		o.append({n = "%s 세우기" % (Crew.spec(w)[0] + Folk.josa(Crew.spec(w)[0], "을", "를")) if not here else "%s 지키는 중" % (Crew.spec(w)[0] + Folk.josa(Crew.spec(w)[0], "이", "가")), d = "한 번 더 누르면 다시 나를 따라와요" if here else "가게 앞을 지키고, 습격이 오면 함께 싸워요", p = -1, on = here, f = W.order.bind(w, "with" if here else "post", id)})
 	o.append({n = "가게 팔기", d = "한 번 더 누르면 팔아요" if S.show.get("sell", "") == id else "인수한 값의 70%를 돌려받아요", p = -1, sel = S.show.get("sell", "") == id, f = _sell.bind(id)}); return o
 func _buy(id: String) -> void:
 	var p := place(id); if mine.has(id) or not game.shops.pay(price(p)): return
 	mine[id] = {held = 0.0, up = {}, boost = 0.0}; game.folk.deed(place(id).at, "own", 10.0); game.shops.note = "이제 사장님이에요!"; Sfx.play("win", .8); game.law.shame(-3); game.save()
 func _grow(id: String, k: String) -> void:
 	if not mine[id].up.has(k) and game.shops.pay(int(snappedf(price(place(id)) * UP[k][2], 50))): mine[id].up[k] = true; game.shops.note = "%s: 준비됐어요" % UP[k][0]; Sfx.play("win", .6); game.save()
+func _mend(id: String, n: int) -> void:
+	if game.shops.pay(n): mine[id].erase("mess"); game.shops.note = "새 유리창을 끼웠어요"; Sfx.play("win", .5); game.save()
 func _sell(id: String) -> void:
 	if game.shops.show.get("sell", "") != id: game.shops.show = {sell = id}; return
 	collect(id); var n := int(price(place(id)) * .7); mine.erase(id); game.cash += n; game.shops.show = {}; game.shops.note = "가게를 넘겼어요  +$%s" % game.hud.won(n); Sfx.play("coin"); game.save()
@@ -88,6 +91,7 @@ func _free() -> bool: return game.state == "play" and game.active < 0 and game.j
 func _raids() -> void:
 	if raid.size(): return
 	_raid_t -= 1.0; if _raid_t > 0 or not _free(): return
+	if plan != "": var q := plan; plan = ""; if mine.has(q): start_raid(q, true); return
 	var war: bool = game.crew.deal in ["ask", "war"]; if game.crew.deal in ["pay", "done"] and randf() < .7: _raid_t = 300.0; return # 돈을 냈거나 몰아냈으면 가끔 좀도둑만 온다
 	_raid_t = 60.0; var me := Vector2(game.px, game.pz); var l := []
 	for id in mine:
@@ -148,14 +152,14 @@ func drop() -> void: ## 쓰러지거나 그만둘 때
 
 # ---------- 저장 ----------
 func pack() -> Dictionary:
-	var o := {}; for id in mine: o[id] = {held = int(mine[id].held), up = mine[id].up.keys(), boost = mine[id].boost}
-	return {mine = o, let_ = let_, crew = game.crew.pack(), trade = trade.pack()}
+	var o := {}; for id in mine: o[id] = {mess = mine[id].get("mess", false), held = int(mine[id].held), up = mine[id].up.keys(), boost = mine[id].boost}
+	return {mine = o, let_ = let_, crew = game.crew.pack(), trade = trade.pack(), ties = game.ties.pack()}
 func unpack(d: Dictionary) -> void:
 	mine = {}; let_ = {}; _at = -1.0; _day = -1; var o: Dictionary = d.get("mine", {})
 	for id in o: # 지도가 바뀌어 사라진 가게는 건너뛴다
 		if place(id).is_empty() or not PRICE.has(place(id).k): continue
 		var u := {}; for k in o[id].get("up", []): if UP.has(k): u[k] = true
-		mine[id] = {held = maxf(0, float(o[id].get("held", 0))), up = u, boost = minf(game.clock + 48.0, float(o[id].get("boost", 0)))}
+		mine[id] = {mess = bool(o[id].get("mess", false)), held = maxf(0, float(o[id].get("held", 0))), up = u, boost = minf(game.clock + 48.0, float(o[id].get("boost", 0)))}
 	var r: Dictionary = d.get("let_", {}); for id in r: if place(id).get("k", "") == "home": let_[id] = float(r[id])
-	game.crew.unpack(d.get("crew", {})); trade.unpack(d.get("trade", {}))
-func wipe() -> void: drop(); game.crew.wipe(); trade.unpack({}); mine = {}; let_ = {}; raid = {}; haul = {}
+	game.crew.unpack(d.get("crew", {})); trade.unpack(d.get("trade", {})); game.ties.unpack(d.get("ties", {}))
+func wipe() -> void: drop(); game.crew.wipe(); trade.unpack({}); game.ties.unpack({}); plan = ""; mine = {}; let_ = {}; raid = {}; haul = {}

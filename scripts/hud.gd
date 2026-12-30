@@ -154,6 +154,7 @@ func _use() -> void:
 	if game.street.transit.ride: game.street.use(); return
 	if game.sights.ride or game.sights.near() != "": game.sights.use(); return
 	if game.relics.shark.can_push(): game.relics.shark.push(); return
+	if game.ties.label() != "": game.ties.use(); return
 	if game.outdoors.label() != "": game.outdoors.use(); return
 	if game.hoops.label() != "": game.hoops.use(); return
 	if game.moves.label() != "": game.moves.use(); return
@@ -175,6 +176,7 @@ func _use_name() -> String:
 	if game.sights.ride: return "내리기"
 	if game.sights.near() != "": return "타기 $%d" % Sights.RIDES[game.sights.near()][1]
 	if game.relics.shark.can_push(): return "밀쳐내기"
+	if game.ties.label() != "": return game.ties.label()
 	if game.outdoors.label() != "": return game.outdoors.label()
 	if game.hoops.label() != "": return game.hoops.label()
 	if game.moves.label() != "": return game.moves.label()
@@ -655,6 +657,8 @@ func _draw_map(r: Rect2) -> void:
 		if on.call(Relics.WRECKS[i].at) and (game.relics.known(i) or game.relics.has("wr%d" % i)): _blip(at.call(Relics.WRECKS[i].at), SUNC if game.relics.has("rel%d" % i) else Color("#6fd3e8"), 7) if small else _sign(at.call(Relics.WRECKS[i].at), "배", SUNC if game.relics.has("rel%d" % i) else Color("#6fd3e8"))
 	for i in Relics.MAPS.size(): if game.relics.has("mm%d" % i) and not game.relics.has("map%d" % i): put.call(Relics.MAPS[i], "?", Color("#d8c49a"))
 	for q in game.shops.places: put.call(q.at, Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
+	if game.ties.nook.size(): put.call(game.ties.nook.at, "숨", TEAL)
+	if game.ties.stash.size(): put.call(game.ties.stash.at, "$", SUNC)
 	for i in game.crew.open_lairs(): put.call(game.crew.spots[i], "적", RED)
 	for id in game.estate.mine: put.call(game.estate.place(id).at, "내", SUNC)
 	for id in game.shops.homes: put.call(game.estate.place(id).at, "집", SUNC)
@@ -746,9 +750,9 @@ func _crew(x: float, y: float, w: float, m: float) -> void: ## 내 부하
 	var i := 0
 	for k in C.men:
 		var q: Dictionary = C.men[k]; var o := Vector2(x, y + 38 + i * 112); var n := C.tier(k); _box(Rect2(o, Vector2(w, 104)), Color(PAPER, .1), 12); i += 1
-		_t(txt, o + Vector2(16, 27), "%s  ·  %s" % [Crew.ROSTER[k][0], Crew.TIER[n]], 21, PAPER, 0, -1, false)
+		_t(txt, o + Vector2(16, 27), "%s  ·  %s" % [Crew.spec(k)[0], Crew.TIER[n]], 21, PAPER, 0, -1, false)
 		_t(txt, o + Vector2(w - 16, 27), "병원에 있어요" if q.st == "hurt" else "따라다니는 중" if q.st == "with" else game.estate.place(q.id).get("name", "") + " 지키는 중", 17, TEAL if q.st != "hurt" else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
-		_t(txt, o + Vector2(16, 50), Crew.ROSTER[k][2] if q.owe == 0 else "일당이 밀렸어요. 내일도 못 주면 떠나요", 15, Color(PAPER, .7) if q.owe == 0 else RED, 0, w - 32, false)
+		_t(txt, o + Vector2(16, 50), Crew.spec(k)[2] if q.owe == 0 else "일당이 밀렸어요. 내일도 못 주면 떠나요", 15, Color(PAPER, .7) if q.owe == 0 else RED, 0, w - 32, false)
 		var h := (w - 44) / 2; _button(Rect2(o + Vector2(16, 60), Vector2(h, 38)), "따라와" if q.st == "post" else "가까운 내 가게로", func(): _send(k))
 		_button(Rect2(o + Vector2(28 + h, 60), Vector2(h, 38)), "정말 내보낼까요?" if _cut == k else "내보내기", func(): _let_go(k))
 	_button(Rect2(x, y + m - 160, w * .5, 50), "돌아가기", _crew_back, true)
@@ -823,9 +827,10 @@ func _folks(x: float, y: float, w: float, m: float) -> void: ## 나를 아는 �
 	for q in per:
 		var i := _fp * per + q; if i >= l.size(): break
 		var id: int = l[i]; var s: Folk.Soul = F.souls[id]; var k: float = F.mem[id].l; var c := TEAL if k >= 1 else RED if k <= -2 else PAPER; var rr := Rect2(x, y + q * 66, w, 60); _box(rr, Color(PAPER, .1), 12)
-		_t(txt, rr.position + Vector2(16, 26), (s.name + "  ·  " + s.job) if F.mem[id].a else "이름 모르는 사람", 20, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(16, 49), F.doing(id) if F.mem[id].a else "나를 무서워해요" if k < 0 else "나를 알아봐요", 16, Color(PAPER, .7), 0, -1, false)
+		_t(txt, rr.position + Vector2(16, 26), (s.name + "  ·  " + s.job) if F.mem[id].a else "이름 모르는 사람", 20, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(16, 49), (F.doing(id) if F.mem[id].a else "나를 무서워해요" if k < 0 else "나를 알아봐요") + ("  ·  " + game.ties.why(id) if game.ties.why(id) != "" else ""), 16, Color(PAPER, .7), 0, -1, false)
 		_t(txt, rr.position + Vector2(w - 16, 37), "든든한 친구" if k >= 6 else "친한 사이" if k >= 3 else "아는 사이" if k > -2 else "사이가 나쁨" if k > -6 else "원수", 18, c, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
-		if F.mem[id].a: _btn.append([rr, _find.bind(id)])
+		if k <= -3: _btn.append([rr, _goto.bind(F._door_of(s))]) # 원한 있는 사람은 집으로 찾아가 사과할 수 있다
+		elif F.mem[id].a: _btn.append([rr, _find.bind(id)])
 	var by := y + m - 160; var t3 := (w - 20) / 3; _button(Rect2(x, by, t3, 50), "돌아가기", func(): folks = false, true); _button(Rect2(x + t3 + 10, by, t3, 50), "동네 평판", func(): hoods = true)
 	if pages > 1: _button(Rect2(x + t3 * 2 + 20, by, t3, 50), "다음 %d/%d" % [_fp + 1, pages], func(): _fp = (_fp + 1) % pages)
 func _find(id: int) -> void: _goto(game.folk.where(id))

@@ -57,18 +57,18 @@ func crime(k: float, tag := "fight") -> void:
 	k *= 1 + .08 * level(); if not game.rooms.cur or tag == "rob": game.folk.deed(Vector2(game.px, game.pz), tag, -k * 9.0)
 	if cop_sees(): learn(); add(k); post(tag); return
 	if game.stars > 0: add(k * .6); return
-	var w := []
+	var w := []; var rk: int = game.folk.rank(game.folk.here()) # 동네 영웅은 눈감아 주고, 미움받는 사람은 더 빨리, 더 많이 신고한다
 	for p in game.people.list:
 		if p.kind != "ped" or game.folk.like(p) >= 3 or p.ko or p.down > 0 or p.hidden or p.hands > 0 or p.inside != game.me.inside: continue
 		var d := Vector2(p.x - game.px, p.z - game.pz).length()
-		if d < 30 and not City.blocked(p.x, p.z, game.px, game.pz, 1.3, p.y, game.me.y): w.append([d, p])
+		if d < 30 and not City.blocked(p.x, p.z, game.px, game.pz, 1.3, p.y, game.me.y): if rk < 4 or k > .7 or randf() < .5: w.append([d, p])
 	w.sort_custom(func(a, b): return a[0] < b[0])
 	var n := 0
 	for e in w:
 		var p: People.Person = e[1]
 		if p.call > 0: p.callk += k; n += 1; continue
-		if n >= 2: break
-		p.call = randf_range(5.0, 7.5); p.callk = k; p.calltag = tag; p.callcar = car_key(game.car) if game.car else ""; p.callwear = "" if game.car else wear_key(); p.flee = 1.8; p.fx = game.px; p.fz = game.pz; n += 1
+		if n >= (3 if rk <= 1 else 2): break
+		p.call = randf_range(5.0, 7.5) * (.7 if rk <= 1 else 1.0); p.callk = k; p.calltag = tag; p.callcar = car_key(game.car) if game.car else ""; p.callwear = "" if game.car else wear_key(); p.flee = 1.8; p.fx = game.px; p.fz = game.pz; n += 1
 
 func add(k: float) -> void:
 	game.heat = minf(5.9, game.heat + k); var s := int(game.heat)
@@ -103,7 +103,7 @@ func greet(p: People.Person) -> void:
 	if p.kind == "ped" and (level() >= 3 and game.folk.like(p) < 1 or game.folk.like(p) <= -3): say(p, "히익…!"); p.flee = 5; p.fx = game.px; p.fz = game.pz; return
 	if p.id >= 0:
 		if game.folk.like(p) >= 3: Sfx.voice("laugh", p.fem, Vector3(p.x, p.y + 1.6, p.z), .45)
-		p.hello = 1.4; say(p, game.folk.line(p)); p.say_t = 4.2; p.stop = 4.2; game.folk.meet(p); if not p.met: p.met = true; rep = maxf(0, rep - .8)
+		p.hello = 1.4; var w: String = game.ties.word(p); say(p, w if w != "" else game.folk.line(p)); p.say_t = 4.2 if w == "" else 6.0; p.stop = maxf(p.stop, 4.2); game.folk.meet(p); if not p.met: p.met = true; rep = maxf(0, rep - .8)
 		return
 	p.hello = 1.4; var a := RAIN_HELLO if game.weather.rain > .3 and randf() < .6 else HELLO; say(p, "어서 오세요!" if p.kind == "clerk" else a[randi() % a.size()])
 	if not p.met: p.met = true; rep = maxf(0, rep - .8); if randf() < .15: post("hello")

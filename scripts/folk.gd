@@ -141,6 +141,7 @@ func now(s: Soul, h: float) -> Array:
 	var e: Array = s.legs[best]; return [best, bd / e[1], e[3]] if bd < e[1] else [-1, 1.0, e[3]]
 func doing(id: int) -> String:
 	if away.get(id, -1.0) > game.clock: return "병원에 있음"
+	if game.crew.men.has("r%d" % id): return "내 부하로 일하는 중"
 	var s := souls[id]; var n := now(s, game.hour)
 	if out.has(id) or n[0] >= 0: var e: Array = s.legs[n[0]] if n[0] >= 0 else [0, 0, 0, n[2], ""]; return label(e[3]) + josa(label(e[3]), "으로", "로") + " 가는 중"
 	return "집에 있음" if n[2] == s.home else "일하는 중" if n[2] == s.work else label(n[2]) + "에 있음"
@@ -151,7 +152,7 @@ func where(id: int) -> Vector2:
 func guests(d: Dictionary, most: int) -> Array:
 	var j := spot_of(d); var o := []; if j < 0: return o
 	for id in _cells.get(Vector2i(floori(d.at.x / 90), floori(d.at.y / 90)), []): 
-		if away.get(id, -1.0) > game.clock or out.has(id) or _clerks.has(id): continue
+		if away.get(id, -1.0) > game.clock or out.has(id) or _clerks.has(id) or game.crew.men.has("r%d" % id): continue
 		var n := now(souls[id], game.hour); if n[0] < 0 and n[2] == j: o.append(id)
 		if o.size() >= most: break
 	return o
@@ -161,7 +162,7 @@ func visitors(d: Dictionary, n: int) -> Array:
 	var l: PackedInt32Array = _cells.get(Vector2i(floori(d.at.x / 90), floori(d.at.y / 90)), PackedInt32Array()); var o := []
 	for _q in 60:
 		if l.is_empty() or o.size() >= n: break
-		var id := l[randi() % l.size()]; if id in o or out.has(id) or _clerks.has(id) or away.get(id, -1.0) > game.clock: continue
+		var id := l[randi() % l.size()]; if id in o or out.has(id) or _clerks.has(id) or away.get(id, -1.0) > game.clock or game.crew.men.has("r%d" % id): continue
 		var k := now(souls[id], game.hour); if k[0] < 0 and k[2] == souls[id].home: o.append(id)
 	return o
 
@@ -209,7 +210,7 @@ func spawn_one() -> bool:
 	var me := Vector2(game.px, game.pz); var day := int(game.clock / 24) * 100
 	for _q in mini(_near.size(), 90):
 		_i = (_i + 1) % _near.size(); var id := _near[_i]; if out.has(id): continue
-		var s := souls[id]; var n := now(s, game.hour); if n[0] < 0 or _done.get(id, -1) == day + n[0] or away.get(id, -1.0) > game.clock: continue
+		var s := souls[id]; var n := now(s, game.hour); if n[0] < 0 or _done.get(id, -1) == day + n[0] or away.get(id, -1.0) > game.clock or game.crew.men.has("r%d" % id): continue
 		if game.weather.rain > .5 and s.legs[n[0]][4] in ["stroll", "dog", "shop"] and s.nerve < .7: continue # 비가 많이 오면 볼일은 미룬다
 		var e: Array = s.legs[n[0]]; var a := at(e[2]); var v := a.lerp(at(e[3]), n[1]); var d := v.distance_to(me); var door: bool = n[1] * e[1] < .25
 		if door:
@@ -285,7 +286,7 @@ func tick(dt: float) -> void:
 		p.seen = maxf(0, p.seen - .25)
 		if absf(fm) >= 40 and p.id >= 0 and not mem.has(p.id) and p.seen <= 0 and p.kind == "ped" and p.inside == me.inside and p.down <= 0 and p.call <= 0 and p.flee <= 0 and not game.car and game.stars == 0 and Vector2(p.x - me.x, p.z - me.z).length() < 8 and not City.blocked(p.x, p.z, me.x, me.z, 1.3, p.y, me.y): # 소문을 들은 사람
 			p.seen = 30.0; if souls[p.id].nerve > (.6 if absf(fm) >= 60 else .35): continue
-			if fm > 0: p.hello = 1.6; p.stop = maxf(p.stop, 1.4) if p.stop < 100 else p.stop; game.law.say(p, ["어, 그분 맞죠? 얘기 많이 들었어요!", "우리 동네 자랑이에요!", "덕분에 동네가 살기 좋아졌어요."].pick_random())
+			if fm > 0: p.hello = 1.6; p.stop = maxf(p.stop, 1.4) if p.stop < 100 else p.stop; game.law.say(p, ["어, 그분 맞죠? 얘기 많이 들었어요!", "우리 동네 자랑이에요!", "덕분에 동네가 살기 좋아졌어요."].pick_random()); if fm >= 60 and randf() < .3: game.health = game.shops.max_hp; Sfx.play("coin", .5); game.law.say(p, "이거 갓 구운 빵이에요. 하나 드세요!"); game.hud.toast("빵을 받았어요. 체력이 가득 찼어요")
 			elif not p.inside: p.flee = 2.6; p.fx = me.x; p.fz = me.z; game.law.say(p, ["저 사람이야… 피하자.", "눈 마주치지 마.", "이 동네에서 나가 줬으면…"].pick_random())
 			continue
 		if p.id < 0 or p.seen > 0 or not mem.has(p.id) or p.kind not in ["ped", "clerk"] or p.down > 0 or p.call > 0 or p.flee > 0 or p.inside != me.inside or p.hands > 0: continue
@@ -367,9 +368,10 @@ func _calls() -> void:
 	_call_t -= .25; if _call_t > 0 or not _quiet(): return
 	_call_t = randf_range(170, 320); var me := Vector2(game.px, game.pz); var bad := []; var fine := []
 	for id in mem:
-		var m: Dictionary = mem[id]; if out.has(id) or away.get(id, -1.0) > game.clock: continue
+		var m: Dictionary = mem[id]; if out.has(id) or game.crew.men.has("r%d" % id) or away.get(id, -1.0) > game.clock: continue
 		if m.l <= -5 and m.y in ["hit", "run", "rob", "kin"] and game.clock - m.t > 1.5: bad.append(id)
 		elif m.l >= 4.5 and m.a and game.clock - _talked.get("g%d" % id, -99.0) > 40 and at(souls[id].home).distance_to(me) < 1500: fine.append(id)
+	if bad.size() and randf() < .35 and game.ties.spite(bad.pick_random()): return
 	if bad.size() and randf() < .55 and not game.car: revenge(bad.pick_random())
 	elif fine.size(): invite(fine.pick_random())
 func revenge(id: int) -> bool:

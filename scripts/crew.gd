@@ -17,6 +17,11 @@ const ROSTER := {
 	theo = ["시오", "gun", "침착한 총잡이예요", 2100, 180, 150.0, "pistol", {long = false, style = "curl", skin = "#6f4630", hair = "#120f0d", beard = .12, top = "#22262e", legs = "#1c1e23", size = 1.02, jacket = true}]}
 const LINE := {hire = ["좋아요. 어디부터 갈까요?", "잘 골랐어요, 사장님."], come = ["바로 갈게요.", "같이 가요."], post = ["여긴 저한테 맡겨요.", "아무도 못 들어오게 할게요."], fight = ["제가 맡을게요!", "뒤로 물러나 있어요!", "이쪽이다!"], won = ["끝났네요. 다친 데 없죠?", "별것 아니네요."], up = ["이제 좀 손발이 맞는데요?"], hello = ["별일 없어요, 사장님.", "조용한 날이에요."]}
 
+static var more := {} ## 주민 가운데서 온 부하 "r번호" -> ROSTER와 같은 모양
+static func spec(k: String) -> Array: return ROSTER[k] if ROSTER.has(k) else more[k]
+const CRAFT := {"간호사": "heal", "요리사": "heal", "치과 의사": "heal", "트럭 기사": "fix", "지게차 기사": "fix", "용접공": "fix", "건물 관리인": "fix"}
+const KNOW := {fist = "몸을 쓰는 일에 익숙해요", heal = "싸움이 끝나면 상처를 돌봐 줘요", fix = "함께 타면 달리는 동안 차를 고쳐요", deal = "흥정을 잘해요. 모든 가게 수입 +15%"}
+
 var game; var men := {} ## 이름표 -> {st with|post|rest|hurt, id 지키는 가게, xp, owe 밀린 날, till 병원에서 나오는 때}
 var body := {} ## 이름표 -> 거리에 나와 있는 사람
 var deal := "" ## 핀치 패와의 사이: ""(아직), pay, war, done
@@ -30,31 +35,38 @@ func setup(g) -> void: game = g
 func tier(k: String) -> int:
 	var n := 0; for i in NEED.size(): if men[k].xp >= NEED[i]: n = i
 	return n
-func has(skill: String) -> bool: return men.keys().any(func(k): return ROSTER[k][1] == skill and men[k].st in ["with", "post"])
-func riding(skill: String) -> bool: return men.keys().any(func(k): return ROSTER[k][1] == skill and men[k].st == "with" and body.has(k))
+func has(skill: String) -> bool: return men.keys().any(func(k): return spec(k)[1] == skill and men[k].st in ["with", "post"])
+func riding(skill: String) -> bool: return men.keys().any(func(k): return spec(k)[1] == skill and men[k].st == "with" and body.has(k))
 func guards(id: String) -> Array: return men.keys().filter(func(k): return men[k].st == "post" and men[k].id == id)
 func power(id: String) -> float:
 	var n := 0.0; for k in guards(id): n += .3 + .1 * tier(k)
 	return n
 func wages() -> int:
-	var n := 0; for k in men: n += ROSTER[k][4]
+	var n := 0; for k in men: n += spec(k)[4]
 	return n
 ## 오늘 이 술집에 와 있는 사람. 내 술집이면 한 명 더 온다
 func around(id: String) -> Array:
 	var l := ROSTER.keys(); var d := int(game.clock / 24.0); var o := []; var n := 3 if game.estate.mine.has(id) else 2
 	for i in l.size(): var k: String = l[(absi(id.hash()) % l.size() + d * 2 + i) % l.size()]; if not men.has(k) and o.size() < n: o.append(k)
 	return o
-func fee(k: String, id: String) -> int: return ROSTER[k][3] / (2 if game.estate.mine.has(id) else 1)
+func fee(k: String, id: String) -> int: return spec(k)[3] / (2 if game.estate.mine.has(id) else 1)
 func hire_items(id: String) -> Array:
 	var o := []; var E: Estate = game.estate
 	if men.size() >= MAX: return [{n = "자리가 없어요", d = "부하는 %d명까지 둘 수 있어요. 메뉴의 재산에서 내보낼 수 있어요" % MAX, p = -1, f = func(): pass}]
-	for k in around(id): o.append({n = "%s · 일당 $%d" % [ROSTER[k][0], ROSTER[k][4]], d = ROSTER[k][2], p = fee(k, id), f = hire.bind(k, id)})
+	for k in around(id): o.append({n = "%s · 일당 $%d" % [spec(k)[0], spec(k)[4]], d = spec(k)[2], p = fee(k, id), f = hire.bind(k, id)})
 	if not E.mine.has(id): o.append({n = "이 술집을 인수하면", d = "사람이 더 오고, 반값에 구할 수 있어요", p = -1, f = func(): pass})
 	return o
 func hire(k: String, id: String) -> void:
 	if men.has(k) or men.size() >= MAX or not game.shops.pay(fee(k, id)): return
-	men[k] = {st = "with", id = "", xp = 0, owe = 0, till = 0.0}; game.shops.note = "%s 함께해요. 밖에서 기다려요" % (ROSTER[k][0] + Folk.josa(ROSTER[k][0], "이", "가")); Sfx.play("win", .7); game.save()
+	men[k] = {st = "with", id = "", xp = 0, owe = 0, till = 0.0}; game.shops.note = "%s 함께해요. 밖에서 기다려요" % (spec(k)[0] + Folk.josa(spec(k)[0], "이", "가")); Sfx.play("win", .7); game.save()
+## 주민의 직업과 성격으로 부하의 능력을 정한다
+func know(id: int) -> String:
+	var s: Folk.Soul = game.folk.souls[id]; var k := "r%d" % id; var c: String = CRAFT.get(s.job, "deal" if s.job in Folk.SUIT else "fist")
+	more[k] = [s.name.get_slice(" ", 0), c, "%s 출신. %s" % [s.job, KNOW[c] if c != "fist" or s.job in Folk.HARD else "겁이 없고 의리가 있어요"], 0, 60 + int(s.nerve * 50), 140.0 + s.nerve * 90, "bat" if s.job in Folk.HARD else "fist", {long = s.fem, top = "#3d4654"}]; return k
+func enlist(id: int, v: Vector2, yaw: float) -> void:
+	var k := know(id); men[k] = {st = "with", id = "", xp = 2, owe = 0, till = 0.0}; _make(k, v).yaw = yaw; _say(k, "hire"); game.hud.toast("%s 부하가 됐어요. 일당 $%d" % [spec(k)[0] + Folk.josa(spec(k)[0], "이", "가"), spec(k)[4]]); game.save()
 func fire(k: String) -> void:
+	if k.begins_with("r") and game.folk.mem.has(int(k.substr(1))): game.folk.mem[int(k.substr(1))].l -= 2.0
 	men.erase(k); _off(k); game.save()
 func order(k: String, st: String, id := "") -> void:
 	if not men.has(k) or men[k].st == "hurt": return
@@ -68,7 +80,8 @@ func _say(k: String, w: String) -> void:
 	if body.has(k) and not body[k].hidden: game.law.say(body[k], LINE[w].pick_random())
 
 func _make(k: String, v: Vector2) -> People.Person:
-	var r: Array = ROSTER[k]; var o: Dictionary = r[7]; var p: People.Person = game.people.make("crew", v.x, v.y)
+	var r: Array = spec(k); var o: Dictionary = r[7]; var p: People.Person = game.people.make("crew", v.x, v.y)
+	if k.begins_with("r") and not ROSTER.has(k): game.folk.dress_as(p, int(k.substr(1))); p.umb = false; p.ally = true; p.maxhp = r[5] * (1 + .15 * tier(k)); p.hp = p.maxhp; p.weapon = "fist"; o.top = p.top.to_html(false); body[k] = p; return p
 	p.long = o.long; p.style = o.style; p.skin = Color(o.skin); p.hair = Color(o.hair); p.beard = o.beard; p.top = Color(o.top); p.legs = Color(o.legs); p.size = o.size; p.jacket = o.jacket
 	p.cut = Vector4(.1, 0, 0, 0); p.inner = Color("#d8d4c8"); p.iris = 0.0; p.cheer = .1; p.shape = Vector4(.3, .2, 0, 0); p.seed = float(absi(k.hash()) % 100) / 100.0
 	p.ally = true; p.maxhp = r[5] * (1 + .15 * tier(k)); p.hp = p.maxhp; p.weapon = "fist"; p.job = ""; body[k] = p; return p
@@ -105,11 +118,11 @@ func tick(dt: float) -> void:
 func _bodies(me: Vector2) -> void:
 	for k in body.keys(): # 쓰러지면 병원으로
 		var p: People.Person = body[k]
-		if p.ko: men[k].st = "hurt"; men[k].till = game.clock + 10.0; p.ally = false; body.erase(k); game.hud.toast("%s 다쳤어요. 10시간 뒤에 돌아와요" % (ROSTER[k][0] + Folk.josa(ROSTER[k][0], "이", "가"))); game.save()
+		if p.ko: men[k].st = "hurt"; men[k].till = game.clock + 10.0; p.ally = false; body.erase(k); game.hud.toast("%s 다쳤어요. 10시간 뒤에 돌아와요" % (spec(k)[0] + Folk.josa(spec(k)[0], "이", "가"))); game.save()
 		elif p.gone or not game.people.list.has(p): body.erase(k)
 	for k in men:
 		var m: Dictionary = men[k]
-		if m.st == "hurt" and game.clock >= m.till: m.st = "post" if game.estate.mine.has(m.id) else "with"; game.hud.toast("%s 나아서 돌아왔어요" % (ROSTER[k][0] + Folk.josa(ROSTER[k][0], "이", "가")))
+		if m.st == "hurt" and game.clock >= m.till: m.st = "post" if game.estate.mine.has(m.id) else "with"; game.hud.toast("%s 나아서 돌아왔어요" % (spec(k)[0] + Folk.josa(spec(k)[0], "이", "가")))
 		if m.st == "post" and not game.estate.mine.has(m.id): m.st = "with"; m.id = ""
 		if m.st == "post":
 			var v := door(m.id, guards(m.id).find(k)); var d := v.distance_to(me)
@@ -181,7 +194,7 @@ func _foe(p: People.Person, r: float) -> People.Person:
 		var l := Vector2(q.x - p.x, q.z - p.z).length(); if l < r: r = l; t = q
 	return t
 func _fight(p: People.Person, k: String, t: People.Person, dt: float) -> void:
-	var arm: String = ROSTER[k][6]; var d := Vector2(t.x - p.x, t.z - p.z); var l := d.length() + .001; d /= l; p.stance = 1; p.weapon = arm; if p.at > 0: return
+	var arm: String = spec(k)[6]; var d := Vector2(t.x - p.x, t.z - p.z); var l := d.length() + .001; d /= l; p.stance = 1; p.weapon = arm; if p.at > 0: return
 	p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 10 * dt)); var s := 1.0 + .12 * tier(k)
 	if arm == "pistol" and not City.blocked(p.x, p.z, t.x, t.z, 1.3, p.y, t.y) and l < 24:
 		p.aim = true
@@ -199,7 +212,7 @@ func learn(v: People.Person) -> void:
 	for k in body:
 		if Vector2(body[k].x - v.x, body[k].z - v.z).length() > 25 or body[k].hidden: continue
 		var a := tier(k); men[k].xp += 1
-		if tier(k) > a: body[k].maxhp = ROSTER[k][5] * (1 + .15 * tier(k)); body[k].hp = body[k].maxhp; game.hud.toast("%s 성장했어요: %s" % [ROSTER[k][0] + Folk.josa(ROSTER[k][0], "이", "가"), TIER[tier(k)]]); _say(k, "up")
+		if tier(k) > a: body[k].maxhp = spec(k)[5] * (1 + .15 * tier(k)); body[k].hp = body[k].maxhp; game.hud.toast("%s 성장했어요: %s" % [spec(k)[0] + Folk.josa(spec(k)[0], "이", "가"), TIER[tier(k)]]); _say(k, "up")
 
 ## 아침마다 일당과 보호비
 func _morning() -> void:
@@ -207,11 +220,11 @@ func _morning() -> void:
 	if day == _day: return
 	_day = day; var paid := 0
 	for k in men.keys():
-		var w: int = ROSTER[k][4]
+		var w: int = spec(k)[4]
 		if game.cash >= w: game.cash -= w; paid += w; men[k].owe = 0
 		else:
 			men[k].owe += 1
-			if men[k].owe >= 2: game.hud.toast("일당을 못 받아서 %s 떠났어요" % (ROSTER[k][0] + Folk.josa(ROSTER[k][0], "이", "가"))); fire(k)
+			if men[k].owe >= 2: game.hud.toast("일당을 못 받아서 %s 떠났어요" % (spec(k)[0] + Folk.josa(spec(k)[0], "이", "가"))); fire(k)
 	if paid: game.hud.toast("부하들 일당  -$%s" % game.hud.won(paid))
 	if deal == "" and game.estate.mine.size(): demand()
 
@@ -283,7 +296,8 @@ func unpack(d: Dictionary) -> void:
 	wipe(); deal = str(d.get("deal", "")); var o: Dictionary = d.get("men", {})
 	for i in d.get("lairs", []): lairs[int(i)] = true
 	for k in o:
-		if not ROSTER.has(k) or men.size() >= MAX: continue
+		if men.size() >= MAX or not ROSTER.has(k) and not (k.begins_with("r") and k.substr(1).is_valid_int() and int(k.substr(1)) < game.folk.souls.size()): continue
+		if not ROSTER.has(k): know(int(k.substr(1)))
 		var q: Dictionary = o[k]; men[k] = {st = str(q.get("st", "with")), id = str(q.get("id", "")), xp = int(q.get("xp", 0)), owe = int(q.get("owe", 0)), till = float(q.get("till", 0))}
 func wipe() -> void:
 	drop(); for k in body.keys(): _off(k)

@@ -3,7 +3,7 @@ extends Node
 ## 가게마다 직접 해 볼 일: 술집은 밤 가게 보기, 자동차 가게는 주문받은 차 구하기, 음식점과 편의점은 급한 배달. 잘할수록 단골이 는다.
 
 const KIND := {bar = "bar", cars = "cars", food = "food", mart = "food"}
-const WANT := {hatch = 900, sedan = 1100, sport = 3200, suv = 1500, van = 1200, taxi = 1000, pickup = 1400, truck = 1700, scooter = 500, moto = 1500}
+const WANT := {hatch = 900, sedan = 1100, sport = 2200, suv = 1500, van = 1200, taxi = 1000, pickup = 1400, truck = 1700, scooter = 500, moto = 1500}
 const TOP := 5 ## 단골 등급의 끝. 한 등급에 수입 +8%
 
 var game; var fame := {}; var last := {} ## 가게 id -> 단골 등급, 마지막으로 해낸 날
