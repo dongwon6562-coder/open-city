@@ -698,6 +698,7 @@ func _world(dt: float) -> void:
 		if t == null and active < 0 and way_pt == null and mi < missions.size() and story.ringing(): t = missions[mi].at
 		gps_far = t == null and way_pt != null; if gps_far: t = way_pt
 		gps = City.route(px, pz, t.x, t.y, true, me.y) if t != null and not story.wet() else PackedVector2Array()
+		if jobs.on() and jobs.dirt(): gps = jobs.ahead() # 흙길 경주는 지도에 없는 길이다
 		if gps_far and Vector2(px, pz).distance_to(way_pt) < 14: way_pt = null; hud.toast("목적지에 도착했어요"); Sfx.play("coin", .5)
 
 func _marker_anim() -> void:

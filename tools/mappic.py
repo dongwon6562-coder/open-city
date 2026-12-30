@@ -33,6 +33,7 @@ def draw(out, X0, Z0, L, W, SS, big):
     def road(kinds, extra, c, dirt=0):
         for e in d["edges"]:
             if e["k"] in kinds and e.get("d", 0) == dirt: q = [P(e["p"][i], e["p"][i + 1]) for i in range(0, len(e["p"]), 2)]; w = (e["w"] * 2 * (wide if e["k"] != "st" or abs(e["p"][0]) > 2350 or abs(e["p"][1] + 200) > 2100 else 1) + extra) * k; D.line(q, fill=c, width=max(1, round(w)), joint="curve"); [D.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=c) for x, y in (q[0], q[-1])]
+    for q in d.get("cuts", []) + d.get("rally", []): D.line([P(q["p"][i], q["p"][i + 1]) for i in range(0, len(q["p"]), 2)], fill=(188, 146, 98), width=max(1, round(8 * wide * k)), joint="curve") # 흙길 지름길과 경주장
     road(("st",), 0, (196, 158, 112), 1); road(("st", "main", "bridge"), 5, (120, 116, 110)); road(("st",), 0, (250, 247, 238)); road(("main", "bridge"), 0, (255, 226, 150)); road(("hw", "ramp"), 4, (150, 92, 48)); road(("ramp",), 0, (244, 170, 96)); road(("hw",), 0, (240, 150, 72))
     x, z, r = d["stad"][:3]; a = P(x, z); D.ellipse((a[0] - r * k * .8, a[1] - r * k * .8, a[0] + r * k * .8, a[1] + r * k * .8), fill=(214, 210, 204), outline=(120, 116, 110), width=4); D.ellipse((a[0] - r * k * .45, a[1] - r * k * .35, a[0] + r * k * .45, a[1] + r * k * .35), fill=(120, 170, 96))
     x, z = d["sites"]["runway"][:2]; a, b = P(x - 24, z - 300), P(x + 24, z + 300); D.rectangle((*a, *b), fill=(96, 98, 102)); D.line((P(x, z - 280), P(x, z + 280)), fill=(236, 234, 226), width=max(1, int(1.4 * k)))

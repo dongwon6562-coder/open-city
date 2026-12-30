@@ -48,6 +48,7 @@ static func _court(q: Array) -> void:
 static func on_court(c: Dictionary, x: float, z: float) -> Vector2: var d := Vector2(x - c.at.x, z - c.at.y); return Vector2(d.x * cos(c.yaw) - d.y * sin(c.yaw), d.x * sin(c.yaw) + d.y * cos(c.yaw)) ## 코트에서 본 자리 (길이, 폭)
 static var shades := PackedByteArray()
 static var trails := [] ## 산길 [점들]. _load()가 채우므로 그보다 위에 있어야 한다
+static var cuts := []; static var rings := [] ## 흙길 지름길과 흙길 경주장 (tools/mend.py): {p 점들, hop 뛰어넘는 둔덕}
 static var ready := _load()
 
 ## 이 자리에서 하늘이 트인 정도 0~1
@@ -96,6 +97,8 @@ static func _load() -> bool:
 		var k := chunk_of(lots[j][0], lots[j][1]); if lchunk.has(k): lchunk[k].append(j)
 		else: lchunk[k] = [j]
 	for i in spots.size(): _pad(i)
+	_backroads(d)
+	_signs()
 	_roadside()
 	return true
 
@@ -174,6 +177,11 @@ static func walk(x: float, z: float) -> float: return 10.0 if out(x, z) else wal
 static func out(x: float, z: float) -> bool: return absf(x) > R or absf(z) > R
 static func _g2(x: float, z: float) -> int: return (clampi(roundi((z - Z0) / 5), 0, GN2 - 1) * GN2 + clampi(roundi((x - X0) / 5), 0, GN2 - 1)) * 4
 ## 시골 바닥 [붉은 땅, 밭, 흙길, 밭 방향] 0~255
+## 흙길이 포장길과 만나는 자리인가. 가까운 길을 찾아 본다
+static func nearby_paved(x: float, z: float) -> bool:
+	for e in ecell.get(Vector2i(floori(x / 42.0), floori(z / 42.0)), []):
+		var d: Edge = e[0]; if not d.dirt and d.way == null and Geometry2D.get_closest_point_to_segment(Vector2(x, z), d.p[e[1]], d.p[e[1] + 1]).distance_to(Vector2(x, z)) < d.w: return true
+	return false
 static func wild(x: float, z: float, c: int) -> int: return gnd3[_g2(x, z) + c]
 ## 차가 제 힘으로 달릴 수 있는 바닥인가: 차도 둘레, 광장과 콘크리트, 활주로
 static func paved(x: float, z: float) -> bool: return sdf(x, z) < 4.8 or walk(x, z) < 0 or maxi(soil(x, z, 0), soil(x, z, 2)) > 110 or (absf(x - sites.runway[0]) < 24 and absf(z - sites.runway[1]) < 300)
@@ -212,11 +220,30 @@ static func lay(i: int) -> Array:
 	return _lay[i]
 
 ## 시골길을 따라 200미터쯤마다 하나씩: 농가, 헛간, 쉼터, 광고판, 급수탑, 폐차, 과일 가판대
-const SIDE := {farm = 19.0, barn = 15.0, gas = 17.0, diner = 15.0, view = 11.0, stop = 9.0, board = 7.0, tank = 8.0, wreck = 6.0, stall = 7.0, cabin = 10.0, ruin = 9.0, camp = 17.0, trail = 9.0, glade = 9.0, orchard = 19.0, pasture = 19.0}
+const SIDE := {farm = 19.0, barn = 15.0, gas = 17.0, diner = 15.0, view = 11.0, stop = 9.0, board = 7.0, tank = 8.0, wreck = 6.0, stall = 7.0, cabin = 10.0, ruin = 9.0, camp = 17.0, trail = 9.0, glade = 9.0, orchard = 19.0, pasture = 19.0, cut = 2.0, flag = .5, hop = .5}
+## 지름길 들머리의 표지판, 경주장 둘레의 깃발, 둔덕 앞의 말뚝
+static func _backroads(d: Dictionary) -> void:
+	for k in 2:
+		for q: Dictionary in d.get(["cuts", "rally"][k], []):
+			var P := PackedVector2Array(); for j in range(0, q.p.size(), 2): P.append(Vector2(q.p[j], q.p[j + 1]))
+			[cuts, rings][k].append({p = P, hop = q.hop.map(func(v): return Vector2(v[0], v[1]))})
+static func _signs() -> void:
+	for l in [cuts, rings]: for c in l:
+		var P: PackedVector2Array = c.p; var n := P.size()
+		if l == cuts: for u in [[3, 1], [n - 4, -1]]: var d: Vector2 = (P[u[0] + u[1]] - P[u[0]]).normalized(); _mark(P[u[0]] + Vector2(-d.y, d.x) * 5.4, -d, "cut")
+		else: for i in range(0, n - 4, 8): var d := (P[i + 1] - P[i]).normalized(); for s: float in [-1.0, 1.0]: _mark(P[i] + Vector2(-d.y, d.x) * 6.6 * s, d, "flag")
+		for h: Vector2 in c.hop:
+			var j := 0; for i in n: if P[i].distance_squared_to(h) < P[j].distance_squared_to(h): j = i
+			var d := (P[mini(j + 1, n - 1)] - P[maxi(j - 1, 0)]).normalized(); for s: float in [-1.0, 1.0]: _mark(h + Vector2(-d.y, d.x) * 6.0 * s, d, "hop")
+static func _mark(v: Vector2, f: Vector2, k: String) -> void:
+	if sdf(v.x, v.y) < 1: return
+	var ck := chunk_of(v.x, v.y); if not side.has(ck): side[ck] = []
+	side[ck].append([v, atan2(f.x, f.y), k])
 static func _fits(v: Vector2, r: float) -> bool: # 이만한 것이 놓일 평평한 빈 땅인가
 	var h := land(v.x, v.y); if h < 2.4 or h > 300 or sdf(v.x, v.y) < r or soil(v.x, v.y, 0) > 60 or wild(v.x, v.y, 1) > 20 or not on_way(v.x, v.y, h + 30, 0).is_empty(): return false
 	for a in 6: var u := v + Vector2.from_angle(a * TAU / 6) * r; if absf(land(u.x, u.y) - h) > (.22 if r > 12 else .3) * r or sdf(u.x, u.y) < 2: return false
 	for i in spots.size(): if lay(i)[0].distance_to(v) < ROOM[spots[i][0]] + r + 12: return false
+	for l in [cuts, rings]: for c in l: if c.p[c.p.size() / 2].distance_to(v) < 700: for q: Vector2 in c.p: if q.distance_to(v) < r + 7: return false
 	return true
 static func _stand(k: String, v: Vector2, c: Vector2, all: Array[Vector2]) -> void:
 	all.append(v); var ck := chunk_of(v.x, v.y); var f := (c - v).normalized(); if not side.has(ck): side[ck] = []

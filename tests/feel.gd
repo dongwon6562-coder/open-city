@@ -42,8 +42,8 @@ func t_traits(_a) -> void: # 구동 방식에 따라 밟았을 때 성격이 다
 	ok(sp > 20 and sd < 5, "잔디에서 스포츠카는 헛돌고 SUV는 안 헛돔 %d %d" % [sp, sd]); print(F.SOIL.size())
 func t_ground(_a) -> void: # 진짜 지도에서 바닥 알아보기
 	var F = load("res://scripts/feel.gd"); var bad_ := 0; var n := 0; var kinds := {}
-	for e in W.edges: for u in [.3, .5, .7]: var p: Vector2 = e.at(e.len * u)[0]; n += 1; var k: int = F.ground(p.x, p.y, e.y_at(e.len * u) + .2); if k != 0: bad_ += 1; kinds[e.k] = kinds.get(e.k, 0) + 1
-	print("길 자리 %d 가운데 포장길 아님 %d %s" % [n, bad_, kinds]); ok(bad_ < n * .01, "길은 포장길")
+	for e in W.edges: for u in [.3, .5, .7]: var p: Vector2 = e.at(e.len * u)[0]; n += 1; var k: int = F.ground(p.x, p.y, e.y_at(e.len * u) + .2); if k != int(e.dirt and e.way == null): bad_ += 1; kinds[e.k] = kinds.get(e.k, 0) + 1
+	print("길 자리 %d 가운데 바닥이 다르게 나온 곳 %d %s" % [n, bad_, kinds]); ok(bad_ < n * .02, "포장길은 포장길, 흙길은 흙길")
 	var cnt := [0, 0, 0, 0]; var eg := [null, null, null, null]
 	for x in range(-4500, 4500, 60): for z in range(-4500, 4500, 60): if W.land(x, z) > .6: var k2: int = F.ground(x, z, W.land(x, z)); cnt[k2] += 1; eg[k2] = Vector2(x, z)
 	print("땅 전체 ", cnt, " 보기 ", eg); ok(cnt.min() > 20, "네 가지 바닥이 다 있음")

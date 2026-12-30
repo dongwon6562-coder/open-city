@@ -203,6 +203,14 @@ static func side(S: Sites, k: String) -> void:
 		"camp": _site(S, r)
 		"trail": _trailhead(S)
 		"glade": _glade(S)
+		"cut": # 지름길 들머리
+			for x: float in [-.7, .7]: pole(S, x, 0, -.6, 2.3, .07, .06, DARK)
+			put(S, 0, 1.45, .06, 1.9, .8, .07, Color("#6b4a2c")); if S.b.lite: return
+			var t := Label3D.new(); t.text = "BACK ROAD"; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 48; t.pixel_size = .006; t.outline_size = 0; t.modulate = Color("#f3e6c4"); t.transform = S.b.F * Transform3D(Basis(), Vector3(0, S.b.gy(0, 0) + 1.86, .11)); t.visibility_range_end = 90; S.b.root.add_child(t)
+		"flag": # 경주장 깃발
+			pole(S, 0, 0, -.4, 2.6, .035, .03, Color("#e8e6df")); put(S, .38, 2.05, 0, .72, .46, .03, [Color("#c9302c"), Color("#e5b32b")][r.randi() % 2])
+		"hop": # 둔덕 앞 말뚝
+			pole(S, 0, 0, -.5, .55, .12, .12, Color("#d9541e")); pole(S, 0, 0, .55, .8, .12, .12, Color("#f1efe8")); pole(S, 0, 0, .8, 1.2, .12, .11, Color("#d9541e"))
 		"orchard": _orchard(S, r)
 		"pasture": _pasture(S, r)
 

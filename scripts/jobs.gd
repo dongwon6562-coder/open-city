@@ -19,6 +19,9 @@ static func places() -> Array:
 		{id = "race7", k = "job", name = "솔트 해안 레이스", d = "바다를 끼고 달리는 빠른 길", near = Vector2(4160, -200), kinds = Shops.VILLAGE},
 		{id = "race8", k = "job", name = "레드록 레이스", d = "붉은 황무지에서 항구 도시 포트 그레이슨까지", near = Vector2(2820, -4940), kinds = Shops.VILLAGE},
 		{id = "race9", k = "job", name = "서쪽 숲 흙길 레이스", d = "포장 안 된 숲길. SUV가 유리해요", near = Vector2(-3450, -2650), kinds = Shops.VILLAGE},
+		{id = "race10", k = "job", name = "블랙손 산허리 랠리", d = "산비탈을 도는 흙길 한 바퀴. 둔덕에서 뛰어올라요", near = Vector2(-3116, -4985), kinds = Shops.VILLAGE},
+		{id = "race11", k = "job", name = "레드록 랠리", d = "붉은 황무지를 도는 흙길. 뒤가 많이 흘러요", near = Vector2(2389, -5642), kinds = Shops.VILLAGE},
+		{id = "race12", k = "job", name = "서쪽 숲 랠리", d = "짧고 굽이진 흙길 한 바퀴", near = Vector2(-3200, -265), kinds = Shops.VILLAGE},
 	])
 ## 지나갈 곳들. 그 사이는 길 찾기가 진짜 도로로 잇는다
 const TRACKS := {
@@ -32,6 +35,7 @@ const TRACKS := {
 	race7 = {pay = 2000, via = [Vector2(4180, -330), Vector2(4380, -1200), Vector2(3520, -2850)]},
 	race8 = {pay = 2600, via = [Vector2(2780, -4960), Vector2(1750, -5730), Vector2(1240, -6450), Vector2(984, -6581)]},
 	race9 = {pay = 2200, via = [Vector2(-3480, -2620), Vector2(-3350, -2220), Vector2(-3170, -1680), Vector2(-3642, -881)]},
+	race10 = {pay = 2600, ring = 0}, race11 = {pay = 2200, ring = 1}, race12 = {pay = 2000, ring = 2}, # 도로가 아니라 흙길 경주장을 돈다
 }
 const RIVALS := [["맥스", "#e5b32b"], ["대시", "#1f7a8c"], ["록시", "#5b3b8c"]]
 
@@ -123,7 +127,19 @@ func _haul() -> void:
 
 # ---------- 레이스 ----------
 ## 지나갈 곳들을 도로로 이어 레이스 길을 만든다
+func dirt() -> bool: return TRACKS.get(id, {}).has("ring")
+func ahead() -> PackedVector2Array: ## 다음 통과점까지의 길
+	var o := PackedVector2Array(); if mine == null: return o
+	var q := mine.s; var z := cps[mini(mine.cp, cps.size() - 1)]; while q < z: o.append(pt(q)); q += 8.0
+	o.append(pt(z)); return o
 static func course(k: String) -> PackedVector2Array:
+	if TRACKS[k].has("ring"):
+		var P: PackedVector2Array = World.rings[TRACKS[k].ring].p; var o := PackedVector2Array([P[0]]); var l := 8.0
+		for i in P.size() - 1:
+			var a := P[i]; var b := P[i + 1]; var L := a.distance_to(b); var at := l
+			while at < L: o.append(a.lerp(b, at / L)); at += 8.0
+			l = at - L
+		return o
 	var via: Array = TRACKS[k].via; var ns := []
 	for v in via:
 		var best := -1; var bd := 1e9
@@ -163,14 +179,14 @@ func _grid(_p: Dictionary) -> void:
 		var q := Vector2(c.x, c.z) - a
 		if absf(q.dot(s)) < 11 and q.dot(d) > -12 and q.dot(d) < 75: c.gone = true
 	cs.list = cs.list.filter(func(c): return not c.gone)
-	var i: int = game.shops.last_car; var own: bool = i >= 0 and i < game.shops.garage.size() and not Cars.TYPES[game.shops.garage[i].t].has("cls"); var g: Dictionary = game.shops.garage[i] if own else {t = "sport", col = "#c9302c"}
+	var i: int = game.shops.last_car; var own: bool = i >= 0 and i < game.shops.garage.size() and not Cars.TYPES[game.shops.garage[i].t].has("cls"); var g: Dictionary = game.shops.garage[i] if own else {t = "suv" if dirt() else "sport", col = "#c9302c"}
 	if own: var o = game.shops.out_car(i); if o: o.gone = true; cs.list.erase(o)
 	for k in 4:
 		var at := 34.0 - (k / 2) * 9; d = way(at); s = Vector2(-d.y, d.x); yaw = atan2(d.x, d.y); var q := pt(at) + s * (2.0 if k % 2 else -2.0); var c: Cars.Car
 		if k == 3:
 			c = cs.make(g.t, q.x, q.y, yaw, "park", g.col); mine = c
 			if own: c.mod = g; c.spec = game.shops.spec_of(g); c.hp = c.spec.hp; c.own = i
-		else: c = cs.make("sport", q.x, q.y, yaw, "race", RIVALS[k][1]); c.hp *= 3; c.skill = .86 + k * .04 + .03 * minf(5, rec.get(id + "_wins", 0)); racers.append(c)
+		else: c = cs.make("suv" if dirt() else "sport", q.x, q.y, yaw, "race", RIVALS[k][1]); c.hp *= 3; c.skill = .86 + k * .04 + .03 * minf(5, rec.get(id + "_wins", 0)); racers.append(c)
 		c.mission = true; c.cp = 1; c.s = at; c.driver = true
 	mine.mode = "player"; game.car = mine; game.me.hidden = true; game.cam_yaw = yaw; game.cam_pitch = .17; game.cam_dist = 7; count = 3.6; _mark()
 
@@ -225,7 +241,7 @@ func drive(c: Cars.Car, dt: float) -> void:
 		if f > 2 and f < 9 + absf(v) * .8 and absf(side) < 2.6 and o.speed() * o.fwd().dot(here) < v - 2: tg += s * (-3.4 if (me - pt(c.s)).dot(s) + side > 0 else 3.4); break
 	var gap := c.s - mine.s; var want := 33.0 * c.skill - clampf(gap * .05, -6, 5); var an: float = game.cars._aim(c, tg)
 	for k in 6: # 앞의 굽은 정도를 보고 미리 줄인다
-		var q := c.s + k * 12.0; var bend := absf(way(q - 6).angle_to(way(q + 10))); if bend > .12: want = minf(want, sqrt(pow(clampf(4.0 / bend, 8, 36), 2) + 2 * 7.5 * k * 12))
+		var q := c.s + k * 12.0; var bend := absf(way(q - 6).angle_to(way(q + 10))); if bend > .12: want = minf(want, sqrt(pow(clampf((4.0 if not dirt() else 3.3) / bend, 8, 36), 2) + 2 * 7.5 * k * 12))
 	if absf(an) > .5: want = minf(want, 10)
 	c.st = clampf(an * 2.2, -1, 1); game.cars._throttle(c, want, v, dt)
 

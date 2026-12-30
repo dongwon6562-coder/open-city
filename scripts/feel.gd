@@ -11,7 +11,8 @@ const KIND := {hatch = ["f", 24.0, .15, 1.14, 0], sedan = ["f", 23.5, .16, 1.0, 
 
 static func kind(c) -> Array: return KIND.get(c.type, KIND.sedan)
 static func ground(x: float, z: float, y: float) -> int:
-	var d := World.sdf(x, z); if d < .5 or d < 4.8 and World.wild(x, z, 2) < 100 or not World.on_way(x, z, y).is_empty(): return ROAD
+	var d := World.sdf(x, z); if d < .5 and World.wild(x, z, 2) > 100 and not World.nearby_paved(x, z): return DIRT # 포장 안 된 시골길
+	if d < .5 or d < 4.8 and World.wild(x, z, 2) < 100 or not World.on_way(x, z, y).is_empty(): return ROAD
 	if World.wild(x, z, 2) > 100: return DIRT
 	if World.paved(x, z): return ROAD
 	if World.land(x, z) < 2.3: return SAND

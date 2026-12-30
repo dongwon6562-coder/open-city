@@ -52,7 +52,7 @@ func _run() -> void:
 				var l: PackedVector2Array = J.course(k); var turn := 0.0; var off := 0.0; var at := Vector2.ZERO
 				for i in range(2, l.size() - 2):
 					var t := absf((l[i] - l[i - 2]).angle_to(l[i + 2] - l[i])); if t > turn: turn = t; at = l[i]
-					if W.on_way(l[i].x, l[i].y, 90).is_empty(): off = maxf(off, W.sdf(l[i].x, l[i].y))
+					if W.on_way(l[i].x, l[i].y, 90).is_empty(): off = maxf(off, W.sdf(l[i].x, l[i].y) if not J.TRACKS[k].has("ring") else float(W.land(l[i].x, l[i].y) < 1 or W.wild(l[i].x, l[i].y, 2) < 100))
 				ok(turn < 2.2 and off <= 0 and l.size() > 80, "%s %.0fm 가장 급한 굽이 %.0f도 %s 길 밖 %.1f" % [k, l.size() * 8, rad_to_deg(turn), at, off])
 		"traffic": # 여러 동네에서 차와 사람이 잘 다니나
 			var hw = null
