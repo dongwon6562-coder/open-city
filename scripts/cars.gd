@@ -107,9 +107,9 @@ func make(type: String, x: float, z: float, yaw: float, mode := "park", col := "
 # ---------- 물리 ----------
 func step(c: Car, dt: float) -> void:
 	if c.spec.has("cls") and c.spec.cls == "boat": rides.sail(c, dt); return
-	var f := c.fwd(); var r := Vector2(-f.y, f.x); var bike: bool = c.spec.has("cls")
+	var f := c.fwd(); var r := Vector2(-f.y, f.x); var bike: bool = c.spec.has("cls"); var far_ := c.mode == "traffic" and absf(c.x - game.px) + absf(c.z - game.pz) > 60 # 멀리 있는 차는 좌우 기울기와 가운데 부딪힘을 건너뛴다
 	var vf := c.vx * f.x + c.vz * f.y; var vr := c.vx * r.x + c.vz * r.y; var s := c.spec
-	var off: bool = not World.paved(c.x, c.z) and World.on_way(c.x, c.z, c.y).is_empty()
+	var off: bool = not far_ and not World.paved(c.x, c.z) and World.on_way(c.x, c.z, c.y).is_empty()
 	c.skid = false; var vf0 := vf
 	if c.dead or c.down: c.thr = 0; c.brake = 0; c.st = 0
 	var top: float = s.max * (1.22 if c.boost else 1.0) * (.72 if off else 1.0) * (1.0 if c.mode in ["player", "police", "flee", "race", "goon"] else .8)
@@ -160,7 +160,7 @@ func step(c: Car, dt: float) -> void:
 		if g < c.y - .14 and c.vy > 1.0: c.grounded = false; c.air = 0
 		else:
 			var slope := (hf - hb) / (L * 2); c.vy = vf * slope if absf(hf - hb) > .2 else 0.0
-			var wd: float = s.W * .4; var bk := atan((City.ground(c.x - r.x * wd, c.z - r.y * wd, c.y) - City.ground(c.x + r.x * wd, c.z + r.y * wd, c.y)) / (wd * 2)); c.bank = lerpf(c.bank, clampf(bk, -.5, .5), minf(1, 12 * dt))
+			var wd: float = s.W * .4; var bk := atan((City.ground(c.x - r.x * wd, c.z - r.y * wd, c.y) - City.ground(c.x + r.x * wd, c.z + r.y * wd, c.y)) / (wd * 2)) if not far_ else c.bank; c.bank = lerpf(c.bank, clampf(bk, -.5, .5), minf(1, 12 * dt))
 			c.y += (g - c.y) * minf(1, 20 * dt); c.pitch = lerpf(c.pitch, -atan(slope), minf(1, 14 * dt))
 	if not c.grounded:
 		c.air += dt; c.vy -= 17 * dt; c.y += c.vy * dt; c.pitch = lerpf(c.pitch, clampf(-c.vy * .025, -.3, .3), 2 * dt)
@@ -178,7 +178,7 @@ func step(c: Car, dt: float) -> void:
 	c.bobv += (-c.bob * 120 - c.bobv * 9 / s.soft) * dt; c.bob = clampf(c.bob + c.bobv * dt, -.16, .12)
 	# 벽 충돌
 	var rad := .92 if not bike else .42; if s.has("big"): rad = 1.15
-	for o in [] if c.bus else SPAN_BIG if s.has("big") else ([s.L / 2 - .9, 0.0, -s.L / 2 + .9] if not bike else [s.L / 2 - .35, -s.L / 2 + .35]):
+	for o in [] if c.bus else SPAN_BIG if s.has("big") else ([s.L / 2 - .9, 0.0, -s.L / 2 + .9] if not bike and not far_ else [s.L / 2 - .9] if not bike else [s.L / 2 - .35, -s.L / 2 + .35]):
 		var ox: float = f.x * o; var oz: float = f.y * o
 		for h in City.hits(c.x + ox, c.z + oz, rad, c.y + .3):
 			var k: City.Col = h[3]; var vn: float = c.vx * h[0] + c.vz * h[1]
@@ -242,9 +242,11 @@ func hurt(c: Car, d: float) -> void:
 const SPAN_AT := [1.35, 0.0, -1.35]; const SPAN_BIG := [4.2, 2.1, 0.0, -2.1, -4.2]; const SPAN_BIKE := [.55, -.55]; const SPAN_BOAT := [1.6, 0.0, -1.6]
 func collide_pairs() -> void:
 	for a in list.size():
-		var A := list[a]
+		var A := list[a]; var idle := A.mode == "park" and A.vx == 0 and A.vz == 0
 		for b in range(a + 1, list.size()):
-			var B := list[b]; var dx := B.x - A.x; var dz := B.z - A.z
+			var B := list[b]; var dx := B.x - A.x
+			if dx > 11.0 or dx < -11.0 or idle and B.mode == "park": continue
+			var dz := B.z - A.z
 			var big := 11.0 if A.spec.has("big") or B.spec.has("big") else 6.0; if absf(dx) > big or absf(dz) > big or absf(A.y - B.y) > 1.4: continue
 			var fa := A.fwd(); var fb := B.fwd(); var la := SPAN_BIG if A.spec.has("big") else SPAN_AT if not A.spec.has("cls") else SPAN_BIKE if A.spec.cls == "bike" else SPAN_BOAT; var lb := SPAN_BIG if B.spec.has("big") else SPAN_AT if not B.spec.has("cls") else SPAN_BIKE if B.spec.cls == "bike" else SPAN_BOAT
 			var R: float = (1.2 if A.spec.has("big") else .95 if not A.spec.has("cls") else .42 if A.spec.cls == "bike" else A.spec.W / 2) + (1.2 if B.spec.has("big") else .95 if not B.spec.has("cls") else .42 if B.spec.cls == "bike" else B.spec.W / 2)
@@ -515,7 +517,10 @@ func tick(dt0: float) -> void:
 			if c.slump <= 0 or c.hit_t > 0 and c.slump < 2.9: c.slump = 0; c.driver = false; c.mode = "park"
 		elif not c.dead and c != game.car:
 			match c.mode:
-				"traffic", "flee": drive_lane(c, dt)
+				"traffic": # 가까이 있지 않은 차는 두 번에 한 번만 생각한다. 그 사이에는 같은 핸들과 페달로 간다
+					if c.mission or absf(c.x - game.px) + absf(c.z - game.pz) < 22: drive_lane(c, dt)
+					elif (_beat + i >> (1 if dt > dt0 else 0)) % 2 == 0: drive_lane(c, dt * 2)
+				"flee": drive_lane(c, dt)
 				"race": game.jobs.drive(c, dt)
 				"goon": drive_police(c, dt)
 				"police": rides.hunt(c, dt) if c.type == "patrol" else drive_police(c, dt)

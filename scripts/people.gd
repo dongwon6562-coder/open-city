@@ -286,7 +286,9 @@ func floor_of(p: Person) -> float:
 	if p.kind == "player" or p.roof: var k := City.stand(p.x, p.z, p.y); if k: return maxf(g, k.h)
 	return g
 
-func tick(dt: float) -> void:
+var _beat := 0
+func tick(dt1: float) -> void:
+	var dt := dt1; _beat += 1; var turn_ := 0
 	Throat.tick(game, dt)
 	for e in _cry:
 		e[0] -= dt
@@ -294,6 +296,10 @@ func tick(dt: float) -> void:
 	_cry = _cry.filter(func(e): return e[0] > 0)
 	_manage(dt)
 	for p in list:
+		turn_ += 1; dt = dt1
+		if p.kind == "ped" and p.down <= 0 and p.mo.is_empty() and not p.air and not p.inside and p.stag <= 0 and maxf(absf(p.x - game.px), absf(p.z - game.pz)) > 32: # 멀리 있는 사람은 두 번에 한 번, 두 배로 움직인다
+			if (_beat + turn_) % 2: continue
+			dt = dt1 * 2
 		if p.via: _via(p, dt)
 		if p.hidden: continue
 		if p.mo and p.down > 0 and p.mo.k != "float": game.moves.hit(p)
@@ -470,6 +476,8 @@ func _put(k: String, t: Transform3D, c := Color.WHITE) -> void:
 	var i: int = _n[k]; var m: MultiMesh = _m[k]
 	if i >= m.instance_count: return
 	m.set_instance_transform(i, t); m.set_instance_color(i, c); _n[k] = i + 1
+	if _rec != null: _rec.append([k, t, c])
+var _rec = null ## 먼 사람이 이번에 든 물건들. 자세를 건너뛰는 화면에서 다시 놓는다
 
 
 static func _rot(a: Vector3, r: float) -> Basis: return Basis(a, r)
@@ -526,7 +534,7 @@ func _gun(p: Person, t2: Transform3D, sh: Vector3, aw: float, long_: bool) -> Tr
 func _mood(p: Person, tm: float) -> Array: return Mien.of(p, tm, game)
 
 func draw() -> void:
-	var n := 0; var dt := get_process_delta_time() if step < 0 else step; var tm := Time.get_ticks_msec() * .001; var eye: Vector3 = game.cam.global_position if game.cam else Vector3.ZERO
+	var n := 0; var dt0 := get_process_delta_time() if step < 0 else step; var dt := dt0; var tm := Time.get_ticks_msec() * .001; var eye: Vector3 = game.cam.global_position if game.cam else Vector3.ZERO
 	for k in _m: _n[k] = 0
 	Figure.pump(); _tick += 1; var planes: Array[Plane] = game.cam.get_frustum() if game.cam else [] as Array[Plane]
 	for p in list:
@@ -540,7 +548,16 @@ func draw() -> void:
 			p.slot = -1
 			for i in CAP: if _body[i].get("own") == null: p.slot = i; _body[i].own = p; break
 			if p.slot < 0: continue
-		var R: Figure.Rig = Figure.rigs["f" if p.long else "m"]; var B: Dictionary = _body[p.slot]; var rest_on: bool = B.lod == 2 and B.get("t", 0) == _tick - 1 and (_tick + p.slot) % 2 == 0; B.t = _tick
+		var R: Figure.Rig = Figure.rigs["f" if p.long else "m"]; var B: Dictionary = _body[p.slot]; var rest_on: bool = B.lod == 2 and B.get("t", 0) == _tick - 1 and (_tick + p.slot) % (3 if B.dim else 2) != 0; B.t = _tick
+		# 먼 사람(19m 밖)의 자세는 두세 화면에 한 번만 계산하고, 그 사이에는 몸을 통째로 옮긴다
+		if rest_on and B.get("rec") != null and p.down <= 0 and p.stag <= 0 and p.at <= 0 and p.rag == null and p.via.is_empty() and p.ride.is_empty() and not p.aim and not p.air and p.rise <= 0 and p.kind != "player" and p.slot == B.rs:
+			var mvd := Vector3(p.x, p.y + p.hop, p.z) - (B.ro as Vector3)
+			if mvd.length_squared() < (.25 if p.duty.is_empty() and p.act.is_empty() else .0009):
+				_rec = null; B.acc = B.get("acc", 0.0) + dt0; for k in 4: B.mis[k].transform.origin += mvd; B.shs[k].transform.origin += mvd
+				for e in B.rec: e[1].origin += mvd; _put(e[0], e[1], e[2])
+				var bt9: Transform3D = B.bt; bt9.origin += mvd; B.bt = bt9; _blob.set_instance_transform(n, bt9); B.ro += mvd; n += 1; continue
+		dt = dt0 + B.get("acc", 0.0); B.acc = 0.0; B.rs = p.slot; B.ro = Vector3(p.x, p.y + p.hop, p.z); rest_on = false
+		_rec = [] if B.lod == 2 else null; B.rec = _rec
 		var key := [p.kind, p.long, p.jacket, p.bare, p.kit, p.cut.z > 0, p.cut.w > 0, p.style, p.cap, p.hat, p.job, p.old, p.skin.v, p.seed, p.face, p.mane, p.wear[0], p.wear[1]]
 		if p.worn != key: p.worn = key; p.outfit = Figure.look(p)
 		var lift: float = Figure.info.rigs.lift[(p.outfit[2] as String).replace("_bot_", "_")]; var HIP := R.hip + lift; var ank := R.ank + lift
@@ -654,7 +671,7 @@ func draw() -> void:
 			p.cv += ((go - p.cs) * 120 - p.cv * 9) * cd; p.cs = (p.cs + p.cv * cd).limit_length(.10); var sw := Vector4(p.cs.x, p.cs.y, p.cs.z, 1.0 if p.cut.w > 0 and p.long else 0.0)
 			for k in [1, 2]: B.mis[k].set_instance_shader_parameter("mood", sw)
 		if p.kit: _put("kit", bt, p.kitc)
-		_blob.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(base.origin.x, floor_of(p) + .035 if not rq and not p.mo else -60.0, base.origin.z)))
+		B.bt = Transform3D(Basis.from_scale(Vector3(1.15, 1, 1.15)), Vector3(base.origin.x, floor_of(p) + .035 if not rq and not p.mo else -60.0, base.origin.z)); _blob.set_instance_transform(n, B.bt)
 		if p.cap and not rq: _put("cap", bh, Color("#1d2f4d"))
 		if mine0: pass
 		elif rq and rq.has("wheels"): _put("helm", bh, Color("#1c1f25") if p.top.get_luminance() > .12 else Color("#c9ccd0"))
@@ -772,6 +789,7 @@ func draw() -> void:
 			if q == 0 and (p.pose == 4 and p.pw > .4 or act.has("tel") or p.call > 0 and p.flee <= 0 and p.down <= 0): _put("tel", base * fo, Color.WHITE)
 			if q == 0 and p.weapon != "fist" and rq.is_empty() and _m.has(p.weapon) and not p.wave: _put(p.weapon, base * (fo if hold <= 0 else gt if hold > .99 else Transform3D(_mix(fo.basis, gt.basis, hold), fo.origin.lerp(gt.origin, hold))))
 		n += 1
+	_rec = null
 	for b in _body:
 		if b.get("t", 0) != _tick and b.lod != -1:
 			b.lod = -1; b.own = null

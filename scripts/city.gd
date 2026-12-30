@@ -362,7 +362,7 @@ func update_lawn(cam: Vector3) -> void:
 	for i in range(cx - LN / 2, cx + LN / 2): for j in range(cz - LN / 2, cz + LN / 2):
 		var q := posmod(i, LN) * LN + posmod(j, LN); var k := Vector2i(i, j)
 		if _lawn_at.get(q) == k: continue
-		if n > 420: return # 나머지는 다음 화면에서
+		if n > 170: return # 나머지는 다음 화면에서
 		n += 1; _lawn_at[q] = k; var h := hash(k); var x := (i + (h & 255) / 255.0) * LS; var z := (j + (h >> 8 & 255) / 255.0) * LS; var y := World.land(x, z); var s := .42 + (h >> 16 & 255) / 460.0
 		var g := Builder.growth(x, z, y, h);
 		var lb = live.get(World.chunk_of(x, z)); if lb and not lb.full: wait_ = true; _lawn_at.erase(q); g = [] # 조각이 다 지어진 뒤에 심는다
