@@ -19,8 +19,8 @@ static func places() -> Array:
 		{id = "race7", k = "job", name = "솔트 해안 레이스", d = "바다를 끼고 달리는 빠른 길", near = Vector2(4160, -200), kinds = Shops.VILLAGE},
 		{id = "race8", k = "job", name = "레드록 레이스", d = "붉은 황무지에서 항구 도시 포트 그레이슨까지", near = Vector2(2820, -4940), kinds = Shops.VILLAGE},
 		{id = "race9", k = "job", name = "서쪽 숲 흙길 레이스", d = "포장 안 된 숲길. SUV가 유리해요", near = Vector2(-3450, -2650), kinds = Shops.VILLAGE},
-		{id = "race10", k = "job", name = "블랙손 산허리 랠리", d = "산비탈을 도는 흙길 한 바퀴. 둔덕에서 뛰어올라요", near = Vector2(-3116, -4985), kinds = Shops.VILLAGE},
-		{id = "race11", k = "job", name = "레드록 랠리", d = "붉은 황무지를 도는 흙길. 뒤가 많이 흘러요", near = Vector2(2389, -5642), kinds = Shops.VILLAGE},
+		{id = "race10", k = "job", name = "블랙손 산허리 랠리", d = "산비탈을 도는 흙길 한 바퀴. 둔덕에서 뛰어올라요", near = Vector2(-3851, -5896), kinds = Shops.VILLAGE},
+		{id = "race11", k = "job", name = "레드록 랠리", d = "붉은 황무지를 도는 흙길. 뒤가 많이 흘러요", near = Vector2(2627, -5103), kinds = Shops.VILLAGE},
 		{id = "race12", k = "job", name = "서쪽 숲 랠리", d = "짧고 굽이진 흙길 한 바퀴", near = Vector2(-3200, -265), kinds = Shops.VILLAGE},
 	])
 ## 지나갈 곳들. 그 사이는 길 찾기가 진짜 도로로 잇는다
