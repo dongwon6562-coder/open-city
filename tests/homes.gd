@@ -136,3 +136,11 @@ func _view(a: Array) -> void: # 사진: view 폴더 door|sleep|hid|cop|call|fron
 		var e: Dictionary = F[0]; for v in p.nav: if g.homes.clear(v, Vector2(e.p.x, e.p.z)) and v.distance_to(Vector2(e.p.x, e.p.z)) > 2.2 and v.distance_to(p.door) > 1.5: pose(v, atan2(e.p.x - v.x, e.p.z - v.y)); break
 		await f(int(a[4]) if a.size() > 4 else 70); print(F.map(func(o): return o.st)); g.cam_yaw = atan2(e.p.x - g.px, e.p.z - g.pz) + .25
 	await snap(k + (a[3] if a.size() > 3 else ""))
+func _fps(a: Array) -> void: # 방마다 서서 재기: fps 폴더. Mac에서 쓴다
+	out = a[1]; DirAccess.make_dir_recursive_absolute(out); H.set_process(true); var L := []
+	for k in ["house", "hall", "office"]:
+		var p := find(k, 0, "in" if k != "hall" else ""); g.hour = 11.0 if k == "office" else 19.5; g.respawn(p.at + p.street); g.homes.open[p.id] = 1e9; await f(30); var t := Time.get_ticks_msec(); g.homes.go(p); t = Time.get_ticks_msec() - t; for i in 40: await process_frame
+		pose(p.nav[1], g.me.yaw + .3); var t0 := Time.get_ticks_usec(); var worst := 0; var was := t0
+		for i in 240: await process_frame; var now := Time.get_ticks_usec(); worst = maxi(worst, now - was); was = now
+		L.append("%s %.1ffps 가장 느림 %dms 짓기 %dms" % [k, 240e6 / (was - t0), worst / 1000, t]); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, k]); g.rooms.leave()
+	print("달리기 실내 ", L)

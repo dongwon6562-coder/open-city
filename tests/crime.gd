@@ -78,8 +78,8 @@ func _loud() -> void:
 	for i in 600: if g.state == "down": await f(1)
 	ok(g.state == "play" and R.cur == null and g.me.y > -1, "다시 시작하면 바깥")
 	var S := {}
-	for n in 8: # 손님마다 다른 반응
-		calm(); var p = R.list[n]; R.shut = {}; g.hour = 19.0; g.respawn(p.at); await f(2); R.enter(p); await f(2); g.fight.weapon = "pistol"; R.start_rob(); await f(12)
+	for n in 14: # 손님마다 다른 반응
+		calm(); var p = R.list[[0, 1, 2, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16][n]]; R.shut = {}; g.hour = 19.0; g.respawn(p.at); await f(2); R.enter(p); await f(2); g.fight.weapon = "pistol"; R.start_rob(); await f(12)
 		if R._ran and not S.has("세움") and n % 2: var q = R._ran; g.me.x = q.x + .8; g.me.z = q.z + .8; for i in 6: g.me.stance = 3.0; await f(1)
 		for q in g.people.list: if q.inside and q.kind == "ped" and q != g.me: var k := "웅크림" if not q.fright.is_empty() else "달아남" if q.way.size() else "손 들기"; S[k] = S.get(k, 0) + 1
 		if R._ran and not S.has("신고"): R.wire = false; await f(500); S["신고"] = R.alarm; ok(R.alarm > 0 or g.stars > 0, "달아난 손님이 신고함")
