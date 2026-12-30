@@ -116,7 +116,7 @@ func _look(o: Vector2, a) -> void:
 		match e[0]:
 			"slip": F.start_move(p, "foe_hook"); await f(20); g.do_jump(); await f(9)
 			"wall":
-				var w: Array = await wall(); g.respawn(w[0] - w[1] * .8); calm(); await f(20); p = foe(w[1] * 1.2); g.cam_yaw = g.me.yaw + 1.2; await f(20); W.shove(); await f(18)
+				var w: Array = await wall(); g.respawn(w[0] - w[1] * .8); calm(); await f(20); p = foe(w[1] * 1.2); g.cam_yaw = g.me.yaw + 1.2; await f(20); W.shove(); await f(int(OS.get_environment("LATE")) if OS.has_environment("LATE") else 9)
 			"item", "throw": W.put("chair" if e[0] == "item" else "bottle", Vector3(g.px, g.me.y, g.pz + .3)); await f(2); W.use(); await f(4); F.lock = p; (F.attack() if e[0] == "item" else W.shove()); await f(18 if e[0] == "item" else 16)
 			"ring":
 				for q in 3: foe(Vector2(q * 1.5 - 1.5, 3)).cool = randf_range(.3, 1.5)
