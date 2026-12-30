@@ -12,6 +12,10 @@ const PAL := ["어, 왔어요? 들어와요!", "반가워요! 문 열려 있어�
 const OUT := ["내 집에서 나가!", "당신 누구야! 어떻게 들어왔어?"]
 const CALL := ["지금 경찰에 전화할 거예요!", "여기 도둑이 들었어요! 빨리 와 주세요!"]
 const BEG := ["제발 해치지 마요! 돈은 옷장 안에 있어요!", "다, 다 가져가요! 옷장 안에 돈이 있어요!"]
+const SAME := ["어머, 왔니? 문 열어 놓길 잘했네. 앉아라, 차 줄게.", "우리 강아지 왔구나! 배고프지? 냉장고 열어 봐라."] ## 눈이 어두운 어르신이 손주로 안다
+const SHRUG := ["가져갈 것도 없을걸. 조용히 보고 나가.", "도둑이야? 운도 없네. 나도 못 찾는 걸 찾겠다고?"]
+const KID := ["우리 아이 물건엔 손대지 마! 당장 나가!", "아이가 할머니 댁에 가 있어서 다행이지. 나가!"]
+const HUNT := ["한 발짝만 더 와 봐. 총 들었어!", "남의 집을 잘못 골랐군!"]
 const WORK := ["저기요, 그거 제 자리인데요?", "잠깐, 직원 맞아요? 보안 부를게요!"]
 
 var game; var open := {} ## 문 -> 언제까지 열려 있나(game.clock)
@@ -22,7 +26,7 @@ var hid := -1; var saw := false ## 숨은 곳의 번호, 숨는 것을 경찰이
 var folks := [] ## 안에 있는 사람 [{p, st, t, k}]. st: ok 편히 있음, sleep, guest 나를 반김, call 신고하려 함, cow 겁에 질림, foe 덤빔, walk 나가는 이웃
 var hunt := INF; var left := 0; var swept := false; var looked := false ## 경찰이 들어오기까지, 더 들어올 경찰, 다 뒤졌나
 var noise := 0.0; var act := ""; var act_p := 0.0; var took := 0; var broke := false; var stash := false
-var _used := {}; var _made := {}; var _near := {}; var _nt := 0; var _by := {}; var _adj := []; var _li := 0; var _dummy: Node3D; var _gun := 0.0; var _push := 0.0; var _guard := -1.0; var _vault := 0.0
+var _used := {}; var _made := {}; var _near := {}; var _nt := 0; var _by := {}; var _adj := []; var _li := 0; var _dummy: Node3D; var _gun := 0.0; var _push := 0.0; var _guard := -1.0; var bell := INF; var _beep := 0.0; var _vault := 0.0
 
 func setup(g) -> void:
 	game = g; _dummy = Node3D.new(); add_child(_dummy)
@@ -53,14 +57,23 @@ func lot(j: int) -> Dictionary:
 	var k := kind(j); if k == "": return {}
 	var l: Array = World.lots[j]; var f := Vector2(sin(l[2]), cos(l[2])); var o := Vector2(0, signf(f.y)) if absf(f.y) > absf(f.x) else Vector2(signf(f.x), 0); var r := absi(hash(j * 13 + 5))
 	var p := {id = "lot%d" % j, k = k, lot = j, dwell = true, name = "%s %s" % [World.district_name(l[0], l[1]), NAMES[k]], at = foot(j), street = f, out = o, axis = o, side = Vector2(-o.y, o.x), gem = false, node = _dummy, rich = {tower = 2, old = 0, mid = 1}.get(l[5], 1 if r % 3 else 2), seed = r}
+	if k == "house": _own(p)
 	if _made.size() > 60: _made.clear()
 	_made[j] = p; return p
 func flat(h: Dictionary, i: int) -> Dictionary:
 	if not h.has("homes"): h.homes = {}
 	if not h.homes.has(i):
 		var q: Dictionary = h.flats[i]; var p := h.duplicate(); for k in ["homes", "flats", "room", "cols", "lamps", "acts", "loot", "hides", "nav", "spots", "bed"]: p.erase(k)
-		p.merge({id = "%sf%d" % [h.id, i], k = "flat", idx = i, up = h, name = "%s호" % q.no, back = q.at, seed = absi(hash(h.seed + i * 31))}, true); h.homes[i] = p
+		p.merge({id = "%sf%d" % [h.id, i], k = "flat", idx = i, up = h, name = "%s호" % q.no, back = q.at, seed = absi(hash(h.seed + i * 31))}, true); _own(p); h.homes[i] = p
 	return h.homes[i]
+## 누가 사는 집인지에 따라 방의 모양과 물건이 달라진다
+func _own(p: Dictionary) -> void:
+	var n := 0; var old := 0; var i := -1
+	for id in _by.get(p.lot, []):
+		var s: Folk.Soul = game.folk.souls[id]; if s.home != p.lot: continue
+		i += 1; if p.has("idx") and (0 if i < 2 else 1) != p.idx: continue
+		n += 1; old += int(s.old)
+	p.life = Lives.of(p.seed, p.rich, n > 0 and old == n); p.open = Lives.wide(p.seed, p.life)
 func near() -> Dictionary:
 	if game.car or game.state != "play" or game.rooms.cur or game.jobs.on() or game.active >= 0 or game.saddle.on or game.me.y > City.ground(game.px, game.pz) + 1.2: return {}
 	_nt -= 1; var me := Vector2(game.px, game.pz)
@@ -114,11 +127,13 @@ func go(d: Dictionary) -> void:
 
 # ---------- 안에 들어가면 ----------
 func fill(p: Dictionary) -> void:
-	folks = []; hid = -1; saw = false; noise = 0; act = ""; act_p = 0; took = 0; stash = false; _guard = -1; _vault = 0; _adj = []; _li = 0; broke = p.k == "office" and not (game.hour >= 8 and game.hour < 19) or p.k in ["flat", "house"] and not _pal(p)
+	folks = []; hid = -1; saw = false; noise = 0; act = ""; act_p = 0; took = 0; stash = false; _guard = -1; _vault = 0; bell = INF; _adj = []; _li = 0; broke = p.k == "office" and not (game.hour >= 8 and game.hour < 19) or p.k in ["flat", "house"] and not _pal(p)
 	if robbed.has(p.id) and game.clock - robbed[p.id].t > REST: robbed.erase(p.id)
 	if p.k == "hall": _signs(p); _neighbor(p)
 	elif p.k == "office": _staff(p)
-	else: _family(p)
+	else:
+		_family(p)
+		if p.life == "posh" and broke and not done(94) and not folks.any(func(e): return e.st == "ok"): bell = 24.0; _beep = 0; game.hud.toast("경보기가 켜졌어요. 24초 안에 문 옆에서 끄세요")
 func _pal(p: Dictionary) -> bool: return at_home(p).any(func(id): return like(id) >= 3 and game.folk.mem[id].a)
 func _add(q: People.Person, st: String) -> Dictionary: var e := {p = q, st = st, t = randf_range(4, 12), k = 0.0, hp = q.hp, job = ""}; folks.append(e); return e
 func _signs(p: Dictionary) -> void:
@@ -134,6 +149,7 @@ func _family(p: Dictionary) -> void:
 		if asleep() and i < 2 and not pal:
 			var b: Array = p.bed[i]; var q: People.Person = game.rooms._person("ped", b[0], atan2(p.axis.x, p.axis.y), id); q.base = Rooms.FLOOR + .52; q.y = q.base; q.down = 1e9; q.fall = 1.0; q.weapon = "fist"; var e := _add(q, "sleep"); e.up = b[1]; continue
 		var t: Array = p.spots[free.pop_back()]; var q2: People.Person = game.rooms._person("ped", t[0], t[1], id); q2.sit = t[2]; q2.umb = false; q2.carry = ""; var e2 := _add(q2, "guest" if pal else "ok")
+		if not pal and p.life == "old" and i == 0 and like(id) > -3 and hash(id * 5 + int(game.clock / 24)) % 100 < 45: e2.st = "guest"; e2.k = -.8; e2.job = "blur"; game.law.say(q2, SAME.pick_random()); q2.say_t = 5.0; e2.t = 6.0
 		if pal and i == 0: game.law.say(q2, ["편하게 있어요. 배고프면 냉장고 열어 봐요.", "어서 와요. 앉아요!"].pick_random()); q2.say_t = 4.0; e2.t = 6.0
 func _staff(p: Dictionary) -> void:
 	if broke: # 밤의 사무실: 경비 한 사람이 돈다
@@ -166,11 +182,12 @@ func done(i: int) -> bool: return robbed.get(game.rooms.cur.id, {}).get("g", [])
 func can() -> String:
 	var p = game.rooms.cur; var at := Vector2(game.px, game.pz); if hid >= 0: return "unhide"
 	if pick or game.me.down > 0: return ""
+	if bell < INF and at.distance_to(p.acts.get("alarm", Vector2(1e6, 0))) < 1.1: return "alarm"
 	if at.distance_to(p.door) < 1.3: return "exit"
 	var best := ""; var bd := 1.25
 	for k in p.acts:
 		var d: float = at.distance_to(p.acts[k]); if d >= bd: continue
-		if k.begins_with("loot") and done(int(k)) or k == "vault" and done(90) or k == "fridge" and done(91) or k == "coffee" and done(92): continue
+		if k.begins_with("loot") and done(int(k)) or k == "vault" and done(90) or k == "fridge" and done(91) or k == "coffee" and done(92) or k == "alarm" and bell == INF: continue
 		best = k; bd = d
 	return best
 func act_label() -> String:
@@ -181,10 +198,11 @@ func act_label() -> String:
 	if k.begins_with("hide"):
 		if stash and k == "hide0" and not done(93) and game.stars == 0: return "옷장 뒤지기"
 		return p.hides[int(k)].n + "에 숨기"
-	return {exit = "나가기", unhide = "나오기", fridge = "꺼내 먹기", coffee = "커피 마시기", vault = "금고 열기"}[k]
+	return {exit = "나가기", unhide = "나오기", fridge = "꺼내 먹기", coffee = "커피 마시기", vault = "금고 열기", alarm = "경보기 끄기"}[k]
 func bar() -> Array: ## 화면에 띄울 진행 막대 [글, 정도]
 	if pick: return ["문 따는 중", pick.t / 3.4]
-	if act != "": return [{vault = "금고 여는 중", fridge = "먹는 중", coffee = "마시는 중"}.get(act, "뒤지는 중"), act_p]
+	if act == "" and bell < INF: return ["경보 %d초" % ceili(bell), bell / 24.0]
+	if act != "": return [{alarm = "경보기 끄는 중", vault = "금고 여는 중", fridge = "먹는 중", coffee = "마시는 중"}.get(act, "뒤지는 중"), act_p]
 	if noise > .12 and folks.any(func(e): return e.st == "sleep"): return ["소리", noise]
 	return []
 func use_in() -> void:
@@ -205,6 +223,7 @@ func _mark(i: int) -> void:
 func _finish(k: String) -> void:
 	var p = game.rooms.cur
 	if k == "fridge": _mark(91); game.health = minf(game.shops.max_hp, game.health + 25); Sfx.play("ping", .6); game.hud.toast("냉장고에 있던 샌드위치를 먹었어요. 체력 +25"); return
+	if k == "alarm": _mark(94); bell = INF; Sfx.play("ping", .7); game.hud.toast("경보기를 껐어요"); return
 	if k == "coffee": _mark(92); game.health = minf(game.shops.max_hp, game.health + 10); Sfx.play("ping", .6); game.hud.toast("커피를 마셨어요. 체력 +10"); return
 	var w: float = [.6, 1.0, 1.7][p.rich]; var n := 0; var what := ""
 	if k == "stash": _mark(93); n = int(randi_range(110, 220) * w); what = "옷장 속 현금"
@@ -212,10 +231,16 @@ func _finish(k: String) -> void:
 	else:
 		var i := int(k); _mark(i); game.law.shame(.6); n = int(randi_range(18, 62) * p.loot[i].k * w)
 		if randf() < .16: n = 0
-		what = ["손목시계", "현금 봉투", "귀걸이", "카메라", "휴대용 게임기", "은수저"][randi() % 6] if p.k != "office" else ["태블릿", "법인 카드 봉투", "만년필", "헤드폰"][randi() % 4]
+		var t: Dictionary = p.loot[i]
+		if t.get("gun"): game.fight.give("pistol", 12); game.fight.give("shotgun", 6) if randf() < .35 else null; Sfx.play("coin"); game.hud.toast("총장에서 권총과 총알을 챙겼어요"); _hurt(); return
+		if t.get("pig"): n = randi_range(4, 9); game.law.shame(2.5); game.cash += n; took += n; Sfx.play("coin"); game.hud.toast("아이의 저금통  +$%d  동네 평판이 떨어졌어요" % n); _hurt(); return
+		if t.get("art"): n = int(randi_range(90, 260) * w); what = "그림 한 점"
+		elif t.get("jack"): if randf() < t.jack: n = randi_range(180, 420); what = "상자 밑의 돈뭉치"
+		if what == "": what = ["손목시계", "현금 봉투", "귀걸이", "카메라", "휴대용 게임기", "은수저"][randi() % 6] if p.k != "office" else ["태블릿", "법인 카드 봉투", "만년필", "헤드폰"][randi() % 4]
 	if n == 0: game.hud.toast("값나가는 게 없어요"); Sfx.play("tap", .5); return
 	took += n; game.cash += n; Sfx.play("coin"); game.hud.toast("%s  +$%s" % [what, game.hud.won(n)])
-	for e in folks: if e.p.id >= 0 and e.st in ["guest", "cow", "call"]: game.folk.feel(e.p, -2, "rob")
+	_hurt()
+func _hurt() -> void: for e in folks: if e.p.id >= 0 and e.st in ["guest", "cow", "call"]: game.folk.feel(e.p, -2, "rob")
 
 # ---------- 숨기 ----------
 func _hide(i: int) -> void:
@@ -273,9 +298,14 @@ func alarm(e: Dictionary) -> void:
 	var q: People.Person = e.p; if e.st == "sleep": _wake(e)
 	q.way = []; q.sit = 0.0; q.stop = 0.0; act = ""; var armed: bool = game.fight.weapon != "fist"; var n := React.nerve(q, game) - (.3 if game.me.aim else .12 if armed else 0.0); var home: bool = game.rooms.cur.k != "office"
 	Sfx.voice("scream" if n < .5 else "yell", q.fem, Vector3(q.x, q.y + 1.6, q.z), .8); if q.id >= 0: game.folk.feel(q, -5, "rob")
-	if e.job == "guard" or n > .74 and not q.old and q.kind == "ped" and home: e.st = "foe"; q.kind = "foe"; q.weapon = "bat" if home or e.job == "guard" else "fist"; q.hp = maxf(q.hp, 60); q.maxhp = q.hp; q.wait = false; q.cool = .7; game.law.say(q, OUT.pick_random() if e.job != "guard" else "거기 누구야! 꼼짝 마!"); _report(e.job == "guard" and game.stars == 0)
-	elif n < .34: e.st = "cow"; q.hands = 1e9; q.stop = 1e9; game.law.say(q, BEG.pick_random() if home else "마, 말씀하시는 대로 할게요!"); stash = home; game.hud.toast("옷장 안에 돈이 있대요" if home else "아무도 움직이지 않아요")
-	else: e.st = "call"; e.t = randf_range(6.5, 9.0); game.law.say(q, CALL.pick_random() if home or randf() < .5 else WORK.pick_random()); _retreat(e)
+	var life: String = game.rooms.cur.get("life", "") if home else ""
+	if life == "messy" and not armed and e.job == "" and q.hp >= e.hp and hash(q.id * 3 + 1) % 5 < 2: e.st = "guest"; e.k = -1e9; e.t = randf_range(3, 8); game.law.say(q, SHRUG.pick_random()); q.say_t = 4.0; return
+	n += {hunter = .22, kids = .14, posh = -.08}.get(life, 0.0)
+	if e.job == "guard" or n > .74 and not q.old and q.kind == "ped" and home:
+		e.st = "foe"; q.kind = "foe"; q.weapon = "pistol" if life == "hunter" else "bat"; q.hp = maxf(q.hp, 60); q.maxhp = q.hp; q.wait = false; q.cool = .7
+		game.law.say(q, (HUNT if life == "hunter" else KID if life == "kids" else OUT).pick_random() if e.job != "guard" else "거기 누구야! 꼼짝 마!"); _report(e.job == "guard" and game.stars == 0)
+	elif n < .34 and life != "kids": e.st = "cow"; q.hands = 1e9; q.stop = 1e9; game.law.say(q, BEG.pick_random() if home else "마, 말씀하시는 대로 할게요!"); stash = home; game.hud.toast("옷장 안에 돈이 있대요" if home else "아무도 움직이지 않아요")
+	else: e.st = "call"; e.t = randf_range(6.5, 9.0) * (.65 if life in ["kids", "posh"] else 1.0); game.law.say(q, (KID if life == "kids" else CALL).pick_random() if home or randf() < .5 else WORK.pick_random()); _retreat(e)
 	q.say_t = 3.4; if not home and _guard < 0 and e.job != "guard": _guard = 7.0
 func _report(y: bool) -> void: if y: hunt = 16.0; game.law.add(maxf(0, 1.0 - game.heat)); game.law.post("pry")
 func _wake(e: Dictionary) -> void: var q: People.Person = e.p; q.down = 0; q.fall = 0; q.base = Rooms.FLOOR; q.y = q.base; q.x = e.up.x; q.z = e.up.y; e.st = "ok"
@@ -294,7 +324,7 @@ func _life(e: Dictionary, dt: float) -> void:
 	if q.hp < e.hp and e.st in ["ok", "guest", "sleep", "walk"]: alarm(e)
 	e.hp = q.hp; var me := Vector2(game.px, game.pz); var at := Vector2(q.x, q.z); var l := at.distance_to(me); var p = game.rooms.cur
 	match e.st:
-		"sleep": if noise >= 1.0: _wake(e); game.law.say(q, "…거기 누구야?"); e.k = .35
+		"sleep": if noise >= (1.15 if p.get("life", "") == "messy" else .8 if p.get("life", "") == "kids" else 1.0): _wake(e); game.law.say(q, "…거기 누구야?"); e.k = .35
 		"ok":
 			var bad: bool = p.k != "office" or broke or act.begins_with("loot") or act == "vault" or game.me.aim
 			var on: bool = bad and sees(q); e.k = e.k + dt * (1.8 if l < 4 else .9) if on else maxf(0, e.k - dt * .3)
@@ -302,7 +332,7 @@ func _life(e: Dictionary, dt: float) -> void:
 			if bad and noise > .75 and q.way.is_empty() and e.job != "desk": q.sit = 0; q.way = path(at, me); noise = .3; game.law.say(q, "누구 왔어?" if p.k != "office" else "무슨 소리지?")
 			_idle(e, dt, at)
 		"guest":
-			if act.begins_with("loot") and sees(q): e.k += dt; if e.k > 1.2: e.st = "ok"; game.law.say(q, "지금 뭐 하는 거예요? 나가 주세요!"); game.folk.feel(q, -4, "rob"); open.erase(p.id); broke = true
+			if act.begins_with("loot") and sees(q): e.k += dt; if e.k > 1.2: e.st = "ok"; game.law.say(q, "너… 우리 손주가 아니구나!" if e.job == "blur" else "지금 뭐 하는 거예요? 나가 주세요!"); e.job = ""; game.folk.feel(q, -4, "rob"); open.erase(p.id); broke = true
 			_idle(e, dt, at)
 		"call":
 			if q.hands > 0: e.st = "cow"; q.hands = 1e9; q.stop = 1e9; stash = p.k != "office"; return
@@ -400,6 +430,10 @@ func tick(dt: float) -> void:
 		else:
 			act_p += dt / {vault = 9.0, fridge = 2.4, coffee = 2.0}.get(act, 2.2); if act != "fridge" and act != "coffee": noise = minf(1.2, noise + dt * (.21 if act != "vault" else .3))
 			if act_p >= 1: var k := act; act = ""; act_p = 0; _finish(k)
+	if bell < INF:
+		bell -= dt; _beep -= dt
+		if _beep <= 0: _beep = 1.0 if bell > 8 else .4; Sfx.play("ping", .35, 1.8)
+		if bell <= 0: bell = INF; _mark(94); _report(game.stars == 0); hunt = minf(hunt, 11.0); Sfx.play("busding"); Sfx.play("busding", 1.0, 1.5); game.hud.toast("경보가 울렸어요! 경찰이 와요"); noise = 1.2
 	if _link(1):
 		for e in folks: _life(e, dt)
 	folks = folks.filter(func(e): return not e.p.gone)

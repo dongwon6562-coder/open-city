@@ -4,7 +4,7 @@ extends RefCounted
 ## 방 좌표: u는 옆, v는 안쪽(0이 문), y는 바닥에서 높이. 가구의 방향은 0이면 문 쪽을 보고 90이면 +u 쪽을 본다
 
 enum {LAMINATE, PARQUET, PLANK, WOOD, TILE, SQUARE, FLOOR, TERRAZZO, MARBLE, CARPET, CONCRETE, PLASTER, BRICK, CABINET, CLOTH, LEATHER, PLAIN, METAL, GLOSS}
-const SPAN := [2.4, 2.2, 2.0, 1.4, 1.6, 1.8, 1.8, 1.6, 2.4, 2.0, 3.0, 2.6, 2.2, 1.2, .5, .8, 1.0, 1.0, 1.0] ## 그림 한 장이 덮는 미터
+const SPAN := [2.4, 2.2, 2.0, 1.4, 1.6, 1.8, 1.8, 1.6, 2.4, 2.0, 3.0, 2.6, 1.1, 1.2, .5, .8, 1.0, 1.0, 1.0] ## 그림 한 장이 덮는 미터
 const DIR := "res://assets/rooms/"; const GOODS_L := 20; const ART_L := 21 ## 물건 그림, 포스터와 화면 그림이 있는 장
 
 ## 상자와 면. m 재질 번호를 정해 두면 그 뒤로 짓는 것에 입힌다
@@ -51,7 +51,7 @@ static func ready() -> void:
 
 var at: Vector2; var side: Vector2; var axis: Vector2; var fl := 0.0; var yaw := 0.0; var W := 12.0; var D := 11.0; var H := 3.0
 var sf := Slab.new(); var fu := Pile.new(); var cu := Pile.new(); var lit := Geo.new(); var gl := Geo.new(); var dr := Geo.new(); var day: StandardMaterial3D; var bl := Geo.new(); var _b2 := PackedVector2Array(); var lamps: Array[Vector4] = []; var lampc := Color("#ffe9cc"); var amb := .5; var pano := 0; var cols := []; var rng := RandomNumberGenerator.new()
-var wallc := Color.GRAY; var floorc := Color.GRAY; var ceilc := Color.GRAY; var back_wall := []
+var wallc := Color.GRAY; var floorc := Color.GRAY; var ceilc := Color.GRAY; var back_wall := []; var low := []
 
 func _init(p: Dictionary, floor_y: float) -> void: ready(); at = p.at; side = p.side; axis = p.axis; fl = floor_y; yaw = atan2(axis.x, axis.y); rng.seed = hash(p.id)
 func w(u: float, v: float) -> Vector2: return at + side * u - axis * v

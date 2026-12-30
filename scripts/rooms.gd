@@ -73,7 +73,7 @@ func fit(q: Vector3) -> Vector3:
 func _build(p: Dictionary) -> void:
 	var lot: bool = p.has("dwell"); var r: int = p.seed if lot else absi(hash(p.id)); var d := Deco.new(p, FLOOR); var z: Array = Flats.SIZE[p.k] if lot else Furnish.SIZE.get(p.k, [12.0, 11.0, 3.0]); d.W = z[0]; d.D = z[1]; d.H = z[2]; p.W = d.W; p.D = d.D; p.H = d.H
 	if lot: p.dark = p.k != "hall" and (p.k == "office" and (game.hour < 8 or game.hour >= 19) or p.k != "office" and (game.homes.asleep() or game.hour < 7.5 or game.hour > 18) and (game.homes.asleep() or game.homes.at_home(p).is_empty()))
-	var L := Flats.look(p.k, r, p.rich, p.dark) if lot else Furnish.look(p.k, r); d.lampc = Color(L.light); d.amb = L.amb; d.back_wall = L.w; d.pano = r % 9; d.shell(L)
+	var L := Flats.look(p.k, r, p.rich, p.dark, p.get("life", "plain")) if lot else Furnish.look(p.k, r); d.lampc = Color(L.light); d.amb = L.amb; d.back_wall = L.w; d.low = L.get("low", []) if lot else []; d.pano = r % 9; d.shell(L)
 	if not lot: d.door()
 	Furnish.fill(p, d, r); if lot: p.cols = d.cols
 	if Furnish.has_back(p.k): p.safe = w(p, 4.6, 8.2); p.box = w(p, -5.0, 8.8); p.cam = w(p, 5.4, 6.9)

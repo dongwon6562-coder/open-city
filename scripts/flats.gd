@@ -7,12 +7,13 @@ const KINDS := ["hall", "flat", "house", "office"]
 const SIZE := {hall = [3.8, 17.0, 2.9], flat = [12.0, 11.0, 2.8], house = [12.0, 11.0, 2.9], office = [17.0, 15.0, 3.1]}
 const OFFICE := ["GRANT & WELLS", "NORTHPIER MEDIA", "HOLLIS REALTY", "BLUEHAVEN INSURANCE", "KESTREL DESIGN", "MERIDIAN ACCOUNTING", "TALLOW & FINCH LAW", "ORCHARD DATA"]
 
-static func look(k: String, r: int, rich: int, dark: bool) -> Dictionary:
+static func look(k: String, r: int, rich: int, dark: bool, life := "plain") -> Dictionary:
 	var o := {}
 	match k:
 		"hall": o = {w = [D.PLASTER, ["#b8ac90", "#9aa89a", "#b09a88", "#a4a8ac"][r % 4]], f = [[D.TILE, "#a8a294"], [D.TERRAZZO, "#9a948a"], [D.CARPET, "#6a3a34"]][r % 3 if rich else r % 2], c = [D.PLAIN, "#cfcabc"], low = [D.WOOD if rich else D.TILE, ["#5a3a26", "#6a7a70", "#7a4a3a", "#4a5a68"][r % 4], 1.15], light = "#ffe2b0", amb = .4 + .06 * rich}
 		"office": o = {w = [D.PLAIN, ["#dcdcd6", "#c8d0d2", "#d8d0c2"][r % 3]], f = [[D.CARPET, "#4a5058"], [D.CARPET, "#5a564e"], [D.LAMINATE, "#a89478"]][r % 3], c = [D.PLAIN, "#dcdedc"], light = "#f2f5ff", amb = .56}
 		_: o = {w = [D.PLASTER if rich == 0 else D.PLAIN, [["#c4baa4", "#b4b4a0", "#c0a898"], ["#d4ccba", "#a9bac0", "#ccb8a4"], ["#e0dcd0", "#a8b8b0", "#c8b8a4"]][rich][r / 4 % 3]], f = [[[D.PLANK, "#7a6248"], [D.LAMINATE, "#8a7458"]], [[D.LAMINATE, "#a8805a"], [D.PLANK, "#8a6a50"]], [[D.PARQUET, "#a07a50"], [D.PARQUET, "#6a4a30"]]][rich][r % 2], c = [D.PLAIN, "#e0dcd0"], light = "#ffdcb0", amb = .5}
+	if k != "hall" and k != "office": Lives.look(o, life, r, rich)
 	if dark: o.light = "#8aa4d8"; o.amb *= .55
 	return o
 
@@ -28,7 +29,9 @@ static func window(d: Deco, u: float, v: float, w: float, deg: float, cur: Color
 		for q in 4: bx.call(s * (w / 2 + .12 - q * .085), .25 if h > 1.2 else y - .1, .075, y + h - .1 if h > 1.2 else h + .25, .04 + .035 * (q % 2), .10, cur.darkened(.08 * (q % 2)), D.CLOTH, null)
 	var c := d.w(u + n.x * .9, v + n.y * .9); if d.lamps.size() < 14: d.lamps.append(Vector4(c.x, d.fl + y + h * .7, c.y, .34))
 
-static func wall(d: Deco, u: float, v: float, wu: float, wv: float) -> void: d.box(u, 0, v, wu, d.H, wv, d.wallc, d.back_wall[0], true); d.box(u, 0, v, wu + .03, .1, wv + .03, Color("#d8d4c8"), D.PLAIN)
+static func wall(d: Deco, u: float, v: float, wu: float, wv: float) -> void:
+	d.box(u, 0, v, wu, d.H, wv, d.wallc, d.back_wall[0], true); d.box(u, 0, v, wu + .03, .1, wv + .03, Color("#d8d4c8"), D.PLAIN)
+	if d.low: d.box(u, .1, v, wu + .02, d.low[2] - .1, wv + .05, Color(d.low[1]), d.low[0]); d.box(u, d.low[2], v, wu + .03, .05, wv + .08, Color(d.low[1]).darkened(.25), D.WOOD)
 ## 문틀. along이면 u를 따라 난 벽의 문
 static func frame(d: Deco, u: float, v: float, w: float, along: bool) -> void:
 	var c := Color("#d8d2c4"); for s in [-1, 1]: d.box(u + (s * w / 2 if along else 0.0), 0, v + (0.0 if along else s * w / 2), .08 if along else .2, 2.14, .2 if along else .08, c)
@@ -44,7 +47,9 @@ static func fill(p: Dictionary, d: Deco, r: int) -> void:
 	match p.k:
 		"hall": _hall(p, d, r)
 		"office": _office(p, d, r)
-		_: _home(p, d, r)
+		_:
+			if not p.has("life"): p.life = "plain"; p.open = false
+			_home(p, d, r)
 
 static func _nav(p: Dictionary, d: Deco, l: Array) -> void: for e in l: p.nav.append(d.w(e[0], e[1]))
 ## 숨을 곳: 설 자리, 이름, 바라볼 쪽
@@ -80,24 +85,44 @@ static func _hall(p: Dictionary, d: Deco, r: int) -> void:
 	window(d, X - .8, 15.98, .7, 180, Color("#c8c0ac"), 1.3, .9); _hide(p, d, 1.05, 14.9, 1.0, 13.4, "계단 뒤", 1.0, 8.0); _nav(p, d, [[0, .3], [0, 1.6], [0, 6.8], [.7, 11.4], [1.0, 13.4]]); p.acts.hide0 = p.hides[0].front
 
 static func _home(p: Dictionary, d: Deco, r: int) -> void:
-	var S := -1.0 if r % 2 else 1.0; var R: int = p.rich; var X := d.W / 2; var rg := d.rng; var dark: bool = p.dark; var trim := Color("#d8d4c8"); var wood := Color([["#6a5038", "#7a6248"], ["#7a5436", "#5a3a26"], ["#4a2f1e", "#8a6a48"]][R][r / 2 % 2]); var cur := Color(["#8a3a30", "#3a5a6a", "#7a8a5a", "#c8b890", "#5a4a6a"][r / 5 % 5])
+	var S := -1.0 if r % 2 else 1.0; var R: int = p.rich; var X := d.W / 2; var rg := d.rng; var dark: bool = p.dark; var L: String = p.life; var B2: bool = p.open; var Q := Lives.Hand.new(d, S); var wood := Color([["#6a5038", "#7a6248"], ["#7a5436", "#5a3a26"], ["#4a2f1e", "#8a6a48"]][R][r / 2 % 2]); var cur := Color(["#8a3a30", "#3a5a6a", "#7a8a5a", "#c8b890", "#5a4a6a"][r / 5 % 5])
 	var B := func(u: float, y: float, v: float, wu: float, h: float, wv: float, c: Color, m := D.PLAIN, solid := false) -> void: d.box(u * S, y, v, wu, h, wv, c, m, solid)
 	var P := func(k: String, u: float, v: float, deg := 0.0, y := 0.0, s := 1.0, solid := false, c := Color.WHITE) -> void: d.put(k, u * S, v, deg * S, y, c, s, solid)
 	entry(d, wood)
 	# 벽: 앞은 거실과 부엌, 뒤는 침실(왼쪽)과 욕실(오른쪽)
-	d.wallc = Color(d.wallc); wall(d, -4.05 * S, 6.0, 3.9, .13); wall(d, .7 * S, 6.0, 3.4, .13); wall(d, 4.7 * S, 6.0, 2.6, .13); frame(d, -1.55 * S, 6.0, 1.1, true); frame(d, 2.9 * S, 6.0, 1.0, true); wall(d, 1.3 * S, 8.0, .13, 4.0)
+	d.wallc = Color(d.wallc); wall(d, 4.7 * S, 6.0, 2.6, .13)
+	if B2: wall(d, 1.85 * S, 6.0, 1.1, .13)
+	else: wall(d, -4.05 * S, 6.0, 3.9, .13); wall(d, .7 * S, 6.0, 3.4, .13); frame(d, -1.55 * S, 6.0, 1.1, true)
+	frame(d, 2.9 * S, 6.0, 1.0, true); wall(d, 1.3 * S, 8.0, .13, 4.0)
 	var hang := func(u: float, v: float, s: float) -> void:
 		if dark: d.put("hang2", u * S, v, 0, d.H - .2)
 		else: d.hang("hang2", u * S, v, s, .2, .9)
-	hang.call(-3.4, 2.2, 1.05); hang.call(2.7, 1.9, .95); hang.call(4.4, 4.3, .7); hang.call(-2.6, 8.0, .8); hang.call(3.7, 8.2, .8)
-	window(d, -X * S, 2.2, 1.7, 90 * S, cur); window(d, -3.4 * S, -1.0, 1.5, 0, cur); window(d, -X * S, 8.0, 1.3, 90 * S, cur.lightened(.15)); window(d, X * S, 8.6, .8, -90 * S, Color("#e4e4e0"), 1.35, .7)
-	# 거실: 소파는 앞벽 창 아래, 텔레비전은 가운데 벽
-	B.call(-3.5, .004, 2.3, 3.0, .01, 2.5, Color(["#7a3a30", "#3a4a5a", "#8a7a5a", "#5a6a5a"][r / 7 % 4]), D.CARPET); var so: String = ["sofa1", "sofa2", "sofa3"][clampi(R + r / 3 % 2, 0, 2)]; P.call(so, -3.5, .1, 180, 0, 1.05 if so != "sofa3" else .9, true); P.call(["low1", "low3", "low2"][r / 11 % 3], -3.5, 1.75, 0, 0, .85, true)
-	P.call("cab1", -3.5, 5.62, 0, 0, .95, true); if R == 0: P.call("tv", -3.5, 5.62, 0, .52, 1.05)
-	else: B.call(-3.5, .62, 5.7, 1.35 + .25 * R, .78 + .12 * R, .05, Color("#0d0e10"), D.GLOSS); B.call(-3.5, .52, 5.66, .4, .1, .16, Color("#1a1b1e"), D.METAL)
-	if not dark: d.glow(-3.5 * S, .68 if R else .68, 5.668 if R else 5.36, 1.27 + .25 * R if R else .36, .66 + .12 * R if R else .3, .006, Color(.10, .15, .21))
-	P.call("arm3" if R else "arm1", -5.1, 3.6, 60, 0, .9, true); d.books(-.55 * S, 5.76, 0, .7, 1.9, 5, wood) if R else P.call("box", -.5, 5.65, 15); P.call("plant1", -5.4, 5.35, 0, 0, 1.0); P.call("pic1", .75, 5.92, 0, 1.35, .8); P.call("pic2" if R else "clock", -5.98 if R else 1.2, 4.6 if R else 5.72, 90 if R else 0, 1.3 if R else 0, .75 if R else .85)
-	P.call("note", -3.3, 1.7, 30, .47); P.call("books1", -3.75, 1.75, 10, .47, .8)
+	hang.call(2.7, 1.9, .95); hang.call(4.4, 4.3, .7); hang.call(-2.6, 8.0, .8); hang.call(3.7, 8.2, .8)
+	if L == "posh" and not dark: d.hang("chand", -3.4 * S, 2.4, 1.1, .1, 1.2)
+	elif L == "posh": d.put("chand", -3.4 * S, 2.4, 0, d.H - 1.0, Color.WHITE, 1.2)
+	else: hang.call(-3.4, 2.2, 1.05)
+	window(d, -X * S, 4.9 if B2 else 2.2, 1.3 if B2 else 1.7, 90 * S, cur); window(d, -3.4 * S, -1.0, 1.5, 0, cur); window(d, -X * S, 8.0, 1.3, 90 * S, cur.lightened(.15)); window(d, X * S, 8.6, .8, -90 * S, Color("#e4e4e0"), 1.35, .7)
+	var so: String = "sofa3" if L == "posh" else "sofa1" if L in ["old", "messy"] else ["sofa1", "sofa2", "sofa3"][clampi(R + r / 3 % 2, 0, 2)]; var lo: String = ["low1", "low3", "low2"][r / 11 % 3]; var rug := Color(["#7a3a30", "#3a4a5a", "#8a7a5a", "#5a6a5a"][r / 7 % 4]); var sc := .9 if so == "sofa3" else 1.05; var tb := Vector2(-3.1, 2.6) if B2 else Vector2(-3.5, 1.75)
+	if B2: # 트인 집: 소파가 방 가운데에서 왼벽을 본다. 침대는 책장 뒤
+		B.call(-3.3, .004, 2.6, 2.6, .01, 3.0, rug, D.CARPET); P.call(so, -1.9, 2.6, -90, 0, sc, true); P.call(lo, tb.x, tb.y, 90, 0, .85, true)
+		P.call("cab1", -5.72, 2.6, 90, 0, .85, true); if R == 0: P.call("tv", -5.7, 2.6, 90, .46, 1.05)
+		else: B.call(-5.78, .56, 2.6, .05, .78, 1.45, Color("#0d0e10"), D.GLOSS); B.call(-5.7, .46, 2.6, .16, .1, .4, Color("#1a1b1e"), D.METAL)
+		if not dark: d.glow((-5.752 if R else -5.43) * S, .62, 2.6, .006, .66 if R else .3, 1.36 if R else .36, Color(.10, .15, .21))
+		for q in 2: P.call("shelf1" if R else "rack1", -5.2 + q * 1.5, 6.1, 180 * q, 0, .95, true)
+		P.call("arm1", -4.3, 4.6, 20, 0, .9, true); P.call("plant1", -.2, 9.4, 0, 0, 1.0); P.call("pic2" if R else "pic1", 1.22, 7.0, -90, 1.4, .8)
+	else: # 거실: 소파는 앞벽 창 아래, 텔레비전은 가운데 벽
+		B.call(-3.5, .004, 2.3, 3.0, .01, 2.5, rug, D.CARPET); P.call(so, -3.5, .1, 180, 0, sc, true); P.call(lo, tb.x, tb.y, 0, 0, .85, true)
+		P.call("cab1", -3.5, 5.62, 0, 0, .95, true); if R == 0: P.call("tv", -3.5, 5.62, 0, .52, 1.05)
+		else: B.call(-3.5, .62, 5.7, 1.35 + .25 * R, .78 + .12 * R, .05, Color("#0d0e10"), D.GLOSS); B.call(-3.5, .52, 5.66, .4, .1, .16, Color("#1a1b1e"), D.METAL)
+		if not dark: d.glow(-3.5 * S, .68, 5.668 if R else 5.36, 1.27 + .25 * R if R else .36, .66 + .12 * R if R else .3, .006, Color(.10, .15, .21))
+		P.call("arm1" if L in ["old", "messy"] or R == 0 else "arm3", -5.1, 3.6, 60, 0, .9, true)
+		if L == "old": P.call("clock", -.55, 5.72, 0, 0, .9, true)
+		elif L != "messy" and R: d.books(-.55 * S, 5.76, 0, .7, 1.9, 5, wood)
+		else: P.call("box", -.5, 5.65, 15)
+		if L != "messy": P.call("plant1", -5.4, 5.35, 0, 0, 1.0)
+		if L not in ["kids", "hunter", "old"]: P.call("pic1", .75, 5.92, 0, 1.35, .8)
+		if L != "hunter": P.call("pic2" if R else "clock", -5.98 if R else 1.2, 4.6 if R else 5.72, 90 if R else 0, 1.3 if R else 0, .75 if R else .85)
+	if L != "messy": P.call("note", tb.x + .2, tb.y - .05, 30, .47); P.call("books1", tb.x - .25, tb.y, 10, .47, .8)
 	# 부엌: 오른벽
 	var kc := Color([["#c8bea8", "#7a8a7a"], ["#d8d2c4", "#5a6a60"], ["#e4e2dc", "#2f3a44"]][R][r / 3 % 2]); var top := Color(["#9a8a70", "#8a8680", "#2a2c30"][R]); d.box(5.62 * S, 0, .9, .64, .88, 2.6, kc, D.CABINET if r % 3 == 0 else D.PLAIN, true); d.box(5.6 * S, .88, .9, .7, .04, 2.66, top, D.MARBLE if R else D.LAMINATE)
 	for q in 4: B.call(5.29, .1, -.08 + q * .65, .02, .74, .6, kc.lightened(.06)); B.call(5.27, .72, -.08 + q * .65, .02, .02, .2, Color("#c4c8ca"), D.METAL)
@@ -112,19 +137,24 @@ static func _home(p: Dictionary, d: Deco, r: int) -> void:
 	d.turned((bd.x + 1.12) * S, .6, 9.62, [[.07, 0.0], [.08, .02], [.02, .06], [.02, .24]], Color("#c9a24a"), D.METAL, 10); d.turned((bd.x + 1.12) * S, .8, 9.62, [[.16, 0.0], [.1, .2], [.09, .2]], Color("#e8d8b0"), D.CLOTH, 12)
 	if not dark: d.glow((bd.x + 1.12) * S, .84, 9.62, .1, .1, .1, Color(2.4, 1.7, .9)); d.lamp((bd.x + 1.12) * S, 1.25, 9.3, .4)
 	d.box(.92 * S, 0, 8.7, .62, 2.25, 2.3, wood, D.WOOD, true); for q in 4: B.call(.6, .08, 7.85 + q * .57, .03, 2.1, .54, wood.lightened(.1), D.WOOD); B.call(.57, 1.0, 7.85 + q * .57 + (.2 if q % 2 == 0 else -.2), .03, .18, .02, Color("#c9a24a"), D.METAL)
-	d.box(-2.75 * S, 0, 6.32, 1.0, .86, .46, wood, D.WOOD, true); for q in 3: B.call(-2.75, .1 + q * .25, 6.56, .92, .22, .02, wood.lightened(.1), D.WOOD); B.call(-2.75, .2 + q * .25, 6.58, .3, .02, .02, Color("#c9a24a"), D.METAL)
-	P.call("mirror", -2.75, 6.08, 180, .95, .75); P.call("plant3", -3.05, 6.3, 0, .86); P.call("pic1", -4.2, 9.96, 0, 1.75, .85)
+	var dr := Vector3(-1.5, 9.7, -1) if B2 else Vector3(-2.75, 6.32, 1); d.box(dr.x * S, 0, dr.y, 1.0, .86, .46, wood, D.WOOD, true); for q in 3: B.call(dr.x, .1 + q * .25, dr.y + dr.z * .24, .92, .22, .02, wood.lightened(.1), D.WOOD); B.call(dr.x, .2 + q * .25, dr.y + dr.z * .26, .3, .02, .02, Color("#c9a24a"), D.METAL)
+	P.call("mirror", dr.x, 9.96 if B2 else 6.08, 0 if B2 else 180, .95, .75); P.call("plant3", dr.x - .3, dr.y, 0, .86); P.call("pic1", -4.2, 9.96, 0, 1.75, .85)
 	# 욕실
 	d.box(3.7 * S, .005, 8.0, 4.7, .01, 3.9, Color("#c8d0ce") if r % 2 else Color("#3a4448"), D.TILE); for e in [[3.7, 9.96, 4.7, .03], [5.97, 8.0, .03, 3.9], [1.39, 8.0, .03, 3.9]]: B.call(e[0], .02, e[1], e[2], 1.5, e[3], Color("#dce4e2"), D.TILE)
 	var W := Color("#f0f0ec"); d.box(2.5 * S, 0, 9.55, 1.9, .55, .78, W, D.GLOSS, true); B.call(2.5, .5, 9.55, 1.66, .06, .56, Color("#a8b0b0")); for q in 11: B.call(1.6 + q * .115, .3, 9.12 + .03 * (q % 2), .11, 1.75, .02, Color(["#8fb0b8", "#d8d0c0", "#c89a8a"][r % 3]).darkened(.07 * (q % 2)), D.CLOTH)
 	B.call(2.5, 2.05, 9.12, 2.1, .025, .025, Color("#c4c8ca"), D.METAL); B.call(5.6, .35, 9.75, .44, .42, .2, W, D.GLOSS); d.turned(5.6 * S, 0, 9.4, [[.13, 0.0], [.12, .1], [.13, .2], [.21, .38], [.22, .42], [.2, .44], [.0, .44]], W, D.GLOSS, 14); d.block(5.6 * S, 9.5, .45, .7, .8)
 	d.box(5.68 * S, 0, 7.2, .5, .8, 1.0, Color("#8a9a98") if R else W, D.PLAIN, true); B.call(5.66, .8, 7.2, .56, .06, 1.06, W, D.MARBLE); P.call("mirror", 5.94, 7.2, -90, 1.1, .8); B.call(3.0, .012, 8.6, 1.1, .015, .6, Color("#7a9a9a"), D.CLOTH)
 	# 할 일과 길
-	_loot(p, d, -3.5 * S, 4.95, "텔레비전 서랍", .8); _loot(p, d, 4.85 * S, .5, "부엌 서랍", .5); _loot(p, d, -2.75 * S, 7.1, "서랍장", 1.2); _loot(p, d, (bd.x + 1.12) * S, 8.95, "침대 옆 탁자", 1.4)
+	_loot(p, d, (-4.75 if B2 else -3.5) * S, 2.6 if B2 else 4.95, "텔레비전 서랍", .8); _loot(p, d, 4.85 * S, .5, "부엌 서랍", .5); _loot(p, d, dr.x * S, dr.y + dr.z * .78, "서랍장", 1.2); _loot(p, d, (bd.x + 1.12) * S, 8.95, "침대 옆 탁자", 1.4)
 	p.acts.fridge = d.w(4.8 * S, 3.5); _hide(p, d, .75 * S, 8.4, .1 * S, 8.4, "옷장", -4.0 * S, 8.0); _hide(p, d, 2.4 * S, 9.55, 2.6 * S, 8.65, "욕조 커튼 뒤", 3.0 * S, 6.0)
-	_nav(p, d, [[0, .2], [0, 1.6], [-1.6 * S, 3.4], [1.0 * S, 4.4], [-1.55 * S, 5.3], [-1.55 * S, 6.8], [-1.4 * S, 8.4], [2.9 * S, 5.2], [2.9 * S, 6.9], [3.4 * S, 8.3], [4.5 * S, 1.6], [4.2 * S, 3.6], [-3.5 * S, 3.7], [-2.9 * S, 7.4]])
-	_spot(p, d, -3.2 * S, .2, -3.4 * S, 5.0, .47); _spot(p, d, 4.75 * S, 1.3, 6.0 * S, 1.3); _spot(p, d, 4.7 * S, 7.2, 6.0 * S, 7.2); _spot(p, d, -3.5 * S, 3.7, -3.5 * S, 6.0); _spot(p, d, .05 * S, 8.4, 1.0 * S, 8.4)
+	if B2:
+		_nav(p, d, [[0, .2], [0, 1.6], [-.6 * S, 4.4], [1.0 * S, 4.4], [-1.55 * S, 5.6], [-1.55 * S, 7.0], [-1.4 * S, 8.4], [2.9 * S, 5.2], [2.9 * S, 6.9], [3.4 * S, 8.3], [4.5 * S, 1.6], [4.2 * S, 3.6], [-2.0 * S, .8], [-4.5 * S, .9], [-4.4 * S, 3.7], [-2.9 * S, 4.6], [-2.9 * S, 7.4]])
+		_spot(p, d, -2.05 * S, 2.35, -5.0 * S, 2.5, .47); _spot(p, d, 4.75 * S, 1.3, 6.0 * S, 1.3); _spot(p, d, 4.7 * S, 7.2, 6.0 * S, 7.2); _spot(p, d, -2.9 * S, 4.6, -5.0 * S, 4.9); _spot(p, d, .05 * S, 8.4, 1.0 * S, 8.4)
+	else:
+		_nav(p, d, [[0, .2], [0, 1.6], [-1.6 * S, 3.4], [1.0 * S, 4.4], [-1.55 * S, 5.3], [-1.55 * S, 6.8], [-1.4 * S, 8.4], [2.9 * S, 5.2], [2.9 * S, 6.9], [3.4 * S, 8.3], [4.5 * S, 1.6], [4.2 * S, 3.6], [-3.5 * S, 3.7], [-2.9 * S, 7.4]])
+		_spot(p, d, -3.2 * S, .2, -3.4 * S, 5.0, .47); _spot(p, d, 4.75 * S, 1.3, 6.0 * S, 1.3); _spot(p, d, 4.7 * S, 7.2, 6.0 * S, 7.2); _spot(p, d, -3.5 * S, 3.7, -3.5 * S, 6.0); _spot(p, d, .05 * S, 8.4, 1.0 * S, 8.4)
 	p.bed = [[d.w((bd.x - .34) * S, 8.05), d.w((bd.x + 1.1) * S, 7.4)], [d.w((bd.x + .36) * S, 8.05), d.w((bd.x + 1.1) * S, 7.4)]]
+	Lives.fill(p, d, r, S, L, Q, tb, bd, cur)
 	for i in p.loot.size(): p.acts["loot%d" % i] = p.loot[i].at
 	for i in p.hides.size(): p.acts["hide%d" % i] = p.hides[i].front
 

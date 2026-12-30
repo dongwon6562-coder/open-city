@@ -24,6 +24,7 @@ func pose(q: Vector2, yaw: float, pitch := .12) -> void: g.me.x = q.x; g.me.z = 
 func snap(n: String) -> void:
 	await f(14); for q in g.people.list: if q.inside: print(n, " ", q.kind, " ", snappedf(q.x - g.px, .01), " ", snappedf(q.z - g.pz, .01), " y", q.y, " yaw", q.yaw, " sit", q.sit, " way", q.way.size(), " id", q.id)
 	for i in 2: await process_frame
+	g.cam.attributes = null; for i in 3: await process_frame
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
 func walk(to: Vector2, limit := 900) -> bool: # 길을 찾아 스틱으로 걸어간다
 	var P: Array = g.homes.path(Vector2(g.px, g.pz), to)
@@ -78,7 +79,7 @@ func _knock(_a: Array) -> void:
 	p = find("hall", 0); g.hour = 14.0; await _at(p); ok(H._use_name() == "들어가기", "아파트는 바로 들어감"); H._use(); await f(5); ok(g.rooms.cur == p, "복도"); ok(await walk(p.acts.flat2) and H._use_name() == "문 두드리기", "셋째 집 앞 (%s)" % H._use_name()); H._use(); await f(90); ok(H._toast.begins_with("대답이"), "빈집: " + H._toast)
 	H._use(); await f(100); ok(g.homes.bar().size() == 2, "문 따는 막대"); await f(140); ok(g.rooms.cur and g.rooms.cur.k == "flat", "집 안으로 들어감"); await walk(g.rooms.cur.door); H._use(); await f(5); ok(g.rooms.cur == p and Vector2(g.px, g.pz).distance_to(p.acts.flat2) < 1.0, "나오면 그 집 문 앞 복도"); await walk(p.door); H._use(); await f(5); ok(g.rooms.cur == null, "거리로 나옴")
 func _rob(_a: Array) -> void:
-	g.hour = 13.0; var p := find("house", 1, "no"); await _at(p); g.homes.open[p.id] = 1e9; g.homes.go(p); await f(5); var c0: int = g.cash
+	g.hour = 13.0; var p := find("house", 1, "no"); await _at(p); g.homes.open[p.id] = 1e9; g.homes.go(p); g.homes.bell = INF; await f(5); var c0: int = g.cash
 	for i in p.loot.size(): ok(await walk(p.acts["loot%d" % i]) and g.rooms.can() == "loot%d" % i, "%s 앞 (%s)" % [p.loot[i].n, g.rooms.label()]); H._use(); await f(170)
 	ok(g.homes.robbed.has(p.id) and g.homes.robbed[p.id].g.size() == p.loot.size(), "모두 뒤짐, 챙긴 돈 $%d" % (g.cash - c0)); ok(g.rooms.can() != "loot3", "뒤진 곳은 다시 못 뒤짐"); await walk(p.door); H._use(); await f(5); ok(g.stars == 0, "빈집을 조용히 털면 신고가 없음"); var D: Dictionary = JSON.parse_string(JSON.stringify(g.folk.pack())); g.homes.unpack(D.homes); ok(g.homes.robbed.has(p.id), "저장하고 불러와도 털린 집은 털린 집")
 	# 자는 집
@@ -170,3 +171,56 @@ func _draws(_a: Array) -> void: # 방마다 그리는 양(느린 컴퓨터에서
 		var R := func(m): return int(Performance.get_monitor(m))
 		var vis := 0; var tr := 0; for q in root.find_children("*", "GeometryInstance3D", true, false): if q.is_visible_in_tree(): vis += 1; if q.global_position.y > -20: tr += 1
 		print("그리기 ", k, " 호출 ", R.call(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " 삼각형 ", R.call(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " 보이는 것 ", vis, " 그중 땅 위 ", tr); g.rooms.leave(true)
+func by_life(life: String, who := "", kinds := ["house", "flat"], n := 0) -> Dictionary: # 그런 사람이 사는 가까운 집
+	var o := []; for j in W.lots.size(): if g.homes.kind(j) in ["house", "hall"]: o.append([Vector2(W.lots[j][0], W.lots[j][1]).distance_to(Vector2(20, 40)), j])
+	o.sort(); var m := 0
+	for e in o:
+		var h: Dictionary = g.homes.lot(e[1]); var L := [h]
+		if h.k == "hall":
+			if not "flat" in kinds: continue
+			if not h.has("flats"): h.flats = []; for i in 4: h.flats.append({no = "%dA" % i, at = h.at})
+			L = []; for i in 4: L.append(g.homes.flat(h, i))
+		elif not "house" in kinds: continue
+		for p in L:
+			if p.life != life: continue
+			var c: int = g.homes.at_home(p).size(); if who == "in" and c == 0 or who == "no" and c > 0: continue
+			if m == n: return p
+			m += 1
+	return {}
+func into(p: Dictionary) -> void: calm(); g.respawn(p.at + p.street); g.homes.open[p.id] = 1e9; g.homes.go(p); await f(3)
+func _lives(_a: Array) -> void: # 집 종류마다: 얼마나 있나, 모든 자리까지 걸어갈 수 있나
+	var c := {}; for j in range(0, W.lots.size(), 23): if g.homes.kind(j) == "house": var p: Dictionary = g.homes.lot(j); c[p.life] = c.get(p.life, 0) + 1
+	print("집 종류 ", c); g.hour = 11.0
+	for k in load("res://scripts/lives.gd").ALL:
+		for n in 3:
+			var p := by_life(k, "", ["house"] if n < 2 else ["flat"], n * 2 if n < 2 else 0); if p.is_empty(): ok(k == "posh" and n == 2, "%s %d 없음" % [k, n]); continue
+			var t := Time.get_ticks_msec(); await into(p); var bads := []; var me := Vector2(g.px, g.pz); var L := {}; for q in p.acts: L[q] = p.acts[q]
+			for i in p.nav.size(): L["nav%d" % i] = p.nav[i]
+			for i in p.bed.size(): L["bed%d" % i] = p.bed[i][1]
+			for q in L:
+				var v := me; var good := true; for e in g.homes.path(me, L[q]): good = good and g.homes.clear(v, e, .24); v = e
+				if not good or v.distance_to(L[q]) > .5: bads.append(q)
+			ok(bads.is_empty(), "%s %s 트임%s 뒤질 곳 %d: 못 가는 곳 %s" % [k, p.k, p.open, p.loot.size(), bads]); g.rooms.leave(true)
+func _look(a: Array) -> void: # look 폴더 종류 [시각] [몇 번째]: 집 종류 사진
+	out = a[1]; DirAccess.make_dir_recursive_absolute(out); g.hour = float(a[3]) if a.size() > 3 else 15.0; H.set_process(true); var p := by_life(a[2], "", ["house"], int(a[4]) if a.size() > 4 else 0); await into(p); var y: float = g.me.yaw; g.cam_free = 99; var S := 1.0 if p.seed % 2 == 0 else -1.0; var R = g.rooms
+	g.hud._toast_t = 0; g.homes.bell = INF
+	for v in [[.6, 5.2, 2.75], [-1.2, 4.2, -.2] if not p.open else [-.6, 4.4, .9], [-1.2, 8.6, 1.2], [1.2, 3.9, -2.6]]: pose(R.w(p, v[0] * S, v[1]), y - v[2] * S if v[1] else y); await snap("%s_%d" % [a[2], int(v[1] * 10)])
+func take(p: Dictionary, k: String) -> void: ok(await walk(p.acts[k]) and g.rooms.can() == k, "%s 앞 (%s)" % [k, g.rooms.label()]); H._use(); await f(190)
+func _own(_a: Array) -> void: # 집 종류마다 다른 훔칠 것과 반응
+	g.hour = 11.0; g.folk.mem = {}; var p := by_life("posh", "no"); await into(p); ok(g.homes.bell < 25, "빈 부잣집은 경보기가 켜짐"); await take(p, "alarm"); ok(g.homes.bell == INF and g.stars == 0, "끄면 조용함"); g.rooms.leave(true); await into(p); ok(g.homes.bell == INF, "끈 뒤에 다시 들어가면 안 켜짐")
+	p = by_life("posh", "no", ["house"], 2); await into(p); await f(60 * 26); ok(g.stars > 0 and g.homes.bell == INF, "안 끄면 경찰이 옴 (별 %d)" % g.stars)
+	p = by_life("hunter", "no"); await into(p); g.fight.owned = {fist = true}; await take(p, "loot4"); ok(g.fight.owned.has("pistol") and g.fight.ammo.pistol + g.fight.mag.pistol >= 12, "총장에서 권총")
+	p = by_life("kids", "no"); await into(p); var c: int = g.cash; await take(p, "loot4"); ok(g.cash - c > 0 and g.cash - c < 10, "저금통은 몇 달러 ($%d)" % (g.cash - c))
+	p = by_life("artist", "no"); await into(p); c = g.cash; await take(p, "loot4"); ok(g.cash - c > 50, "그림 ($%d)" % (g.cash - c))
+	var R := {}
+	for k in ["old", "messy", "kids", "hunter", "posh", "plain"]:
+		R[k] = {}
+		for n in 9:
+			g.folk.mem = {}; p = by_life(k, "in", ["house"], n); if p.is_empty(): break
+			await into(p); for i in 200:
+				var e: Dictionary = g.homes.folks[0] if g.homes.folks else {}; if e.is_empty() or i > 5 and e.st not in ["ok"]: break
+				if e.st == "ok": e.p.yaw = atan2(g.px - e.p.x, g.pz - e.p.z); g.homes.alarm(e) if i == 40 else null
+				await f(1)
+			var s: String = g.homes.folks[0].st if g.homes.folks else "빈집"; R[k][s] = R[k].get(s, 0) + 1; if s == "foe" and k == "hunter": ok(g.homes.folks[0].p.weapon == "pistol", "사냥꾼은 총을 듦")
+			g.rooms.leave(true)
+	print("반응 ", R); ok(R.old.get("guest", 0) > 0, "손주로 아는 어르신이 있음"); ok(R.messy.get("guest", 0) > 0, "신경 안 쓰는 사람이 있음"); ok(R.kids.get("cow", 0) == 0, "아이 있는 집은 빌지 않음"); ok(R.hunter.get("foe", 0) >= R.plain.get("foe", 0), "사냥꾼은 더 덤빔")
