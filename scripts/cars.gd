@@ -33,7 +33,7 @@ class Car:
 	var hp := 100.0; var air := 0.0; var grounded := true; var dead := false; var burn := 0.0; var skid := false
 	var mode := "park" # park, traffic, police, flee, player
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
-	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0; var flat := 0; var slip := 0.0; var panic := 0.0; var nerve := 0; var slump := 0.0; var slot := ""; var pit := 0.0; var hush := false; var on := 0; var held := false; var bent := 0.0; var cough := 0.0; var soilt := 0.0; var spun := false ## 터진 바퀴, 뒤가 흐르는 시간, 겁먹음, 쓰러진 운전자, 작전 자리(pursuit.gd), 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
+	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0; var flat := 0; var slip := 0.0; var panic := 0.0; var nerve := 0; var slump := 0.0; var slot := ""; var pit := 0.0; var hush := false; var on := 0; var held := false; var bent := 0.0; var cough := 0.0; var soilt := 0.0; var lift := 0.0; var spun := false ## 터진 바퀴, 뒤가 흐르는 시간, 겁먹음, 쓰러진 운전자, 작전 자리(pursuit.gd), 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
 	func fix() -> void: hp = spec.hp; flat = 0; bent = 0; cough = 0; dmg = Color(0, 0, 0, 0)
 	func speed() -> float: return vx * sin(yaw) + vz * cos(yaw)
@@ -176,6 +176,10 @@ func step(c: Car, dt: float) -> void:
 		if g < c.y - .14 and c.vy > 1.0: c.grounded = false; c.air = 0
 		else:
 			var slope := (hf - hb) / (L * 2); c.vy = vf * slope if absf(hf - hb) > .2 else 0.0
+			if c.on != Feel.ROAD and not far_ and vf > 11: # 흙길의 둔덕: 오르막이 갑자기 꺾이면 오르던 기세로 떠오른다
+				c.lift = maxf(maxf(c.vy, 0), c.lift - 5 * dt)
+				if c.lift > 1.7 and slope < c.lift / vf - .07: c.grounded = false; c.air = 0; c.y = maxf(c.y, g); c.vy = minf(c.lift, 6.5); c.lift = 0
+			else: c.lift = 0
 			var wd: float = s.W * .4; var bk := atan((City.ground(c.x - r.x * wd, c.z - r.y * wd, c.y) - City.ground(c.x + r.x * wd, c.z + r.y * wd, c.y)) / (wd * 2)) if not far_ else c.bank; c.bank = lerpf(c.bank, clampf(bk, -.5, .5), minf(1, 12 * dt))
 			c.y += (g - c.y) * minf(1, 20 * dt); c.pitch = lerpf(c.pitch, -atan(slope), minf(1, 14 * dt))
 	if not c.grounded:

@@ -241,7 +241,7 @@ func drive(c: Cars.Car, dt: float) -> void:
 		if f > 2 and f < 9 + absf(v) * .8 and absf(side) < 2.6 and o.speed() * o.fwd().dot(here) < v - 2: tg += s * (-3.4 if (me - pt(c.s)).dot(s) + side > 0 else 3.4); break
 	var gap := c.s - mine.s; var want := 33.0 * c.skill - clampf(gap * .05, -6, 5); var an: float = game.cars._aim(c, tg)
 	for k in 6: # 앞의 굽은 정도를 보고 미리 줄인다
-		var q := c.s + k * 12.0; var bend := absf(way(q - 6).angle_to(way(q + 10))); if bend > .12: want = minf(want, sqrt(pow(clampf((4.0 if not dirt() else 3.3) / bend, 8, 36), 2) + 2 * 7.5 * k * 12))
+		var q := c.s + k * 12.0; var bend := absf(way(q - 6).angle_to(way(q + 10))); if bend > .12: want = minf(want, sqrt(pow(clampf((4.0 if not dirt() else 4.4) / bend, 8, 36), 2) + 2 * 7.5 * k * 12))
 	if absf(an) > .5: want = minf(want, 10)
 	c.st = clampf(an * 2.2, -1, 1); game.cars._throttle(c, want, v, dt)
 

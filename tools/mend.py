@@ -178,7 +178,7 @@ for c in cuts + rings:
         for gz_ in range(int((o[1] + 8250) / 5) - 4, int((o[1] + 8250) / 5) + 6):
             for gx_ in range(int((o[0] + 5450) / 5) - 4, int((o[0] + 5450) / 5) + 6):
                 v = np.array((gx_ * 5 - 5450, gz_ * 5 - 8250)) - o; a, b = v @ t, abs(v @ np.array((-t[1], t[0])))
-                if b < 9 and abs(a) < 13: H[gz_, gx_] += 1.9 * max(0, 1 - ((a + 13) / 15 if a > 2 else 0)) * max(0, min(1, (a + 13) / 14)) * min(1, (9 - b) / 3) if a <= 2 else 1.9 * max(0, 1 - (a - 2) / 9) * min(1, (9 - b) / 3)
+                if b < 9 and abs(a) < 13: H[gz_, gx_] += 2.5 * max(0, 1 - ((a + 13) / 15 if a > 2 else 0)) * max(0, min(1, (a + 13) / 14)) * min(1, (9 - b) / 3) if a <= 2 else 2.5 * max(0, 1 - (a - 2) / 9) * min(1, (9 - b) / 3)
 print("지름길", len(cuts), "살핀 짝", tries, [(int(c["mid"][0]), int(c["mid"][1]), int(c["L"]), int(c["r"]), len(c["hop"])) for c in cuts])
 print("둔덕", [len(c["hop"]) for c in cuts + rings])
 d["rally"] = [dict(p=[round(float(v), 1) for q in r["p"] for v in q], hop=r["hop"]) for r in rings]; d["cuts"] = [dict(p=[round(float(v), 1) for q in c["p"] for v in q], hop=c["hop"]) for c in cuts]; wr("ground2.bin", G2)

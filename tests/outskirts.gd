@@ -4,6 +4,7 @@ extends SceneTree
 ##   road 몫/몇       : 모든 길의 두 차로를 4m마다 훑어 막는 것과 턱을 찾는다
 ##   trail            : 산길과 말 타고 갈 만한 곳에서 막는 것을 찾는다
 ##   drive 씨앗       : 도시 밖 길을 차의 두뇌로 60초씩 달려 본다. 멈추거나 길을 벗어나면 실패
+##   cuts             : 흙길 지름길과 경주장을 끝까지 달리고 둔덕에서 뜨는지 본다
 ##   sail             : 섬 둘레 바다를 보트 크기로 한 바퀴 훑어 걸리는 것을 찾는다
 ##   box              : 보이는 범위가 섬 끝까지 덮는지
 ##   look 폴더 자리,…  : (그림) 자리에서 여덟 방향을 찍는다. 자리 = x_z
@@ -19,6 +20,7 @@ func _run() -> void:
 		"road": await _road(_part(a[1]))
 		"trail": await _trail()
 		"drive": await _drive(int(a[1]))
+		"cuts": await _cuts()
 		"sail": await _sail()
 		"box": # 늘 움직이는 여럿 묶음은 섬 네 모서리와 바다까지 보여야 한다
 			var G = load("res://scripts/geo.gd"); var n := 0
@@ -136,3 +138,15 @@ func _sail() -> void:
 		for h in C.hits(v.x, v.y, 1.6, W.SEA + .3):
 			if h[2] > .05: hit += 1; print("  걸림 (%.0f, %.0f) %.1fm %s" % [v.x, v.y, h[2], W.place_name(v.x, v.y)]); break
 	ok(gap == 0, "섬 둘레에 배가 다닐 바다가 끊긴 곳 %d" % gap); print("걸린 곳 %d / %d (부두와 배는 걸리는 것이 맞다)" % [hit, n])
+
+func _cuts() -> void:
+	var J = load("res://scripts/jobs.gd")
+	for c in W.cuts + W.rings:
+		var P: PackedVector2Array = c.p; var j := 3; var d := (P[4] - P[3]).normalized(); C.stream(P[3].x, P[3].y, true); var k = g.cars.make("suv", P[3].x, P[3].y, atan2(d.x, d.y), "player"); g.cars.list.assign([k]); g.car = k; k.driver = true; var t := 0.0; var air := 0.0; var fly := 0.0; var hp: float = k.hp; var dirt := 0; var n := 0
+		while j < P.size() - 4 and t < 200:
+			while j < P.size() - 4 and P[j].distance_to(Vector2(k.x, k.z)) < 9: j += 1
+			var an: float = g.cars._aim(k, P[j]); var b := absf((P[mini(j + 4, P.size() - 1)] - P[j]).angle_to(P[j] - P[j - 3])); g.px = k.x; g.pz = k.z; k.on = load("res://scripts/feel.gd").ground(k.x, k.z, k.y)
+			k.st = clampf(an * 2.2, -1, 1); g.cars._throttle(k, 21.0 if b < .25 and absf(an) < .3 else 9.0, k.speed(), 1 / 60.0); g.cars.step(k, 1 / 60.0); t += 1 / 60.0; n += 1; dirt += int(k.on == 1); fly += float(not k.grounded) / 60; air = maxf(air, k.air if not k.grounded else 0.0)
+			if n % 30 == 0: C.stream(k.x, k.z, true)
+			if n % 200 == 0: await process_frame
+		ok(j >= P.size() - 4 and hp - k.hp < 25 and dirt > n * .75 and (c.hop.is_empty() or air > .15), "%s (%.0f, %.0f) %d점 %.0f초, 흙길 %d%%, 둔덕 %d개 한 번에 가장 오래 뜬 시간 %.2f초(모두 %.1f초), 부서짐 %.0f" % ["경주장" if c in W.rings else "지름길", P[0].x, P[0].y, P.size(), t, dirt * 100 / maxi(n, 1), c.hop.size(), air, fly, hp - k.hp])
