@@ -13,7 +13,10 @@ func long_edge(): # 도심의 길고 곧은 큰길
 	return e
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); C = root.get_node("City"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); seed(int(a[3]) if a.size() > 3 else 1)
-	g = load("res://main.tscn").instantiate(); root.add_child(g); g.hud.set_process(false); g.auto_quality = false; g.start(); await f(3); K = g.cars; P = g.get("pursuit")
+	g = load("res://main.tscn").instantiate(); root.add_child(g); g.hud.set_process(false); g.auto_quality = false
+	while a[0] == "fps" and g.ready_k < 1 and Time.get_ticks_msec() < 120000: await process_frame # 진짜처럼 준비 화면을 다 기다린다. 건너뛰면 셰이더 준비가 달리는 중에 겹쳐 1~2초씩 멈춘다
+	if a[0] == "fps": print("달리기 준비 %.1f초" % (Time.get_ticks_msec() / 1000.0))
+	g.start(); await f(3); K = g.cars; P = g.get("pursuit")
 	await call("t_" + a[0], a); print("실패 ", bad); quit(bad)
 
 func t_tyre(_a) -> void: # 터진 바퀴
