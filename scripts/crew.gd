@@ -226,7 +226,7 @@ func _morning() -> void:
 			men[k].owe += 1
 			if men[k].owe >= 2: game.hud.toast("일당을 못 받아서 %s 떠났어요" % (spec(k)[0] + Folk.josa(spec(k)[0], "이", "가"))); fire(k)
 	if paid: game.hud.toast("부하들 일당  -$%s" % game.hud.won(paid))
-	if deal == "" and game.estate.mine.size(): demand()
+	if deal == "" and game.estate.mine.size() > 1: demand()
 
 # ---------- 핀치 패 ----------
 func demand() -> void:
@@ -266,7 +266,7 @@ func _lairs(me: Vector2) -> void:
 	if gang.size():
 		var at: Vector2 = spots[gang.i]
 		if not gang.on and at.distance_to(me) > 130: _clear_gang(); return
-		if not gang.on and gang.foes.any(func(f): return not f.wait or f.ko) and game.estate._free(): gang.on = true; game.job = {own = true}; game.target = null; Sfx.play("star", .7)
+		if not gang.on and gang.foes.any(func(f): return not f.wait or f.ko) and game.active < 0 and game.job.is_empty() and not game.jobs.on() and not game.me.inside: gang.on = true; game.job = {own = true}; game.target = null; Sfx.play("star", .7)
 		return
 	if game.active >= 0 or game.stars > 0 or game.me.inside: return
 	for i in open_lairs():

@@ -61,5 +61,5 @@ func _go() -> void:
 		if B.deal == "war" and B.men.size() < 2 and g.cash > 1500: await shop("bar0", "crew", ["일당", "일당"]); say("부하 %s" % [B.men.keys()])
 		if B.deal == "war" and B.men.size() and g.fight.owned.has("pistol") and g.cash > 500 and g.job.is_empty():
 			await shop("gun0", "", ["방탄조끼", "권총 총알", "권총 총알"]); g.health = g.shops.max_hp; var i: int = B.open_lairs()[0]; var s: Vector2 = B.spots[i]; var e: Dictionary = W.near(s.x, s.y + 45); await hop(Vector2(e.x, e.z)); if B.gang.is_empty(): say("근거지 %d에 아무도 없음" % i); fails += 1; continue
-			g.target = s; var c0: int = g.cash; var r: String = await brawl(120); g.target = null; say("근거지 %d: %s 체력 %d (돈 %+d) 부하 %s" % [i, r, g.health, g.cash - c0, B.men.values().map(func(m): return m.st)]); lost += int(r != "이김"); B.drop(); if g.job.size(): E._clear()
+			var c0: int = g.cash; var r: String = await brawl(120); say("근거지 %d: %s 체력 %d (돈 %+d) 부하 %s" % [i, r, g.health, g.cash - c0, B.men.values().map(func(m): return m.st)]); lost += int(r != "이김"); B.drop(); if g.job.size(): E._clear()
 	say("끝남: %s, 가게 %d곳 하루 $%d, 진 싸움 %d, 이상 %d" % [B.deal, E.mine.size(), E.per_day(), lost, fails]); quit()
