@@ -1,6 +1,6 @@
 class_name Feel
 extends Node
-## 운전의 손맛(1.4.6): 바닥마다 다른 접지, 구동 방식, 하중 이동, 부딪힌 자리에 따른 고장, 그에 맞는 소리와 흙먼지. 내가 모는 차에만 쓴다(cars.gd step이 부른다)
+## 운전의 손맛(1.4.6): 바닥마다 다른 접지, 구동 방식, 하중 이동, 부딪힌 자리에 따른 고장, 그에 맞는 소리와 흙먼지. 바닥, 비, 고장은 거리의 다른 차에도(1.4.7), 구동 방식과 소리는 내가 모는 차에만 쓴다(cars.gd step이 부른다)
 
 enum {ROAD, DIRT, GRASS, SAND}
 const NAMES := ["포장길", "흙길", "잔디", "모래"]
@@ -28,6 +28,16 @@ static func hit(c, v: float, ff: float, rr: float) -> void: ## 앞바퀴 가까�
 	if v < 7 or ff < -.6 or absf(rr) < .16: return
 	c.bent = clampf(c.bent + signf(rr) * (v - 6) * .022 * lerpf(.6, 1.0, absf(rr)) / sqrt(c.spec.m / 1.5), -.55, .55)
 
+## 다른 차: 많이 다치면 엔진이 쿨럭이고, 흙길이나 젖은 길에서는 먼지와 물보라가 인다. 가까운 차만
+static func ail(c, dt: float, g) -> void:
+	c.cough -= dt
+	if c.hp < c.spec.hp * .4 and c.thr > .3 and c.cough < -.8 and randf() < dt * .7: c.cough = randf_range(.25, .7); if absf(c.x - g.px) + absf(c.z - g.pz) < 45: Sfx.at("pop", Vector3(c.x, c.y + .6, c.z), .5, randf_range(.7, .9)); g.puff(g.feel._tail(c), Vector3(0, .8, 0), .4, 1.2, .8, Color(.12, .12, .12, .5))
+	var v := absf(c.speed()); if v < 6 or not c.grounded or absf(c.x - g.px) + absf(c.z - g.pz) > 55: return
+	if c.on != ROAD: g.feel._dust(c, v, dt * .5)
+	elif g.weather.wet > .5 and v > 9 and randf() < dt * v * .3: g.feel._spray(c)
+## 앞이 젖었거나 흙이면 조심해서 몬다. 1이면 평소대로
+static func care(c, w: float) -> float: return 1 - .16 * w - (.12 if c.on != ROAD else 0.0)
+
 var game; var _said := {}; var _thr := 0.0; var _rough := 0.0; var _t := 0.0; var _bz := 0.0; var _was := 0; var _swap := 0.0
 func setup(g) -> void: game = g
 
@@ -47,8 +57,9 @@ func tick(dt: float) -> void:
 	_thr = lerpf(_thr, c.thr, 1 - exp(-9 * dt)) if c.thr > _thr else maxf(c.thr, _thr - dt * 5)
 	if c.on != ROAD and c.grounded and v > 5: _dust(c, v, dt)
 	elif game.weather.wet > .5 and c.on == ROAD and v > 12 and c.grounded and randf() < dt * v * .5: # 젖은 길에서는 바퀴가 물을 튀긴다
-		game.puff(_tail(c) + Vector3(randf() - .5, -.15, randf() - .5), Vector3(c.vx * .35, 1.1, c.vz * .35), .6, 3.2, .55, Color(.85, .9, .95, .2))
+		_spray(c)
 	_tell(c, v)
+func _spray(c) -> void: game.puff(_tail(c) + Vector3(randf() - .5, -.15, randf() - .5), Vector3(c.vx * .35, 1.1, c.vz * .35), .6, 3.2, .55, Color(.85, .9, .95, .2))
 func _tail(c) -> Vector3: var f: Vector2 = c.fwd(); return Vector3(c.x - f.x * c.spec.L * .5, c.y + .35, c.z - f.y * c.spec.L * .5)
 func _dust(c, v: float, dt: float) -> void:
 	if randf() > dt * (10 + v * 1.3 + (14 if c.spun else 0)): return

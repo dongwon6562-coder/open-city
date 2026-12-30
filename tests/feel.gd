@@ -88,3 +88,14 @@ func t_look(a) -> void: # 사진: look 폴더 dirt,grass,sand,wet
 func t_far(_a) -> void: # 멀리 가도 차와 사람 그림의 범위가 따라온다
 	for p in [Vector2(1638, -3370), Vector2(-3432, 1025), Vector2(20, 60)]:
 		g.respawn(p); await f(60); var c = K.make("suv", g.px + 3, g.pz, 0, "park"); await f(5); var v := Vector3(c.x, c.y, c.z); var m: MultiMesh = K._mm.suv[0][0]; ok(m.custom_aabb.has_point(v) and g._fxm.custom_aabb.has_point(v) and g.people._blob.custom_aabb.has_point(v), "%s에서 그려지는 범위 안" % p)
+
+## 다른 차(경찰차, 거리의 차)도 바닥과 비와 고장을 탄다
+func t_others(_a) -> void:
+	g.set_physics_process(false); g.px = AT.x + 8; g.pz = AT.y; var r := {}
+	for m in ["police", "traffic", "race"]: for s in [["dry", 0, 0.0, 0.0], ["wet", 0, 1.0, 0.0], ["dirt", 1, 0.0, 0.0], ["broken", 0, 0.0, 1.0]]:
+		var ty: String = {police = "police", traffic = "sedan", race = "sport"}[m]; var one := func(v: float): var c = car(ty, v, s[1], s[2]); c.mode = m; c.dmg.r = s[3]; g.car = null; return c
+		var c = one.call(0.0); var t := 0.0; while c.speed() < 20 and t < 20: go(c, 1, 0, 0); t += DT
+		c = one.call(27.8); var d := 0.0; while c.speed() > .3 and d < 300: go(c, 0, 1, 0); d += c.speed() * DT
+		c = one.call(20.0); var ang := 0.0; for q in 60: go(c, .5, 0, 1); ang = maxf(ang, absf(rad_to_deg(Vector2(c.vx, c.vz).angle_to(c.fwd()))))
+		r[m + s[0]] = [t, d, ang]; print("%s %s: 72km/h까지 %.1f초, 100에서 멈추기 %.0fm, 미끄러진 각도 %.0f도" % [m, s[0], t, d, ang])
+	for m in ["police", "traffic", "race"]: ok(r[m + "wet"][1] > r[m + "dry"][1] * 1.08 and r[m + "wet"][2] > r[m + "dry"][2] + 2 and r[m + "dirt"][1] > r[m + "dry"][1] * 1.08 and r[m + "broken"][0] > r[m + "dry"][0] * 1.2, m + " 비와 흙길에서 미끄러지고 부서지면 느림")

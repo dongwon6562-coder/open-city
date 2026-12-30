@@ -141,10 +141,20 @@ static func _dam(S: Sites) -> void:
 		for r: float in [-60, -45, 45, 60]: k += minf(World.land(o.x + u.x * r, o.z + u.y * r), 12)
 		for r: float in [-60, -40, 40, 60]: k -= maxf(World.land(o.x - u.y * r, o.z + u.x * r), -3)
 		if k > bk: bk = k; by = u.angle()
-	var L := 0.0; var u := Vector2.from_angle(by); while L < 90 and minf(World.land(o.x + u.x * L, o.z + u.y * L), World.land(o.x - u.x * L, o.z - u.y * L)) < 6.0: L += 3
-	S.b.end(); S.b.begin(o.x, o.z, -by, 6.0); L = minf(L + 4, 90); var G := S.big(0, 0)
-	G.box(0, -16, 0, L * 2, 17, 5, CONC); G.box(0, 1, -2.2, L * 2, 1.0, .3, CONC.darkened(.1)); G.box(0, 1, 2.2, L * 2, 1.0, .3, CONC.darkened(.1)); S.b.box_col(0, 0, L * 2, 5, 1.0, -20)
-	for q in 5: var x := (q - 2) * minf(12, L / 3); G.box(x, -14, 3.2, 1.6, 17.5, 3, CONC.darkened(.08)); G.box(x, 1, 0, 3.2, 3.4, 4, Color("#8f9a96"))
+	# 두 기슭 속까지 뻗고, 가운데 수문은 보트가 지나가게 열려 있다
+	var u := Vector2.from_angle(by); var e := [0.0, 0.0]
+	for k in 2:
+		var sg := 1.0 - 2.0 * k; while e[k] < 140 and World.land(o.x + u.x * e[k] * sg, o.z + u.y * e[k] * sg) < 7.6: e[k] += 3
+		e[k] += 3.0
+	S.b.end(); S.b.begin(o.x, o.z, -by, 6.0); var G := S.big(0, 0); const HOLE := 8.0
+	for k in 2:
+		var sg := 1.0 - 2.0 * k; var w: float = e[k] - HOLE; var x := sg * (HOLE + w / 2); G.box(x, -16, 0, w, 17, 5, CONC); S.b.box_col(x, 0, w, 5, 1.0, -20)
+		for z: float in [-2.2, 2.2]: G.box(x, 1, z, w, 1.0, .3, CONC.darkened(.1))
+		for q in int((w - 6) / 13) + 1: G.box(sg * (HOLE + 5 + q * 13), -14, 3.2, 1.6, 14.4, 3, CONC.darkened(.08))
+		G.box(sg * (HOLE + 1.6), 3.7, 0, 3.2, 2.5, 4.6, Color("#8f9a96")); G.box(sg * (HOLE + 1.6), 6.2, 0, 3.8, .4, 5.2, CONC.darkened(.3)) # 탑 아래로 걸어서 지나간다
+		for z: float in [-1.85, 1.85]: G.box(sg * (HOLE + 1.6), 1, z, 3.2, 2.7, .9, Color("#8f9a96")); S.b.box_col(sg * (HOLE + 1.6), z, 3.2, .9, 6.4, 1.0)
+	G.box(0, -.2, 0, HOLE * 2, 1.2, 5, CONC); G.box(0, 1, -2.2, HOLE * 2, 1.0, .3, CONC.darkened(.1)); G.box(0, 1, 2.2, HOLE * 2, 1.0, .3, CONC.darkened(.1)); S.b.box_col(0, 0, HOLE * 2, 5, 1.0, -.2)
+	G.box(0, -1.6, -1.2, HOLE * 2, 1.4, .5, Color("#5d6f6b")) # 들어 올린 수문
 
 static func _ski(S: Sites) -> void:
 	tri_house(S, 0, 0, 18, 11, 5.4, Color("#8a5f40"), Color("#46545c"), 4.6); tri_house(S, -17, 2, 7, 7, 3, WOOD, Color("#46545c"), 2.6)

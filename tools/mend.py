@@ -70,4 +70,5 @@ for l in L:
             x, z = gx * 5 - 5450 - l[0], gz * 5 - 8250 - l[1]; a, b = abs(x * c - z * s) - l[3] / 2, abs(x * s + z * c) - l[4] / 2
             if max(a, b) < 4.2 and sdf(gx * 5 - 5450, gz * 5 - 8250) > 4: H[gz, gx] = min(H[gz, gx], l[6] + .5)
 print("깎은 집터", n)
+next(q for q in d["spots"] if q[0] == "댐")[1:3] = [180, -3400] # 5. 물가에 반만 걸쳐 있던 댐을 물길 가운데로
 d["mended"] = 1; json.dump(d, open(W + "world.json", "w"), ensure_ascii=False, separators=(",", ":")); wr("height.bin", H); wr("sdf2.bin", S2); wr("ground3.bin", G3)

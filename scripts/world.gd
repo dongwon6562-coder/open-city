@@ -203,7 +203,7 @@ const ROOM := {"블랙손 전망대": 13, "캠핑장": 26, "낚시터": 14, "제
 static func lay(i: int) -> Array:
 	if not _lay.has(i):
 		var o := Vector2(spots[i][1], spots[i][2]); var need: float = ROOM[spots[i][0]]; var best := o; var bk := 1e9
-		for q in 260:
+		for q in (260 if spots[i][0] != "댐" else 0): # 댐은 물길 한가운데 그대로
 			var v := o + Vector2.from_angle(q * 2.4) * sqrt(q) * 7.5; var h := land(v.x, v.y); if h < 2.2 or sdf(v.x, v.y) < need or soil(v.x, v.y, 3) > 200 and q < 200 and need > 30: continue
 			var k := v.distance_to(o) * .02
 			for a in 8: var u := v + Vector2.from_angle(a * TAU / 8) * need * .8; var g := land(u.x, u.y); k += absf(g - h) + (40.0 if g < 1.2 else 0.0)

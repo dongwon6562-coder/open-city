@@ -28,6 +28,7 @@ func cruise(sec: float, flee := false) -> Array:
 	c.mode = "player"; return [dist, off, still, (hp - c.hp) / c.spec.hp * 100, kinds.keys(), worst, at, n / 60.0]
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); var m: String = a[0]; seed(int(a[1]) if a.size() > 1 else 5); C = root.get_node("City"); W = load("res://scripts/world.gd"); g.auto_quality = false; await frames(3); g.start(); g.hud.visible = false; var J = load("res://scripts/jobs.gd")
+	if a.has("rain"): g.weather.set_kind("rain", true); g.weather.wet = 1.0
 	match m:
 		"drive", "flee": # 아무 길에서나 시작해서 달리기
 			g.set_physics_process(false)
