@@ -31,7 +31,7 @@ var cam_yaw := 0.0; var cam_turn := 0.0; var cam_pitch := .2; var cam_free := 0.
 var enter_t := 0.0; var down_t := 0.0; var down_why := ""; var hurt_t := 0.0; var fly_t := 0.0
 var _lamp_t := 0.0; var _hid := []
 var traffic_max := 15; var ped_max := 24
-var meter: Meter; var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
+var meter: Meter; var feel: Feel; var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
 var sens := 1.0
 var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true, cabin = false, tips = true} ## 조작 설정
 var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0; var _side := .42 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
@@ -62,7 +62,7 @@ func _ready() -> void:
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); crew = Crew.new(); add_child(crew); crew.setup(self); ties = Ties.new(); add_child(ties); ties.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self); homes = Homes.new(); add_child(homes); homes.setup(self)
-	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
+	meter = Meter.new(); add_child(meter); meter.setup(self); feel = Feel.new(); add_child(feel); feel.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
 	story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
 
 # ---------- 저장 ----------
@@ -662,7 +662,7 @@ func _physics_process(dt: float) -> void:
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	else: _unwall()
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; chase.tick(dt); pursuit.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); crew.tick(dt); ties.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; chase.tick(dt); pursuit.tick(dt); feel.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); crew.tick(dt); ties.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:
@@ -722,10 +722,12 @@ func _audio() -> void:
 		if title: Sfx.loop("sea", .35)
 		return
 	var dt := get_process_delta_time(); var v := absf(car.speed()) if car else 0.0; _load = lerpf(_load, car.thr if car else 0.0, .2)
-	Sfx.loop("flap", clampf(v / 16, 0, 1) * .75 if car and car.flat and car.grounded else 0.0, clampf(v * .07, .35, 2.2)); Sfx.engine(car.spec.snd if car and not car.dead and not car.hush else "", clampf((car.rpm - .2) / .8, 0, 1) if car else 0.0, _load, .5 * (.55 if car and car.shift > 0 else 1.0))
+	Sfx.loop("flap", clampf(v / 16, 0, 1) * .75 if car and car.flat and car.grounded else 0.0, clampf(v * .07, .35, 2.2)); Sfx.engine(car.spec.snd if car and not car.dead and not car.hush else "", clampf((car.rpm + (.18 if car.spun else 0.0) - .2) / .8, 0, 1) if car else 0.0, _load, .5 * (.55 if car and (car.shift > 0 or car.cough > 0) else 1.0), Feel.kind(car)[3] if car else 1.0)
+	if car: feel.sound(car)
+	else: for k in ["gravel", "turf", "rattle"]: Sfx.loop(k, 0.0)
 	var hard: float = clampf((absf(car.vx * -car.fwd().y + car.vz * car.fwd().x) - 2) / 9, .25, 1) if car else 0.0
 	Sfx.loop("skid", .5 * hard * (1.0 - weather.wet * .6) if car and car.skid else 0.0, .86 + hard * .2)
-	Sfx.loop("tyre", clampf(v / 34, 0, 1) * .45 if car and car.grounded and not Rides.boat(car) else 0.0, .7 + v * .014); if sights.ride.is_empty(): Sfx.loop("wind", clampf((v - (18 if not car or not car.spec.has("cls") else 7)) / 40, 0, 1) * (.5 if not car or not car.spec.has("cls") else .8), .85 + v * .01)
+	Sfx.loop("tyre", clampf(v / 34, 0, 1) * (.45 if car.on == 0 else .16) if car and car.grounded and not Rides.boat(car) else 0.0, .7 + v * .014); if sights.ride.is_empty(): Sfx.loop("wind", clampf((v - (18 if not car or not car.spec.has("cls") else 7)) / 40, 0, 1) * (.5 if not car or not car.spec.has("cls") else .8), .85 + v * .01)
 	# 가까운 차 네 대와 경찰차 두 대: 다가오면 높고 멀어지면 낮다
 	var mine := Vector2(car.vx, car.vz) if car else Vector2.ZERO; var near := []; var cops := []
 	if not me.inside: for c in cars.list:

@@ -4,7 +4,7 @@ extends Node
 const DIR := "res://assets/snd/"
 ## 한 소리의 여러 버전: 같은 소리가 되풀이되지 않게 번갈아 쓴다
 const MANY := {shot = 4, smg = 3, rifle = 2, shell = 2, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, grass = 4, hit = 4, thunder = 3, swing = 4, cloth = 3, coin = 3, ugh = 6, yell = 5, scream = 4, yellw = 3, screamw = 3, cough = 4, laughm = 5, laughw = 4, ughw = 5, groanm = 5, groanw = 4, angrym = 5, angryw = 4, talkm = 7, talkw = 7, sighm = 3, horror = 2, panic = 3, dog = 3, crow = 2, gull = 2, cow = 2, hoof = 6, neigh = 3, ball = 4, clap = 2, shovel = 3, hammer = 3}
-const ONCE := ["pump", "shellin", "shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky", "rim", "swish", "saw", "busair", "busding", "burst"]
+const ONCE := ["pump", "shellin", "shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky", "rim", "swish", "saw", "busair", "busding", "burst", "pop"]
 ## 엔진 녹음마다 다섯 구간의 회전수(공회전 = 1), 차 소리마다 [쓸 녹음, 높이, 끝까지 밟았을 때의 회전수]
 const AT := {v6 = [1.0, 1.528, 1.938, 2.3, 3.216], v8 = [1.0, 1.312, 1.601, 2.163, 2.77], mt = [1.0, 1.606, 2.182, 2.534, 3.167], bo = [1.0, 1.229, 1.652, 1.914, 2.453]}
 const TONE := {i4 = ["v6", 1.16, 4.5], dsl = ["v6", .8, 3.5], v8 = ["v8", 1.0, 4.3], bike = ["mt", 1.2, 3.7], chop = ["mt", .82, 2.9], scoot = ["mt", 1.6, 2.7], jet = ["bo", 1.5, 2.5], out = ["bo", 1.05, 2.4], tug = ["bo", .55, 1.8]}
@@ -44,7 +44,7 @@ func _ready() -> void:
 	for k in MANY: one[k] = range(MANY[k]).map(func(i): return _rec(k + str(i)))
 	for k in ONCE: one[k] = [_rec(k)]
 	for e2 in AT: for i in 5: loops[e2 + str(i)] = _loop(_rec(e2 + str(i), true), "Engine")
-	loops.skid = _loop(_rec("skid", true), "Drive"); loops.tyre = _loop(_rec("tyre", true), "Drive"); loops.flap = _loop(_rec("flap", true), "Drive")
+	loops.skid = _loop(_rec("skid", true), "Drive"); loops.tyre = _loop(_rec("tyre", true), "Drive"); loops.flap = _loop(_rec("flap", true), "Drive"); for k in ["gravel", "turf", "rattle"]: loops[k] = _loop(_rec(k, true), "Drive")
 	for k in AMB + BED: loops[k] = _loop(_rec(k, true), "World")
 	_fm = AudioStreamPlayer.new(); add_child(_fm)
 	for i in 12: var p := AudioStreamPlayer.new(); add_child(p); players.append(p)
@@ -60,14 +60,14 @@ func _loop3(unit: float, far: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.bus = "World"; p.unit_size = unit; p.max_distance = far; p.attenuation_filter_cutoff_hz = 4500; p.attenuation_filter_db = -20; p.panning_strength = .9; add_child(p); return p
 
 ## 엔진: 회전수가 다른 다섯 녹음 가운데 이웃한 둘을 겹친다. r = 0(공회전)..1(끝까지), load = 밟은 정도
-func engine(kind: String, r: float, load_: float, vol := 1.0) -> void:
+func engine(kind: String, r: float, load_: float, vol := 1.0, pit := 1.0) -> void:
 	var T: Array = TONE.get(kind, ["", 1.0, 1.0]); var t := Time.get_ticks_msec() * .001; var f: float = pow(T[2], clampf(r, 0, 1.05)) * (1 + .007 * sin(t * 5.3) * (1 - r) + .004 * sin(t * 13.7))
 	_throat.cutoff_hz = lerpf(_throat.cutoff_hz, 700 + 1500 * r + 8500 * load_ * (.35 + .65 * r), .25)
 	for e in AT:
 		var A: Array = AT[e]; var i := 0
 		while i < 3 and f > A[i + 1]: i += 1
 		var x := clampf(log(f / A[i]) / log(A[i + 1] / A[i]), 0, 1); var g := vol * (.42 + .58 * load_) * (.8 + .3 * r)
-		for q in 5: loop(e + str(q), (0.0 if e != T[0] else cos(x * PI / 2) if q == i else sin(x * PI / 2) if q == i + 1 else 0.0) * g, f / A[q] * T[1])
+		for q in 5: loop(e + str(q), (0.0 if e != T[0] else cos(x * PI / 2) if q == i else sin(x * PI / 2) if q == i + 1 else 0.0) * g, f / A[q] * T[1] * pit)
 
 ## 지나가는 차 i번
 func passing(i: int, kind: String, at: Vector3, speed: float, dop: float, vol := 1.0) -> void:

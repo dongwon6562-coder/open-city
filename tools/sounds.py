@@ -220,5 +220,17 @@ def world():
     amb('beach', load(f'{SRC}/ny/aporee_62758_72199.mp3', 2), 28, .15)
     amb('park', hp(tdc('Ambiences_3', ch=2), 180), 28, .13); amb('night', hp(tdc('Ambiences_13', ch=2), 200), 20, .12)
 
-what = sys.argv[2:] or ['guns', 'guns2', 'cars', 'engine', 'ride', 'horse', 'play', 'body', 'world', 'voice', 'ui', 'country', 'radio']
+def road(): # 1.4.6: 흙길, 잔디, 덜컹거림, 배기구가 튀는 소리. 발소리와 나뭇잎, 쇳소리 조각을 잘게 흩뿌려 구르는 소리로 만든다
+    def rain(src, sec, rate, lo, hi, peak=1.0):
+        o = np.zeros(int((sec + 1) * S))
+        for a in np.sort(rng.random(int(sec * rate))) * sec:
+            n = int(rng.uniform(lo, hi) * S); b = rng.integers(0, len(src) - n); g = src[b:b + n]; g = g * np.hanning(n) / (rms(g) + 1e-4) * rng.uniform(.3, 1) ** 2; i = int(a * S); o[i:i + n] += g[:len(o) - i]
+        return o[:int(sec * S)]
+    y = hp(tdc("Footsteps_7"), 250); e = np.concatenate([cut(y, a, .3, .1) for a in hits(y, .3, .3)]); t = calm(tdc('Vehicles_24', a=20, n=40), 6)
+    g = rain(e, 6, 130, .012, .05); save('gravel', loop(hp(g / rms(g) + lp(t, 900)[:len(g)] / rms(lp(t, 900)) * .55, 90), .6) if 0 else loop(lp(hp(g / rms(g) + lp(t, 900)[:len(g)] / rms(lp(t, 900)) * .55, 90), 4800), .6), level=.2)
+    l = hp(new('leaves'), 300); g = rain(l, 6, 60, .06, .2); save('turf', loop(lp(hp(g / rms(g) + lp(t, 500)[:len(g)] / rms(lp(t, 500)) * .9, 80), 5200), .6), level=.17)
+    m = hp(tdc('Metal_45'), 500); k = np.concatenate([cut(m, a, .12, .05) for a in hits(m, .5, .35)[:8]]); g = rain(k, 5, 15, .025, .09); save('rattle', loop(lp(g, 4200), .4), level=.13)
+    x = gun('Bersa', 'F_47P'); y = cut(lp(x, 1500), hits(x, 1.0, .5)[0], .16, .11); save('pop', np.tanh(y / np.abs(y).max() * 2.5), .8)
+
+what = sys.argv[2:] or ['guns', 'guns2', 'road', 'cars', 'engine', 'ride', 'horse', 'play', 'body', 'world', 'voice', 'ui', 'country', 'radio']
 for w in what: globals()[w]()

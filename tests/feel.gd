@@ -1,0 +1,66 @@
+extends SceneTree
+## 운전감 검사: -s tests/feel.gd -- table(차마다 가속, 제동, 돌기를 길 종류마다 잰다. 옛 판도 됨)|traits|ground|dent|look 폴더
+var g; var K; var C; var W; var bad := 0; const DT := 1 / 60.0
+func _initialize() -> void: _go.call_deferred()
+func ok(c: bool, s: String) -> void: print("통과  " if c else "실패  ", s); bad += 0 if c else 1
+func f(n: int) -> void: for i in n: await physics_frame
+func _go() -> void:
+	var a := OS.get_cmdline_user_args(); C = root.get_node("City"); W = load("res://scripts/world.gd"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); seed(1)
+	g = load("res://main.tscn").instantiate(); root.add_child(g); g.hud.set_process(false); g.auto_quality = false; g.start(); await f(3); K = g.cars; await call("t_" + a[0], a); print("실패 ", bad); quit(bad)
+
+const AT := Vector2(760, 300) ## 넓은 부두. 차를 이 자리에 붙들어 두고 달리게 한다
+func car(t: String, v := 0.0, on := 0, wet := 0.0):
+	g.weather.wet = wet; var c = K.make(t, AT.x, AT.y, PI, "player"); K.list.assign([c]); g.car = c; c.driver = true; c.vz = -v; c.gear = 4 if v > 25 else 2; if on: c.set("on", on); c.set("held", true)
+	return c
+func go(c, thr: float, br: float, st: float, hand := false) -> void: c.thr = thr; c.brake = br; c.st = st; c.hand = hand; K.step(c, DT); c.x = AT.x; c.z = AT.y
+func vel(c) -> float: return Vector2(c.vx, c.vz).length()
+## [0→100km/h 초, 최고 km/h, 100→0 거리 m, 72km/h에서 끝까지 꺾었을 때 옆힘 m/s², 차가 옆으로 미끄러진 각도(도)]
+func run(t: String, on := 0, wet := 0.0) -> Array:
+	var c = car(t, 0, on, wet); var n := 0; var t100 := -1.0
+	while n < 2400: go(c, 1, 0, 0); n += 1; if t100 < 0 and c.speed() > 27.8: t100 = n * DT
+	var top: float = c.speed(); c = car(t, 27.8, on, wet); var d := 0.0; n = 0
+	while c.speed() > .3 and n < 900: go(c, 0, 1, 0); d += c.speed() * DT; n += 1
+	c = car(t, 20, on, wet); var lat := 0.0; var ang := 0.0; var dir := Vector2(c.vx, c.vz)
+	for q in 90:
+		go(c, .55, 0, 1); var nd := Vector2(c.vx, c.vz)
+		if q > 30: lat = maxf(lat, absf(dir.angle_to(nd)) / DT * nd.length()); ang = maxf(ang, absf(rad_to_deg(nd.angle_to(c.fwd()))))
+		dir = nd
+	return [t100, top * 3.6, d, lat, ang]
+func t_table(a) -> void:
+	g.set_physics_process(false)
+	for t in K.TYPES: if K.TYPES[t].get("cls", "") != "boat": for s in [["마른 길", 0, 0.0], ["젖은 길", 0, 1.0]] + ([["흙길", 1, 0.0], ["잔디", 2, 0.0], ["모래", 3, 0.0]] if a.size() < 2 else []): var r := run(t, s[1], s[2]); print("%s %s | %.1f | %.0f | %.1f | %.1f | %.1f" % [t, s[0], r[0], r[1], r[2], r[3], r[4]])
+func t_traits(_a) -> void: # 구동 방식에 따라 밟았을 때 성격이 다르다
+	g.set_physics_process(false); var F = load("res://scripts/feel.gd"); var res := {}
+	for t in ["sedan", "sport"]:
+		for thr in [0.35, 1.0]:
+			var c = car(t, 20); var y0: float = c.yaw; var ang := 0.0
+			for q in 45: go(c, thr, 0, 1); ang = maxf(ang, absf(rad_to_deg(Vector2(c.vx, c.vz).angle_to(c.fwd()))))
+			res[t + str(int(thr))] = [absf(angle_difference(y0, c.yaw)), ang, c.speed()]
+	print(res); ok(res.sedan1[0] < res.sedan0[0] * .93, "앞바퀴 굴림은 밟으면 덜 돌아감"); ok(res.sport1[1] >= res.sport0[1] + 1, "뒷바퀴 굴림은 밟으면 뒤가 더 흐름")
+	var sp := 0; var sd := 0; var c2 = car("sport", 0, 2); for q in 60: go(c2, 1, 0, 0); sp += int(c2.spun)
+	c2 = car("suv", 0, 2); for q in 60: go(c2, 1, 0, 0); sd += int(c2.spun)
+	ok(sp > 20 and sd < 5, "잔디에서 스포츠카는 헛돌고 SUV는 안 헛돔 %d %d" % [sp, sd]); print(F.SOIL.size())
+func t_ground(_a) -> void: # 진짜 지도에서 바닥 알아보기
+	var F = load("res://scripts/feel.gd"); var bad_ := 0; var n := 0; var kinds := {}
+	for e in W.edges: for u in [.3, .5, .7]: var p: Vector2 = e.at(e.len * u)[0]; n += 1; var k: int = F.ground(p.x, p.y, e.y_at(e.len * u) + .2); if k != 0: bad_ += 1; kinds[e.k] = kinds.get(e.k, 0) + 1
+	print("길 자리 %d 가운데 포장길 아님 %d %s" % [n, bad_, kinds]); ok(bad_ < n * .01, "길은 포장길")
+	var cnt := [0, 0, 0, 0]; var eg := [null, null, null, null]
+	for x in range(-4500, 4500, 60): for z in range(-4500, 4500, 60): if W.land(x, z) > .6: var k2: int = F.ground(x, z, W.land(x, z)); cnt[k2] += 1; eg[k2] = Vector2(x, z)
+	print("땅 전체 ", cnt, " 보기 ", eg); ok(cnt.min() > 20, "네 가지 바닥이 다 있음")
+	var t0 := Time.get_ticks_usec(); for i in 2000: F.ground(i * 2.0 - 2000, 100, 5)
+	var us := (Time.get_ticks_usec() - t0) / 2000.0; ok(us < 60, "한 번에 %.1f마이크로초" % us)
+func t_dent(_a) -> void: # 부딪힌 자리에 따라 달라지고, 고치면 돌아온다
+	g.set_physics_process(false); var F = load("res://scripts/feel.gd")
+	for side in [1.0, -1.0]:
+		var c = car("sedan", 16); var r: Vector2 = Vector2(-c.fwd().y, c.fwd().x) * side; var n: Vector2 = -(c.fwd() * .8 + r * .6); K._dent(c, 15, null, n.x, n.y); var y0: float = c.yaw; for q in 60: go(c, .4, 0, 0)
+		var turn := angle_difference(y0, c.yaw); print("%s 앞 부딪힘: 틀어짐 %.2f 1초에 %+.3f 돎, 앞 %.2f" % ["오른쪽" if side > 0 else "왼쪽", c.bent, turn, c.dmg.r]); ok(signf(turn) == -side and absf(turn) > .04 and absf(turn) < .35, "맞은 쪽으로 쏠림")
+		var held_ := 0.0; c.bent = .75 * side; for q in 120: go(c, .5, 0, clampf(c.w * 2.5, -1, 1)); held_ = absf(c.w)
+		ok(held_ < .12, "핸들로 버틸 수 있음 %.2f" % held_); c.fix(); ok(c.bent == 0, "고치면 돌아옴")
+	var top := []
+	for d in [0.0, .5, 1.0]:
+		var c = car("sedan"); c.dmg.r = d; var t := 0.0; while c.speed() < 20 and t < 20: go(c, 1, 0, 0); t += DT
+		top.append(t)
+	print("앞 부서짐 0, .5, 1일 때 72km/h까지 ", top); ok(top[0] < top[1] and top[1] < top[2] and top[2] < 9, "부서질수록 느리지만 달릴 수는 있음")
+	g.set_physics_process(true); g.clear_stars(); var cc = car("sedan", 12); cc.hp = cc.spec.hp * .2; var cough := 0
+	for q in 600: cc.x = AT.x; cc.z = AT.y; g.hud.gas = 1.0; await physics_frame; cough += int(cc.cough > 0)
+	ok(cough > 20 and cough < 300, "많이 다치면 엔진이 쿨럭임 %d/600" % cough)

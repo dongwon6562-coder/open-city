@@ -33,9 +33,9 @@ class Car:
 	var hp := 100.0; var air := 0.0; var grounded := true; var dead := false; var burn := 0.0; var skid := false
 	var mode := "park" # park, traffic, police, flee, player
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
-	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0; var flat := 0; var slip := 0.0; var panic := 0.0; var nerve := 0; var slump := 0.0; var slot := ""; var pit := 0.0; var hush := false ## 터진 바퀴, 뒤가 흐르는 시간, 겁먹음, 쓰러진 운전자, 작전 자리(pursuit.gd), 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
+	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0; var flat := 0; var slip := 0.0; var panic := 0.0; var nerve := 0; var slump := 0.0; var slot := ""; var pit := 0.0; var hush := false; var on := 0; var held := false; var bent := 0.0; var cough := 0.0; var spun := false ## 터진 바퀴, 뒤가 흐르는 시간, 겁먹음, 쓰러진 운전자, 작전 자리(pursuit.gd), 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
-	func fix() -> void: hp = spec.hp; flat = 0; dmg = Color(0, 0, 0, 0)
+	func fix() -> void: hp = spec.hp; flat = 0; bent = 0; cough = 0; dmg = Color(0, 0, 0, 0)
 	func speed() -> float: return vx * sin(yaw) + vz * cos(yaw)
 
 var list: Array[Car] = []
@@ -110,35 +110,46 @@ func step(c: Car, dt: float) -> void:
 	var f := c.fwd(); var r := Vector2(-f.y, f.x); var bike: bool = c.spec.has("cls"); var far_ := c.mode == "traffic" and absf(c.x - game.px) + absf(c.z - game.pz) > 60 # 멀리 있는 차는 좌우 기울기와 가운데 부딪힘을 건너뛴다
 	var vf := c.vx * f.x + c.vz * f.y; var vr := c.vx * r.x + c.vz * r.y; var s := c.spec
 	var off: bool = not far_ and not World.paved(c.x, c.z) and World.on_way(c.x, c.z, c.y).is_empty()
-	c.skid = false; var vf0 := vf
+	c.skid = false; c.spun = false; var vf0 := vf; var mine: bool = c == game.car; var G: Array = Feel.soil(c) if mine else [.6 if off else 1.0, 0.0, .72 if off else 1.0, 1.0, 0.0]; var K: Array = Feel.kind(c) # 내 차는 바닥과 구동 방식까지 따진다(feel.gd)
 	if c.dead or c.down: c.thr = 0; c.brake = 0; c.st = 0
-	var top: float = s.max * (1.22 if c.boost else 1.0) * (.72 if off else 1.0) * (1.0 if c.mode in ["player", "police", "flee", "race", "goon"] else .8)
+	var top: float = s.max * (1.22 if c.boost else 1.0) * G[2] * (1.0 if c.mode in ["player", "police", "flee", "race", "goon"] else .8)
 	var pops := Pursuit.count(c) if c.flat else 0; top *= 1 - .12 * pops; c.slip -= dt
+	if mine: top *= lerpf(1, Feel.power(c), .6)
 	_gearbox(c, vf, s.max, dt)
 	if c.grounded:
-		var wet: float = game.weather.grip() if c == game.car or c.mode in ["race", "police", "goon"] else 1.0
-		if c.thr > 0: vf += (s.acc * (1.9 if c.boost else 1.0) * c.thr * maxf(0, 1 - vf / top) * (.3 if c.shift > 0 else 1.08) if vf >= -.5 else 22.0) * dt
+		var wet: float = Feel.wet(c, game.weather.wet, absf(vf)) if mine else game.weather.grip() if c.mode in ["race", "police", "goon"] else 1.0; var used := 0.0; var full: float = s.gp * s.get("grip", 1.0) * wet * G[0] # 바퀴가 쓸 수 있는 힘과 그중 앞뒤로 쓴 몫
+		if c.thr > 0:
+			var ac: float = s.acc * (1.9 if c.boost else 1.0) * c.thr * maxf(0, 1 - vf / top) * (.3 if c.shift > 0 else 1.08) if vf >= -.5 else 22.0
+			if mine: # 바퀴가 버티는 것보다 세게 밟으면 헛돈다. 네 바퀴 굴림은 두 배로 버틴다
+				ac *= Feel.power(c); var lim: float = full * (.42 if K[0] == "f" else .5 if K[0] == "r" else .9); if ac > lim and vf > -.5: c.spun = true; ac = lim * .92
+				used = ac / full
+			vf += ac * dt
 		if c.brake > 0:
-			if vf > .5: c.rw = .28 if c == game.car else 0.0; vf = maxf(0, vf - (17 + s.gp * .22) * s.get("stop", 1.0) * lerpf(.75, 1.0, wet) * c.brake * dt)
+			if vf > .5: c.rw = .28 if c == game.car else 0.0; var br: float = (K[1] if mine else 17 + s.gp * .22) * s.get("stop", 1.0) * lerpf(.75 if not mine else .25, 1.0, wet) * G[3] * c.brake; vf = maxf(0, vf - br * dt); used = br / full
 			elif c.rw > 0: c.rw -= dt; vf = 0
 			else: vf = maxf(-9, vf - s.acc * .6 * c.brake * dt)
 		elif c.thr <= 0: vf -= vf * (1.6 if c.dead or not c.driver else .45) * dt
 		if c.hand and not (bike and c.thr > .5): vf -= signf(vf) * minf(absf(vf), 9 * dt)
 		if c.down: vf -= signf(vf) * minf(absf(vf), 13 * dt)
-		vf -= vf * (.02 + .06 * pops) * dt
+		vf -= vf * (.02 + .06 * pops + G[1]) * dt
 		# 타이어가 버티는 옆힘에는 한계가 있다. 넘으면 바깥으로 밀려난다
-		var hold: float = s.gp * s.get("grip", 1.0) * wet * (.6 if off else 1.0)
+		var hold: float = full
 		if c.hand and not (bike and c.thr > .5): hold *= .3
 		elif s.has("rwd") and c.thr > .8 and absf(c.steer) > .7 and vf > 5 and vf < 19: hold *= .72 # 뒷바퀴 굴림은 힘을 주면 뒤가 흐른다
+		elif mine and (K[0] != "f" or c.brake > 0): hold *= maxf(.55, sqrt(maxf(0, 1 - minf(used, .95) ** 2))) # 앞뒤로 쓴 만큼 옆으로 버틸 힘이 준다
 		elif c.brake > .7 and vf > 12: hold *= .85
+		var bite := 7.5
+		if mine and K[0] == "r" and c.thr > .6 and vf > 7: var push := absf(c.steer) * c.thr * clampf(1.25 - vf / top, 0, 1); hold *= 1 - .30 * push; bite = 7.5 * (1 - .55 * push) # 뒷바퀴 굴림은 힘을 주면 뒤가 흐른다
+		if mine and absf(c.bent) > 0: hold *= 1 - .15 * absf(c.bent)
 		if absf(vr) > 6: hold *= .82
 		if pops: hold *= 1 - .11 * pops
 		if c.slip > 0: hold *= .34
-		vr -= signf(vr) * minf(minf(absf(vr) * (7.5 if not c.hand else 2.2), hold) * dt, absf(vr))
-		c.skid = (absf(vr) > 3.8 or (c.brake > .5 and vf > 9) or (c.thr > .9 and vf > .5 and vf < 5 and s.acc > 14)) and not off
+		vr -= signf(vr) * minf(minf(absf(vr) * (bite if not c.hand else 2.2), hold) * dt, absf(vr))
+		c.skid = (absf(vr) > 3.8 or (c.brake > .5 and vf > 9) or (c.thr > .9 and vf > .5 and vf < 5 and s.acc > 14) or c.spun) and not off
 		c.steer = move_toward(c.steer, c.st, ((5.5 if absf(c.st) > .05 else 8.0) if c != game.car else (lerpf(5.2, 2.6, clampf(absf(vf) / 34, 0, 1)) if absf(c.st) > .05 and c.st * c.steer >= 0 else 8.5)) * dt) # 빠를수록 핸들이 무겁다
 		var tw: float = -c.steer * clampf(vf / 6.0, -1, 1) * 2.5 * s.turn / (1 + absf(vf) * .038) * (1.45 if c.hand else 1.0)
-		if c == game.car and not c.hand and vf > 8: var lim: float = hold * lerpf(1.02, .52, clampf((vf - 11) / 20, 0, 1)) / vf; tw = clampf(tw, -lim, lim) # 빠를 때는 타이어가 버틸 만큼만 돈다
+		if c == game.car and not c.hand and vf > 8: var lim: float = hold * lerpf(1.02, .52, clampf((vf - 11) / 20, 0, 1)) / vf * (1 - .2 * c.thr if K[0] == "f" else 1 + .5 * c.thr * clampf(1.25 - vf / top, 0, 1) if K[0] == "r" and not bike else 1.0) * (1.12 if c.thr < .1 and c.brake < .5 else 1.0); tw = clampf(tw, -lim, lim) # 빠를 때는 타이어가 버틸 만큼만 돈다. 앞바퀴 굴림은 밟으면 바깥으로 밀리고, 발을 떼면 안으로 파고든다
+		if mine and c.bent: tw -= c.bent * .15 * clampf(vf / 9, 0, 1.5) # 틀어진 바퀴 쪽으로 쏠린다
 		if pops: tw -= Pursuit.pull(c) * clampf(absf(vf) / 9, 0, 1.6) * (1.5 if c.brake > .4 else 1.0) # 터진 쪽으로 쏠린다
 		if absf(vr) > 1.5 and vf > 6 and c.slip <= 0: tw -= clampf(vr * (.03 if c.hand else .075), -.9, .9) # 미끄러지는 쪽으로 차가 스스로 자세를 잡는다
 		if c.down: tw = c.w * .9
@@ -200,7 +211,7 @@ func step(c: Car, dt: float) -> void:
 const GEARS := [0.0, .17, .33, .53, .77, 1.12]
 func _gearbox(c: Car, vf: float, top: float, dt: float) -> void:
 	var k := absf(vf) / top; c.shift -= dt
-	if c.gear < 4 and k > GEARS[c.gear + 1] and c.shift <= 0: c.gear += 1; c.shift = .16
+	if c.gear < 4 and k > GEARS[c.gear + 1] and c.shift <= 0: c.gear += 1; c.shift = Feel.kind(c)[2] if c == game.car else .16
 	elif c.gear > 0 and k < GEARS[c.gear] * .82 and c.shift <= 0: c.gear -= 1; c.shift = .08
 	var lo: float = GEARS[c.gear]; var want := .22 + .78 * clampf((k - lo * .55) / (GEARS[c.gear + 1] - lo * .55), 0, 1)
 	if absf(vf) < 3 and c.thr > .3: want = maxf(want, .5)
@@ -226,6 +237,7 @@ func _dent(c: Car, v: float, by, nx := 0.0, nz := 0.0) -> void:
 	elif ff < -.6: c.dmg.g = minf(1, c.dmg.g + add)
 	elif rr < 0: c.dmg.b = minf(1, c.dmg.b + add)
 	elif rr > 0: c.dmg.a = minf(1, c.dmg.a + add)
+	if c == game.car: Feel.hit(c, v, ff, rr)
 	Sfx.at("bump" if v < 5 else ("crash" if v < 14 else "crunch"), Vector3(c.x, c.y + .6, c.z), clampf(v / 13, .2, 1), randf_range(.9, 1.1), 11)
 	if before < .4 and maxf(c.dmg.r, c.dmg.g) >= .4: Sfx.at("glass", Vector3(c.x, c.y + .6, c.z), .8, randf_range(.9, 1.1)); game.shatter(c, 1.0 if c.dmg.r >= c.dmg.g else -1.0)
 	game.sparks(c, v)
