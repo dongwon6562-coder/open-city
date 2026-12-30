@@ -301,6 +301,15 @@ STREET = """
 난 나갈래! 경찰 불러!|I'm out of here! Call the cops!
 제발 쏘지 마요…|Please don't shoot...
 알았어요! 안 나갈게요!|Okay! I'm not going anywhere!
+어머, 왔니? 문 열어 놓길 잘했네. 앉아라, 차 줄게.|Oh, there you are! Good thing I left the door open. Sit down, I'll make you some tea.
+우리 강아지 왔구나! 배고프지? 냉장고 열어 봐라.|There's my sweetheart! You must be hungry. Go look in the fridge.
+가져갈 것도 없을걸. 조용히 보고 나가.|There's nothing worth taking. Look around quietly and get out.
+도둑이야? 운도 없네. 나도 못 찾는 걸 찾겠다고?|A burglar? Tough luck. I can't find anything in here myself.
+우리 아이 물건엔 손대지 마! 당장 나가!|Don't you touch my kid's things! Get out, now!
+아이가 할머니 댁에 가 있어서 다행이지. 나가!|Thank God my kid's at Grandma's. Get out!
+한 발짝만 더 와 봐. 총 들었어!|Take one more step. I've got a gun!
+남의 집을 잘못 골랐군!|You picked the wrong house!
+너… 우리 손주가 아니구나!|Wait... you're not my grandchild!
 """
 # 자막 없이 들리는 말: 지나가며 듣는 이야기와 통화, 화난 말
 TALK = """I'm on my way, give me ten minutes.|Yeah, no, I totally get it.|So what did she say?|I'll pick it up after work.|Did you call your mom?|It's just around the corner.|Honestly, I'm so tired today.|Are you kidding? That's great!|I was thinking pizza tonight.|No, I left it at the office.|Okay, sounds good. See you then.|You would not believe my morning."""
