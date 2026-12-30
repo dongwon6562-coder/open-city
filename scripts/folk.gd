@@ -286,7 +286,9 @@ func tick(dt: float) -> void:
 		p.seen = maxf(0, p.seen - .25)
 		if absf(fm) >= 40 and p.id >= 0 and not mem.has(p.id) and p.seen <= 0 and p.kind == "ped" and p.inside == me.inside and p.down <= 0 and p.call <= 0 and p.flee <= 0 and not game.car and game.stars == 0 and Vector2(p.x - me.x, p.z - me.z).length() < 8 and not City.blocked(p.x, p.z, me.x, me.z, 1.3, p.y, me.y): # 소문을 들은 사람
 			p.seen = 30.0; if souls[p.id].nerve > (.6 if absf(fm) >= 60 else .35): continue
-			if fm > 0: p.hello = 1.6; p.stop = maxf(p.stop, 1.4) if p.stop < 100 else p.stop; game.law.say(p, ["어, 그분 맞죠? 얘기 많이 들었어요!", "우리 동네 자랑이에요!", "덕분에 동네가 살기 좋아졌어요."].pick_random()); if fm >= 60 and randf() < .3: game.health = game.shops.max_hp; Sfx.play("coin", .5); game.law.say(p, "이거 갓 구운 빵이에요. 하나 드세요!"); game.hud.toast("빵을 받았어요. 체력이 가득 찼어요")
+			if fm > 0:
+				p.hello = 1.6; p.stop = maxf(p.stop, 1.4) if p.stop < 100 else p.stop; game.law.say(p, ["어, 그분 맞죠? 얘기 많이 들었어요!", "우리 동네 자랑이에요!", "덕분에 동네가 살기 좋아졌어요."].pick_random())
+				if fm >= 60 and randf() < .3: game.health = game.shops.max_hp; Sfx.play("coin", .5); game.law.say(p, "이거 갓 구운 빵이에요. 하나 드세요!"); game.hud.toast("빵을 받았어요. 체력이 가득 찼어요")
 			elif not p.inside: p.flee = 2.6; p.fx = me.x; p.fz = me.z; game.law.say(p, ["저 사람이야… 피하자.", "눈 마주치지 마.", "이 동네에서 나가 줬으면…"].pick_random())
 			continue
 		if p.id < 0 or p.seen > 0 or not mem.has(p.id) or p.kind not in ["ped", "clerk"] or p.down > 0 or p.call > 0 or p.flee > 0 or p.inside != me.inside or p.hands > 0: continue
