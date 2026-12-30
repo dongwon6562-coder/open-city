@@ -240,8 +240,8 @@ def main_mesh():
         tr=cKDTree(fit(A+'hair/short02',V*10)[0]*.1); d,_=tr.query(V); up=ss(ho[1]+.02,ho[1]+.07,V[:,1]); scalp=(1-ss(.008,.02,d))*up; scalp*=(1-ss(.055,.075,V[:,2]-ho[2])*(1-ss(ho[1]+.135,ho[1]+.155,V[:,1])))
         scalp=np.maximum(scalp,ss(ho[1]+.165,ho[1]+.18,V[:,1]))
         scalp=np.maximum(scalp,ss(ho[1]+.015,ho[1]+.045,V[:,1])*(1-ss(-.035,-.01,V[:,2]-ho[2]))) # 뒤통수는 머리카락 사이로 살이 비치지 않게
-        if s=='m': # 짧게 깎은 머리의 이마 선: 구레나룻에서 관자놀이를 지나 이마 위까지 매끈하게 (머리카락 그물과의 거리로 정하면 관자놀이가 얼룩진다)
-            h=V[:,1]-ho[1]; zf=np.interp(h,[.02,.05,.075,.095,.11,.125,.14],[.028,.036,.054,.060,.068,.086,.115]); scalp=up*(1-ss(zf-.012,zf+.008,V[:,2]-ho[2]))*(1-ss(.020,.034,d)*(h<.10)); scalp=np.maximum(scalp,ss(.135,.148,h))
+        if 1: # 짧게 깎은 머리의 이마 선: 구레나룻에서 관자놀이를 지나 이마 위까지 매끈하게 (머리카락 그물과의 거리로 정하면 관자놀이가 얼룩진다)
+            h=V[:,1]-ho[1]; zf=np.interp(h,[.02,.05,.075,.095,.11,.125,.14],[.028,.036,.054,.060,.068,.086,.115]); zf=zf-(.010 if s=='f' else 0); sc=up*(1-ss(zf-.012,zf+.008,V[:,2]-ho[2]))*(1-ss(.020,.034,d)*(h<.10)); sc=np.maximum(sc,ss(.135,.148,h)); scalp=sc if s=='m' else np.maximum(scalp,sc) # 여자는 묶은 머리의 관자놀이가 비지 않게 더하기만 한다
         bt=cKDTree(fit(X+'bodyparts05/'+[os.path.relpath(p,X+'bodyparts05') for p in glob.glob(X+'bodyparts05/**/*sigmund*.mhclo',recursive=True)][0],V*10)[0]*.1); beard=1-ss(.002,.034,bt.query(V)[0])
         for nm,(sex,path,_a,_b) in HAIRS.items(): # 어느 머리를 얹어도 이마 선이 뜨거나 묻히지 않게
             if s in sex and nm not in('bangs','braid'): d=np.minimum(d,cKDTree(fit(path,V*10)[0]*.1).query(V)[0]+.004)
