@@ -7,7 +7,7 @@ const SHOP_COST := 100
 var cars: Cars
 var people: People
 var fight: Fight; var cover: Cover; var squad: Squad
-var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var saddle: Saddle; var street: Street; var shops: Shops
+var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var saddle: Saddle; var street: Street; var shops: Shops; var homes: Homes
 var weather: Weather
 var jobs: Jobs
 var law: Law
@@ -61,7 +61,7 @@ func _ready() -> void:
 	law = Law.new(); add_child(law); law.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); crew = Crew.new(); add_child(crew); crew.setup(self); ties = Ties.new(); add_child(ties); ties.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
-	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self)
+	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self); homes = Homes.new(); add_child(homes); homes.setup(self)
 	meter = Meter.new(); add_child(meter); meter.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
 	story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
 
@@ -279,6 +279,7 @@ func _camera(dt: float) -> void:
 	if story.view(cam): return
 	if sights.view(cam, dt): return
 	var tn := _turn * (1 - exp(-32 * dt)); _turn -= tn; if street.transit.view(cam, tn): return
+	if homes.view(cam, tn): return
 	if car and opt.cabin: _cabin(tn, dt); return
 	cam_yaw = wrapf(cam_yaw - tn.x, -PI, PI); cam_pitch = clampf(cam_pitch + tn.y, -.45, 1.1)
 	var v := 0.0; var aim := fight.aiming and not car; var tgt := Vector3(px, me.y + 1.55 * me.size - me.duck * .38, pz); var want := 2.5 if aim else 4.3 if not me.inside else 3.3

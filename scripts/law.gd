@@ -15,6 +15,7 @@ const POSTS := {
 	car = ["%s에서 누가 남의 차 몰고 갔대. 다들 문 잠가", "내 차가 %s에서 사라졌어…"],
 	run = ["%s에서 차가 사람을 치고 갔어요. 신고했어요", "%s 도로 너무 위험하다 진짜"],
 	rob = ["%s 가게 털렸대. 오늘 문 닫았더라", "방금 %s에서 강도 봤어. 손 떨린다"],
+	pry = ["%s에서 도둑이 남의 집 문을 땄대. 다들 문단속해", "방금 %s 우리 건물에 모르는 사람이 들어왔어요"],
 	escape = ["%s에서 경찰차 다섯 대가 허탕 치고 갔다", "%s에서 경찰 따돌린 사람 누구냐 ㅋㅋ"],
 	race = ["%s 도로에서 레이스하는 소리에 잠 깼다"],
 	hello = ["%s에서 모르는 사람이 인사해 줬다. 기분 좋네"],
@@ -165,7 +166,9 @@ func _pursuit(dt: float) -> void:
 		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and game.state == "play":
 			var f: Vector2 = c.fwd(); var p: People.Person = game.people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p; game.cars.ride_in(p, c, 1.0, true)
 	for p in game.people.list:
-		if p.kind == "cop" and p.down <= 0 and p.inside == game.me.inside:
+		if p.kind == "cop" and p.down <= 0 and p.inside and inside and game.rooms.cur.has("dwell"):
+			if game.homes.sees(p): game.seen = true; near = near or Vector2(p.x - game.px, p.z - game.pz).length() < 1.6
+		elif p.kind == "cop" and p.down <= 0 and p.inside == game.me.inside:
 			var d := Vector2(p.x - game.px, p.z - game.pz).length()
 			if d < minf(far, 55) * .73 and (absf(p.y - game.me.y) < 3 or not City.blocked(p.x, p.z, game.px, game.pz, 1.5, p.y, game.me.y)): game.seen = true
 			if d < (3.0 if game.car else 1.8) and absf(p.y - game.me.y) < 1.8 and (game.car == null or absf(game.car.speed()) < 3): near = true
@@ -179,7 +182,8 @@ func _pursuit(dt: float) -> void:
 	if game.unseen < 2.2 and not hide and not new_: game.last_seen = Vector2(game.px, game.pz) # 막 놓쳤을 때는 어디로 갔는지 안다
 	var out: bool = Vector2(game.px, game.pz).distance_to(game.last_seen) > zone()
 	game.unseen += dt * (1.5 if hide or new_ else 1.0 if out else .4)
-	if game.unseen > 6 + game.stars * 2: game.clear_stars(); post("escape"); Sfx.play("win", .6); game.hud.toast("따돌렸어요. 경찰이 인상착의를 기억해요" if known.size() else "경찰을 따돌렸어요")
+	if game.unseen > 6 + game.stars * 2: lose()
+func lose() -> void: game.clear_stars(); post("escape"); Sfx.play("win", .6); game.hud.toast("따돌렸어요. 경찰이 인상착의를 기억해요" if known.size() else "경찰을 따돌렸어요")
 
 func _fence() -> void:
 	var c: Cars.Car = game.car

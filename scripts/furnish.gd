@@ -36,6 +36,7 @@ const TINT := ["#c9543c", "#2f6f7d", "#e4d6b8", "#39434d", "#8a9a5b", "#d99a3a",
 const WALLS := ["pic1", "pic2", "pic1"]
 
 static func fill(p: Dictionary, d: Deco, r: int) -> void:
+	if p.has("dwell"): Flats.fill(p, d, r); return
 	p.seats = []; p.acts = {}; p.aisle = d.w(0.0, 1.4); var X := d.W / 2; var V := d.D - 1.0; var rg := d.rng
 	if has_back(p.k): _back(p, d)
 	match p.k:

@@ -59,7 +59,9 @@ func _rob(p: Dictionary) -> void: # 조용히 털기
 	var s: Vector2 = R.w(p, .9, 0.0); await walk(s); s = R.w(p, 1.7 if not p.gem else 0.0, 3.4); await walk(s)
 	ok(await walk(R.w(p, path[0].x if not p.gem else .0, 6.4)) and await walk(R.w(p, -.9, 6.6)) and await walk(R.w(p, -.9, 8.4)), "뒷방까지 걸어감 (%.1f, %.1f)" % [g.px - p.at.x, g.pz - p.at.y])
 	ok(await walk(p.box + (R.w(p, 1, 0) - p.at) * .6), "경보 상자까지"); H._use(); await f(200); ok(R.wire, "경보 끊기"); g.fight.attack(); g.rooms.smash(p.cam.x, p.cam.y, 1, true); ok(not R.cam_ok, "CCTV 부수기")
-	await walk(R.w(p, -.9, 8.4)); await walk(R.w(p, 2.6, 8.4)); ok(await walk(p.safe), "금고까지"); H._use(); await f(700); ok(R.safe_p >= 1, "금고 열기")
+	await walk(R.w(p, -.9, 8.4)); await walk(R.w(p, 2.6, 8.4)); ok(await walk(p.safe), "금고까지"); H._use(); await f(2)
+	if R._ran: R._ran.way = []; R._ran.hands = 1e9; R._ran.stop = 1e9; R._ran = null # 달아나는 손님은 세운 것으로 친다. 따로 보는 검사는 loud
+	await f(700); ok(R.safe_p >= 1, "금고 열기")
 	await walk(R.w(p, -.9, 8.4)); await walk(R.w(p, -.9, 6.4)); ok(await walk(R.w(p, 1.7 if not p.gem else .6, 5.6)) and await walk(p.till), "계산대로 돌아옴"); if R.clerk: L.threaten(R.clerk)
 	H._use(); await f(300); ok(R.cash_p >= 1, "계산대 털기"); L.threaten(R.clerk); ok(R.code, "점원에게 금고 번호 듣기")
 	if p.gem: R.smash(p.cases[1].x, p.cases[1].y); ok(p.broken.size() == 1, "진열장 깨기")
@@ -74,7 +76,14 @@ func _loud() -> void:
 	while g.state != "down" and held < 1500: held += 1; await f(1)
 	ok(g.state == "down", "안에서 버티면 붙잡힘 (%.0f초)" % (held / 60.0))
 	for i in 600: if g.state == "down": await f(1)
-	ok(g.state == "play" and R.cur == null and g.me.y > -1, "다시 시작하면 바깥"); 
+	ok(g.state == "play" and R.cur == null and g.me.y > -1, "다시 시작하면 바깥")
+	var S := {}
+	for n in 8: # 손님마다 다른 반응
+		calm(); var p = R.list[n]; R.shut = {}; g.hour = 19.0; g.respawn(p.at); await f(2); R.enter(p); await f(2); g.fight.weapon = "pistol"; R.start_rob(); await f(12)
+		if R._ran and not S.has("세움") and n % 2: var q = R._ran; g.me.x = q.x + .8; g.me.z = q.z + .8; for i in 6: g.me.stance = 3.0; await f(1)
+		for q in g.people.list: if q.inside and q.kind == "ped" and q != g.me: var k := "웅크림" if not q.fright.is_empty() else "달아남" if q.way.size() else "손 들기"; S[k] = S.get(k, 0) + 1
+		if R._ran and not S.has("신고"): R.wire = false; await f(500); S["신고"] = R.alarm; ok(R.alarm > 0 or g.stars > 0, "달아난 손님이 신고함")
+	ok(S.size() >= 3, "손님마다 다르게 반응함 %s" % S)
 func _car(o: Vector2) -> void:
 	var L = g.law; var c0 := 0
 	# 잠긴 차와 장물

@@ -57,7 +57,7 @@ func _init(p: Dictionary, floor_y: float) -> void: ready(); at = p.at; side = p.
 func w(u: float, v: float) -> Vector2: return at + side * u - axis * v
 
 func block(u: float, v: float, wu: float, wv: float, h: float, y := -1.0, deg := 0.0) -> void:
-	var c := w(u, v); var k := City.Col.rect(c.x, c.y, wu, wv, yaw - deg_to_rad(deg), fl + y, fl + h); City._add_col(k)
+	var c := w(u, v); var k := City.Col.rect(c.x, c.y, wu, wv, yaw - deg_to_rad(deg), fl + y, fl + h); City._add_col(k); cols.append(k)
 ## 상자: (u, y, v)는 바닥 가운데
 func box(u: float, y: float, v: float, wu: float, h: float, wv: float, col: Color, mat := PLAIN, solid := false, to: Geo = null) -> void:
 	var c := w(u, v); var ax := absf(axis.x) > .5; if to == null: to = sf; sf.m = mat
@@ -75,7 +75,7 @@ func soft(u: float, y: float, v: float, wu: float, h: float, wv: float, r: float
 func turned(u: float, y: float, v: float, prof: Array, col: Color, mat := PLAIN, seg := 10, to: Geo = null) -> void:
 	var c := w(u, v); sf.m = mat; var rings := []
 	for e in prof:
-		var q := []; for j in seg: var a := TAU * j / seg; q.append(Vector3(c.x + cos(a) * e[0], fl + y + e[1], c.y + sin(a) * e[0]))
+		var q := []; for j in seg: var a := TAU * j / seg; q.append(Vector3(c.x + cos(a) * maxf(e[0], .003), fl + y + e[1], c.y + sin(a) * maxf(e[0], .003)))
 		rings.append(q)
 	_loft(rings, col, to)
 func _loft(rings: Array, col: Color, to: Geo = null) -> void:

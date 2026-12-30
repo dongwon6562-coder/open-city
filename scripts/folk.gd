@@ -429,7 +429,7 @@ func helpable() -> People.Person:
 	if game.car or game.state != "play": return null
 	for p: People.Person in game.people.list:
 		var d := Vector2(p.x - game.px, p.z - game.pz).length()
-		if p.kind == "ped" and p.inside == game.me.inside and d < 2.3 and (p.down > .8 and not p.air or p.bag == 1 and bag.get("got", false)): return p
+		if p.kind == "ped" and p.inside == game.me.inside and d < 2.3 and (p.down > .8 and p.down < 1e6 and not p.air or p.bag == 1 and bag.get("got", false)): return p
 	return null
 func help(p: People.Person) -> void:
 	game.me.yaw = atan2(p.x - game.px, p.z - game.pz); game.me.hello = .8; meet(p)
@@ -482,10 +482,10 @@ func thief(p: People.Person, dt: float) -> void:
 
 func pack() -> Dictionary:
 	var o := {}; for k in mem: o[str(k)] = mem[k]
-	return {robbed = game.rooms.grudge, mem = o, clock = game.clock, hood = hood, talked = _talked}
+	return {robbed = game.rooms.grudge, mem = o, clock = game.clock, hood = hood, talked = _talked, homes = game.homes.pack()}
 func unpack(d: Dictionary) -> void:
 	mem = {}; hood = {}; _talked = {}; date = {}; gang = []; for k in d.get("talked", {}): _talked[k] = float(d.talked[k])
 	for n in d.get("hood", {}): var h: Dictionary = d.hood[n]; hood[n] = {l = float(h.get("l", 0)), ev = h.get("ev", []).map(func(e): return [str(e[0]), float(e[1])])}
-	game.rooms.grudge = {}; for k in d.get("robbed", {}): game.rooms.grudge[k] = {t = float(d.robbed[k].t), w = str(d.robbed[k].w)}
+	game.homes.unpack(d.get("homes", {})); game.rooms.grudge = {}; for k in d.get("robbed", {}): game.rooms.grudge[k] = {t = float(d.robbed[k].t), w = str(d.robbed[k].w)}
 	game.clock = float(d.get("clock", game.clock)); var o: Dictionary = d.get("mem", {})
 	for k in o: if int(k) < souls.size(): var m: Dictionary = o[k]; mem[int(k)] = {l = float(m.get("l", 0)), n = int(m.get("n", 0)), t = float(m.get("t", 0)), w = str(m.get("w", "")), y = str(m.get("y", "")), a = bool(m.get("a", false))}

@@ -169,6 +169,7 @@ func _use() -> void:
 	elif not game.shops.near().is_empty(): game.shops.open(game.shops.near())
 	elif game.outdoors.shore() != "": game.outdoors.use()
 	elif game.saddle.label() != "": game.saddle.use()
+	elif game.homes.label() != "": game.homes.use()
 func _use_name() -> String:
 	if game.story.label() != "": return game.story.label()
 	if game.car: return game.outdoors.label() if game.outdoors.on() else game.shops.bay() if game.shops.bay() != "" else game.outdoors.shore()
@@ -187,9 +188,9 @@ func _use_name() -> String:
 	if game.animals.label() != "": return game.animals.label()
 	if game.street.label() != "": return game.street.label()
 	if game.saddle.near() != null and game.saddle.label() != "": return game.saddle.label()
-	if game.rooms.cur: return Rooms.LABEL.get(game.rooms.can(), "")
+	if game.rooms.cur: return game.rooms.label()
 	if not game.rooms.near_door().is_empty(): return "들어가기"
-	var np: Dictionary = game.shops.near(); return (game.outdoors.shore() if game.outdoors.shore() != "" else game.saddle.label()) if np.is_empty() else "시작" if np.k == "job" else "들어가기"
+	var np: Dictionary = game.shops.near(); return (game.outdoors.shore() if game.outdoors.shore() != "" else game.saddle.label() if game.saddle.label() != "" else game.homes.label()) if np.is_empty() else "시작" if np.k == "job" else "들어가기"
 
 func _up(i: int) -> void:
 	if touches.has(i) and touches[i].role == "map" and menu and touches.size() == 1 and touches[i].far < 12: map_tap(touches[i].pos)
@@ -395,7 +396,9 @@ func _law_marks() -> void:
 	if n: _t(txt, Vector2(x - 2 - n * 40, y + 7), "경찰이 아는 것", 16, Color(PAPER, .85), HORIZONTAL_ALIGNMENT_RIGHT)
 	if game.law.sus > .05: _bar("경찰이 쳐다보고 있어요", game.law.sus, SUNC)
 	var R: Rooms = game.rooms
-	if R.cur and R.act != "": _bar(Rooms.LABEL[R.act], R.act_p, TEAL)
+	var hb: Array = game.homes.bar()
+	if hb: _bar(hb[0], hb[1], TEAL if hb[0] != "소리" else RED if hb[1] > .7 else SUNC)
+	elif R.cur and R.act != "": _bar(Rooms.LABEL[R.act], R.act_p, TEAL)
 	elif game.brk: _bar("차 문 여는 중", 1 - game.brk_t / (1.9 if game.pick else .8), TEAL)
 	if R.cur and R.robbing:
 		var al: String = "울림" if R.alarm == 0 or game.stars > 0 else "%d초" % ceili(R.alarm) if R.alarm > 0 else "끊음" if R.wire else "조용함"
@@ -421,7 +424,7 @@ func _draw() -> void:
 	if game.state == "title": _draw_title(); return
 	if shop: _draw_shop(); _draw_toast(); return
 	if menu: _draw_menu(); _draw_toast(); return
-	var s := sz()
+	var s := sz(); game.homes.draw(self)
 	if game.story.ask.size(): game.story.panel(self, s); return
 	if game.story.talk.size():
 		game.story.bars(self, s); if fade > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(INK, fade)); fade = maxf(0, fade - .05)

@@ -71,15 +71,18 @@ func fit(q: Vector3) -> Vector3:
 	return Vector3(c.x, clampf(q.y, FLOOR + .35, FLOOR + cur.H - .25), c.y)
 
 func _build(p: Dictionary) -> void:
-	var r := absi(hash(p.id)); var d := Deco.new(p, FLOOR); var z: Array = Furnish.SIZE.get(p.k, [12.0, 11.0, 3.0]); d.W = z[0]; d.D = z[1]; d.H = z[2]; p.W = d.W; p.D = d.D; p.H = d.H
-	var L := Furnish.look(p.k, r); d.lampc = Color(L.light); d.amb = L.amb; d.back_wall = L.w; d.pano = r % 9; d.shell(L)
-	d.door(); Furnish.fill(p, d, r)
+	var lot: bool = p.has("dwell"); var r: int = p.seed if lot else absi(hash(p.id)); var d := Deco.new(p, FLOOR); var z: Array = Flats.SIZE[p.k] if lot else Furnish.SIZE.get(p.k, [12.0, 11.0, 3.0]); d.W = z[0]; d.D = z[1]; d.H = z[2]; p.W = d.W; p.D = d.D; p.H = d.H
+	if lot: p.dark = p.k != "hall" and (p.k == "office" and (game.hour < 8 or game.hour >= 19) or p.k != "office" and (game.homes.asleep() or game.hour < 7.5 or game.hour > 18) and (game.homes.asleep() or game.homes.at_home(p).is_empty()))
+	var L := Flats.look(p.k, r, p.rich, p.dark) if lot else Furnish.look(p.k, r); d.lampc = Color(L.light); d.amb = L.amb; d.back_wall = L.w; d.pano = r % 9; d.shell(L)
+	if not lot: d.door()
+	Furnish.fill(p, d, r); if lot: p.cols = d.cols
 	if Furnish.has_back(p.k): p.safe = w(p, 4.6, 8.2); p.box = w(p, -5.0, 8.8); p.cam = w(p, 5.4, 6.9)
 	else: p.safe = Vector2(1e6, 0); p.box = Vector2(1e6, 0); p.cam = Vector2(1e6, 0)
 	if p.k == "home": p.till = Vector2(1e6, 0); p.clerk = Vector2(1e6, 0)
-	var n := Node3D.new(); add_child(n); n.visible = false; p.room = n; d.build(n); p.day = d.day; p.lamps = d.lamps; p.lampc = d.lampc; p.door = w(p, 0, .1); p.start = w(p, 0, 1.5)
-	var s: Array = Furnish.SIGN.get(p.k, [""]); var sg := Label3D.new(); sg.text = s[int(p.id) % s.size()]; sg.font = load("res://assets/font/BlackHanSans-Regular.ttf"); sg.font_size = 64; sg.pixel_size = .005 * minf(1.5, d.H / 3.0); sg.modulate = Color(Furnish.INK.get(p.k, "#fff6e0")); sg.outline_size = 0; sg.shaded = false
-	var at: Array = {cops = [-3.6, 2.7, d.D - 1.08], mart = [3.0, 2.62, 7.27], food = [-3.9, 2.55, 7.27], bar = [-3.9, 2.55, 7.27], gem = [3.0, 2.45, 7.27], wear = [3.0, 2.45, 7.27], gun = [-3.9, 2.4, 7.27], cafe = [-3.4, 2.7, d.D - 1.08], hotel = [-3.4, 3.1, d.D - 1.08], arcade = [2.0, 2.5, d.D - 1.08], museum = [0.0, 4.0, d.D - 1.08], gym = [-1.0, 3.2, d.D - 1.08]}.get(p.k, [0.0, d.H - .5, d.D - 1.08]); var sp := w(p, at[0], at[2]); sg.position = Vector3(sp.x, FLOOR + at[1], sp.y); sg.rotation.y = atan2(p.axis.x, p.axis.y); n.add_child(sg)
+	var n := Node3D.new(); add_child(n); n.visible = false; p.room = n; d.build(n); p.day = d.day; p.lamps = d.lamps; p.lampc = d.lampc; p.door = w(p, 0, .1); p.start = w(p, 0, 1.5) if not lot else w(p, 0, .6)
+	if lot and p.k != "office": return
+	var s: Array = Flats.OFFICE if lot else Furnish.SIGN.get(p.k, [""]); var sg := Label3D.new(); sg.text = s[(p.lot if lot else int(p.id)) % s.size()]; sg.font = load("res://assets/font/BlackHanSans-Regular.ttf"); sg.font_size = 64; sg.pixel_size = .005 * minf(1.5, d.H / 3.0); sg.modulate = Color(Furnish.INK.get(p.k, "#fff6e0")); sg.outline_size = 0; sg.shaded = false
+	var at: Array = {cops = [-3.6, 2.7, d.D - 1.08], mart = [3.0, 2.62, 7.27], food = [-3.9, 2.55, 7.27], bar = [-3.9, 2.55, 7.27], gem = [3.0, 2.45, 7.27], wear = [3.0, 2.45, 7.27], gun = [-3.9, 2.4, 7.27], cafe = [-3.4, 2.7, d.D - 1.08], hotel = [-3.4, 3.1, d.D - 1.08], arcade = [2.0, 2.5, d.D - 1.08], museum = [0.0, 4.0, d.D - 1.08], gym = [-1.0, 3.2, d.D - 1.08], office = [-1.2, 2.1, 4.28]}.get(p.k, [0.0, d.H - .5, d.D - 1.08]); var sp := w(p, at[0], at[2]); sg.position = Vector3(sp.x, FLOOR + at[1], sp.y); sg.rotation.y = atan2(p.axis.x, p.axis.y); n.add_child(sg)
 
 # ---------- 드나들기 ----------
 func near_door() -> Dictionary:
@@ -93,13 +96,15 @@ func enter(p: Dictionary) -> void:
 	if is_shut(p): game.hud.toast("문이 닫혔어요. 털린 가게는 하루 동안 쉬어요"); return
 	if not is_open(p): game.hud.toast("아직 문을 안 열었어요. %d시에 열어요" % HOURS[p.k][0]); return
 	if p.k == "sub": game.metro.enter(p); return
+	if p.has("dwell"): game.homes._clear(p)
 	if game.estate.let_.has(p.id): game.shops.open(p); return
 	if not p.has("room"): _build(p)
 	var paid: int = game.estate.collect(p.id)
 	cur = p; cash_p = 0; safe_p = 0; alarm = -1; cam_ok = true; code = false; wire = false; robbing = false; took = 0; inside_t = 0; raid = 0; act = ""; act_p = 0; mood = 0; p.left = p.cases.size() if p.gem else 0; p.broken = []
 	p.day.albedo_color = Color(.95, 1.05, 1.15).lerp(Color(.05, .07, .14), game.night); p.room.visible = true; p.node.visible = false; var me: People.Person = game.me; me.inside = true; me.x = p.start.x; me.z = p.start.y; me.y = FLOOR; me.yaw = atan2(-p.axis.x, -p.axis.y); game.cam_yaw = me.yaw; game.cam_pitch = .22; game.cam_dist = 2.5; game.px = me.x; game.pz = me.z
 	_lamps()
-	clerk = null; guests = []; _live = 5.0
+	clerk = null; guests = []; _live = 5.0; _ran = null
+	if p.has("dwell"): game.homes.fill(p); Sfx.play("shopdoor", .8); game.hud.fade = 1; game.cam.far = 45.0; game._set_env(); return
 	if p.k != "home": clerk = _person("clerk", p.clerk, atan2(w(p, 0, 4.4).x - p.clerk.x, w(p, 0, 4.4).y - p.clerk.y), game.folk.clerk_of(p)); _uniform(clerk, p.k)
 	var ids: Array = game.folk.guests(p, p.seats.size()); var free: Array = range(p.seats.size()); free.shuffle()
 	if p.k != "home" and ids.size() < 2: ids += game.folk.visitors(p, randi_range(1, 3) if p.k != "bar" or game.hour > 17 or game.hour < 4 else 1)
@@ -132,8 +137,9 @@ func _person(k: String, at: Vector2, yaw: float, id := -1) -> People.Person:
 
 func leave(quick := false) -> void:
 	if not cur: return
+	if cur.has("dwell"): game.homes.left_(cur, quick)
 	var p = cur; cur = null; if p.k == "sub": game.metro.leave()
-	else: p.room.visible = false; p.node.visible = true
+	elif not p.has("dwell"): p.room.visible = false; p.node.visible = true
 	for l in _light: l.visible = false
 	for q in game.people.list: if q.inside and q != game.me: q.gone = true
 	game.people.list = game.people.list.filter(func(q): return not q.gone); clerk = null; act = ""
@@ -166,15 +172,24 @@ func _remember(p: Dictionary) -> void:
 	elif game.folk.like(clerk) <= -3: hostile = true; game.law.say(clerk, "당신이 한 짓 알아요. 안 팔아요.")
 func fine() -> int: return 1500 if cur.gem else 400
 func start_rob() -> void:
+	if cur and cur.has("dwell"): game.homes.panic(); return
 	if robbing or cur.k == "sub" or game.estate.mine.has(cur.id): return
 	grudge[cur.id] = {t = game.clock, w = game.law.wear_key()}; hostile = false
 	robbing = true; game.law.shame(3)
 	for q in game.people.list:
 		if not q.inside: continue
-		if q.kind == "ped": q.hands = 1e9; q.stop = 1e9; q.sit = 0.0; q.way = []; game.folk.feel(q, -2, "rob"); game.law.say(q, Law.SCARED[randi() % 4])
+		if q.kind == "ped": _fear(q)
 		if q.guardian: q.wait = false; q.cool = .8
 
+## 강도를 본 손님: 겁 많은 사람은 바닥에 웅크리고, 보통은 손을 들고, 겁 없는 한 사람은 문으로 달아나 신고한다
+var _ran: People.Person = null
+func _fear(q: People.Person) -> void:
+	q.sit = 0.0; q.way = []; game.folk.feel(q, -2, "rob"); var n := React.nerve(q, game)
+	if n > .72 and not q.old and _ran == null and game.homes.clear(Vector2(q.x, q.z), Vector2(game.px, game.pz)) and cur.k != "sub": _ran = q; q.stop = 0.0; q.way = [cur.aisle, cur.door, "out"]; q.walk = 3.6; game.law.say(q, "난 나갈래! 경찰 불러!"); game.hud.toast("손님 한 명이 문으로 달아나요. 총을 겨누면 멈춰요"); return
+	if n < .34: q.fright = {k = "duck", t = 1e4, d = randf_range(.05, .4), x = game.px, z = game.pz, on = false, s = q.seed}; q.flee = 1e4; q.stop = 0.0; game.law.say(q, "제발 쏘지 마요…"); return
+	q.hands = 1e9; q.stop = 1e9; game.law.say(q, Law.SCARED[randi() % 4])
 func threat(p: People.Person) -> void:
+	if cur and cur.has("dwell"): game.homes.panic(); return
 	if cur and game.estate.mine.has(cur.id): game.law.say(p, "사, 사장님? 놀랐잖아요!"); return
 	if game.fight.weapon == "fist" and game.law.level() < 2: game.law.say(p, "장난치지 마세요, 손님."); return
 	if not robbing: start_rob(); p.hands = 1e9; mood = 1; game.law.say(p, "사, 살려 주세요!"); game.hud.toast("계산대 앞에서 돈을 챙기세요"); return
@@ -198,6 +213,7 @@ func smash(x: float, z: float, reach := 1.5, cam := false) -> void:
 
 func can() -> String: # 지금 자리에서 할 수 있는 일
 	if not cur or game.state != "play": return ""
+	if cur.has("dwell"): return game.homes.can()
 	var at := Vector2(game.px, game.pz)
 	if at.distance_to(cur.door) < 1.5: return "exit"
 	if cur.k == "sub": return game.metro.can()
@@ -211,7 +227,9 @@ func can() -> String: # 지금 자리에서 할 수 있는 일
 var _gift := -99.0; var _swing := 0.0; var _streak := 0; var _lift := -99.0
 const LABEL := {stop = "멈추기!", exit = "나가기", till = "돈 챙기기", buy = "사기", repay = "사과하고 물어내기", safe = "금고 열기", wire = "경보 끊기", bed = "자기", closet = "옷장", garage = "차고", heal = "치료받기 $60", fine = "벌금 내기 $300", up = "밖으로 나가기", wash = "옷 빨기 $8", hair = "머리 손질", lift = "운동하기", gift = "헌금하기 $50", read = "책 읽기", play = "게임하기 $1", room = "하룻밤 묵기 $90", show0 = "보기", show1 = "보기", show2 = "보기", show3 = "보기", show4 = "보기"}
 
+func label() -> String: return game.homes.act_label() if cur.has("dwell") else LABEL.get(can(), "")
 func use() -> void:
+	if cur.has("dwell"): game.homes.use_in(); return
 	match can():
 		"exit", "up": leave()
 		"buy": game.folk.meet(clerk); game.folk.feel(clerk, .4, "buy"); game.shops.open({id = cur.id, k = "food" if cur.k == "mart" else cur.k, name = cur.name, at = Vector2(game.px, game.pz), out = cur.axis, y = FLOOR, node = cur.node})
@@ -259,15 +277,20 @@ func use() -> void:
 
 var _ask := 0.0
 func tick(dt: float) -> void:
+	game.homes.tick(dt)
 	if not cur: # 문 가까이 가면 가구를 뒤에서 미리 읽고, 멀어지면 놓는다
 		_ask -= dt; if _ask > 0: return
 		_ask = .7; var me := Vector2(game.px, game.pz); var near := 1e9
 		for p in doors: near = minf(near, p.at.distance_squared_to(me))
-		if near < 45.0 * 45.0: Deco.ask()
+		if near < 45.0 * 45.0 or not game.homes.near().is_empty(): Deco.ask()
 		elif near > 260.0 * 260.0: Deco.drop()
 		return
 	if cur.k == "sub": game.metro.tick(dt); return
+	if cur.has("dwell"): _lamps(); inside_t += dt; return
 	_flow(dt); _lamps()
+	if _ran and is_instance_valid(_ran) and _ran.gone: # 달아난 손님이 밖에서 신고한다. 총을 겨누면 멈춘다
+		_ran = null; if robbing and alarm < 0 and game.stars == 0: alarm = 9.0; game.hud.toast("달아난 손님이 신고하고 있어요! 9초 뒤 경찰이 알아요")
+	elif _ran and game.me.aim and _ran.way.size() and Vector2(_ran.x - game.px, _ran.z - game.pz).length() < 5: _ran.way = []; _ran.hands = 1e9; _ran.stop = 1e9; game.law.say(_ran, "알았어요! 안 나갈게요!"); _ran = null
 	inside_t += dt; var c := can(); mood = maxf(0, mood - dt * (.07 if game.me.aim else .16))
 	if clerk and not clerk.ko and robbing and mood <= 0 and alarm < 0 and not wire: alarm = 5; game.law.say(clerk, "(책상 밑 단추를 눌렀다)"); game.hud.toast("점원이 경보를 눌렀어요! 5초 뒤 신고돼요")
 	if alarm > 0:

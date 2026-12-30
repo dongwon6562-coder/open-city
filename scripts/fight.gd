@@ -300,7 +300,7 @@ func foe(p: People.Person, dt: float) -> void:
 		var want := 1.35 if p.token or gun else 3.1
 		if not clear or l > 14: # 건물을 돌아서 간다
 			p.pt -= dt
-			if p.pt <= 0: p.pt = 1.0; p.path = City.route(p.x, p.z, tg.x, tg.z) if not clear else PackedVector2Array([Vector2(tg.x, tg.z)])
+			if p.pt <= 0: p.pt = 1.0; p.path = PackedVector2Array(game.homes.path(Vector2(p.x, p.z), Vector2(tg.x, tg.z))) if p.inside and game.rooms.cur and game.rooms.cur.has("dwell") else City.route(p.x, p.z, tg.x, tg.z) if not clear else PackedVector2Array([Vector2(tg.x, tg.z)])
 			p.path = City.trim(p.path, p.x, p.z, p.y); go = (p.path[0] - Vector2(p.x, p.z)).normalized() if p.path.size() else d; sp = 5.6; p.yaw = atan2(go.x, go.y)
 		elif l > want + .25: go = d; sp = 5.2 if l > 5 else 3.4
 		elif l < want - .5: go = -d; sp = 2.2

@@ -420,6 +420,7 @@ func _ally(p: Person, dt: float) -> void:
 		var sp := 6.4 if l > 4 else 2.0; p.speed = sp; pace(p, sp, dt); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); move(p, d.x, d.y, sp, dt)
 
 func _cop(p: Person, dt: float) -> void:
+	if p.inside and game.homes.search(p, dt): return
 	var tx: float = game.px; var tz: float = game.pz; var c = p.car
 	if c == null:
 		if game.stars == 0 and not p.wet: p.speed = 0; return
