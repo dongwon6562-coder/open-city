@@ -87,13 +87,13 @@ func t_hide(_a) -> void:
 
 func t_fps(_a) -> void: # 별 넷으로 도심을 달아나며 화면 속도를 잰다
 	var e = long_edge(); var l = e.at(20); var m = await ride("sedan", l[0], atan2(l[1].x, l[1].y)); K.join_lane(m); for q in 200: await process_frame
-	g.heat = 4.5; g._set_stars(4); var t0 := Time.get_ticks_usec(); var last := t0; var n := 0; var slow := []; var cops := 0
+	g.heat = 4.5; g._set_stars(4); var t0 := Time.get_ticks_usec(); var last := t0; var n := 0; var slow := []; var cops := 0; var big := []
 	while last - t0 < 45000000 and g.car == m:
 		m.mode = "flee"; K.drive_lane(m, 1 / 60.0); m.mode = "player"; g.hud.steer = m.st; g.hud.gas = m.thr; g.hud.brake = m.brake; g.stars = 4; g.heat = 4.5; g.health = 100; m.hp = m.spec.hp; g.bust = 0; g.seen = true
 		if n % 600 == 0 and m.get("flat"): m.fix()
-		await process_frame; var now := Time.get_ticks_usec(); n += 1; if now - last > 50000: slow.append((now - last) / 1000)
+		await process_frame; var now := Time.get_ticks_usec(); n += 1; if now - last > 50000: slow.append((now - last) / 1000); if now - last > 180000: big.append("%.1f초에 %dms(%s, 부르기 %d, 짓는 조각 %d)" % [(now - t0) / 1e6, (now - last) / 1000, C.DOING[clampi(C.at, 0, C.DOING.size() - 1)], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), C.live.values().filter(func(e): return e.job != null).size()])
 		last = now; cops += K.list.filter(func(c): return c.mode == "police").size()
-	print("달리기 추격 %.1f fps, 경찰차 평균 %.1f대, 0.05초 넘은 화면 %d, 가장 느림 %dms" % [n * 1e6 / (last - t0), float(cops) / n, slow.size(), slow.max() if slow else 0])
+	print("달리기 추격 %.1f fps, 경찰차 평균 %.1f대, 0.05초 넘은 화면 %d, 가장 느림 %dms" % [n * 1e6 / (last - t0), float(cops) / n, slow.size(), slow.max() if slow else 0]); print("달리기 멈칫 ", big.slice(0, 8))
 func t_cost(a) -> void: # 추격 때 놀이 계산에 드는 시간: cost [별]
 	var e = long_edge(); var l = e.at(20); var m = await ride("sedan", l[0], atan2(l[1].x, l[1].y)); K.join_lane(m); for q in 120: await physics_frame
 	var st := int(a[1]) if a.size() > 1 else 4; var P1 := []; var P2 := []; var n := 0; g.heat = st + .5; g._set_stars(st)
