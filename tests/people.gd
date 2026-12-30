@@ -52,6 +52,12 @@ func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 				p.yaw = PI / 2 - .5; p.stance = 2; p.phase0 = 1.0
 				if w.begins_with("swing"): var mv: String = ["hook", "body", "upper", "counter", "shove", "slash", "heave", "throw"][k]; var m: Dictionary = load("res://scripts/fight.gd").MOVES[mv]; p.atk = mv; p.ad = m.d; p.at = m.d - m.h * (1.0 if w == "swing" else .58); p.weapon = {slash = "bottle", heave = "chair", throw = "lid"}.get(mv, "fist")
 				if w.begins_with("reel"): var rk: String = ["head", "side", "gut", "push", "wall", "daze", "off", "arm"][k]; p.stag = 1.0; p.stance = 0; p.reel = {k = rk, d = 1.0 + (.2 if w == "reel" else .5), s = 1.0}; if k == 7: p.stag = 0; p.dodge = .19; p.dodge_s = 1.0 if w == "reel" else 0.0
+			"arms", "arms2": # 총 네 가지: 겨눈 자세와 내린 자세
+				p.yaw = PI / 2 - .35; p.weapon = ["pistol", "smg", "shotgun", "rifle"][k % 4]; p.aim = k < 4; p.stance = 1 if p.aim else 0; if w == "arms2": p.kick = .8 if k < 4 else 0.0; p.rel = .5 if k >= 4 else -1.0
+			"shots", "shots2": # 총에 맞은 자세(gunplay.gd)
+				p.yaw = PI / 2 - .5; p.phase0 = 1.0; var rk: String = ["chest", "chest", "armr", "arml", "knee", "gut", "", ""][k]; if rk: p.stag = 1.0; p.reel = {k = rk, d = 1.0 + (.12 if k == 0 or w == "shots2" else .4), s = 1.0}
+				if k == 6: p.hands = 5.0; p.duck = .8
+				if k == 7: p.lame = 5.0; p.speed = 1.4; p.phase = 1.6
 			"fight":
 				p.yaw = PI / 2 - .5; p.stance = 2; var mv: String = ["", "jab", "cross", "kick", "bat1", "", "", ""][k]
 				if mv != "": var m: Dictionary = load("res://scripts/fight.gd").MOVES[mv]; p.atk = mv; p.ad = m.d; p.at = m.d - m.h; if mv == "bat1": p.weapon = "bat"

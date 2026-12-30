@@ -39,7 +39,7 @@ class Person:
 	var maxhp := 60.0; var atk := ""; var at := 0.0; var ad := 1.0; var struck := false; var stag := 0.0; var stance := 0.0; var guard := false; var aim := false; var kick := 0.0; var weapon := "fist"
 	var ko := false; var boss := false; var ally := false; var wait := false; var token := false; var cool := 0.0; var warn := 0.0; var shot_t := 0.0; var skill := 1.0; var grudge := 0.0; var hurt_t := 0.0; var phase0 := randf() * 6
 	var path := PackedVector2Array(); var pt := 0.0; var follow = null
-	var reel := {}; var dodge := 0.0; var dodge_s := 0.0; var temper := ""; var throws := 0; var quit := false; var held := ""; var guard_t := 0.0; var dazed := false ## 싸움(brawl.gd): 휘청임, 피하는 중과 그 옆, 성격, 던질 병, 그만둘지 정했나, 던지기 전 무기, 막는 시간, 정신을 못 차렸나
+	var reel := {}; var dodge := 0.0; var dodge_s := 0.0; var temper := ""; var throws := 0; var quit := false; var held := ""; var guard_t := 0.0; var dazed := false; var lame := 0.0; var bared := false; var gave := false; var burst := 0 ## 싸움(brawl.gd): 휘청임, 피하는 중과 그 옆, 성격, 던질 병, 그만둘지 정했나, 던지기 전 무기, 막는 시간, 정신을 못 차렸나
 
 var list: Array[Person] = []
 var game
@@ -76,13 +76,11 @@ func setup(g) -> void:
 		var ring := PackedVector3Array(); for q in 10: var a := TAU * q / 10; ring.append(Vector3(cos(a) * e[1], -.31 + sin(a) * e[1], -.09 + e[0]))
 		br.append(ring)
 	bat.loft(br, Color("#c08a4e")); bat.box(0, -.33, -.02, .034, .04, .16, Color("#2a2523"))
-	var pistol := Geo.new(); pistol.box(0, -.5, .045, .03, .2, .04, Color("#2a2d31")); pistol.box(0, -.35, -.005, .028, .045, .1, Color("#1b1d20")); pistol.box(0, -.51, .045, .014, .02, .014, Color("#4a4e54"))
-	var gun := Geo.new(); gun.box(0, -.95, .05, .028, .62, .028, Color("#2a2d31")); gun.box(0, -.78, .015, .044, .2, .044, Color("#6b4528")); gun.box(0, -.42, .03, .04, .16, .06, Color("#33373c")); gun.box(0, -.28, .0, .036, .3, .07, Color("#6b4528"))
 	var umb := Geo.new(); umb.body([[0, .008, .008], [.95, .008, .008]], Color("#2b2e33"), 2, 6)
 	for q in 8:
 		var a := TAU * q / 8; var b := TAU * (q + 1) / 8; var A := Vector3(cos(a) * .58, .78, sin(a) * .58); var B := Vector3(cos(b) * .58, .78, sin(b) * .58); var A2 := Vector3(cos(a) * .34, .92, sin(a) * .34); var B2 := Vector3(cos(b) * .34, .92, sin(b) * .34); var tint := w if q % 2 else w.darkened(.12)
 		umb.patch(B, A, A2, B2, tint); umb.tri(B2, A2, Vector3(0, .98, 0), tint)
-	var hold := Geo.mat({roughness = .45, metallic_specular = .5}); var uc := Geo.mat({roughness = .5, metallic_specular = .4, cull_mode = 2})
+	var hold := Geo.mat({roughness = .45, metallic_specular = .5}); var steel := Geo.mat({roughness = .38, metallic_specular = .6}); var uc := Geo.mat({roughness = .5, metallic_specular = .4, cull_mode = 2})
 	var sh := Geo.new(); sh.flat(0, 0, 0, 1, 1, Color(0, 0, 0, .7))
 	var helm := Geo.new(); Figure.helmet(helm, w)
 	var case := Geo.new(); case.box(0, -.4, 0, .1, .28, .4, w); case.box(0, -.12, 0, .025, .02, .14, d1); for s in [-1, 1]: case.box(0, -.12, s * .065, .025, .06, .02, d1); case.box(s * .052, -.2, .1, .006, .035, .03, Color("#c9b070")); case.box(s * .052, -.2, -.1, .006, .035, .03, Color("#c9b070"))
@@ -91,7 +89,7 @@ func setup(g) -> void:
 	var paper := Geo.new(); paper.box(0, -.42, 0, .14, .3, .26, w); paper.box(0, -.119, 0, .13, .002, .25, w.darkened(.6)); for s in [-1, 1]: paper.box(s * .06, -.12, -.05, .006, .1, .006, d1); paper.box(s * .06, -.12, .05, .006, .1, .006, d1); paper.box(s * .06, -.024, 0, .006, .006, .1, d1); paper.box(s * .0705, -.33, 0, .001, .1, .12, w.darkened(.35))
 
 	var tel := Geo.new(); tel.box(0, -.355, .02, .072, .15, .009, Color("#15171b")); tel.box(0, -.355, .0255, .066, .138, .002, Color("#9fb6c9"))
-	for e in [["tel", tel, 1, hold], ["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["helm", helm, 1, hold], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["hard", hard, 1, hold], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["pistol", pistol, 1, hold], ["shotgun", gun, 1, hold], ["umb", umb, 1, uc]] + Brawl.meshes(bat, hold):
+	for e in [["tel", tel, 1, hold], ["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["helm", helm, 1, hold], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["hard", hard, 1, hold], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["umb", umb, 1, uc]] + Gunplay.meshes(steel) + Brawl.meshes(bat, hold):
 		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["shades", "pistol", "tel"])
 	for e in [["cloche", cloth], ["fedora", cloth], ["specs", hm]]: # 구워 둔 모자와 안경
 		var gm: ArrayMesh = load("res://assets/people/gear_%s.res" % e[0]).duplicate(); gm.surface_set_material(0, e[1]); _m[e[0]] = Geo.multi(self, gm, CAP, true, e[0] != "specs")
@@ -261,9 +259,10 @@ func jar(p: Person, d: Vector2, k: float, tw := 0.0) -> void:
 	var f := d.x * sin(p.yaw) + d.y * cos(p.yaw); var s := d.x * cos(p.yaw) - d.y * sin(p.yaw); p.joltv += Vector3(f * k * 1.7, tw * k * 1.3 + s * k * .7, -s * k * 1.4)
 
 ## 나아간 거리만큼 걸음을 돌린다 (걷기 한 바퀴 1.4m, 달리기 2.7m)
-static func pace(p: Person, sp: float, dt: float) -> void: p.phase += TAU * sp * dt / (stride(sp) * p.gk.x)
+static func pace(p: Person, sp: float, dt: float) -> void: p.phase += TAU * sp * dt / (stride(sp) * p.gk.x) * (1.0 if p.lame <= 0 or p.kind == "player" else .6)
 
 func move(p: Person, dx: float, dz: float, sp: float, dt: float) -> void:
+	if p.lame > 0 and p != game.me: sp *= .5 # 다리를 다쳤다
 	var x0 := p.x; var z0 := p.z; p.x += dx * sp * dt; p.z += dz * sp * dt
 	var H := City.hits(p.x, p.z, .34, p.y + .5)
 	for h in H: p.x += h[0] * h[2]; p.z += h[1] * h[2]
@@ -320,7 +319,7 @@ func tick(dt1: float) -> void:
 		else:
 			if p.y - g > .5: p.air = true; p.vy = 0
 			else: p.y = lerpf(p.y, g, minf(1, 15 * dt))
-		p.stance = maxf(0, p.stance - dt); p.kick = maxf(0, p.kick - dt * 6); p.hurt_t -= dt
+		p.stance = maxf(0, p.stance - dt); p.lame = maxf(0, p.lame - dt); p.kick = maxf(0, p.kick - dt * (6 if p.weapon != "smg" else 11)); p.hurt_t -= dt
 		game.fight.progress(p, dt)
 		if not p.inside and not p.duty.has("bus") and not p.duty.has("in"): _cars(p)
 		p.say_t -= dt; p.hello = maxf(0, p.hello - dt); p.feel_t -= dt
@@ -586,7 +585,7 @@ func draw() -> void:
 			elif q0 < hk: ext = (q0 - hk * .62) / (hk * .38); ext = ext * ext * (3 - 2 * ext); pull = 1 - ext
 			else: ext = 1 - smoothstep(hk + .08, 1, q0)
 		var kick := mvn in ["kick", "foe_kick"]; var swing := mvn in ["bat1", "bat2", "foe_bat"]; var left := mvn in ["jab", "foe_jab"]; var ready := p.stance > 0 and not dn and not still; var plant := ready or p.aim
-		var gun: bool = p.weapon == "pistol" or p.weapon == "shotgun"; var long_ := p.weapon == "shotgun"; var free := gun and not dn and rq.is_empty() and hm == "" and p.at <= 0 and not p.wave and p.hands <= 0 and p.call <= 0 and p.stag <= 0 and cr <= 0 and not p.air
+		var long_ := Gunplay.LONG.has(p.weapon); var gun: bool = p.weapon == "pistol" or long_; var free := gun and not dn and rq.is_empty() and hm == "" and p.at <= 0 and not p.wave and p.hands <= 0 and p.call <= 0 and p.stag <= 0 and cr <= 0 and not p.air
 		p.aw = move_toward(p.aw, 1.0 if p.aim and free else .75 if p.rel >= 0 and free else 0.0, dt * 6.5); var aw := smoothstep(0.0, 1.0, p.aw); var hold := maxf(aw, .999 if long_ and free else 0.0)
 		if p.jolt.length_squared() + p.joltv.length_squared() > 1e-5: var jd := minf(dt, .03); p.joltv += (-p.jolt * 150 - p.joltv * 14) * jd; p.jolt = (p.jolt + p.joltv * jd).clamp(Vector3(-.75, -.8, -.5), Vector3(.75, .8, .5))
 		var twist := 0.0
@@ -604,6 +603,7 @@ func draw() -> void:
 		var hx := -s1 * (.026 if p.long else .018) * walk + sway * .035; var hz := .1 * ext * float(mvn != "" and not kick) - .05 * pull + p.jolt.x * .12 - (.06 * ext if kick else 0.0)
 		if p.air or dn: hy = HIP; hx = 0; hz = 0
 		var dk := smoothstep(0.0, 1.0, p.duck) if not dn and rq.is_empty() and p.fall <= 0 else 0.0; hy -= cr * .44 * HIP + dk * .54 * HIP; hz -= .1 * cr + .06 * dk
+		if p.lame > 0 and not dn: var lp := maxf(0, s1) * mv; hy -= .075 * lp; hx += .045 * lp # 절뚝인다
 		if act: hy -= act.get("drop", 0.0); hx += act.get("hx", 0.0); hz += act.get("hz", 0.0)
 		var sat := p.sit > 0 and not dn and mv < .1; if sat: hy = p.sit + .1; hx = 0; hz = 0
 		if vk >= 0: sat = true; hx = 0; hz = -.10 * sin(vk * PI); hy = lerpf(HIP, Cars.info[p.via.c.type].seat[1] / p.size + .03, smoothstep(.15, 1.0, vk))
@@ -759,9 +759,9 @@ func draw() -> void:
 				var rr := Figure.reach(Vector3(cv * R.arm[q]), t2 * Vector3(hp.x, s0.y + hp.y, s0.z + hp.z), t2.basis * po, R.up[q], R.fore[q]); ar.basis = Basis(ar.basis.get_rotation_quaternion().slerp(rr[0].basis.get_rotation_quaternion(), p.pw)); fo = Transform3D(Basis(fo.basis.get_rotation_quaternion().slerp(rr[1].basis.get_rotation_quaternion(), p.pw)), ar * Vector3(0, -R.up[q], 0))
 			if hold > 0:
 				if q == 0: gt = _gun(p, t2, cv * R.arm[0], aw, long_)
-				var g0: Vector3 = gt * (Vector3(0, -.40, -.035) if long_ else Vector3(0, -.345, -.03)); var g1: Vector3 = gt * (Vector3(0, -.74 + .1 * p.pump, -.03) if long_ else Vector3(.03, -.35, -.06)); var hg := g0 if q == 0 else g1
+				var g0: Vector3 = gt * (Vector3(0, -.40, -.035) if long_ else Vector3(0, -.345, -.03)); var g1: Vector3 = gt * ((Gunplay.LONG[p.weapon][0] as Vector3) + Vector3(0, .1 * p.pump, -.02) if long_ else Vector3(.03, -.35, -.06)); var hg := g0 if q == 0 else g1
 				if q == 1 and p.rel >= 0: # 탄창을 갈거나 한 발씩 밀어 넣는다
-					var belt := t2 * Vector3(.17, R.clav[1].y + R.arm[1].y - .5, .08); var slot := gt * (Vector3(0, -.5, -.05) if long_ else Vector3(0, -.35, -.12)); var u1 := fmod(p.rel * 3, 1.0) if long_ else p.rel
+					var belt := t2 * Vector3(.17, R.clav[1].y + R.arm[1].y - .5, .08); var slot := gt * (Vector3(0, -.5, -.05) if p.weapon == "shotgun" else Vector3(0, -.57, -.14) if p.weapon == "smg" else Vector3(0, -.48, -.06) if long_ else Vector3(0, -.35, -.12)); var u1 := fmod(p.rel * 3, 1.0) if p.weapon == "shotgun" else p.rel
 					hg = hg.lerp(belt, smoothstep(.05, .4, u1)) if u1 < .45 else belt.lerp(slot, smoothstep(.45, .75, u1)) if u1 < .8 else slot.lerp(hg, smoothstep(.8, 1.0, u1))
 				var wh := hold if q == 0 or long_ or aw > 0 else 0.0; hg -= (hg - cv * R.arm[q]).normalized() * .055 # 손목은 손바닥보다 뒤에 있다
 				var rr := Figure.reach(cv * R.arm[q], hg, t2.basis * Vector3(sd * (.55 if long_ else .75), -1, -.1), R.up[q], R.fore[q]); ar.basis = _mix(ar.basis, rr[0].basis, wh); fo = Transform3D(_mix(fo.basis, rr[1].basis, wh), ar * Vector3(0, -R.up[q], 0))

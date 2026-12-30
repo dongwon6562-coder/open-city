@@ -3,6 +3,10 @@ extends Node
 ## 총을 든 경찰과 악당의 머리: 차나 벽 뒤에 숨고, 번갈아 내밀어 쏘고, 한 명이 돌아가는 동안 나머지가 엄호한다
 ## p.sq = {st 하는 일(think go hide peek), t 남은 시간, spot 자리, n 내민 횟수, ban 숨을 곳이 없어 그냥 싸우는 시간}
 
+## 총마다 한 발의 피해 배수, 한 번 내밀 때 쏘는 수, 발 사이
+const HARM := {smg = .42, shotgun = 1.5, rifle = 1.7}
+const SHOTS := {smg = [5, 7], shotgun = [1, 2], rifle = [1, 1]}
+const GAP := {smg = .10, shotgun = .85, rifle = .9}
 const SAY := {flank = ["엄호해! 옆으로 돈다!", "내가 돌아갈게!", "왼쪽 막아, 돌아간다!"], hide = ["숨어!", "엄폐해!"], load = ["장전!", "탄창 간다!"]}
 var game; var _frame := -1
 
@@ -19,7 +23,7 @@ func tick(p: People.Person, tg: People.Person, dmg: float, dt: float) -> bool:
 	var q := p.sq; var o := Vector2(p.x, p.z); var T := Vector2(tg.x, tg.z); var l := o.distance_to(T); q.t -= dt; q.ban -= dt
 	if not p.inside and City.solid_at(o.x, o.y, p.y + .9, false): o = City.way_out(o.x, o.y, p.y); p.x = o.x; p.z = o.y; q.st = "think"; q.spot = {}; q.t = 0.0 # 차에 밀리거나 거리가 바뀌어 벽 속에 남았을 때
 	if q.ban > 0 or l > 48 or l < 3.0: q.st = "think"; q.spot = {}; return drop(p, dt)
-	p.speed = 0; p.aim = false; p.weapon = p.weapon if p.weapon in ["pistol", "shotgun"] else "pistol"
+	p.speed = 0; p.aim = false; p.weapon = p.weapon if game.fight.is_gun(p.weapon) else "pistol"
 	if q.st == "think":
 		drop(p, dt); p.yaw = lerp_angle(p.yaw, atan2(T.x - o.x, T.y - o.y), minf(1, 9 * dt))
 		if q.t > 0 or _frame == Engine.get_physics_frames(): return true
@@ -53,10 +57,10 @@ func tick(p: People.Person, tg: People.Person, dmg: float, dt: float) -> bool:
 		if q.lost > 3.0 or l > 32: q.st = "think"; q.t = 0.0; q.flank = randf() < .5; return true # 안 보이면 다가간다
 		if q.n >= 2 and moving == 0 and randf() < .45: q.n = 0; q.flank = true; q.st = "think"; q.t = 0.0; _say(p, "flank"); return true
 		if not q.cl or _count("peek", p) >= (3 if moving else 2): q.t = randf_range(.2, .5); return true
-		q.st = "peek"; q.t = .55; p.warn = .5; q.shots = randi_range(2, 3); return true
+		q.st = "peek"; q.t = .55; p.warn = .5; var sn: Array = SHOTS.get(p.weapon, [2, 3]); q.shots = randi_range(sn[0], sn[1]); return true
 	if q.t > 0: return true
 	if q.cl and q.shots > 0:
-		var miss: float = .036 + (tg.speed if not (tg == game.me and game.car) else 8.0) * .011 + l * .0013; p.kick = 1; p.joltv.x -= 1.4; game.fight.shoot(p, atan2(T.x - p.x, T.y - p.z) + randf_range(-miss, miss) * 1.6, 34, dmg, tg); game.fight._bang(p, l); q.shots -= 1; q.t = randf_range(.22, .34); return true
+		var miss: float = .036 + (tg.speed if not (tg == game.me and game.car) else 8.0) * .011 + l * .0013; p.kick = 1; p.joltv.x -= 1.4; game.fight.shoot(p, atan2(T.x - p.x, T.y - p.z) + randf_range(-miss, miss) * 1.6, 34, dmg * HARM.get(p.weapon, 1.0), tg); game.fight._bang(p, l); q.shots -= 1; q.t = randf_range(.22, .34) if not GAP.has(p.weapon) else GAP[p.weapon]; return true
 	q.st = "hide"; q.n += 1; q.t = randf_range(1.1, 2.4) / p.skill * (.55 if moving else 1.0); if randf() < .15: _say(p, "load")
 	return true
 
@@ -64,7 +68,7 @@ func tick(p: People.Person, tg: People.Person, dmg: float, dt: float) -> bool:
 func press(p: People.Person) -> void:
 	if p.sq.get("st", "") == "hide": p.sq.t = maxf(p.sq.t, randf_range(.4, .9))
 func hurt(p: People.Person) -> void:
-	if p.sq.get("st", "") == "peek": p.sq.st = "hide"; p.sq.t = randf_range(.9, 1.6)
+	if p.sq.get("st", "") == "peek": p.sq.st = "hide"; p.sq.t = randf_range(.9, 1.6) * (1.0 if p.hp > p.maxhp * .5 else 1.7) # 많이 다치면 더 오래 숨는다
 
 func best(p: People.Person, T: Vector2, flank: bool) -> Dictionary:
 	var o := Vector2(p.x, p.z); var bs := 1e9; var b := {}; var cur := (o - T).angle(); var taken := []

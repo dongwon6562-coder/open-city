@@ -340,6 +340,8 @@ func _gun_icon(w: String, c: Vector2, s: float, ic: Color) -> void:
 		"bat": draw_line(c + Vector2(-20, 18) * s, c + Vector2(-4, 4) * s, ic, 5 * s, true); draw_line(c + Vector2(-4, 4) * s, c + Vector2(20, -18) * s, ic, 11 * s, true)
 		"pistol": _box(Rect2(c + Vector2(-22, -14) * s, Vector2(44, 13) * s), ic, 3); poly(PackedVector2Array([c + Vector2(-19, -3) * s, c + Vector2(-5, -3) * s, c + Vector2(-10, 20) * s, c + Vector2(-24, 20) * s]), ic); ring(c + Vector2(2, 2) * s, 7 * s, 0, PI, 10, ic, 3 * s, true)
 		"shotgun": draw_line(c + Vector2(-6, 0) * s, c + Vector2(28, -12) * s, ic, 5 * s, true); draw_line(c + Vector2(-26, 13) * s, c + Vector2(-6, 2) * s, ic, 11 * s, true); draw_line(c + Vector2(6, 2) * s, c + Vector2(17, -2) * s, ic, 8 * s, true)
+		"smg": _box(Rect2(c + Vector2(-14, -12) * s, Vector2(32, 11) * s), ic, 2); draw_line(c + Vector2(16, -8) * s, c + Vector2(27, -8) * s, ic, 4 * s, true); draw_line(c + Vector2(-27, -8) * s, c + Vector2(-12, -8) * s, ic, 3.5 * s, true); draw_line(c + Vector2(-27, -12) * s, c + Vector2(-27, 3) * s, ic, 4 * s, true); draw_line(c + Vector2(-4, -3) * s, c + Vector2(-8, 13) * s, ic, 7 * s, true); draw_line(c + Vector2(10, -3) * s, c + Vector2(14, 20) * s, ic, 6 * s, true)
+		"rifle": draw_line(c + Vector2(-2, -1) * s, c + Vector2(30, -13) * s, ic, 3.5 * s, true); draw_line(c + Vector2(-27, 13) * s, c + Vector2(-5, 2) * s, ic, 10 * s, true); draw_line(c + Vector2(-5, 2) * s, c + Vector2(15, -5) * s, ic, 7 * s, true); draw_line(c + Vector2(-7, -8) * s, c + Vector2(11, -15) * s, ic, 5.5 * s, true)
 		"club", "plank": draw_line(c + Vector2(-20, 18) * s, c + Vector2(20, -18) * s, ic, 8 * s, true)
 		"bottle": _box(Rect2(c + Vector2(-8, -4) * s, Vector2(16, 27) * s), ic, 4); _box(Rect2(c + Vector2(-3.5, -22) * s, Vector2(7, 20) * s), ic, 2)
 		"lid": ring(c, 19 * s, 0, TAU, 24, ic, 5 * s, true); _box(Rect2(c + Vector2(-8, -3) * s, Vector2(16, 6) * s), ic, 2)
@@ -356,10 +358,10 @@ func _cross(s: Vector2) -> void:
 		var y: float = game.me.ay; var w := Vector3(game.px + sin(y) * 30, game.me.y + 1.5, game.pz + cos(y) * 30); if f.carlock: w = Vector3(f.carlock.x, f.carlock.y + .9, f.carlock.z)
 		if game.cam.is_position_behind(w): return
 		c = game.cam.unproject_position(w)
-	if f.lock: c = game.cam.unproject_position(Vector3(f.lock.x, f.lock.y + 1.25, f.lock.z))
+	if f.lock: c = game.cam.unproject_position(Vector3(f.lock.x, f.lock.y + (game.guns.aim_y() if not on and f.aiming else 1.25) * f.lock.size - f.lock.duck * .5, f.lock.z))
 	var k: float = 9 + f.bloom * 26; var col := RED if f.lock and f.lock.kind == "foe" or f.carlock else PAPER
 	for q in 4: var v := Vector2.from_angle(q * PI / 2); draw_line(c + v * k, c + v * (k + 11), Color(INK, .7), 5, true); draw_line(c + v * k, c + v * (k + 10), col, 2.5, true)
-	if f.mark > 0: for q in 4: var v := Vector2.from_angle(q * PI / 2 + PI / 4); draw_line(c + v * 7, c + v * 17, Color(RED if f.mark_ko else PAPER, clampf(f.mark * 5, 0, 1)), 4, true)
+	if f.mark > 0: for q in 4: var v := Vector2.from_angle(q * PI / 2 + PI / 4); draw_line(c + v * 7, c + v * (17 if game.guns.head_t <= 0 else 25), Color(RED if f.mark_ko else SUNC if game.guns.head_t > 0 else PAPER, clampf(f.mark * 5, 0, 1)), 4 if game.guns.head_t <= 0 else 6, true)
 
 ## 머리 위 표시: 체력, 공격 예고, 조준
 func _fighters() -> void:

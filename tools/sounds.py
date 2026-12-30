@@ -55,6 +55,19 @@ def guns():
     for i, a in enumerate(hits(x, .5, .3)[:4]): save(f'ping{i}', cut(x, a, .5, .3), .8)
     x = tdc('Doors_35'); y = tdc('Metal_57'); a = cut(hp(x, 700), hits(x, .3, .4)[0], .12); c = cut(hp(y, 900), hits(y, .4, .4)[0], .14); r = np.zeros(int(.62 * S)); r[:len(a)] += a / np.abs(a).max(); r[int(.36 * S):int(.36 * S) + len(c)] += c / np.abs(c).max(); save('reload', r, .7)
 
+def guns2(): # 1.4.5: 기관단총, 소총, 산탄총 펌프, 탄피, 장전
+    x = gun('Carl Gustav M45', 'G_20P'); h = hits(x, .4, .5); print('기관단총', len(h), [round(a / S, 2) for a in h])
+    src = [(x, a) for a in h[:3]]
+    for f2 in ['G_22P', 'G_24P']:
+        if len(src) < 3: y = gun('Carl Gustav M45', f2); src += [(y, a) for a in hits(y, .4, .5)[:2]]
+    for i, (y, a) in enumerate(src[:3]): z = hp(cut(y, a, .5, .38), 90); save(f'smg{i}', np.tanh(z / np.abs(z).max() * 2.0), .9)
+    for i, (d, f2) in enumerate([('Tikka', 'W_24P'), ('Mosin Nagant', 'M_26P')]): x = gun(d, f2); y = cut(x, hits(x, 1.0, .5)[0], 1.6, 1.1); save(f'rifle{i}', np.tanh(y / np.abs(y).max() * 2.8), .97)
+    x = tdc('Doors_35'); y = tdc('Metal_57'); a = cut(hp(x, 500), hits(x, .3, .4)[0], .13); c = cut(hp(y, 900), hits(y, .4, .4)[0], .14); a /= np.abs(a).max(); c /= np.abs(c).max()
+    r = np.zeros(int(.42 * S)); r[:len(a)] += a; r[int(.17 * S):int(.17 * S) + len(c)] += c * .8; save('pump', r, .8)
+    r = np.zeros(int(.16 * S)); r[:len(a)] += a; save('shellin', r, .6)
+    for i in range(2): # 탄피: 가늘고 높은 쇳소리가 두 번 튄다
+        z = hp(signal.resample(y[hits(y, .4, .4)[i]:][:int(.5 * S)], int(.5 * S / (2.6 + i * .3))), 3200); z = fade(z[:int(.12 * S)], .001, .09); z /= np.abs(z).max(); r = np.zeros(int(.42 * S)); r[:len(z)] += z; k = int((.13 + .03 * i) * S); r[k:k + len(z)] += z * .5; k = int((.22 + .03 * i) * S); r[k:k + len(z)] += z * .25; save(f'shell{i}', r, .6)
+
 def cars():
     x = tdc('Destruction_0'); save('crunch', cut(x, 0, 3.4, 1.8), .95)
     y = tdc('Destruction_3'); e = np.array([rms(y[i:i + 2205]) for i in range(0, len(y) - 2205, 2205)]); a = int(np.argmax(np.diff(np.log(e + 1e-3)) * (np.arange(len(e) - 1) > 60))) * 2205
@@ -207,5 +220,5 @@ def world():
     amb('beach', load(f'{SRC}/ny/aporee_62758_72199.mp3', 2), 28, .15)
     amb('park', hp(tdc('Ambiences_3', ch=2), 180), 28, .13); amb('night', hp(tdc('Ambiences_13', ch=2), 200), 20, .12)
 
-what = sys.argv[2:] or ['guns', 'cars', 'engine', 'ride', 'horse', 'play', 'body', 'world', 'voice', 'ui', 'country', 'radio']
+what = sys.argv[2:] or ['guns', 'guns2', 'cars', 'engine', 'ride', 'horse', 'play', 'body', 'world', 'voice', 'ui', 'country', 'radio']
 for w in what: globals()[w]()

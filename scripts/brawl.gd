@@ -12,7 +12,7 @@ const ITEMS := {
 	club = {n = "떨어진 방망이", use = 10, thr = 18.0, frag = "#c08a4e", snd = "bump"},
 }
 ## 맞은 자리에 따른 휘청임의 길이
-const REEL := {head = .42, side = .5, gut = .62, chin = .6, push = .7, wall = 1.15, daze = 1.5, off = .95, arm = .3}
+const REEL := {head = .42, side = .5, gut = .62, chin = .6, push = .7, wall = 1.15, daze = 1.5, off = .95, arm = .3, chest = .62, arml = .7, armr = .7, knee = 1.05}
 const TAUNT := ["덤벼 봐!", "겨우 그 정도야?", "여기 네가 올 데 아니야."]
 const QUIT := ["그만! 내가 졌어!", "알았어, 갈게! 간다고!", "난 이 일 안 할래!"]
 const RUSH := ["한꺼번에 덤벼!", "뒤로 돌아가!"]
@@ -102,6 +102,13 @@ static func _reel(p) -> Dictionary:
 			A = _h(p, Vector3(-.22, -.50, .10), Vector3(.22, -.50, .06)); var k := smoothstep(0.0, .2, t); A.lean = (.16 + .10 * sin(tm * 3.1)) * k; A.roll = .15 * sin(tm * 2.3) * k; A.hx = .07 * sin(tm * 2.3) * k; A.drop = .10 * k; A.look = Vector2(.35 * sin(tm * 1.9), -.40) * k; A.fist = .1
 		"off": # 헛치고 앞으로 쏠린다
 			var c := sin(t * 11); A = _h(p, Vector3(-.10, -.18, .52), Vector3(.40, -.05 + .1 * c, .05)); A.lean = .55 * e; A.twist = .55 * s * e; A.drop = .13 * e; A.look = Vector2(-.2, -.2) * e; A.fist = .5; A.feet = [Vector3(-.13, 0, .34 * e), Vector3(.13, 0, -.22)]
+		"chest": # 총에 맞아 어깨가 젖혀지고 가슴을 움켜쥔다
+			var u := smoothstep(.10, .34, t); A = _h(p, Vector3(-.34, -.36, .02).lerp(Vector3(-.26, -.44, .12), u), Vector3(.24, -.20, .18).lerp(Vector3(-.03, -.16, .15), u)); A.lean = lerpf(-.26, .26, u) * e; A.twist = s * lerpf(.60, .22, u) * e; A.look = Vector2(-s * .2, lerpf(.35, -.35, u)) * e; A.drop = .09 * e; A.hz = -.07 * e; A.fist = .4
+		"armr": # 오른팔을 맞아 어깨가 돌아가고 왼손으로 감싼다
+			A = _h(p, Vector3(-.21, -.42, .10), Vector3(-.17, -.24, .20)); A.lean = .20 * e; A.twist = -.55 * e; A.roll = -.12 * e; A.look = Vector2(-.45, -.35) * e; A.drop = .07 * e; A.fist = .5
+		"arml": A = _h(p, Vector3(.17, -.24, .20), Vector3(.21, -.42, .10)); A.lean = .20 * e; A.twist = .55 * e; A.roll = .12 * e; A.look = Vector2(.45, -.35) * e; A.drop = .07 * e; A.fist = .5
+		"knee": # 다리가 꺾여 한쪽 무릎을 꿇었다가 일어선다
+			A = _h(p, Vector3(-.16, -.56, .22), Vector3(.10, -.60, .24)); A.lean = .52 * e; A.drop = .40 * e; A.look = Vector2(s * .1, -.35) * e; A.roll = s * .10 * e; A.fist = .3; A.feet = [Vector3(-.12, 0, .30 * e), Vector3(.13, 0, -.34 * e)]
 		"arm": A = _h(p, Vector3(-.12, .04, .28), Vector3(.12, .04, .28)); A.lean = -.08 * e; A.drop = .04; A.fist = 1.0
 	A.w = clampf(minf(t / .08, p.stag / .14), 0, 1); return A
 
@@ -203,7 +210,7 @@ func hit(v, d: Vector2, dmg: float, src, heavy: bool, gun: bool) -> bool:
 		if fling(v, d, src, clampf(dmg * .05, .8, 2.2)): return true
 		if m.get("up", false): v.kx = d.x; v.kz = d.y; game.people.knock(v, d.x * 5, d.y * 5, .8); v.vy = 3.4; v.down = 2.1; return true
 		return false
-	if gun: v.reel = {k = "side" if randf() < .5 else "gut", d = v.stag, s = s}; return false
+	if gun: game.guns.struck(v, game.fight.zone if game.fight.zone else "chest", d, dmg, src); return v.down > 0
 	var weak: bool = v.kind == "foe" and not v.boss and v.hp > 0 and v.hp <= v.maxhp * .2 and not v.dazed
 	if weak: v.dazed = true; reel(v, "daze"); v.cool = maxf(v.cool, 1.6)
 	else: reel(v, z, s)

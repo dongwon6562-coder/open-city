@@ -232,7 +232,7 @@ func _finish(k: String) -> void:
 		var i := int(k); _mark(i); game.law.shame(.6); n = int(randi_range(18, 62) * p.loot[i].k * w)
 		if randf() < .16: n = 0
 		var t: Dictionary = p.loot[i]
-		if t.get("gun"): game.fight.give("pistol", 12); game.fight.give("shotgun", 6) if randf() < .35 else null; Sfx.play("coin"); game.hud.toast("총장에서 권총과 총알을 챙겼어요"); _hurt(); return
+		if t.get("gun"): game.fight.give("pistol", 12); game.fight.give("rifle" if p.get("life", "") == "hunter" else "shotgun", 6) if randf() < (.6 if p.get("life", "") == "hunter" else .35) else null; Sfx.play("coin"); game.hud.toast("총장에서 권총과 총알을 챙겼어요"); _hurt(); return
 		if t.get("pig"): n = randi_range(4, 9); game.law.shame(2.5); game.cash += n; took += n; Sfx.play("coin"); game.hud.toast("아이의 저금통  +$%d  동네 평판이 떨어졌어요" % n); _hurt(); return
 		if t.get("art"): n = int(randi_range(90, 260) * w); what = "그림 한 점"
 		elif t.get("jack"): if randf() < t.jack: n = randi_range(180, 420); what = "상자 밑의 돈뭉치"

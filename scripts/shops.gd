@@ -195,9 +195,9 @@ func items() -> Array:
 			if tab == "garage": return _garage_items()
 			return _wear_items(true)
 		"gun":
-			for w in ["bat", "pistol", "shotgun"]:
+			for w in ["bat", "pistol", "smg", "shotgun", "rifle"]:
 				var W: Dictionary = Fight.WEAPONS[w]; var has: bool = game.fight.owned.has(w)
-				o.append({n = W.name, d = "가지고 있어요" if has else "가까이서 강하게 때려요" if w == "bat" else "총알 %d발 포함" % W.box, p = -1 if has else W.price, on = has, f = _buy_gun.bind(w)})
+				o.append({n = W.name, d = "가지고 있어요" if has else "가까이서 강하게 때려요" if w == "bat" else {pistol = "다루기 쉬워요", smg = "빠르게 쏟아 내요. 누르고 있으면 위로 튀어요", shotgun = "가까이서 여럿을 넘어뜨려요", rifle = "멀리서도 정확하고 세요"}[w] + ". 총알 %d발 포함" % W.box, p = -1 if has else W.price, on = has, f = _buy_gun.bind(w)})
 				if has and W.has("box"): o.append({n = W.name + " 총알 %d발" % W.box, d = "지금 %d발" % (game.fight.ammo[w] + game.fight.mag[w]), p = W.box_price, f = _buy_ammo.bind(w)})
 			o.append({n = "방탄조끼", d = "피해를 70%% 막아요. 지금 %d%%" % int(game.fight.armor), p = 200, on = game.fight.armor >= 100, f = _buy_armor})
 		"bar":
@@ -457,6 +457,6 @@ func unpack(d: Dictionary) -> void:
 func wipe() -> void:
 	game.estate.wipe(); got = {}; look = {top = 0, legs = 0, shoes = 0, hat = 0, eye = 0, hair = 0, cut = 0, beard = 0}; homes = {}; garage = []; max_hp = 100; last_car = -1; game.jobs.rec = {}; game.pick = false; game.law.rep = 0; game.law.known = {}
 	for t in WEAR: got[t + "0"] = true
-	var f: Fight = game.fight; f.owned = {fist = true}; f.weapon = "fist"; f.ammo = {pistol = 0, shotgun = 0}; f.mag = {pistol = 0, shotgun = 0}; f.armor = 0
+	var f: Fight = game.fight; f.owned = {fist = true}; f.weapon = "fist"; f.ammo = {pistol = 0, shotgun = 0, smg = 0, rifle = 0}; f.mag = {pistol = 0, shotgun = 0, smg = 0, rifle = 0}; f.armor = 0
 	for c in game.cars.list: c.own = -1
 	wear()

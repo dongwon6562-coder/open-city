@@ -6,7 +6,7 @@ const SHOP_COST := 100
 
 var cars: Cars
 var people: People
-var fight: Fight; var brawl: Brawl; var cover: Cover; var squad: Squad
+var fight: Fight; var brawl: Brawl; var guns: Gunplay; var cover: Cover; var squad: Squad
 var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var saddle: Saddle; var street: Street; var shops: Shops; var homes: Homes
 var weather: Weather
 var jobs: Jobs
@@ -53,7 +53,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.far = 3600; cam.near = .15; add_child(cam); cam.current = true
 	cars = Cars.new(); add_child(cars); cars.setup(self)
 	people = People.new(); add_child(people); people.setup(self)
-	fight = Fight.new(); add_child(fight); fight.setup(self); brawl = Brawl.new(); add_child(brawl); brawl.setup(self); cover = Cover.new(); cover.game = self; add_child(cover); moves = Moves.new(); add_child(moves); moves.setup(self); squad = Squad.new(); squad.game = self; add_child(squad)
+	fight = Fight.new(); add_child(fight); fight.setup(self); brawl = Brawl.new(); add_child(brawl); brawl.setup(self); guns = Gunplay.new(); add_child(guns); guns.setup(self); cover = Cover.new(); cover.game = self; add_child(cover); moves = Moves.new(); add_child(moves); moves.setup(self); squad = Squad.new(); squad.game = self; add_child(squad)
 	weather = Weather.new(); add_child(weather); weather.setup(self)
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
 	me = people.make("player", Town.start.x, Town.start.y); me.yaw = Town.curb(Town.start)[1]
@@ -328,7 +328,7 @@ func _cabin(tn: Vector2, dt: float) -> void:
 func look(d: Vector2) -> void:
 	var k: float = sens * clampf(.62 + d.length() * .035, .62, 1.35) * (opt.aim if fight.aiming else 1.0)
 	if fight.aiming and fight.lock and opt.assist > 0: k *= [1.0, .8, .6][int(opt.assist)] # 겨눈 사람 위에서는 느려진다
-	_turn += Vector2(d.x * .0052, d.y * .0040 * (-1 if opt.flip else 1)) * k; cam_free = 1.1 if car else 1.6
+	guns.drag += d.y * .0040 * (-1 if opt.flip else 1) * k; _turn += Vector2(d.x * .0052, d.y * .0040 * (-1 if opt.flip else 1)) * k; cam_free = 1.1 if car else 1.6
 
 func next_fm() -> void:
 	Sfx.fm = (Sfx.fm + 1) % Sfx.FM.size(); opt.radio = Sfx.fm > 0; Sfx.play("tap", .7); hud.toast(Sfx.FM[Sfx.fm][0] + ("" if Sfx.fm == 0 else "  ·  " + Sfx.FM[Sfx.fm][2][Sfx.song(Sfx.fm)[0]]))
