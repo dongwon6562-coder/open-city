@@ -310,6 +310,14 @@ STREET = """
 한 발짝만 더 와 봐. 총 들었어!|Take one more step. I've got a gun!
 남의 집을 잘못 골랐군!|You picked the wrong house!
 너… 우리 손주가 아니구나!|Wait... you're not my grandchild!
+덤벼 봐!|Come on, then!
+겨우 그 정도야?|Is that all you got?
+여기 네가 올 데 아니야.|You don't belong around here.
+그만! 내가 졌어!|Stop! You win!
+알았어, 갈게! 간다고!|Okay, I'm going! I'm going!
+난 이 일 안 할래!|I'm not doing this!
+한꺼번에 덤벼!|All at once, come on!
+뒤로 돌아가!|Get around the back!
 """
 # 자막 없이 들리는 말: 지나가며 듣는 이야기와 통화, 화난 말
 TALK = """I'm on my way, give me ten minutes.|Yeah, no, I totally get it.|So what did she say?|I'll pick it up after work.|Did you call your mom?|It's just around the corner.|Honestly, I'm so tired today.|Are you kidding? That's great!|I was thinking pizza tonight.|No, I left it at the office.|Okay, sounds good. See you then.|You would not believe my morning."""
