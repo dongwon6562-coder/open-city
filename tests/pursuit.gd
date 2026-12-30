@@ -94,3 +94,33 @@ func t_fps(_a) -> void: # 별 넷으로 도심을 달아나며 화면 속도를 
 		await process_frame; var now := Time.get_ticks_usec(); n += 1; if now - last > 50000: slow.append((now - last) / 1000)
 		last = now; cops += K.list.filter(func(c): return c.mode == "police").size()
 	print("달리기 추격 %.1f fps, 경찰차 평균 %.1f대, 0.05초 넘은 화면 %d, 가장 느림 %dms" % [n * 1e6 / (last - t0), float(cops) / n, slow.size(), slow.max() if slow else 0])
+func t_cost(a) -> void: # 추격 때 놀이 계산에 드는 시간: cost [별]
+	var e = long_edge(); var l = e.at(20); var m = await ride("sedan", l[0], atan2(l[1].x, l[1].y)); K.join_lane(m); for q in 120: await physics_frame
+	var st := int(a[1]) if a.size() > 1 else 4; var P1 := []; var P2 := []; var n := 0; g.heat = st + .5; g._set_stars(st)
+	while n < 1500 and g.car == m:
+		m.mode = "flee"; K.drive_lane(m, 1 / 60.0); m.mode = "player"; g.hud.steer = m.st; g.hud.gas = m.thr; g.hud.brake = m.brake; g.stars = st; g.heat = st + .5; g.health = 100; m.hp = m.spec.hp; g.bust = 0; g.seen = st > 0
+		await physics_frame; await process_frame; n += 1; P1.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000); P2.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000)
+	P1.sort(); P2.sort(); print("계산 별%d: 화면 중간 %.1f 95%% %.1fms, 놀이 중간 %.1f 95%% %.1fms, 차 %d 사람 %d" % [st, P1[n / 2], P1[n * 19 / 20], P2[n / 2], P2[n * 19 / 20], K.list.size(), g.people.list.size()])
+func t_why(_a) -> void: # 추격 중에 하나씩 빼 가며 무엇이 느린지 잰다(화면 필요)
+	var e = long_edge(); var l = e.at(20); var m = await ride("sedan", l[0], atan2(l[1].x, l[1].y)); K.join_lane(m); var vp := root.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); g.hud.set_process(true)
+	physics_frame.connect(func(): if g.car == m: m.mode = "flee"; K.drive_lane(m, 1 / 60.0); m.mode = "player"; g.hud.steer = m.st; g.hud.gas = m.thr; g.hud.brake = m.brake; g.stars = 4; g.heat = 4.5; g.health = 100; m.hp = m.spec.hp; g.bust = 0; g.seen = true; m.flat = 0)
+	g.heat = 4.5; g._set_stars(4); for q in 1200: await physics_frame
+	var modes := ["그대로", "작은 화면", "그림자 빼고", "차 빼고", "사람 빼고", "HUD 빼고", "빛 번짐 빼고", "불빛 빼고", "계산 멈춤"]; var R := {}; var lamp := [false]
+	RenderingServer.frame_pre_draw.connect(func(): if lamp[0]: RenderingServer.global_shader_parameter_set("lamp_o", Vector4.ZERO))
+	for round in 3:
+		for k in modes:
+			g.set_quality(2); g.cars.visible = true; g.people.visible = true; g.hud.visible = true; lamp[0] = false; g.set_physics_process(true)
+			match k:
+				"작은 화면": root.scaling_3d_scale = .3
+				"그림자 빼고": g.sun.shadow_enabled = false
+				"차 빼고": g.cars.visible = false
+				"사람 빼고": g.people.visible = false
+				"HUD 빼고": g.hud.visible = false
+				"빛 번짐 빼고": g.env.glow_enabled = false
+				"불빛 빼고": lamp[0] = true
+				"계산 멈춤": g.set_physics_process(false)
+			for q in 12: await process_frame
+			var t0 := Time.get_ticks_usec(); var was := t0; var r: Array = R.get_or_add(k, [0, 0.0, 0.0, 0.0, 0.0, 0, []])
+			while was - t0 < 3000000:
+				await process_frame; var now := Time.get_ticks_usec(); r[6].append((now - was) / 1000.0); was = now; r[0] += 1; r[1] += RenderingServer.viewport_get_measured_render_time_cpu(vp); r[2] += RenderingServer.viewport_get_measured_render_time_gpu(vp); r[3] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000; r[4] += RenderingServer.get_frame_setup_time_cpu(); r[5] += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	for k in R: var r: Array = R[k]; var n := float(r[0]); r[6].sort(); print("달리기 %s: %.1ffps 중간 %.1fms 느린5%% %.1fms, 그리기CPU %.1f GPU %.1f 준비 %.1f 놀이 %.1fms 호출 %d" % [k, n / 9.0, r[6][n / 2], r[6][int(n * .95)], r[1] / n, r[2] / n, r[4] / n, r[3] / n, r[5] / n])
