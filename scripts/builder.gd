@@ -440,6 +440,10 @@ func _wild(x0: float, z0: float) -> void:
 		for q in yard: var v := World.on_court(q, x, z); if absf(v.x) < 18 and absf(v.y) < 12.5: ok = false
 		if ok and World.on_way(x, z, h + 9).is_empty(): _trees.append([x, z, kind])
 	if World.out(x0 + CH / 2, z0 + CH / 2): _hedges(x0, z0)
+	if World.out(x0 + CH / 2, z0 + CH / 2): # 산길 한가운데 선 나무는 뺀다
+		var box := Rect2(x0, z0, CH, CH).grow(6)
+		for T in World.trails: for i in T.size() - 1:
+			if box.intersects(Rect2(T[i], Vector2.ZERO).expand(T[i + 1]).grow(.1)): _trees = _trees.filter(func(q): return Vector2(q[0], q[1]).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(q[0], q[1]), T[i], T[i + 1])) > 2.4)
 	if lite: return
 	var S: Dictionary = City.shared; var far_ := World.out(x0 + CH / 2, z0 + CH / 2); var cells := {} # Vector3i(칸, 종류): 종류 0 풀 띠, 1 고사리, 2와 3 덤불, 4부터 바위
 	var add := func(kind: int, x: float, y: float, z: float, bs: Basis, c: Color, st: int) -> void:
