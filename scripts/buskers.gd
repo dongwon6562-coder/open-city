@@ -59,7 +59,7 @@ func _open(S: Street.Spot) -> void:
 	for i in 4 + S.seed % 3: _join(S, null)
 	S.next = 5
 func _close(S: Street.Spot) -> void:
-	for p in S.d.crew: p.duty = {}; p.act = {}; p.gone = p.gone or p.down <= 0
+	for p in S.d.crew.filter(func(q): return q != null): p.duty = {}; p.act = {}; p.gone = p.gone or p.down <= 0
 	for p in S.line: st.release(p)
 	S.line = []; S.d.crew = []; S.shut = true; if mine.get("S") == S: mine = {}
 
