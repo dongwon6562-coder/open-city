@@ -244,6 +244,7 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 		elif not gun: game.brawl.reel(v, MOVES.get(src.atk, {}).get("z", "head"), _side(src), .32); v.kx = d.x * 2.5; v.kz = d.y * 2.5; game.brawl.punch(.35, _side(src))
 		return
 	if not gun and game.brawl.blocks(v, src, heavy, d): return
+	if src.ally and not gun: dmg *= 1.5 # 상대가 튼튼해진 만큼 부하도 세게 친다
 	game.squad.hurt(v)
 	game.people.jar(v, d, (clampf(3.5 + dmg * .17, 4, 10)) * (.6 if v.boss else 1.0), _side(src)); var ped := v.kind == "ped"; v.hp -= dmg
 	var firm: bool = v.kind == "foe" and not gun and not heavy and v.hp > 0 and v.at > 0 and not v.struck and v.ad - v.at > MOVES[v.atk].h * .25 and v.temper != "cheap" and MOVES.get(src.atk, {}).get("z", "") != "push" # 이미 내지르는 중이면 가벼운 주먹으로는 못 끊는다

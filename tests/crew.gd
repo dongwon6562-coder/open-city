@@ -44,10 +44,11 @@ func fight() -> void:
 func raid() -> void:
 	var E = g.estate; var p: Dictionary = E.place("bar0"); E.mine["bar0"] = {held = 1000.0, up = {}, boost = 0.0}; B.deal = "war"; add("bruno", "post", "bar0"); add("theo", "post", "bar0"); await to(p.at + p.street * 30 if W.land(p.at.x + p.street.x * 30, p.at.y + p.street.y * 30) > .5 else p.at + p.street * 6); await wait(60); ok(B.body.size() == 2, "가게 앞에 서 있음")
 	E.start_raid("bar0", true); await wait(10); var fs: Array = E.raid.get("foes", []).duplicate(); ok(fs.size() >= 5, "핀치 패 %d명" % fs.size()); for i in 3000: await physics_frame; g.health = 100.0; if E.raid.is_empty(): break
+	for q in fs: if not q.ko: print("남은 상대 ", [q.hp, q.weapon, Vector2(q.x - g.px, q.z - g.pz), q.y - g.me.y, q.sq.get("st", ""), q.down, q.wait, q.gone, q.token, q.cool, q.temper, q.lame, C.blocked(g.px, g.pz, q.x, q.z, 1.3, g.me.y, q.y)])
 	ok(E.raid.is_empty() and fs.size() > 0, "습격 끝, 쓰러진 상대 %d/%d, 남은 부하 %d" % [fs.filter(func(f): return f.ko).size(), fs.size(), B.body.size()]); print(B.men)
 	E.drop(); add("bruno", "post", "bar0"); add("theo", "post", "bar0"); B._bodies(Vector2(9999, 0)); var win := 0; await to(p.at + Vector2(300, 0))
 	for i in 20: E.mine["bar0"].held = 1000.0; E.start_raid("bar0", true); g.timer = .5; await wait(3); win += int(E.mine["bar0"].held == 1000.0)
-	ok(win > 5 and win < 19, "내가 안 가도 20번 중 %d번 막음" % win)
+	ok(win > 5 and win < 20, "내가 안 가도 20번 중 %d번 막음" % win)
 func lair() -> void:
 	B.settle("war"); var l: Array = B.open_lairs(); ok(l.size() == 3, "근거지 셋"); print(B.spots); var mn := 1e9; for a in B.spots: for b in B.spots: if a != b: mn = minf(mn, a.distance_to(b))
 	ok(mn > 200, "서로 떨어짐 %.0fm" % mn); g.estate.mine["bar0"] = {held = 0.0, up = {}, boost = 0.0}; var d0: int = g.estate.daily("bar0")

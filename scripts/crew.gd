@@ -199,7 +199,7 @@ func _fight(p: People.Person, k: String, t: People.Person, dt: float) -> void:
 	if arm == "pistol" and not City.blocked(p.x, p.z, t.x, t.z, 1.3, p.y, t.y) and l < 24:
 		p.aim = true
 		if l < 5: _walk(p, Vector2(p.x, p.z) - d * 2, 2.2, dt); p.yaw = atan2(d.x, d.y)
-		if p.cool <= 0 and not _mine_between(p, d, l): p.cool = randf_range(1.1, 1.8) / s; var miss := .02 + l * .0014; p.kick = 1; p.joltv.x -= 1.4; game.fight.shoot(p, atan2(d.x, d.y) + randf_range(-miss, miss), 30, 15.0 * s, t); game.fight._bang(p, l)
+		if p.cool <= 0 and not _mine_between(p, d, l): p.cool = randf_range(1.1, 1.8) / s; var miss := .02 + l * .0014; p.kick = 1; p.joltv.x -= 1.4; game.fight.shoot(p, atan2(d.x, d.y) + randf_range(-miss, miss), 30, 22.0 * s, t); game.fight._bang(p, l)
 		return
 	p.aim = false
 	if l > 1.35: _walk(p, Vector2(t.x, t.z), 5.4, dt)
