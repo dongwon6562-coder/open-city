@@ -90,7 +90,8 @@ func next() -> void:
 	enter()
 
 func finish() -> void:
-	game.me.call = 0
+	game.me.call = 0; game.law.known.clear() # 미션 중의 신고로 끝난 뒤에 쫓기지 않는다
+	for p in game.people.list: p.call = 0
 	var m := m_(); var got := []; for e: Array in m.bonus: if not lost.has(e[0]) and (e.size() < 3 or t <= e[2]): got.append(e[0])
 	var pay: int = m.pay; if again: pay = pay / 4
 	pay += int(pay * .25) * got.size(); game.cash += pay; var o: Dictionary = done.get(m.id, {n = 0, t = 1e9, b = []}); o.n += 1; o.t = minf(o.t, t); for k in got: if not o.b.has(k): o.b.append(k)

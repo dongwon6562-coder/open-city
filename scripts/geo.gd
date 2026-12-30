@@ -160,5 +160,5 @@ static func multi(parent: Node, me: Mesh, count: int, colors := false, shadow :=
 	ins.multimesh = mm
 	ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ins)
-	if made != null and OS.get_thread_caller_id() == OS.get_main_thread_id(): made.append([me, colors, shadow])
+	if OS.get_thread_caller_id() == OS.get_main_thread_id() and made != null: made.append([me, colors, shadow])
 	return mm

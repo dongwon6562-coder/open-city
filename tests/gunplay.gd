@@ -80,5 +80,6 @@ func _look(o: Vector2, a) -> void:
 		elif e[0] == "give": G.surrender(p); await f(40)
 		else: H.guard = false; for i in 4: G.drops.append({k = G.FEEL.keys()[i], at = Vector3(g.px - .75 + i * .5, g.me.y, g.pz + 1.9), yaw = .2 + i * .1, n = 5, t = 60.0})
 		if e[0] == "dropped": g.people.list.assign([g.me]); g.cam_pitch = .5; await f(20)
+		if g.cam.attributes: g.cam.attributes = null # 준비 화면이 끝나기 전의 흐림을 지운다
 		RenderingServer.render_loop_enabled = true; for i in 2: await process_frame
 		await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [a[1], e[0]])

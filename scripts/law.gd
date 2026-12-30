@@ -138,6 +138,7 @@ func tick(dt: float) -> void:
 	if level() >= 3 and not game.rooms.cur and not game.car: # 악명이 높으면 시민이 피한다
 		for p in game.people.list: if p.kind == "ped" and p.flee <= 0 and p.down <= 0 and p.bag == 0 and game.folk.like(p) < 1 and Vector2(p.x - game.px, p.z - game.pz).length() < 7: p.flee = 4; p.fx = game.px; p.fz = game.pz
 	if known.is_empty() or game.state != "play": sus = 0; return
+	if game.active >= 0 and game.story.b.get("k", "") in ["hunt", "fight"]: sus = 0; return # 미션에서 쫓기거나 싸우는 동안에는 지나가던 경찰이 옛 신고로 알아보지 않는다
 	var hot: bool = match_car() if game.car else match_wear() or (known.has("wear") and game.fight.weapon != "fist")
 	var see := cop_sees(26)
 	if hot and see:
