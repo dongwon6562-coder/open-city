@@ -162,3 +162,11 @@ func _leak(a: Array) -> void: # 같은 집들을 드나들어도 마디와 자�
 func _in(p: Dictionary, a: Array) -> void:
 	if a.size() > 2: await f(10); return
 	g.homes.go(p); await f(10); g.rooms.leave(true)
+func _draws(_a: Array) -> void: # 방마다 그리는 양(느린 컴퓨터에서도 비교할 수 있게)
+	H.set_process(true)
+	for k in ["house", "hall", "office"]:
+		g.hour = 11.0 if k == "office" else 19.5; var p := find(k, 0, "in" if k != "hall" else ""); g.respawn(p.at + p.street); g.homes.open[p.id] = 1e9; await f(200); g.homes.go(p)
+		for i in 5: await process_frame
+		var R := func(m): return int(Performance.get_monitor(m))
+		var vis := 0; var tr := 0; for q in root.find_children("*", "GeometryInstance3D", true, false): if q.is_visible_in_tree(): vis += 1; if q.global_position.y > -20: tr += 1
+		print("그리기 ", k, " 호출 ", R.call(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " 삼각형 ", R.call(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " 보이는 것 ", vis, " 그중 땅 위 ", tr); g.rooms.leave(true)
