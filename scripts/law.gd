@@ -98,7 +98,7 @@ func near_ped(r := 4.2) -> People.Person:
 
 func say(p: People.Person, s: String) -> void: p.say = s; p.say_t = 2.8
 func greet(p: People.Person) -> void:
-	game.me.yaw = atan2(p.x - game.px, p.z - game.pz); game.me.hello = 1.2; p.stop = 2.6; p.yaw = atan2(game.px - p.x, game.pz - p.z)
+	game.me.yaw = atan2(p.x - game.px, p.z - game.pz); game.me.hello = 1.2; p.stop = 2.6; p.toward = atan2(game.px - p.x, game.pz - p.z)
 	if game.folk.sorry(p): return
 	if p.kind == "ped" and (level() >= 3 and game.folk.like(p) < 1 or game.folk.like(p) <= -3): say(p, "히익…!"); p.flee = 5; p.fx = game.px; p.fz = game.pz; return
 	if p.id >= 0:

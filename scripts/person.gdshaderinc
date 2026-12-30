@@ -26,7 +26,7 @@ vec3 turn(vec3 v, vec4 q) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w 
 void vertex() {
 	lay = floor(COLOR.xy * 255.0 + .5); occ = COLOR.z; float w = body.y > 0.0 ? body.y : body.y * .4;
 #ifdef FACE
-	VERTEX += turn(expr(CUSTOM1, CUSTOM2), headq) + NORMAL * CUSTOM0.x * .05 * w; at = vec3(CUSTOM0.yz, 0.0); NORMAL = normalize(NORMAL + turn(expr_n(CUSTOM3, UV2), headq));
+	VERTEX += turn(expr(CUSTOM1, CUSTOM2), headq) + NORMAL * CUSTOM0.x * .05 * w; at = vec3(CUSTOM0.yz, 0.0); NORMAL = normalize(NORMAL + turn(expr_n(CUSTOM3, UV2), headq)); if (lay.y > 5.5 && lay.y < 6.5) VERTEX -= turn(vec3(0.0, 0.0, .0016), headq) * clamp(mood.z, 0.0, 1.2); // 크게 웃을 때 올라온 아래 눈꺼풀을 눈알이 뚫지 않게
 #else
 	VERTEX += NORMAL * CUSTOM0.x * w; at = CUSTOM0.yzw;
 	// 옷자락: mood = 쏠리는 쪽(xyz)과 치마인지(w). 바람을 받는 쪽은 몸에 붙고 뒤쪽만 부푼다
@@ -51,7 +51,7 @@ vec3 bend(vec3 n, vec3 v, vec2 uv, vec2 g) { // 접선 없이 노멀맵 쓰기
 	vec3 T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); return normalize(n + (T * g.x + B * g.y) * m);
 }
 #ifdef FACE
-#define TOOTH mix(.10, 1.0, at.x)
+#define TOOTH mix(.22, 1.0, at.x)
 #else
 #define TOOTH 1.0
 #endif
@@ -76,7 +76,7 @@ void fragment() {
 		rough = .56 - .1 * (l - .3); spec = .4;
 #ifdef FACE
 		float gr = hash(floor(UV * 1500.0)); float stub = look.x * smoothstep(.05, .75, at.y); vec3 hc = hairc.rgb * .7 + c * .08;
-		c = mix(c, hc, clamp(stub * (.55 + .7 * gr * fine), 0.0, .9)); c = mix(c, hairc.rgb * .8 + c * .06, clamp(at.x * look.z * (.75 + .3 * gr * fine), 0.0, .96)); rough = mix(rough, .8, max(at.x * look.z, stub));
+		c = mix(c, hc, clamp(stub * (.55 + .7 * gr * fine), 0.0, .9)); c = mix(c, hairc.rgb * .8 + c * .06, clamp(at.x * look.z * (.86 + .2 * gr * fine), 0.0, .96)); rough = mix(rough, .8, max(at.x * look.z, stub));
 #endif
 	} else if (slot == 6) {
 		c = mix(texture(cloth_t, vec3(UV, lay.x)).rgb, texture(cloth_t, vec3(UV, lay.x + 1.0)).rgb, step(.5, look.y)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, look.y > .5 ? .5 : .55); c *= c * vec3(.93, .88, .84); c = mix(c, c * vec3(.75, 1.05, .95), step(look.y, .5)); rough = .08; spec = .5; // 눈
@@ -101,7 +101,7 @@ void fragment() {
 		if (slot == 3) { rough = .5; spec = .4; } else { float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.5); c += c * rim * .35; }
 		float hi = max(c.r, max(c.g, c.b)); if (hi > .5) c *= (.5 + .22 * (1.0 - exp((.5 - hi) / .22))) / hi; // 흰 천도 종이처럼 눈부시지 않게
 	}
-	float o = max(clamp(occ * 1.12, 0.0, 1.0), slot == 7 ? .5 : wet); // 입을 벌리면 입 안에도 빛이 든다
+	float o = max(clamp(occ * 1.12, 0.0, 1.0), slot == 7 ? .8 : wet); // 입을 벌리면 입 안에도 빛이 든다
 #ifndef FACE
 	if (slot == 0) { o = max(o, mix(.95, .5, smoothstep(.0, .25, 1.25 - at.y))); float chest = smoothstep(1.22, 1.32, at.y) * smoothstep(.20, .12, abs(at.x)); c = mix(c, dot(c, vec3(.35, .5, .15)) * vec3(1.42, .86, .68), .45 * chest); } // 옷깃 사이로 보이는 가슴: 목과 살색을 맞춘다
 #endif

@@ -306,7 +306,7 @@ func tick(dt: float) -> void:
 			if game.stars > 0 and m.l < 3: pass
 			elif game.stars > 0: game.law.say(p, "경찰은 저쪽으로 보낼게요. 빨리 가요!"); game.unseen += 3.0
 			else:
-				p.hello = 1.6; p.stop = maxf(p.stop, 1.4) if p.stop < 100 else p.stop; if p.kind == "ped": p.yaw = atan2(me.x - p.x, me.z - p.z)
+				p.hello = 1.6; p.stop = maxf(p.stop, 1.4) if p.stop < 100 else p.stop; if p.kind == "ped": p.toward = atan2(me.x - p.x, me.z - p.z)
 				var l: Array = FOND if m.l >= 4 else GLAD; game.law.say(p, l[randi() % l.size()])
 
 # ---------- 말 ----------
@@ -388,7 +388,7 @@ func invite(id: int) -> void:
 	var s := souls[id]; date = {id = id, at = _door_of(s), left = 260.0, p = null}; _talked["g%d" % id] = game.clock; game.target = date.at; game.gps_t = 0; Sfx.play("coin", .7); game.hud.toast("%s: 줄 게 있어요. 잠깐 우리 집 앞으로 올래요?" % s.name)
 func _door_of(s: Soul) -> Vector2: var v := at(s.home); var e := World.near(v.x, v.y); var c := Vector2(e.x, e.z); return c + (v - c).normalized() * (e.e.w + 1.9)
 func _gift() -> void:
-	var id: int = date.id; var p: People.Person = date.p; game.me.hello = 1.0; p.yaw = atan2(game.px - p.x, game.pz - p.z); p.hello = 1.4; p.stop = 6.0; feel(p, .8, "gift"); var t := ""; var k := id % 5
+	var id: int = date.id; var p: People.Person = date.p; game.me.hello = 1.0; p.toward = atan2(game.px - p.x, game.pz - p.z); p.hello = 1.4; p.stop = 6.0; feel(p, .8, "gift"); var t := ""; var k := id % 5
 	match k:
 		0: var n := 120 + int(like(p) * 25); game.cash += n; t = "빌려 갔던 셈 치고 받아요.  +$%d" % n
 		1: game.fight.armor = 100; t = "이 방탄조끼, 나보다 당신이 필요할 거예요."
@@ -416,7 +416,7 @@ func rally(foe_: People.Person) -> void:
 func friend(p: People.Person, dt: float) -> void:
 	p.cool -= dt; p.speed = 0; var t: People.Person = null; var bd := 32.0
 	for q: People.Person in game.people.list: if q.kind == "foe" and not q.ko and q.down < .8 and q.inside == p.inside: var l := Vector2(q.x - p.x, q.z - p.z).length(); if l < bd: bd = l; t = q
-	if t == null: p.ally = false; p.kind = "ped"; p.stance = 0; p.e = null; p.did = ""; p.stop = 3.0; p.hello = 1.4; p.yaw = atan2(game.px - p.x, game.pz - p.z); game.law.say(p, ["괜찮아요? 큰일 날 뻔했어요.", "우리 꽤 잘 싸우는데요?"].pick_random()); return
+	if t == null: p.ally = false; p.kind = "ped"; p.stance = 0; p.e = null; p.did = ""; p.stop = 3.0; p.hello = 1.4; p.toward = atan2(game.px - p.x, game.pz - p.z); game.law.say(p, ["괜찮아요? 큰일 날 뻔했어요.", "우리 꽤 잘 싸우는데요?"].pick_random()); return
 	p.stance = 1; if p.at > 0: return
 	var d := Vector2(t.x - p.x, t.z - p.z) / maxf(bd, .01); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 10 * dt))
 	if bd > 1.35: p.speed = 5.2; People.pace(p, 5.2, dt); game.people.move(p, d.x, d.y, 5.2, dt)

@@ -61,8 +61,8 @@ for s in 'mf':
 # 얼굴: 이름 → (성별, 인종, 나이, 근육, 무게, 세부, 피부 층)
 E_='expression/units/caucasian/'
 U_='faceunits/'; two=lambda n,w=1.:{U_+n+q:w for q in('Left','Right')} # 표정 단위: faceunits01 묶음(CC0). people.gd의 _mood와 같은 차례
-EXPR={'blink':two('eyeBlink'),'jaw':{U_+'jawOpen':.85}|two('mouthLowerDown',.3),'smile':two('mouthSmile',.8)|two('cheekSquint',.6)|two('eyeSquint',.35)|two('mouthDimple',.3)|two('mouthUpperUp',.45),'brow':{U_+'browInnerUp':1.}|two('browOuterUp',.9)|two('eyeWide',.35),
- 'anger':{U_+'browInnerUp':-.9}|two('browDown',1.25)|two('noseSneer',.55)|two('eyeSquint',.55)|two('mouthPress',.35),'sad':{U_+'browInnerUp':1.3,U_+'mouthShrugLower':.5}|two('mouthFrown',1.1)|two('eyeSquint',.25),'round':{U_+'mouthFunnel':.65,U_+'mouthPucker':.75},'bare':two('mouthUpperUp',.95)|two('mouthLowerDown',.95)|two('mouthStretch',.8)|two('noseSneer',.7)|two('cheekSquint',.5)}
+EXPR={'blink':two('eyeBlink'),'jaw':{U_+'jawOpen':.85}|two('mouthLowerDown',.3),'smile':two('mouthSmile',.95)|two('cheekSquint',.95)|two('eyeSquint',.35)|two('mouthDimple',.45)|two('mouthUpperUp',.45),'brow':{U_+'browInnerUp':1.45}|two('browOuterUp',1.35)|two('eyeWide',.75),
+ 'anger':{U_+'browInnerUp':-1.1}|two('browDown',1.9)|two('noseSneer',1.05)|two('eyeSquint',.55)|two('mouthPress',.3),'sad':{U_+'browInnerUp':2.0,U_+'mouthShrugLower':.6}|two('browOuterUp',-.35)|two('mouthFrown',1.4)|two('eyeSquint',.3),'round':{U_+'mouthFunnel':.65,U_+'mouthPucker':.75},'bare':two('mouthUpperUp',.95)|two('mouthLowerDown',.95)|two('mouthStretch',.8)|two('noseSneer',.7)|two('cheekSquint',.5)}
 NORM=('jaw','smile','brow','anger','sad','bare') # 주름이 빛을 받게 법선까지 굽는 표정
 def delta(d):
     O=np.zeros_like(BV)
@@ -240,6 +240,8 @@ def main_mesh():
         tr=cKDTree(fit(A+'hair/short02',V*10)[0]*.1); d,_=tr.query(V); up=ss(ho[1]+.02,ho[1]+.07,V[:,1]); scalp=(1-ss(.008,.02,d))*up; scalp*=(1-ss(.055,.075,V[:,2]-ho[2])*(1-ss(ho[1]+.135,ho[1]+.155,V[:,1])))
         scalp=np.maximum(scalp,ss(ho[1]+.165,ho[1]+.18,V[:,1]))
         scalp=np.maximum(scalp,ss(ho[1]+.015,ho[1]+.045,V[:,1])*(1-ss(-.035,-.01,V[:,2]-ho[2]))) # 뒤통수는 머리카락 사이로 살이 비치지 않게
+        if s=='m': # 짧게 깎은 머리의 이마 선: 구레나룻에서 관자놀이를 지나 이마 위까지 매끈하게 (머리카락 그물과의 거리로 정하면 관자놀이가 얼룩진다)
+            h=V[:,1]-ho[1]; zf=np.interp(h,[.02,.05,.075,.095,.11,.125,.14],[.028,.036,.054,.060,.068,.086,.115]); scalp=up*(1-ss(zf-.012,zf+.008,V[:,2]-ho[2]))*(1-ss(.020,.034,d)*(h<.10)); scalp=np.maximum(scalp,ss(.135,.148,h))
         bt=cKDTree(fit(X+'bodyparts05/'+[os.path.relpath(p,X+'bodyparts05') for p in glob.glob(X+'bodyparts05/**/*sigmund*.mhclo',recursive=True)][0],V*10)[0]*.1); beard=1-ss(.002,.034,bt.query(V)[0])
         for nm,(sex,path,_a,_b) in HAIRS.items(): # 어느 머리를 얹어도 이마 선이 뜨거나 묻히지 않게
             if s in sex and nm not in('bangs','braid'): d=np.minimum(d,cKDTree(fit(path,V*10)[0]*.1).query(V)[0]+.004)

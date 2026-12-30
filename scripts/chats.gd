@@ -154,8 +154,11 @@ func _brush(dt: float) -> void:
 		if me.speed > 4.4: p.stag = .45; p.kx = d.x * 1.6; p.kz = d.y * 1.6; Sfx.voice("ugh", p.fem, Vector3(p.x, p.y + 1.5, p.z), .6)
 		p.pushed += 1; var T: Talk = p.duty.get("talk")
 		if T: T.sore = 2.6; for q in T.who: q.say_t = 0; q.say = ""; Mien.show(q, "angry" if q == p else "doubt", 2.8)
-		_tell(p, (PUSHED if p.pushed < 2 else PUSHED2).pick_random(), "angry" if p.pushed > 1 or me.speed > 3 else "doubt")
-		if p.duty.is_empty(): p.stop = maxf(p.stop, 1.3); p.mate = me
+		if p.duty.is_empty() and p.stop < 1000: # 사람마다 다르게: 따지거나, 사과하거나, 휘청하거나, 툭툭 털고 간다
+			var how := React.bump(p, d, me.speed, game); p.mate = me; if how == "wob": game.people.jar(p, d, 1.5)
+			if how == "mad": _tell(p, (PUSHED if p.pushed < 2 else PUSHED2).pick_random(), "angry", 1.9)
+			else: _tell(p, ({sorry = React.SORRY, wob = React.WOB, shrug = React.SHRUG}[how] as Array).pick_random(), {sorry = "doubt", wob = "pain", shrug = "doubt"}[how], 1.4)
+		else: _tell(p, (PUSHED if p.pushed < 2 else PUSHED2).pick_random(), "angry" if p.pushed > 1 or me.speed > 3 else "doubt")
 		if p.pushed >= 3: _fed_up(p, T)
 ## 자꾸 밀치면 덤비거나 자리를 뜬다
 func _fed_up(p: People.Person, T: Talk) -> void:
@@ -176,5 +179,5 @@ func _guns(dt: float) -> void:
 			_end(T, false)
 			for q: People.Person in T.who: if q != p: q.flee = randf_range(4, 7); q.fx = me.x; q.fz = me.z; Mien.show(q, "shock", 1.0)
 		if to > .985 and l < 9 and p.duty.is_empty(): p.hands = 3.2; p.stop = 3.2; p.after = true; p.mate = me; p.call = 0
-		else: p.flee = randf_range(4, 7); p.fx = me.x; p.fz = me.z
+		else: React.scare(p, me.x, me.z, game)
 		if not said: said = true; _tell(p, GUN.pick_random(), "fear", 1.8)

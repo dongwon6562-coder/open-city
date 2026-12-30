@@ -148,6 +148,13 @@ STREET = """
 전단지는 붙였어?|Did you put up flyers?
 응, 동네마다 다.|Yeah, all over the neighborhood.
 같이 찾아보자. 걱정 마.|We'll find him together. Don't worry.
+아, 미안해요.|Oh, sorry about that.
+죄송해요, 못 봤어요.|Sorry, I didn't see you there.
+아이고, 조심해요.|Oh my! Watch yourself.
+…괜찮아요.|It's fine. It's fine.
+방금 총소리였어?|Was that a gunshot?
+다들 엎드려요!|Everybody, get down!
+어떡해, 어떡해…|Oh my God, oh my God.
 어, 조심 좀 해요!|Hey, careful!
 앞 좀 보고 다녀요!|Watch where you're going!
 아야! 뭐예요?|Ow! What was that for?

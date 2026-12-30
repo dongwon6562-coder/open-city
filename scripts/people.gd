@@ -15,6 +15,7 @@ class Person:
 		set(v): long = v; fem = v; style = "hairl" if v else "hair"
 	var fem := false; var style := "hair"; var shape := Vector4.ZERO; var beard := 0.0; var iris := 0.0; var cheer := 0.0; var mood := Vector4.ZERO; var mood2 := Vector4.ZERO; var feel := ""; var feel_t := 0.0; var mate: Person = null; var nod := 0.0; var pushed := 0; var brush := 0.0; var gaze := Vector2.ZERO; var blink := randf() * 4; var hd := Vector2.ZERO # 얼굴
 	var sv := 0.0; var yaw0 := 0.0; var bank := 0.0 # 동작
+	var fright := {}; var go := 0.0; var toward := INF; var rest := randf_range(12, 70); var gk := Vector4(1, 1, 0, 0) ## 놀라거나 부딪혀서 하는 짓(react.gd), 지금 실제로 걷는 빠르기, 서서 돌아볼 쪽, 다음에 잠깐 멈출 때까지, 걸음새(보폭, 팔, 들썩임, 구부정함)
 	var acc := 0.0; var turn := 0.0; var still := 0.0; var pose := 0; var pw := 0.0; var from := Vector3.INF; var hs := Vector3.ZERO; var hv := Vector3.ZERO ## 속도를 바꾸는 중(몸이 기운다), 도는 빠르기, 서 있은 시간, 서 있는 자세와 그 정도, 지난 자리, 머리카락 쏠림과 그 빠르기
 	var ft := [[Vector2(1e6, 0), 0.0, -1.0, Vector2.ZERO, 0.0], [Vector2(1e6, 0), 0.0, -1.0, Vector2.ZERO, 0.0]] ## 땅을 디딘 두 발: 자리, 방향, 옮기는 중(0~1, 아니면 -1), 옮기기 전 자리와 방향
 	var duck := 0.0; var hid := false; var cov := {}; var sq := {}; var ay := 0.0 ## 웅크린 정도, 숨었나, 숨은 면, 총 든 사람의 할 일, 타고 겨누는 방향
@@ -218,7 +219,7 @@ func scare(x: float, z: float, r: float) -> void:
 	var n := 0
 	for p in list:
 		if n < 2 and p.flee <= 0 and p.kind == "ped" and p.inside == game.me.inside and p.down <= 0 and not p.hidden and Vector2(p.x - x, p.z - z).length() < minf(r, 26) and randf() < .7 and _cry.size() < 3: _cry.append([.12 + n * .45 + randf() * .3, p]); n += 1
-		if p.kind == "ped" and p.inside == game.me.inside and p.hands <= 0 and p.stop < 1000 and Vector2(p.x - x, p.z - z).length() < r and not p.duty.has("bus"): p.flee = randf_range(4, 8); p.fx = x; p.fz = z
+		if p.kind == "ped" and p.inside == game.me.inside and p.hands <= 0 and p.stop < 1000 and Vector2(p.x - x, p.z - z).length() < r and not p.duty.has("bus"): React.scare(p, x, z, game)
 
 ## 쓰러진 몸을 한 걸음 계산하고, 사람의 자리를 골반에 맞춘다
 func _fallen(p: Person, dt: float) -> void:
@@ -259,7 +260,7 @@ func jar(p: Person, d: Vector2, k: float, tw := 0.0) -> void:
 	var f := d.x * sin(p.yaw) + d.y * cos(p.yaw); var s := d.x * cos(p.yaw) - d.y * sin(p.yaw); p.joltv += Vector3(f * k * 1.7, tw * k * 1.3 + s * k * .7, -s * k * 1.4)
 
 ## 나아간 거리만큼 걸음을 돌린다 (걷기 한 바퀴 1.4m, 달리기 2.7m)
-static func pace(p: Person, sp: float, dt: float) -> void: p.phase += TAU * sp * dt / stride(sp)
+static func pace(p: Person, sp: float, dt: float) -> void: p.phase += TAU * sp * dt / (stride(sp) * p.gk.x)
 
 func move(p: Person, dx: float, dz: float, sp: float, dt: float) -> void:
 	var x0 := p.x; var z0 := p.z; p.x += dx * sp * dt; p.z += dz * sp * dt
@@ -336,6 +337,8 @@ func tick(dt: float) -> void:
 		p.rise = 0
 		if p.stag > 0:
 			p.stag -= dt; move(p, p.kx, p.kz, 1, dt); var k2 := exp(-7.0 * dt); p.kx *= k2; p.kz *= k2; p.speed = 0; continue
+		if p.toward != INF: # 말을 걸면 돌아선다
+			face(p, p.toward, dt, 4.2); if absf(angle_difference(p.yaw, p.toward)) < .04 or p.speed > .5 or p.flee > 0: p.toward = INF
 		match p.kind:
 			"foe": game.fight.foe(p, dt)
 			"ally": _ally(p, dt)
@@ -375,12 +378,17 @@ func _indoor(p: Person, dt: float) -> void:
 
 func _ped(p: Person, dt: float) -> void:
 	if p.duty and game.street.drive(p, dt): return
-	if p.stop > 0: p.stop -= dt; p.speed = 0; p.umb = false; if not p.inside or p.stop > 0: return
+	if p.fright and React.drive(p, dt, self): return
+	if p.duck > 0: p.duck = move_toward(p.duck, .16 if p.flee > 0 and React.nerve(p, game) < .4 else 0.0, dt * 2.2) # 겁 많은 사람은 몸을 숙이고 달아난다
+	if p.stop > 0:
+		p.stop -= dt; p.go = maxf(0, p.go - 3.4 * dt) if not p.inside else 0.0; p.speed = p.go; p.umb = false
+		if p.go > .05: pace(p, p.go, dt); move(p, sin(p.yaw), cos(p.yaw), p.go, dt) # 한두 걸음 더 디디며 선다
+		if not p.inside or p.stop > 0: return
 	if game.law.calling(p, dt): return
 	if p.inside and p.flee <= 0: _indoor(p, dt); return
 	var wr: float = game.weather.rain; p.umb = wr > .2 and p.rainy < .7 and p.flee <= 0
-	var dx: float; var dz: float; var sp := p.walk if wr < .3 or p.umb else 3.4
-	if p.flee > 0: p.flee -= dt; dx = p.x - p.fx; dz = p.z - p.fz; sp = 4.6
+	var dx: float; var dz: float; var sp := p.walk * (1 + .12 * p.cheer) if wr < .3 or p.umb else 2.6 if p.old else 3.4
+	if p.flee > 0: p.flee -= dt; dx = p.x - p.fx; dz = p.z - p.fz; sp = React.rush(p)
 	else:
 		if not p.inside:
 			if p.was > 0 and p.goal.size(): if not send(p, p.goal.at): p.goal = {} # 도망친 뒤에는 다시 길을 찾는다
@@ -396,9 +404,12 @@ func _ped(p: Person, dt: float) -> void:
 					if a > 0 and a < 14 and absf(rel.cross(v.normalized())) < 2.2: p.flee = 1.6; p.fx = c.x; p.fz = c.z; break
 	var d := sqrt(dx * dx + dz * dz) + .001; dx /= d; dz /= d
 	if p.flee <= 0 and not p.inside: var dv: Vector2 = game.street.dodge(p, Vector2(dx, dz)); dx = dv.x; dz = dv.y
-	p.yaw = lerp_angle(p.yaw, atan2(dx, dz), minf(1, 7 * dt)); p.speed = sp; pace(p, sp, dt)
+	var ty := atan2(dx, dz); var da := absf(angle_difference(p.yaw, ty)); face(p, ty, dt, 9.0 if p.flee > 0 else 2.6 if p.old else 3.6) # 크게 돌 때는 걸음을 늦추고, 뒤돌 때는 선 채로 돈다
+	var full := sp; sp *= clampf(1.45 - da * .75, 0, 1); p.go = move_toward(p.go, sp, (9.0 if p.flee > 0 else 4.5 if p.go > sp else 2.4) * dt); sp = p.go; p.speed = sp; pace(p, sp, dt)
+	if p.flee <= 0 and not p.inside and p.did == "walk" and p.duty.is_empty() and not p.umb and wr < .2 and p.bag == 0: # 가끔 멈춰서 휴대폰을 보거나 둘러본다
+		p.rest -= dt; if p.rest <= 0: p.rest = randf_range(35, 130); p.stop = randf_range(2.5, 6.0); return
 	p.was = p.flee; var ox := p.x; var oz := p.z; move(p, dx, dz, sp, dt)
-	if p.flee <= 0 and Vector2(p.x - ox, p.z - oz).length() < sp * dt * .3: p.x += -dz * dt * 2; p.z += dx * dt * 2
+	if p.flee <= 0 and sp > full * .5 and Vector2(p.x - ox, p.z - oz).length() < sp * dt * .3: p.x += -dz * dt * 2; p.z += dx * dt * 2
 
 ## 함께 다니는 사람: 플레이어를 따라오고, 차에 타면 같이 탄다
 func _ally(p: Person, dt: float) -> void:
@@ -470,6 +481,18 @@ static func gait(u: float, run: float, L: float) -> Vector3:
 		return Vector3(fr - tr * t + .13 * (1 - cos(a)) + .08 * sin(a), smoothstep(.52, 1.0, t) * lift, a - toe * (1 - smoothstep(0.0, .22, t)))
 	var w := (u - on) / (1 - on); var e := w * w * (3 - 2 * w)
 	return Vector3(lerpf(back, fr, e) + sin(w * PI) * .03, lift * (1 - w) + sin(pow(w, .75) * PI) * lerpf(.055 * k, .3, run), lerpf(push, -toe, smoothstep(0.0, .7, w)) + sin(w * PI) * .35 * run)
+## 정해진 빠르기 안에서 돌아선다 (한 번에 휙 돌지 않는다)
+static func face(p: Person, yaw: float, dt: float, rate: float, k := 8.0) -> void: p.yaw += clampf(angle_difference(p.yaw, yaw) * minf(1, k * dt), -rate * dt, rate * dt)
+## 나이와 기분에 따른 걸음새 [보폭, 팔 흔들기, 들썩임, 구부정함]
+static func manner(p: Person) -> Vector4:
+	var g := Vector4(.94 + .13 * fmod(p.seed * 13.7, 1.0), 1.0, 0.0, 0.0); if p.kind == "player": return Vector4(1, 1, 0, 0)
+	if p.old: g = Vector4(.74, .5, -.006, .07)
+	if p.feel in ["angry", "yell"] or p.grudge > 0: g += Vector4(.05, .45, 0, .05)
+	elif p.flee > 0: g += Vector4(.0, .15, 0, .06 + .10 * fmod(p.seed * 91.7, 1.0))
+	elif p.feel == "sad" or p.cheer < -.12: g += Vector4(-.08, -.42, -.008, .10)
+	elif p.cheer > .3: g += Vector4(.04, .35, .012, -.03)
+	if p.soak > .3 and not p.umb: g += Vector4(-.04, -.4, 0, .10) # 비를 맞으면 움츠린다
+	return g
 ## 두 걸음에 나아가는 거리: 빠를수록 넓게 딛는다
 static func stride(sp: float) -> float: return .55 + .6 * sp if sp < 1.7 else 1.57 + (sp - 1.7) * .32
 
@@ -522,11 +545,11 @@ func draw() -> void:
 		var lift: float = Figure.info.rigs.lift[(p.outfit[2] as String).replace("_bot_", "_")]; var HIP := R.hip + lift; var ank := R.ank + lift
 		var still := p.stag > 0 or p.down > 0; p.sv = lerpf(p.sv, 0.0 if still else p.speed, 1 - exp(-11.0 * dt)); if absf(p.sv - p.speed) > 7: p.sv = p.speed
 		var run := clampf((p.sv - 1.7) / 3.0, 0, 1); var mv := clampf(p.sv / .5, 0, 1); var amp := clampf(p.sv / 1.35, .35, 1.15); var ch: Array[float] = [fmod(p.seed * 13.7, 1.0), fmod(p.seed * 31.3, 1.0), fmod(p.seed * 57.9, 1.0)] # 사람마다 다른 걸음새: 들썩임, 팔, 구부정함
-		var u := p.phase / TAU; var walk := mv * (1 - run) * amp; var jog := mv * run; var t0 := tm + p.phase0
+		p.gk = p.gk.lerp(manner(p), minf(1, 2.5 * dt)); var u := p.phase / TAU; var walk := mv * (1 - run) * amp; var jog := mv * run; var t0 := tm + p.phase0
 		var dy := angle_difference(p.yaw0, p.yaw); p.yaw0 = p.yaw; p.turn = lerpf(p.turn, clampf(dy / maxf(dt, .004), -5, 5), minf(1, 9 * dt)); p.acc = lerpf(p.acc, clampf(p.speed - p.sv, -3.0, 3.0) if not still else 0.0, minf(1, 9 * dt)); p.bank = lerpf(p.bank, clampf(-dy / maxf(dt, .004) * p.sv * .012, -.24, .24), minf(1, 8 * dt))
 		var base := Transform3D(Basis(Vector3.UP, p.yaw), Vector3(p.x, p.y + p.hop, p.z)); var hm: String = p.hoop.get("m", "") if p.down <= 0 and p.stag <= 0 else ""
 		# 쓰러진 동안은 관절 계산이 몸을 움직이고, 일어날 때는 웅크린 자세를 거쳐 선다
-		var act := p.act if p.down <= 0 and p.stag <= 0 and p.flee <= 0 and p.hands <= 0 and p.at <= 0 and p.rag == null and p.hello <= 0 else {}
+		var act := p.act if p.down <= 0 and p.stag <= 0 and (p.flee <= 0 or p.fright) and p.hands <= 0 and p.at <= 0 and p.rag == null and p.hello <= 0 else {}
 		var dn := p.down > 0 and p.rise <= 0; var fallen := 0.0 if p.rag else p.fall; var up1 := 1 - p.rise; var rw := 0.0 if p.rag == null else smoothstep(0.0, .06, p.rag.age) if dn else 1 - smoothstep(0.0, .5, up1); var cr := 0.0 if p.rag == null or dn else 1 - smoothstep(.3, 1.0, up1)
 		if act.has("T"): base = base * (act.T as Transform3D)
 		if fallen > 0: base = base * Transform3D(Basis(Vector3.RIGHT, -1.5 * fallen), Vector3(0, .14 * fallen, 0))
@@ -556,7 +579,7 @@ func draw() -> void:
 		var c1 := cos(u * TAU); var c2 := cos(u * TAU * 2); var hurt := clampf(p.stag * 3, 0, 1); var crouch := .075 if ready and not p.aim else .13 if hm == "wide" else .07 if hm == "drib" else .035 * aw; var hop := absf(sin(t0 * 3.4)) * .018 if ready and mv < .3 else 0.0
 		# 골반: 딛는 발 위로 실리고, 나가는 다리 쪽이 앞으로 돈다
 		var idle := (1 - mv) * (0.0 if plant or still else 1.0); var sway := tanh(sin(t0 * .37) * 2.6) * idle; var s1 := sin(u * TAU)
-		var hy := HIP - .003 - .009 * mv - (.032 + c2 * (.014 + .012 * ch[0])) * walk - (.045 - .045 * cos((u * 2 - .36) * TAU)) * jog - crouch + hop - absf(sway) * .007
+		var hy := HIP - .003 - .009 * mv - (.032 + c2 * (.014 + .012 * ch[0] + p.gk.z)) * walk - (.045 - .045 * cos((u * 2 - .36) * TAU)) * jog - crouch + hop - absf(sway) * .007
 		var hx := -s1 * (.026 if p.long else .018) * walk + sway * .035; var hz := .1 * ext * float(mvn != "" and not kick) - .05 * pull + p.jolt.x * .12 - (.06 * ext if kick else 0.0)
 		if p.air or dn: hy = HIP; hx = 0; hz = 0
 		var dk := smoothstep(0.0, 1.0, p.duck) if not dn and rq.is_empty() and p.fall <= 0 else 0.0; hy -= cr * .44 * HIP + dk * .54 * HIP; hz -= .1 * cr + .06 * dk
@@ -566,7 +589,7 @@ func draw() -> void:
 		var pyaw := -c1 * (.1 * walk + .16 * jog) + twist * .45; var fdy := 0.0; if B.lod < 2 and mv < 1 and not sat: fdy = (angle_difference(p.yaw, p.ft[0][1] - .16) + angle_difference(p.yaw, p.ft[1][1] + .16)) * .5; pyaw += clampf(fdy, -.9, .9) * .55 * (1 - mv) # 엉덩이는 발을 따라 늦게 돈다
 		var proll := s1 * .045 * walk * (1.7 if p.long else 1.0) + s1 * .03 * jog + sway * .075 + p.bank * .4
 		var H := Transform3D(Basis(Vector3.UP, pyaw) * Basis(Vector3.BACK, proll) * Basis(Vector3.RIGHT, .1 * jog), Vector3(hx, hy, hz)); var breath := sin(t0 * 1.9) * .006 * (1 + 1.5 * jog)
-		var lean := .2 * jog + .035 * walk + (-.42 * ext if kick else .2 * ext - .08 * pull) + .85 * cr + .40 * dk + .07 * aw + (sin(vk * PI) * .75 - vk * .16 if vk >= 0 else 0.0) + (.16 if p.guard else .1 if ready and not p.aim else 0.0) + .03 * c2 * walk + p.acc * .055 + (ch[2] * .07 + (.13 if p.old else 0.0)) * (0.0 if plant or p.kind == "player" else 1.0) # 떠날 때 앞으로, 멈출 때 뒤로 기운다
+		var lean := .2 * jog + .035 * walk + (-.42 * ext if kick else .2 * ext - .08 * pull) + .85 * cr + .40 * dk + .07 * aw + (sin(vk * PI) * .75 - vk * .16 if vk >= 0 else 0.0) + (.16 if p.guard else .1 if ready and not p.aim else 0.0) + .03 * c2 * walk + p.acc * .055 + (ch[2] * .07 + (.13 if p.old else 0.0) + p.gk.w) * (0.0 if plant or p.kind == "player" else 1.0) # 떠날 때 앞으로, 멈출 때 뒤로 기운다
 		if act: lean += act.get("lean", 0.0); proll += act.get("roll", 0.0); H.basis = Basis(Vector3.UP, pyaw + act.get("hip", 0.0)) * Basis(Vector3.BACK, proll) * Basis(Vector3.RIGHT, .1 * jog + act.get("tilt", 0.0))
 		var t2 := Transform3D(Basis(Vector3.UP, c1 * (.13 * walk + .24 * jog) + twist + clampf(fdy, -.9, .9) * .15 * (1 - mv)) * Basis(Vector3.BACK, -s1 * .03 * walk + p.bank * .8 - sway * .05 - act.get("roll", 0.0) * .7) * Basis(Vector3.RIGHT, lean), H * R.waist)
 		if p.jolt.length_squared() > 1e-6: t2.basis = Basis(Vector3.UP, p.jolt.y) * Basis(Vector3.BACK, p.jolt.z) * Basis(Vector3.RIGHT, p.jolt.x) * t2.basis
@@ -605,6 +628,7 @@ func draw() -> void:
 			if p.mate.gone or p.mate.down > 0: p.mate = null
 			else: var tm2 := Vector3(p.mate.x - p.x, (p.mate.y + 1.6 * p.mate.size) - (p.y + 1.6 * p.size), p.mate.z - p.z); want = Vector2(clampf(angle_difference(p.yaw, atan2(tm2.x, tm2.z)), -1.1, 1.1), clampf(atan2(tm2.y, Vector2(tm2.x, tm2.z).length()), -.4, .4) - p.nod); if p.duty.is_empty() and p.stop <= 0 and p.hands <= 0: p.mate = null
 		if p.say_t > 0: want += Vector2(sin(t0 * 2.3) * .07, sin(t0 * 3.7) * .06)
+		if p.gk.w > .085 and p.flee <= 0 and p.mate == null and p.say_t <= 0: want.y -= .20 # 풀 죽은 사람은 땅을 보고 걷는다
 		if p.pose == 4: want = want.lerp(Vector2(.08, -.52), p.pw)
 		if ready: want = Vector2.ZERO
 		if act.has("look"): want = act.look
@@ -641,7 +665,7 @@ func draw() -> void:
 		if p.speed < .05 and (not still or cr > 0) and gone.length() < 2: p.ft[0][0] += gone; p.ft[1][0] += gone # 움직이는 바닥(지하철) 위에서는 발도 같이 간다
 		var gt := Transform3D(); var keep := lod < 2 and not dn; if keep: p.jt.resize(13); p.jt_t = _tick; p.jt[Ragdoll.HD] = base * hd * Vector3(0, .12, .01)
 		for q in 2:
-			var sd := 1.0 if q else -1.0; var g := gait(u + (.0 if q else .5), run, stride(p.sv) / p.size); var hip := H * R.legat[q]
+			var sd := 1.0 if q else -1.0; var g := gait(u + (.0 if q else .5), run, stride(p.sv) * p.gk.x / p.size); var hip := H * R.legat[q]
 			# 가만히 섰을 때, 싸울 때의 발자리
 			var rest := Vector3(sd * (.1 + .012 * sway * sd), 0, -.02 + sd * .025); var ry := sd * .16
 			if vk >= 0: var kq := smoothstep(.0, .75, vk) if sd != p.via.side else smoothstep(.3, 1.0, vk); rest = Vector3(sd * lerpf(.10, .15, vk), lerpf(0, .24, kq) + sin(kq * PI) * .1, lerpf(sd * .04, .62, kq)); ry = sd * .1
@@ -676,7 +700,7 @@ func draw() -> void:
 				ft = Transform3D(_mix(ft.basis, fb, rw), sh * Vector3(0, -R.l2[q], 0))
 			bone.call(3 + q * 2, th); bone.call(4 + q * 2, sh); bone.call(11 + q, ft); bone.call(23 + q, ft * Transform3D(Basis(Vector3.RIGHT, -clampf(fp, 0, .7) if not fk else 0.0), R.toe[q]))
 			# 팔: 반대쪽 다리와 함께 흔들리고, 앞으로 올 때 팔꿈치가 더 굽는다
-			var fw := c1 * -sd; var fl := cos(u * TAU - .55) * -sd; var aa := -fw * (.36 * walk * (.6 + .75 * ch[1]) + .8 * jog) + .06 * walk + .12 * jog - .03 * sway; var el := -.16 - .2 * idle - (.1 + .26 * maxf(0, fl)) * walk - (1.35 + .3 * fl) * jog; var out := sd * (.13 - .06 * jog + 1.1 * fallen) + sway * .02; var tw := -sd * .25 * jog
+			var fw := c1 * -sd; var fl := cos(u * TAU - .55) * -sd; var aa := -fw * (.36 * walk * (.6 + .75 * ch[1]) * maxf(.1, p.gk.y) + .8 * jog) + .06 * walk + .12 * jog - .03 * sway; var el := -.16 - .2 * idle - (.1 + .26 * maxf(0, fl)) * walk - (1.35 + .3 * fl) * jog; var out := sd * (.13 - .06 * jog + 1.1 * fallen) + sway * .02; var tw := -sd * .25 * jog
 			if sat: aa = -.62; el = -.75; out = -sd * .02
 			if ready: aa = -.95 + sin(t0 * 4) * .04 if q == 0 else -.7 + sin(t0 * 4 + 1) * .04; el = -1.9 if q == 0 else -2.15; out = -sd * .1; tw = -sd * .2
 			if cr > 0: aa = lerpf(aa, -1.0, cr); el = lerpf(el, -.55, cr); out = lerpf(out, sd * .1, cr)
@@ -734,7 +758,7 @@ func draw() -> void:
 				if ww > .01: var hg := (C * Doors.grip(p.via.c.type, p.via.side, vo)).lerp(C * Vector3(sw[0] + sd * .17, sw[1] + .04, sw[2] - .05), wg); var rr := Figure.reach(cv * R.arm[q], hg, t2.basis * Vector3(sd * .7, -.8, -.2), R.up[q], R.fore[q]); ar.basis = _mix(ar.basis, rr[0].basis, ww); fo = Transform3D(_mix(fo.basis, rr[1].basis, ww), ar * Vector3(0, -R.up[q], 0))
 			if rw > 0: ar.basis = _mix(ar.basis, rp.ar[q], rw); fo = Transform3D(_mix(fo.basis, rp.fo[q], rw), ar * Vector3(0, -R.up[q], 0))
 			var hn := fo * Transform3D(Basis(Vector3.BACK, sd * -.06) * Basis(Vector3.RIGHT, (.16 * fl * walk - .06) * (1 - p.pw)), Vector3(0, -R.fore[q], 0)); var carry := q == 1 and p.carry != "" or p.bag == 2 and q == 1 or q == 0 and (p.weapon != "fist" or p.umb or p.rod)
-			var fist := .3 if hm != "" or dn else 1.0 if rq or ready or mvn != "" or p.guard or carry or p.aim else .75 * jog; if p.hands > 0 or p.wave or (p.hello > 0 and q == 0): fist = -.2
+			var fist := .3 if hm != "" or dn else 1.0 if rq or ready or mvn != "" or p.guard or carry or p.aim else maxf(.75 * jog, .9 if p.feel == "angry" else 0.0); if p.hands > 0 or p.wave or (p.hello > 0 and q == 0): fist = -.2
 			if act: fist = act.get("fist", .6); if act.has("fl") and q == 1: fist = act.fl
 			var c0 := lerpf(.45, 1.35, fist) if fist >= 0 else .05; var c3 := lerpf(.55, 1.6, fist) if fist >= 0 else .08; var f1 := hn * Transform3D(Basis(R.kax[q], sd * c0), R.k1[q])
 			if act or p.duty: p.hand[q] = base * hn

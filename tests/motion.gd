@@ -1,8 +1,10 @@
 extends SceneTree
-## 움직임을 필름처럼 여러 장으로 찍는다: godot --path . -s tests/motion.gd -- 폴더 장면,장면… (fall, car, faint, rise, hit, gun, long, load, cloth, mount, horse)
+## 움직임을 필름처럼 여러 장으로 찍는다: godot --path . -s tests/motion.gd -- 폴더 장면,장면… (fall, car, faint, rise, hit, gun, long, load, cloth, mount, horse, react 총소리에 놀람, bump 부딪힘, gaits 걸음새)
 class Fake extends Node3D:
 	var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0; var me = null; var animals; var saddle; var cam_pos := Vector3.ZERO; var quality := 2; var car = null; var state := "play"; var mv := Vector2.ZERO; var board = null; var cam_free := 0.0; var fight = {lock = null}; var opt = {cabin = false}; var hud = self
 	func toast(_s: String) -> void: pass
+	var law := self; var folk = null; var people = null
+	func say(p, t: String) -> void: p.say = t; p.say_t = 1.5
 const D := 1.0 / 60
 var g: Fake; var pp; var y0 := 0.0
 func _initialize() -> void: run.call_deferred()
@@ -14,6 +16,7 @@ func run() -> void:
 	g.cam = Camera3D.new(); g.add_child(g.cam); g.cam.fov = 15.5; var Fi = load("res://scripts/figure.gd"); while not Fi._wait.is_empty() or Fi._asked != "": Fi.pump(); OS.delay_msec(1)
 	for w in a[1].split(","):
 		if w in ["mount", "horse"]: await horse(w, a[0])
+		elif w in ["react", "bump", "gaits"]: await react(w, a[0])
 		else: await film(w, a[0])
 	quit()
 func film(w: String, out: String) -> void:
@@ -61,3 +64,23 @@ func horse(w: String, out: String) -> void: ## 말에 오르는 모습(mount), �
 		for q in 2: await process_frame
 		await RenderingServer.frame_post_draw; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(525, 0, 350, 310), Vector2i(k % 4 * 350, k / 4 * 310))
 	sheet.crop(1400, 620); sheet.save_png("%s/m_%s.png" % [out, w])
+
+## 사람마다 다른 반응과 걸음새: 왼쪽부터 정해 둔 차례로
+func react(w: String, out: String) -> void:
+	pp.list.clear(); seed(9); root.get_node("Sfx").enabled = false; g.people = pp; var Re = load("res://scripts/react.gd"); var K: Array = {react = ["run", "duck", "freeze", "back", "look", "look"], bump = ["mad", "mad", "sorry", "wob", "shrug", "sorry"], gaits = ["old", "sad", "angry", "happy", "calm", "flee"]}[w]; var ps := []; g.px = 0; g.pz = 14
+	for k in 6:
+		var p = pp.make("ped", (k - 2.5) * 1.25, 0); p.y = y0; p.base = y0; p.inside = true; p.speed = 0; p.yaw = [.5, -.4, .9, .2, 2.6, -1.8][k] if w != "gaits" else PI / 2; p.yaw0 = p.yaw; p.phase0 = k; p.seed = [.12, .27, .41, .33, .75, .3][k]; p.cheer = 0.0; p.carry = ""; pp.list.append(p); ps.append(p)
+		if w == "react": p.flee = 5.0; p.fright = {k = K[k], t = 2.0, d = .08, x = 0.0, z = 14.0, on = false, s = [0, 0, 0, 0, .2, .9][k]}
+		elif w == "bump": p.stop = 2.0; p.old = K[k] == "wob"; p.fright = {k = K[k], t = 1.6, d = 0.0, on = false, s = .2 if k == 0 else .8}; pp.jar(p, Vector2(0, -1), 1.6, .5)
+		else: p.old = k == 0; p.cheer = [0, -.3, 0, .5, 0, 0][k]; p.feel = ["", "sad", "angry", "smile", "", ""][k]; p.feel_t = 99; p.flee = 9.0 if k == 5 else 0.0
+	var marks := [0, 8, 16, 26, 40, 60, 90, 120]; var sheet := Image.create(1400, 260 * marks.size(), false, Image.FORMAT_RGB8); var row := 0; g.cam.position = Vector3(0, y0 + 2.0, 11.5); g.cam.look_at(Vector3(0, y0 + .95, 0)); g.cam.fov = 14.5
+	for q in 20: pp.draw()
+	for t in 121:
+		for k in 6:
+			var p = ps[k]; p.feel_t -= D; p.say_t -= D; if p.feel_t <= 0: p.feel = ""
+			if w == "gaits": var sp: float = [1.0, 1.15, 1.7, 1.5, 1.4, 4.4][k]; p.speed = sp; pp.pace(p, sp, D)
+			elif p.fright: Re.drive(p, D, pp)
+			else: p.speed = 0; p.duck = move_toward(p.duck, 0, D * 2.2)
+		pp.draw()
+		if t in marks: await process_frame; await RenderingServer.frame_post_draw; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(0, 30, 1400, 260), Vector2i(0, row * 260)); row += 1
+	sheet.save_png("%s/m_%s.png" % [out, w])
