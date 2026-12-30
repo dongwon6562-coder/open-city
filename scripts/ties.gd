@@ -85,7 +85,7 @@ func _join() -> void:
 ## 친한 사람에게 말을 걸면 할 말이 있다. 없으면 빈 글
 func word(p: People.Person) -> String:
 	if p.id < 0 or not game.folk.mem.has(p.id) or not game.folk.mem[p.id].a: return ""
-	var l: float = game.folk.mem[p.id].l; var id := p.id
+	var l: float = game.folk.mem[p.id].l; var id := p.id; p.seen = maxf(p.seen, 40.0) # 저절로 하는 인사가 이 말을 덮지 않게
 	if _fit(id) and _once("j%d" % id, 6.0): _mark("j%d" % id); offer = {p = p, id = id, left = 14.0}; p.stop = 14.0; return "저도 당신이랑 일하고 싶어요. 일당만 챙겨 주면 돼요."
 	if l < CLOSE or not _once("t%d" % id, 8.0): return ""
 	var s := tip(); if s != "": _mark("t%d" % id); game.hud.toast("지도에 표시했어요")
