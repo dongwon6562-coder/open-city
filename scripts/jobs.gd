@@ -47,6 +47,7 @@ func say(s: String) -> void: game.hud.toast(s)
 func start(p: Dictionary) -> void:
 	if on(): return
 	if game.active >= 0: say("미션을 하는 중에는 부업을 할 수 없어요"); return
+	if not game.job.is_empty(): say("지금 하는 일을 먼저 끝내세요"); return
 	id = p.id; game.job = {ext = true}; game.target = null; game.timer = -1; t = 0; step = 0; house = null; earned = 0; wave = 0; foes = []; racers = []; mine = null; game.hud.title(p.name); game.hud._sub = p.d; Sfx.play("go")
 	match id:
 		"deliver": food = 100; mine = _loan(p, "hatch", "#1f6f63"); _next_house()
@@ -116,7 +117,7 @@ func _haul() -> void:
 	if house != null: game.target = house; house = null; game.gps_t = 0
 	game.hud.objective = "%s까지 배달 %d/3  ·  짐 상태 %d%%" % [World.place_name(game.target.x, game.target.y), step + 1, int(food)]
 	if Vector2(game.px, game.pz).distance_to(game.target) < 8 and absf(mine.speed()) < 4:
-		var pay := int(far * .28 * (.4 + food / 100 * .6)); earned += pay; game.cash += pay; Sfx.play("coin"); step += 1
+		var pay := int(far * .42 * (.4 + food / 100 * .6)); earned += pay; game.cash += pay; Sfx.play("coin"); step += 1
 		if step >= 3: var b := best(id, earned); win("택배 세 건, 모두 $%s%s" % [game.hud.won(earned), "  새 기록!" if b else ""], 600); return
 		say("배달 완료  +$%s" % game.hud.won(pay)); _next_haul()
 
@@ -200,10 +201,15 @@ func _race(dt: float) -> void:
 	game.hud.objective = "%d위 / 4   ·   %d/%d   ·   %.1f초" % [pos, mine.cp, cps.size() - 1, t]
 	if done == 3 and t > 600: stop("너무 늦었어요")
 
+var _nth := 1
+func _again(pos: int) -> float: ## 같은 코스를 하루에 여러 번 돌면 상금이 준다 (다른 코스는 그대로)
+	var d: int = game.estate.today(); var k := "day:" + id; var o: Array = rec.get(k, [-1, 0]); _nth = int(o[1]) + 1 if int(o[0]) == d else 1
+	if pos < 4: rec[k] = [d, _nth]
+	return [1.0, .5, .25][mini(_nth, 3) - 1]
 func _finish(pos: int) -> void:
-	var b := best(id, snappedf(t, .1), true); var pay := int(TRACKS[id].pay * [1.0, .5, .25, 0.0][pos - 1])
+	var b := best(id, snappedf(t, .1), true); var pay := int(TRACKS[id].pay * [1.0, .5, .25, 0.0][pos - 1] * _again(pos))
 	if pos == 1: rec[id + "_wins"] = rec.get(id + "_wins", 0) + 1
-	var c := mine; win("%d위  %.1f초%s" % [pos, t, "  새 기록!" if b else ""], pay); game.hud._title = "우승!" if pos == 1 else "%d위" % pos; c.mode = "player"
+	var c := mine; win("%d위  %.1f초%s%s" % [pos, t, "  새 기록!" if b else "", "  오늘 %d번째라 상금이 줄었어요" % _nth if _nth > 1 and pay > 0 else ""], pay); game.hud._title = "우승!" if pos == 1 else "%d위" % pos; c.mode = "player"
 
 ## 상대 레이서 운전
 func drive(c: Cars.Car, dt: float) -> void:

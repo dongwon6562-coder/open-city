@@ -271,8 +271,15 @@ func _lairs(me: Vector2) -> void:
 	if game.active >= 0 or game.stars > 0 or game.me.inside: return
 	for i in open_lairs():
 		if spots[i].distance_to(me) < 85:
-			var o := {w = ["bat", "pistol", "fist", "pistol", "bat"], hp = 50.0, skill = 1.0, r = 6.0, wait = true}; if i == 3: o.boss = 260.0; o.hp = 60.0
-			gang = {i = i, foes = game.fight.spawn(spots[i], 4 + lairs.size(), o), on = false}; break
+			var o := _tough(); o.wait = true; if i == 3: o.boss = 420.0
+			gang = {i = i, foes = game.fight.spawn(spots[i], 5 + lairs.size(), o), on = false, more = 1}; break
+## 근거지를 하나씩 잃을수록 남은 패가 더 단단히 버틴다
+func _tough() -> Dictionary: return {w = ["pistol", "bat", "pistol", "pistol", "bat"], hp = 62.0 + 7.0 * lairs.size(), skill = 1.05 + .06 * lairs.size(), r = 7.0}
+func _backup(n: int) -> void: ## 반쯤 쓰러지면 뒤쪽에서 지원이 온다
+	var at: Vector2 = spots[gang.i]; var me := Vector2(game.px, game.pz); var d := (at - me).normalized() if at.distance_to(me) > 1 else Vector2(0, 1); var v := at + d * 14
+	for a in [0.0, .8, -.8, 1.6, -1.6]:
+		var q := at + d.rotated(a) * 16; if World.land(q.x, q.y) > .5 and City.hits(q.x, q.y, .6, City.ground(q.x, q.y) + .6).is_empty(): v = q; break
+	var o := _tough(); o.r = 3.0; gang.more -= 1; gang.foes += game.fight.spawn(v, n, o); game.hud.toast("핀치 패의 지원이 왔어요!"); Sfx.play("star", .6)
 func _clear_gang() -> void:
 	for f in gang.foes: if not f.ko: f.gone = true
 	gang = {}
@@ -280,6 +287,7 @@ func _clear_gang() -> void:
 func step() -> bool:
 	if gang.is_empty() or not gang.on: return false
 	var n: int = gang.foes.filter(func(f): return not f.ko and not f.gone).size(); game.hud.objective = "핀치 패를 쓰러뜨리세요  ·  %d명 남음" % n
+	if gang.more > 0 and n <= gang.foes.size() / 2: _backup(3 + lairs.size() / 2); return true
 	if n == 0:
 		var i: int = gang.i; var pay := 1200 if i < 3 else 6000; lairs[i] = true; gang = {}; game.estate._clear(); game.cash += pay; game.law.shame(-5)
 		if i == 3: deal = "done"; game.hud.passed("사일러스 핀치를 몰아냈어요", pay); game.hud._title = "이제 이 도시의 가게는 안전해요"

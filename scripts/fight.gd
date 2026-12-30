@@ -128,7 +128,7 @@ func _fire() -> void:
 
 func _toward() -> float: ## 겨누는 방향
 	var me: People.Person = game.me; return atan2(lock.x - me.x, lock.z - me.z) if lock else atan2(carlock.x - me.x, carlock.z - me.z) if carlock else game.cam_yaw
-func _lawful() -> bool: return game.active >= 0 and game.story.hot() or in_fight() and (game.active >= 0 or not game.job.is_empty()) or (lock != null and lock.kind == "thief")
+func _lawful() -> bool: return game.active >= 0 and game.story.hot() or in_fight() and (game.active >= 0 or not game.job.is_empty()) or game.crew.gang.size() > 0 or (lock != null and lock.kind == "thief")
 ## 차창: 앞이나 왼쪽은 운전석 창, 오른쪽은 조수석 창으로 팔을 내민다
 func _window(c: Cars.Car, yaw: float) -> Vector3:
 	var q: Array = Cars.info[c.type].seat; var s := 1.0 if angle_difference(c.yaw, yaw) > -.35 else -1.0

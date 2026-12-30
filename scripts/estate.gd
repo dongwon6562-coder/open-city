@@ -73,6 +73,7 @@ func let_item(id: String) -> Dictionary:
 	return {n = "세놓기", d = "하루 $%s. 세놓은 집에서는 잘 수 없어요" % game.hud.won(rent(id)), p = -1, f = func(): let_[id] = 0.0; game.shops.note = "세입자가 들어왔어요"; game.save()}
 
 # ---------- 시간 ----------
+func nap() -> void: _at = game.clock; _day = today(); game.crew._day = _day ## 깨자마자 또 잔 시간은 장사도 일당도 세지 않는다 (잠만 자서 돈이 쌓이지 않게)
 func tick(dt: float) -> void:
 	_t -= dt; if _t > 0: return
 	_t = 1.0; if _at < 0 or _at > game.clock: _at = game.clock

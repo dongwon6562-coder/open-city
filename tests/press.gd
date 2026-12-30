@@ -11,7 +11,7 @@ func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); root.disable_3d = true
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await wait(4); g.start(); await wait(4); H = g.hud; S = g.shops; H.probe = []
 	if "small" not in a: H.ins = Vector4(108, 16, 108, 38)
-	for k in ["shops", "menu"]: if k in a: await call(k)
+	for k in ["shops", "menu", "rooms"]: if k in a: await call(k)
 	print("누른 단추 %d, 찾은 것 %d" % [n, bad.size()]); print("결과 끝남"); quit()
 func look(where: String) -> String: ## 다시 그리고 글자를 살핀다. 화면에 있는 글자를 이어 돌려준다
 	H.queue_redraw(); await wait(2); var R := []; var out := ""; var sz: Vector2 = H.sz(); var seen := {}
@@ -100,3 +100,29 @@ func sub(f: String, where: String) -> void:
 		if label(H._btn[i][0]).contains("처음부터"): i += 1; continue
 		await press(i, where, now); i += 1
 	if H.menu: H.close_menu()
+func rooms() -> void: ## 모든 방: 들어가지는가, 할 일 자리에 설 수 있는가, 누르면 반응이 있는가
+	var R = g.rooms; var kinds := {}; var i0 := 0; var a := OS.get_cmdline_user_args(); if a.size() > 1 and a[1].is_valid_int(): i0 = int(a[1])
+	for i in range(i0, R.list.size(), 3):
+		var p: Dictionary = R.list[i]; if p.k == "sub": continue
+		kinds[p.k] = 1; g.state = "play"; g.clear_stars(); g.hour = 14.0 if p.k != "bar" else 20.0; g.respawn(p.at + p.street * 2); g.me.down = 0; await phys(2)
+		var w: String = p.k + " " + p.id
+		if R.near_door().is_empty(): rep("문이 안 잡힘", w)
+		R.enter(p); await phys(3); if R.cur != p: rep("못 들어감", w + " " + H._toast); continue
+		for rich in [0, 100000]:
+			for act in ["exit"] + p.acts.keys():
+				if act == "exit": continue
+				if R.cur != p: R.enter(p); await phys(2)
+				var at: Vector2 = p.acts[act]; g.me.x = at.x; g.me.z = at.y; g.px = at.x; g.pz = at.y; await phys(12); var off: float = Vector2(g.me.x, g.me.z).distance_to(at)
+				if off > 1.2: rep("자리가 막힘", "%s %s %.1fm" % [w, act, off])
+				if R.can() != act: rep("버튼이 다름", "%s %s 대신 %s" % [w, act, R.can()])
+				if H._use_name() == "": rep("이름 없음", w + " " + act)
+				g.cash = rich; g.health = 50.0; g.law.rep = 10; H._toast = ""; var c0: int = g.cash; var st := str([R.act, g.hour, H.shop]); R.use(); n += 1; await phys(3)
+				if g.cash < 0: rep("빚", w + " " + act)
+				if H._toast == "" and g.cash == c0 and st == str([R.act, g.hour, H.shop]) and R.cur == p: rep("반응 없음", "%s %s 돈 %d" % [w, act, rich])
+				if H.shop: H.close_shop()
+				R.act = ""; g.state = "play"
+		if R.cur != p: R.enter(p); await phys(2)
+		g.me.x = p.door.x; g.me.z = p.door.y; await phys(3); if R.can() != "exit": rep("나가기 없음", w + " " + R.can())
+		else: R.use(); await phys(3); if R.cur: rep("못 나감", w)
+	print(kinds.keys())
+func phys(k: int) -> void: for i in k: await physics_frame

@@ -54,8 +54,10 @@ func lair() -> void:
 	for i in 4:
 		var s: Vector2 = B.spots[i]; await to(s + Vector2(0, 40) if W.land(s.x, s.y + 40) > .5 else s + Vector2(0, -40)); await wait(40); ok(B.gang.size() > 0 and B.gang.foes.all(func(f): return W.land(f.x, f.z) > .5 and C.hits(f.x, f.z, .3, f.y + .6).is_empty()), "근거지 %d: %d명" % [i, B.gang.foes.size() if B.gang else 0])
 		if B.gang.is_empty(): continue
-		var c0: int = g.cash; var fs: Array = B.gang.foes; g.fight.damage(fs[0], 5.0, g.me); await wait(40); ok(g.job.has("own"), "싸움이 시작됨"); for f in fs: g.fight.knock_out(f, Vector2.ZERO, g.me)
-		await wait(5); ok(B.lairs.has(i) and g.job.is_empty() and g.cash > c0, "무너뜨림 +%d" % (g.cash - c0)); ok(g.stars == 0, "별 없음")
+		var c0: int = g.cash; var fs: Array = B.gang.foes; g.fight.damage(fs[0], 5.0, g.me); await wait(40); ok(g.job.has("own"), "싸움이 시작됨"); for w in 3:
+			if B.gang.size(): for f in B.gang.foes.duplicate(): if not f.ko: g.fight.knock_out(f, Vector2.ZERO, g.me)
+			await wait(5)
+		ok(B.lairs.has(i) and g.job.is_empty() and g.cash > c0, "무너뜨림 +%d" % (g.cash - c0)); ok(g.stars == 0, "별 없음")
 	ok(B.deal == "done" and g.estate.daily("bar0") > d0 * 1.3, "수입 %d → %d" % [d0, g.estate.daily("bar0")])
 func trade() -> void:
 	var E = g.estate; var X = E.trade; print(X.WANT.keys().filter(func(k): return not load("res://scripts/cars.gd").TYPES.has(k)))

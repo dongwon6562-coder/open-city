@@ -471,7 +471,7 @@ func _draw() -> void:
 func _draw_toast() -> void: # 짧은 알림. 메뉴와 가게 위에도 보인다
 	if _toast_t <= 0: return
 	var s := sz(); var al := clampf(_toast_t * 2, 0, 1); var n := 22; var hi := menu or shop; var mid := Vector2(s.x / 2, s.y * .26); var most := s.x - 40
-	if menu: mid = Vector2(mr.get_center().x, mr.end.y - 60); most = mr.size.x - 20
+	if menu: mid = Vector2(mr.get_center().x - 32, mr.end.y - 56); most = mr.size.x - 84
 	elif shop: most = s.x * .47 - ins.x - 24; mid = Vector2(ins.x + most / 2, s.y - ins.w - 60)
 	var w := txt.get_string_size(_toast, 0, -1, n).x + 40
 	while w > most and n > 13: n -= 1; w = txt.get_string_size(_toast, 0, -1, n).x + 40

@@ -105,7 +105,7 @@ func pay(n: int) -> bool:
 func tap(e: Dictionary) -> void: ## 물건 줄을 누른다. 바뀐 것이 없으면 왜 그런지라도 알려 준다
 	var a := [game.cash, tab, cur.get("id", ""), show.duplicate(), look.duplicate(), garage.size()]; var li := str(items().map(func(q): return [q.n, q.d] if q else 0)); note = ""; e.f.call()
 	if not game.hud.shop or note != "" or game.hud._toast_t > 3.1 or a != [game.cash, tab, cur.get("id", ""), show, look, garage.size()]: return
-	if li == str(items().map(func(q): return [q.n, q.d] if q else 0)): note = "이미 가지고 있어요" if e.get("on", false) and e.p < 0 else e.d; Sfx.play("tap")
+	if li == str(items().map(func(q): return [q.n, q.d] if q else 0)): note = "이미 가지고 있어요" if e.get("on", false) and e.p < 0 and tab != "own" else e.d; Sfx.play("tap")
 
 # ---------- 열고 닫기 ----------
 func open(p: Dictionary) -> void:
@@ -235,8 +235,11 @@ func _pick_wear(t: String, i: int) -> void:
 
 func _buy_home() -> void:
 	if pay(cur.price): homes[cur.id] = true; tab = "rest"; note = "이제 여기가 집이에요"; Sfx.play("win", .7)
+var _slept := -99.0
 func _sleep(h: float) -> void:
-	game.clock += fposmod(h - game.hour, 24.0); game.hour = h; game.health = max_hp; game.weather.next(); game._set_env(); game.save(); note = ""; game.hud.close_shop(); game.hud.toast("푹 쉬었어요. 저장했어요")
+	var nap: bool = game.clock - _slept < 8 and game.estate.mine.size() + game.estate.let_.size() > 0; if not nap: game.estate.tick(9.0)
+	game.clock += fposmod(h - game.hour, 24.0); game.hour = h; game.health = max_hp; game.weather.next(); game._set_env(); game.save(); note = ""; game.hud.close_shop(); if nap: game.estate.nap()
+	_slept = game.clock; game.hud.toast("저장했어요. 방금 자고 또 자서 그동안 가게는 쉬었어요" if nap else "푹 쉬었어요. 저장했어요")
 func _buy_gun(w: String) -> void:
 	if game.fight.owned.has(w) or not pay(Fight.WEAPONS[w].price): return
 	game.fight.give(w, Fight.WEAPONS[w].get("box", 0)); game.fight.weapon = w
