@@ -276,6 +276,31 @@ STREET = """
 차로 치고 달아나더니, 여기 있었네!|You hit me and drove off! There you are!
 내 돈 내놔!|Give me my money back!
 잠깐, 어디서 본 얼굴인데… 당신한테는 안 팔아요.|Hold on, I know that face... I'm not selling to you.
+내 집에서 나가!|Get out of my house!
+당신 누구야! 어떻게 들어왔어?|Who are you?! How did you get in here?
+지금 경찰에 전화할 거예요!|I'm calling the police right now!
+여기 도둑이 들었어요! 빨리 와 주세요!|Someone broke in! Please, hurry!
+제발 해치지 마요! 돈은 옷장 안에 있어요!|Please, don't hurt me! The money's in the closet!
+다, 다 가져가요! 옷장 안에 돈이 있어요!|T-take it all! There's cash in the closet!
+저기요, 그거 제 자리인데요?|Excuse me, that's my desk.
+잠깐, 직원 맞아요? 보안 부를게요!|Wait, do you even work here? I'm calling security!
+마, 말씀하시는 대로 할게요!|O-okay! Whatever you say!
+거기 누구야! 꼼짝 마!|Who's there? Don't move!
+…거기 누구야?|...Who's there?
+누구 왔어?|Is somebody there?
+무슨 소리지?|What was that?
+지금 뭐 하는 거예요? 나가 주세요!|What are you doing? Please leave!
+알았어요, 전화 끊을게요!|Okay, okay! I'm hanging up!
+찾았다! 손 들어!|Got you! Hands up!
+여긴 없어.|Nothing here.
+집주인 말이 맞네. 가자.|Looks like they were right. Let's go.
+보안입니다! 멈추세요!|Security! Stop right there!
+안녕하세요. 약속하고 오셨어요?|Hi there. Do you have an appointment?
+편하게 있어요. 배고프면 냉장고 열어 봐요.|Make yourself at home. Check the fridge if you're hungry.
+어서 와요. 앉아요!|Come on in. Have a seat!
+난 나갈래! 경찰 불러!|I'm out of here! Call the cops!
+제발 쏘지 마요…|Please don't shoot...
+알았어요! 안 나갈게요!|Okay! I'm not going anywhere!
 """
 # 자막 없이 들리는 말: 지나가며 듣는 이야기와 통화, 화난 말
 TALK = """I'm on my way, give me ten minutes.|Yeah, no, I totally get it.|So what did she say?|I'll pick it up after work.|Did you call your mom?|It's just around the corner.|Honestly, I'm so tired today.|Are you kidding? That's great!|I was thinking pizza tonight.|No, I left it at the office.|Okay, sounds good. See you then.|You would not believe my morning."""
