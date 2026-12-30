@@ -216,7 +216,8 @@ func _serve(S: Spot, dt: float) -> void:
 			if S.t > .75 and S.t - dt <= .75: Sfx.at("coin", o, .22, 1.1, 4)
 			if S.t > .9:
 				S.step = 0; S.t = 0
-				if S.mine: S.mine = false; bite = {k = S.k, t = 0.0, left = FOOD[S.k][2]}; if S.who: S.who.hello = 0.0
+				if S.mine and S.who: S.who.hello = 0.0
+				if S.mine: S.mine = false; bite = {k = S.k, t = 0.0, left = FOOD[S.k][2]}
 				elif first: S.line.pop_front(); first.duty = {k = "eat", f = S.k, t = randf_range(0, 2)}; first.e = null; first.did = ""; first.act = {}; if game.folk: _leave(first)
 	if S.mine and Vector2(game.px, game.pz).distance_to(S.to(AT[S.k][1][0], AT[S.k][1][1])) > 3.2: # 돈만 내고 떠났다
 		S.mine = false; S.step = 0; bite = {k = S.k, t = 0.0, left = FOOD[S.k][2]}

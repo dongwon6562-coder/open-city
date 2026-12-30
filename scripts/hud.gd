@@ -246,7 +246,9 @@ func close_menu() -> void: menu = false; get_tree().paused = false; queue_redraw
 
 # ---------- 그리기 도구 ----------
 var up := false ## 위로 단추를 누르고 있나
+var probe = null ## 검사용: 그린 글자를 여기에 모은다 (tests/press.gd)
 func _t(f: Font, p: Vector2, s: String, size: int, c := PAPER, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, sh := true) -> void:
+	if probe != null: probe.append([f, p, s, size, al, w])
 	if al == HORIZONTAL_ALIGNMENT_CENTER and w < 0: w = 1200; p.x -= 600
 	elif al == HORIZONTAL_ALIGNMENT_RIGHT and w < 0: w = 900; p.x -= 900
 	if sh: draw_string_outline(f, p, s, al, w, size, maxi(4, size / 6), Color(INK, .75))
@@ -415,9 +417,10 @@ func _star(c: Vector2, r: float, col: Color) -> void:
 
 func _draw() -> void:
 	if not game or not game.me: return
-	_btn.clear()
+	_btn.clear(); if probe != null: probe.clear()
 	if game.state == "title": _draw_title(); return
-	if shop: _draw_shop(); return
+	if shop: _draw_shop(); _draw_toast(); return
+	if menu: _draw_menu(); _draw_toast(); return
 	var s := sz()
 	if game.story.ask.size(): game.story.panel(self, s); return
 	if game.story.talk.size():
@@ -458,14 +461,21 @@ func _draw() -> void:
 		var bw := 740.0 if not game.car else 560.0; var L: Array = game.story.rows(txt, line, 25, bw - 56); var bh := 74 + L.size() * 34; var r := Rect2(s.x / 2 - bw / 2, s.y - ins.w - 10 - bh, bw, bh); _box(r, Color(INK, .84), 18); _t(big, r.position + Vector2(28, 38), speaker, 24, SUNC, 0, -1, false); for i in L.size(): _t(txt, r.position + Vector2(28, 78 + i * 34), L[i], 25, PAPER, 0, 700, false)
 	if game.guide.show_t > 0 and _toast_t <= 0 and _title_t <= 0: # 도움말
 		var al := clampf(minf(game.guide.show_t, Guide.LONG - game.guide.show_t) * 4, 0, 1); var w := txt.get_string_size(game.guide.text, 0, -1, 20).x + 116; var r0 := Rect2(s.x / 2 - w / 2, s.y * .26, w, 44); _box(r0, Color(INK, .78 * al), 22); _box(Rect2(r0.position + Vector2(8, 8), Vector2(66, 28)), Color(SUNC, al), 14); _t(txt, r0.position + Vector2(41, 28), "도움말", 16, Color(INK, al), HORIZONTAL_ALIGNMENT_CENTER, -1, false); _t(txt, r0.position + Vector2(88, 29), game.guide.text, 20, Color(PAPER, al), 0, -1, false)
-	if _toast_t > 0:
-		var al := clampf(_toast_t * 2, 0, 1); var w := txt.get_string_size(_toast, 0, -1, 22).x + 40; _box(Rect2(s.x / 2 - w / 2, s.y * .26, w, 42), Color(INK, .72 * al), 21); _t(txt, Vector2(s.x / 2, s.y * .26 + 29), _toast, 22, Color(PAPER, al), HORIZONTAL_ALIGNMENT_CENTER, -1, false)
+	_draw_toast()
 	if _title_t > 0 and game.state == "play":
 		var al := clampf(_title_t, 0, 1); _t(big, Vector2(s.x / 2, s.y * .45), _title, 76, Color(_title_c, al), HORIZONTAL_ALIGNMENT_CENTER); _t(txt, Vector2(s.x / 2, s.y * .45 + 40), _sub, 26, Color(PAPER, al), HORIZONTAL_ALIGNMENT_CENTER)
 	if game.state == "down":
 		draw_rect(Rect2(Vector2.ZERO, s), Color(INK, clampf((3.6 - game.down_t) * .35, 0, .8))); _t(big, Vector2(s.x / 2, s.y * .52), game.down_why, 110, RED, HORIZONTAL_ALIGNMENT_CENTER)
 	if fade > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(INK, fade)); fade = maxf(0, fade - .05)
-	if menu: _draw_menu()
+
+func _draw_toast() -> void: # 짧은 알림. 메뉴와 가게 위에도 보인다
+	if _toast_t <= 0: return
+	var s := sz(); var al := clampf(_toast_t * 2, 0, 1); var n := 22; var hi := menu or shop; var mid := Vector2(s.x / 2, s.y * .26); var most := s.x - 40
+	if menu: mid = Vector2(mr.get_center().x, mr.end.y - 60); most = mr.size.x - 20
+	elif shop: most = s.x * .47 - ins.x - 24; mid = Vector2(ins.x + most / 2, s.y - ins.w - 60)
+	var w := txt.get_string_size(_toast, 0, -1, n).x + 40
+	while w > most and n > 13: n -= 1; w = txt.get_string_size(_toast, 0, -1, n).x + 40
+	_box(Rect2(mid.x - w / 2, mid.y, w, 42), Color(SUNC if hi else INK, al * (1.0 if hi else .72)), 21); _t(txt, mid + Vector2(0, 29), _toast, n, Color(INK if hi else PAPER, al), HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 
 ## 다음에 살 것과 모은 돈. 돈이 들어오거나 미션이 끝났을 때 잠깐 보인다
 var goal_t := 0.0; var _cash := -1
@@ -586,7 +596,7 @@ func _draw_shop() -> void:
 		var cp: int = S.cost(int(e.p)); if cp != e.p and e.p > 0: _t(txt, rr.position + Vector2(w - 20, 62), "%d%% %s" % [absi(roundi((float(cp) / e.p - 1) * 100)), "할인" if cp < e.p else "비싸게"], 14, TEAL if cp < e.p else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		if e.p >= 0: _t(txt, rr.position + Vector2(w - 20, 44 if cp == e.p else 38), "$" + won(cp) if cp > 0 else "무료", 23, SUNC if game.cash >= cp else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		elif on: strip(PackedVector2Array([rr.position + Vector2(w - 44, 35), rr.position + Vector2(w - 35, 45), rr.position + Vector2(w - 18, 24)]), TEAL, 5, true)
-		_btn.append([rr, e.f])
+		_btn.append([rr, S.tap.bind(e)])
 	var by := s.y - ins.w - 24
 	if S.note != "": _t(txt, Vector2(x, by), S.note, 20, SUNC, 0, -1, false)
 	if pages > 1:
@@ -706,7 +716,6 @@ func _draw_menu() -> void:
 	if game.missions.size(): _button(Rect2(x + h + 14, y + 378, h, 54), "이야기 %d/%d" % [game.story.done.size(), game.missions.size()], func(): story = true)
 	if game.law.feed.size(): _t(txt, Vector2(x, y + 508), "소문", 19, SUNC, 0, -1, false)
 	for i in mini(3, game.law.feed.size()): _t(txt, Vector2(x, y + 532 + i * 25), game.law.feed[i], 16, Color(PAPER, .85), 0, w, false)
-	_t(txt, Vector2(x, y + m - 74), "소리: Nicholas A. Judy, muted.io, USC Cinema, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson  ·  음악: Loyalty Freak Music, HoliznaCC0, John Bartmann  ·  목소리: Kokoro-82M (Apache 2.0)  ·  사람: MakeHuman  ·  재질, 나무, 가구: Poly Haven", 13, Color(PAPER, .5), 0, w, false)
 	_button(Rect2(x, y + m - 60, w, 50), "정말 지울까요? 한 번 더 누르면 처음부터" if confirm else "처음부터 다시 시작", _reset)
 
 var todo := false; var story := false
@@ -722,6 +731,7 @@ func _todo(x: float, y: float, w: float, m: float) -> void:
 
 var tune := false
 ## 조작 설정: 누를 때마다 다음 값으로 바뀐다
+const CREDIT := "소리: Nicholas A. Judy, muted.io, USC Cinema, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson  ·  음악: Loyalty Freak Music, HoliznaCC0, John Bartmann  ·  목소리: Kokoro-82M (Apache 2.0)  ·  사람: MakeHuman  ·  재질, 나무, 가구: Poly Haven"
 func _tune(x: float, y: float, w: float, _m: float) -> void:
 	var o: Dictionary = game.opt
 	var pct := func(v: float) -> String: return "%d%%" % roundi(v * 100)
@@ -732,6 +742,7 @@ func _tune(x: float, y: float, w: float, _m: float) -> void:
 		["진동", "켜짐" if Sfx.haptic else "꺼짐", func(): Sfx.haptic = not Sfx.haptic; Sfx.buzz(40, .7)], ["도움말", "켜짐" if o.tips else "꺼짐", func(): o.tips = not o.tips]]
 	for i in L.size(): _button(Rect2(x, y + i * 50, w, 45), L[i][0] + "   " + L[i][1], L[i][2])
 	_button(Rect2(x, y + L.size() * 50 + 6, w * .5, 50), "돌아가기", func(): tune = false; game.save(), true); _button(Rect2(x + w * .55, y + L.size() * 50 + 6, w * .45, 50), "속도 기록", func(): tune = false; meter = true)
+	var cr: Array = game.story.rows(txt, CREDIT, 13, w); for i in cr.size(): _t(txt, Vector2(x, y + L.size() * 50 + 78 + i * 18), cr[i], 13, Color(PAPER, .6), 0, -1, false)
 
 func _wipe_meter() -> void:
 	if _wipe: game.meter.clear()

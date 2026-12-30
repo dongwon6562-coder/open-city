@@ -93,7 +93,9 @@ func tick(dt: float) -> void: ## 매 순간. 탄 동안에는 사람 대신 말�
 		vy -= 14 * dt; b.y += vy * dt; b.sp = move_toward(b.sp, _leap, dt * 30)
 	_move(b, dt); if on == null: return
 	var gy := City.ground(b.x, b.z, b.y + .4)
-	if air and vy < 0 and b.y <= gy: air = false; b.y = gy; var hard := -vy; vy = 0; game.shake = maxf(game.shake, .12); for q in 2: Sfx.at("hoof", Vector3(b.x, gy, b.z), .9, .75 + q * .1, 6); if hard > 11: game.animals.hit(b, (hard - 11) * 25, b.x, b.z); drop(5.0)
+	if air and vy < 0 and b.y <= gy:
+		air = false; b.y = gy; var hard := -vy; vy = 0; game.shake = maxf(game.shake, .12); for q in 2: Sfx.at("hoof", Vector3(b.x, gy, b.z), .9, .75 + q * .1, 6)
+		if hard > 11: game.animals.hit(b, (hard - 11) * 25, b.x, b.z); drop(5.0)
 	elif not air and gy < b.y - .75: air = true; vy = 0; _leap = b.sp # 둑에서 뛰어내린다
 	if on == null: return
 	me.x = b.x; me.z = b.z; me.y = b.y; me.yaw = b.yaw; me.speed = 0; me.air = false; _lean = lerpf(_lean, clampf(b.sp / TOP[3], 0, 1), minf(1, dt * 4)); _steps(b, dt); _trample(b)

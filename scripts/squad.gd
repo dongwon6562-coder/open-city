@@ -75,7 +75,10 @@ func best(p: People.Person, T: Vector2, flank: bool) -> Dictionary:
 		var L: float = game.cover.reach(F)
 		for k in ([clampf((o - F.at).dot(F.t), -L, L), 0.0] if F.low else [L, -L]):
 			var at := Cover.stand(F, k); var sc := o.distance_to(at) + absf(dl - 13) * .7 + (0.0 if F.low else 2.0)
-			if flank: var ad := absf(angle_difference(cur, (at - T).angle())); if ad < .7: continue; sc -= ad * 7
+			if flank:
+				var ad := absf(angle_difference(cur, (at - T).angle()))
+				if ad < .7: continue
+				sc -= ad * 7
 			if sc >= bs or taken.any(func(u): return u.distance_to(at) < 1.7) or not game.cover.room(at, p.y) or absf(City.ground(at.x, at.y, p.y) - p.y) > 1.5: continue
 			var out: Vector2 = at
 			if not F.low:

@@ -144,8 +144,11 @@ func _brush(dt: float) -> void:
 		var d := Vector2(p.x - me.x, p.z - me.z); if absf(d.x) > .6 or absf(d.y) > .6 or absf(p.y - me.y) > 1: continue
 		var l := d.length(); if l > .52 or l < .001: continue
 		d /= l; var f := Vector2(sin(me.yaw), cos(me.yaw)); var hit: bool = me.speed > .8 and f.dot(d) > .1
-		if not p.duty.has("fix"): var q := City.keep(p.x + d.x * (.52 - l), p.z + d.y * (.52 - l), p.y); if City.hits(q.x, q.y, .3, p.y + .5).is_empty(): p.x = q.x; p.z = q.y
-		else: me.x -= d.x * (.52 - l); me.z -= d.y * (.52 - l)
+		if p.duty.has("fix"): me.x -= d.x * (.52 - l); me.z -= d.y * (.52 - l)
+		else:
+			var q := City.keep(p.x + d.x * (.52 - l), p.z + d.y * (.52 - l), p.y)
+			if City.hits(q.x, q.y, .3, p.y + .5).is_empty(): p.x = q.x; p.z = q.y
+			else: me.x -= d.x * (.52 - l); me.z -= d.y * (.52 - l)
 		if not hit or st._clock < p.brush: continue
 		p.brush = st._clock + 1.6; game.people.jar(p, d, 1.1 if me.speed < 3 else 2.4, signf(f.cross(d))); Sfx.at("cloth", Vector3(p.x, p.y + 1.2, p.z), .5); if p.flee > 0 or p.hands > 0 or p.call > 0: continue
 		if me.speed > 4.4: p.stag = .45; p.kx = d.x * 1.6; p.kz = d.y * 1.6; Sfx.voice("ugh", p.fem, Vector3(p.x, p.y + 1.5, p.z), .6)

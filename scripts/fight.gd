@@ -212,7 +212,7 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 		return
 	game.squad.hurt(v)
 	game.people.jar(v, d, (clampf(3.5 + dmg * .17, 4, 10)) * (.6 if v.boss else 1.0), _side(src)); var ped := v.kind == "ped"; v.hp -= dmg; v.stag = .42 if not v.boss else .18; v.at = 0; v.kx = d.x * 3; v.kz = d.y * 3; v.hurt_t = 4; v.cool = maxf(v.cool, .35)
-	if src == game.me: hits_row += 1; hits_t = 2.5; mark = .25; mark_ko = v.hp <= 0; if not gun: slow = maxf(slow, .045 if dmg < 20 else .08); Sfx.buzz(25, .6 if dmg < 20 else 1.0)
+	if src == game.me: hits_row += 1; hits_t = 2.5; mark = .25; mark_ko = v.hp <= 0; slow = slow if gun else maxf(slow, .045 if dmg < 20 else .08); Sfx.buzz(25, .6 if dmg < 20 else 1.0)
 	Sfx.voice("ugh" if v.hp > 0 else "scream" if gun else "yell", v.fem, Vector3(v.x, v.y + 1.6, v.z), .8)
 	bleed(at, d, 9 if gun or dmg > 30 else 4)
 	Sfx.at("hit", Vector3(v.x, v.y + 1, v.z), 1, randf_range(.88, 1.1), 7)

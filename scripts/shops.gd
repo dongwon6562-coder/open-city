@@ -102,6 +102,11 @@ func pay(n: int) -> bool:
 	if game.cash < n: note = "돈이 $%s 모자라요" % game.hud.won(n - game.cash); Sfx.play("fail", .5, 1.6); return false
 	game.cash -= n; Sfx.play("coin"); note = ""; return true
 
+func tap(e: Dictionary) -> void: ## 물건 줄을 누른다. 바뀐 것이 없으면 왜 그런지라도 알려 준다
+	var a := [game.cash, tab, cur.get("id", ""), show.duplicate(), look.duplicate(), garage.size()]; var li := str(items().map(func(q): return [q.n, q.d] if q else 0)); note = ""; e.f.call()
+	if not game.hud.shop or note != "" or game.hud._toast_t > 3.1 or a != [game.cash, tab, cur.get("id", ""), show, look, garage.size()]: return
+	if li == str(items().map(func(q): return [q.n, q.d] if q else 0)): note = "이미 가지고 있어요" if e.get("on", false) and e.p < 0 else e.d; Sfx.play("tap")
+
 # ---------- 열고 닫기 ----------
 func open(p: Dictionary) -> void:
 	if p.k == "job": game.jobs.start(p); return
@@ -244,7 +249,7 @@ func _eat(p: int, h: int) -> void:
 	elif pay(p): game.health = minf(max_hp, game.health + h)
 func _drink(p: int, h: int, k: float) -> void:
 	if game.tipsy > 5 and k > 0: note = "바텐더: 오늘은 그만 마셔요"; return
-	if pay(p): game.health = minf(max_hp, game.health + h); game.tipsy = maxf(0, game.tipsy + k); note = "캬!" if k > 0 else ""
+	if pay(p): game.health = minf(max_hp, game.health + h); game.tipsy = maxf(0, game.tipsy + k); note = "캬!" if k > 0 else "바삭해요" if p > 0 else "시원해요"
 func _sip(p: int, h: int, k: float) -> void:
 	if game.health >= max_hp - 1 and game.tipsy <= 0: note = "배가 불러요. 체력이 이미 가득해요"
 	elif pay(p): game.health = minf(max_hp, game.health + h); game.tipsy = maxf(0, game.tipsy + k); note = "따뜻해서 좋네요"

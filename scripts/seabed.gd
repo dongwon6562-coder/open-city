@@ -68,7 +68,9 @@ func _fill(rows: int) -> void:
 			var yaw := hash_(i, j, 4) * TAU; var s := hash_(i, j, 5); var kp := lump(x, z, 21) if d > 4.0 else 0.0; var rk := lump(x + 90, z, 33)
 			if game.relics and game.relics.near_wreck(x, z) and kp > .5: kp = .5
 			if kp > .56 and r < .62: _put("kelp", x, y - .05, z, yaw, Vector3.ONE * minf(.65 + .6 * s, (d - .5) / 4.4))
-			elif rk > .60 and r > .45: _put("rock", x, y - .15, z, yaw, Vector3(.35 + 1.5 * s * s, .3 + 1.1 * s * hash_(i, j, 6), .35 + 1.3 * s * s)); if r > .75: _put("urchin", x + .9 + s, World.land(x + .9 + s, z + .3), z + .3, yaw, Vector3.ONE * (.8 + s))
+			elif rk > .60 and r > .45:
+				_put("rock", x, y - .15, z, yaw, Vector3(.35 + 1.5 * s * s, .3 + 1.1 * s * hash_(i, j, 6), .35 + 1.3 * s * s))
+				if r > .75: _put("urchin", x + .9 + s, World.land(x + .9 + s, z + .3), z + .3, yaw, Vector3.ONE * (.8 + s))
 			elif r < .05: _put("rock", x, y - .1, z, yaw, Vector3.ONE * (.2 + .5 * s))
 			elif r > .965: _put("star", x, y + .01, z, yaw, Vector3.ONE * (.8 + s))
 			if d < 9 and lump(x, z + 50, 44) > .52: for q in 3: var u := x + (hash_(i, j, 7 + q) - .5) * STEP; var w := z + (hash_(i, j, 17 + q) - .5) * STEP; _put("grass", u, World.land(u, w) - .03, w, yaw + q * 2, Vector3.ONE * (.7 + .8 * s))

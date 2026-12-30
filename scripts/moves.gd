@@ -317,5 +317,7 @@ func tick(dt: float) -> void:
 	if e: _roof.set_instance_transform(0, Transform3D(Basis(), Vector3(c.x, World.SEA, c.z)))
 	if e != eye: eye = e; game.relics.bed.murk(e); _tint.visible = e; _roof.visible_instance_count = int(e); Sfx.under = e; game._set_env()
 	_see_t -= dt
-	if _see_t <= 0 and me.mo.is_empty() and me.speed > .5 and not me.inside and not game.car: _see_t = .15; _see = probe(me, Vector2(sin(me.yaw), cos(me.yaw)), 1.0); if _see and _see.k != "edge" and _see.top - me.y > .9: hint("leap", "달리면서 점프를 누르면 옆 옥상으로 건너뛰어요") if _see.k == "leap" else hint("climb", "점프를 누르면 넘거나 기어올라요")
+	if _see_t <= 0 and me.mo.is_empty() and me.speed > .5 and not me.inside and not game.car:
+		_see_t = .15; _see = probe(me, Vector2(sin(me.yaw), cos(me.yaw)), 1.0)
+		if _see and _see.k != "edge" and _see.top - me.y > .9: hint("leap", "달리면서 점프를 누르면 옆 옥상으로 건너뛰어요") if _see.k == "leap" else hint("climb", "점프를 누르면 넘거나 기어올라요")
 	elif not me.mo.is_empty() or me.speed <= .5: _see = {}
