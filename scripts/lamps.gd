@@ -72,7 +72,7 @@ static func _plan(p: Vector2, ver: int, props: Array, scr: Array, segs: Array) -
 	var box := Rect2(at, Vector2(G, G) * C).grow(12); var mine := props.filter(func(q): return box.has_point(Vector2(q.pos.x, q.pos.z))); mine.sort_custom(func(a, b): return Vector2(a.pos.x, a.pos.z).distance_squared_to(p) < Vector2(b.pos.x, b.pos.z).distance_squared_to(p)); mine = mine.slice(0, 135)
 	var sc := scr.filter(func(q): return box.has_point(Vector2(q[0].x, q[0].z))).slice(0, 24); var sg := segs.filter(func(q): return box.has_point(q[0]))
 	var ls := PackedVector3Array(); var ys := PackedFloat32Array(); for q in mine: ls.append(q.pos); ys.append(q.yaw)
-	_out = {}; _next = {ver = ver, props = mine, scr = sc}; _job = WorkerThreadPool.add_task(_bake.bind(at, ls, ys, sc, sg))
+	_out = {}; _next = {ver = ver, props = mine, scr = sc}; _job = WorkerThreadPool.add_task(_bake.bind(at, ls, ys, sc, sg), City.rush)
 static var _next := {}
 
 ## who = [자리, 키, (방향 sin, cos, 반폭), 그림자가 닿는 거리, 반길이]. dyn = [자리, 닿는 거리, 색, 가장 낮은 높이, 방향, 퍼지는 각의 cos, 칸 가운데, 칸 반지름]

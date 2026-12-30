@@ -356,8 +356,8 @@ func _warm_up() -> void:
 	_warm_n += 1; var now := Time.get_ticks_msec()
 	if _warm_n == per + 1: _show(true); _calm = 0; _shown = now # 이제 도시를 그린다
 	if _warm_n > per + 2: _calm = _calm + 1 if now - _last < 90 else 0 # 처음 몇 화면은 무거우니 잔잔해질 때까지 기다린다
-	_last = now; ready_k = minf(.99, .2 + _warm_n / float(per) * .5 if _warm_n <= per else .7 + .02 * _calm)
-	if _warm_n > per + 2 and (_calm >= 15 or now - _shown > 15000): _warm.queue_free(); _warm = null; cam.attributes = null; _list = []; _held = {}; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
+	_last = now; var done: bool = _warm_n > per + 2 and City.probe(); ready_k = minf(.99, .2 + _warm_n / float(per) * .5 if _warm_n <= per else maxf(ready_k, minf(.7 + .02 * _calm, .74 + (now - _shown) / 25000.0 * .24)))
+	if _warm_n > per + 2 and (_calm >= 15 and (done or now - _shown > 25000) or now - _shown > 32000): _warm.queue_free(); _warm = null; cam.attributes = null; _list = []; _held = {}; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
 var _fed := 0
 func _sample(e: Array) -> GeometryInstance3D:
 	var i: GeometryInstance3D

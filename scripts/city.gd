@@ -277,6 +277,15 @@ func _gap(k: Vector2i, x: float, z: float) -> float:
 const DOING := ["stream", "spins", "lawn", "props", "env", "weather", "cars", "fight", "people", "law", "rooms", "folk", "sights", "mission", "camera", "cars.draw", "people.draw", "audio", "physics.end", "process", "engine", "place", "part", "far", "refresh", "todo", "draw", "after"]
 var at := 0 ## 지금 하는 일. 멈칫거림을 찾는 검사(tests/world.gd)가 읽는다
 
+## 처음 켠 폰에서는 엔진이 뒤에서 셰이더를 수십 초 동안 만든다. 그 줄은 하나뿐이라 조각 짓기도 그 뒤에 밀리고, 아직 못 만든 것을 그려야 하면 화면이 1초씩 멈춘다.
+## 그래서 줄 끝에 빈 일을 하나 세워 두고, 그 일이 끝날 때까지는 조각을 급한 줄에 두 개씩만 넣는다. 준비 화면도 이것을 기다린다(game.gd)
+var rush := true; var _probe := -1
+func probe() -> bool: ## 밀린 셰이더를 다 만들었나
+	if not rush: return true
+	if _probe < 0: _probe = WorkerThreadPool.add_task(func() -> void: pass); return false
+	if not WorkerThreadPool.is_task_completed(_probe): return false
+	WorkerThreadPool.wait_for_task_completion(_probe); _probe = -1; rush = false; return true
+
 ## 가까운 조각은 자세히, 먼 조각은 간단히 불러오고 아주 먼 것은 지운다. now면 발밑 조각이 올 때까지 기다린다
 func stream(x: float, z: float, now := false) -> void:
 	var changed := false; var busy := 0; _slowly()
@@ -314,11 +323,12 @@ func stream(x: float, z: float, now := false) -> void:
 		if d < NEAR and (e == null or e.full == null): todo.append([d - 400, k, false])
 		elif e == null or (e.lite == null and e.full == null): todo.append([d, k, true])
 	todo.sort_custom(func(a, b): return a[0] < b[0])
+	if rush: busy = live.values().reduce(func(n: int, e: Dictionary) -> int: return n + int(e.job >= 0), 0) + 1; if _probe >= 0: probe()
 	for t in todo:
 		if busy >= 3: break
 		var k: Vector2i = t[1]; var lite: bool = t[2]
 		if not live.has(k): live[k] = {full = null, lite = null, job = -1, out = [null]}
-		var e: Dictionary = live[k]; var out := [null]; e.out = out; e.job = WorkerThreadPool.add_task(func() -> void: out[0] = Builder.make_chunk(k.x, k.y, lite)); busy += 1
+		var e: Dictionary = live[k]; var out := [null]; e.out = out; e.job = WorkerThreadPool.add_task(func() -> void: out[0] = Builder.make_chunk(k.x, k.y, lite), rush); busy += 1
 
 ## 관람차, 회전목마, 롤러코스터
 var spins := []
