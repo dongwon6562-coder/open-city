@@ -426,7 +426,7 @@ func tick(dt: float) -> void:
 		elif _push <= 0: _unhide()
 	noise = maxf(0, noise - dt * .16); if me.speed > 2.4 and hid < 0: noise = minf(1.2, noise + dt * (.55 if me.speed < 4 else 1.1))
 	if act != "":
-		if act != "stash" and can() != act or act == "stash" and can() != "hide0" or me.speed > 2.4: act = ""; act_p = 0
+		if act != "stash" and can() != act and Vector2(me.x, me.z).distance_to(p.acts.get(act, Vector2(1e6, 0))) > 1.5 or act == "stash" and can() != "hide0" or me.speed > 2.4: act = ""; act_p = 0
 		else:
 			act_p += dt / {vault = 9.0, fridge = 2.4, coffee = 2.0}.get(act, 2.2); if act != "fridge" and act != "coffee": noise = minf(1.2, noise + dt * (.21 if act != "vault" else .3))
 			if act_p >= 1: var k := act; act = ""; act_p = 0; _finish(k)
