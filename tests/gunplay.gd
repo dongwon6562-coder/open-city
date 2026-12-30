@@ -50,7 +50,7 @@ func _quit(_o, _a) -> void: # 다친 총잡이가 항복한다
 	for i in 24:
 		calm(); hold("pistol"); var p = foe(Vector2(0, 9), "pistol", 60.0); p.cool = 3; await f(2); p.hp = 18; await f(8)
 		if p.ko and p.kind == "ped": n += 1; if p.hands <= 0 or G.drops.is_empty(): kept = false
-		if i == 23 or n == 1 and p.ko: await f(200); ok(p.hands > 0 and Vector2(p.x - g.px, p.z - g.pz).length() < 11 or not p.ko, "손 들고 그 자리에"); if p.ko: await f(330); ok(p.duck < .1 and p.flee > 0 or p.gone, "그다음 달아남")
+		if i == 23 or n == 1 and p.ko: await f(200); ok(p.hands > 0 and Vector2(p.x - g.px, p.z - g.pz).length() < 11 or not p.ko, "손 들고 그 자리에"); ok(p.duck > .6 or not p.ko, "무릎 꿇음 %.2f" % p.duck); if p.ko: await f(330); ok(p.duck < .1 and p.flee > 0 or p.gone, "그다음 달아남")
 	ok(n > 5 and n < 22, "24명 중 %d명 항복" % n); ok(kept, "총을 버리고 손을 듦")
 	calm(); g.active = 0; var b = foe(Vector2(0, 9), "pistol", 60.0); b.hp = 10; g.active = 0; var r: bool = G.mind(b); g.active = -1; ok(not r, "미션 상대는 항복하지 않음")
 func _drop(_o, _a) -> void: # 떨어뜨린 총 줍기, 팔을 맞아 놓치기

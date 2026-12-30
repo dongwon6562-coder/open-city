@@ -386,7 +386,7 @@ func _indoor(p: Person, dt: float) -> void:
 func _ped(p: Person, dt: float) -> void:
 	if p.duty and game.street.drive(p, dt): return
 	if p.fright and React.drive(p, dt, self): return
-	if p.duck > 0: p.duck = move_toward(p.duck, .16 if p.flee > 0 and React.nerve(p, game) < .4 else 0.0, dt * 2.2) # 겁 많은 사람은 몸을 숙이고 달아난다
+	if p.duck > 0 and not (p.gave and p.hands > 0): p.duck = move_toward(p.duck, .16 if p.flee > 0 and React.nerve(p, game) < .4 else 0.0, dt * 2.2) # 겁 많은 사람은 몸을 숙이고 달아난다
 	if p.stop > 0:
 		p.stop -= dt; p.go = maxf(0, p.go - 3.4 * dt) if not p.inside else 0.0; p.speed = p.go; p.umb = false
 		if p.go > .05: pace(p, p.go, dt); move(p, sin(p.yaw), cos(p.yaw), p.go, dt) # 한두 걸음 더 디디며 선다

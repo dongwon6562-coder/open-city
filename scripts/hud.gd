@@ -390,7 +390,7 @@ func _ammo() -> void:
 	if pd.has("punch") and f.is_gun(f.weapon):
 		var c: Vector2 = pd.punch[0]; _t(txt, c + Vector2(0, 58 if pd.punch[1] > 60 else 48), "장전 중" if f.reload > 0 else "%d / %d" % [f.mag[f.weapon], f.ammo[f.weapon]], 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.brawl.open > 0 and game.brawl.slip_ok: _t(big, Vector2(sz().x * .5, sz().y * .24), "받아치기!", 40, Color(SUNC, clampf(game.brawl.open, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
-	if f.hits_row > 2: _t(big, Vector2(sz().x * .72, sz().y * .3), "%d연속" % f.hits_row, 40, Color(SUNC, clampf(f.hits_t, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+	if f.hits_row > 2: _t(big, Vector2(sz().x * .72, sz().y * .37), "%d연속" % f.hits_row, 40, Color(SUNC, clampf(f.hits_t, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _law_marks() -> void:
 	for p in game.people.list:

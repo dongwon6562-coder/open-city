@@ -139,7 +139,7 @@ func mind(p) -> bool:
 	if randf() < (.48 if pals == 0 else .15) + (.2 if p.bared else 0.0) - .25 * (React.nerve(p, game) - .5): surrender(p); return true
 	return false
 func surrender(p) -> void: # 총을 버리고 손을 든다. 싸움에서는 빠진 것으로 친다
-	drop(p); p.weapon = "fist"; p.ko = true; p.kind = "ped"; p.stance = 0; p.token = false; p.aim = false; p.hid = false; p.cov = {}; p.sq = {}; p.warn = 0; p.shot_t = 0; p.reel = {}; p.at = 0; p.duty = {}; p.goal = {}; p.e = null; p.path = PackedVector2Array(); p.speed = 0
+	drop(p); p.weapon = "fist"; p.ko = true; p.kind = "ped"; p.stance = 0; p.token = false; p.gave = true; p.aim = false; p.hid = false; p.cov = {}; p.sq = {}; p.warn = 0; p.shot_t = 0; p.reel = {}; p.at = 0; p.duty = {}; p.goal = {}; p.e = null; p.path = PackedVector2Array(); p.speed = 0
 	p.hands = 7.0; p.stop = 7.0; p.after = true; _quit.append(p); if p == game.fight.lock: game.fight.lock = null
 	game.fight.kos += 1; game.law.say(p, YIELD.pick_random()); Mien.show(p, "fear", 7.0); var m := randi_range(10, 40); game.cash += m; game.hud.toast("한 명이 항복했어요  +$%d" % m); game.crew.learn(p)
 

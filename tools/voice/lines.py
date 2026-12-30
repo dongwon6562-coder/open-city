@@ -318,6 +318,12 @@ STREET = """
 난 이 일 안 할래!|I'm not doing this!
 한꺼번에 덤벼!|All at once, come on!
 뒤로 돌아가!|Get around the back!
+쏘지 마! 항복이야!|Don't shoot! I give up!
+총 버렸어! 제발 쏘지 마!|I dropped it! Please don't shoot!
+졌어! 손 들었잖아!|Okay, okay! My hands are up!
+다리에 맞았어!|My leg! I'm hit!
+팔에 맞았어!|My arm! I'm hit!
+나 맞았어! 엄호해!|I'm hit! Cover me!
 """
 # 자막 없이 들리는 말: 지나가며 듣는 이야기와 통화, 화난 말
 TALK = """I'm on my way, give me ten minutes.|Yeah, no, I totally get it.|So what did she say?|I'll pick it up after work.|Did you call your mom?|It's just around the corner.|Honestly, I'm so tired today.|Are you kidding? That's great!|I was thinking pizza tonight.|No, I left it at the office.|Okay, sounds good. See you then.|You would not believe my morning."""
