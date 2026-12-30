@@ -148,7 +148,7 @@ func step(c: Car, dt: float) -> void:
 		c.skid = (absf(vr) > 3.8 or (c.brake > .5 and vf > 9) or (c.thr > .9 and vf > .5 and vf < 5 and s.acc > 14) or c.spun) and not off
 		c.steer = move_toward(c.steer, c.st, ((5.5 if absf(c.st) > .05 else 8.0) if c != game.car else (lerpf(5.2, 2.6, clampf(absf(vf) / 34, 0, 1)) if absf(c.st) > .05 and c.st * c.steer >= 0 else 8.5)) * dt) # 빠를수록 핸들이 무겁다
 		var tw: float = -c.steer * clampf(vf / 6.0, -1, 1) * 2.5 * s.turn / (1 + absf(vf) * .038) * (1.45 if c.hand else 1.0)
-		if c == game.car and not c.hand and vf > 8: var lim: float = hold * lerpf(1.02, .52, clampf((vf - 11) / 20, 0, 1)) / vf * (1 - .2 * c.thr if K[0] == "f" else 1 + .5 * c.thr * clampf(1.25 - vf / top, 0, 1) if K[0] == "r" and not bike else 1.0) * (1.12 if c.thr < .1 and c.brake < .5 else 1.0); tw = clampf(tw, -lim, lim) # 빠를 때는 타이어가 버틸 만큼만 돈다. 앞바퀴 굴림은 밟으면 바깥으로 밀리고, 발을 떼면 안으로 파고든다
+		if c == game.car and not c.hand and vf > 8: var lim: float = hold * lerpf(1.02, .52, clampf((vf - 11) / 20, 0, 1)) / vf * (1 - .2 * c.thr if K[0] == "f" else 1 + .5 * c.thr * clampf(1.25 - vf / top, 0, 1) if K[0] == "r" and not bike else 1.0) * (1 + .12 * clampf((24 - vf) / 8, 0, 1) if c.thr < .1 and c.brake < .5 else 1.0); tw = clampf(tw, -lim, lim) # 빠를 때는 타이어가 버틸 만큼만 돈다. 앞바퀴 굴림은 밟으면 바깥으로 밀리고, 발을 떼면 안으로 파고든다
 		if mine and c.bent: tw -= c.bent * .15 * clampf(vf / 9, 0, 1.5) # 틀어진 바퀴 쪽으로 쏠린다
 		if pops: tw -= Pursuit.pull(c) * clampf(absf(vf) / 9, 0, 1.6) * (1.5 if c.brake > .4 else 1.0) # 터진 쪽으로 쏠린다
 		if absf(vr) > 1.5 and vf > 6 and c.slip <= 0: tw -= clampf(vr * (.03 if c.hand else .075), -.9, .9) # 미끄러지는 쪽으로 차가 스스로 자세를 잡는다

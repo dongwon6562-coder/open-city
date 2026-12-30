@@ -52,7 +52,7 @@ func t_ground(_a) -> void: # 진짜 지도에서 바닥 알아보기
 func t_dent(_a) -> void: # 부딪힌 자리에 따라 달라지고, 고치면 돌아온다
 	g.set_physics_process(false); var F = load("res://scripts/feel.gd")
 	for side in [1.0, -1.0]:
-		var c = car("sedan", 16); var r: Vector2 = Vector2(-c.fwd().y, c.fwd().x) * side; var n: Vector2 = -(c.fwd() * .8 + r * .6); K._dent(c, 15, null, n.x, n.y); var y0: float = c.yaw; for q in 60: go(c, .4, 0, 0)
+		var c = car("sedan", 16); var r: Vector2 = Vector2(-c.fwd().y, c.fwd().x) * side; var n: Vector2 = -(c.fwd() * .8 + r * .6); K._dent(c, 20, null, n.x, n.y); var y0: float = c.yaw; for q in 60: go(c, .4, 0, 0)
 		var turn := angle_difference(y0, c.yaw); print("%s 앞 부딪힘: 틀어짐 %.2f 1초에 %+.3f 돎, 앞 %.2f" % ["오른쪽" if side > 0 else "왼쪽", c.bent, turn, c.dmg.r]); ok(signf(turn) == -side and absf(turn) > .04 and absf(turn) < .35, "맞은 쪽으로 쏠림")
 		var held_ := 0.0; c.bent = .55 * side; for q in 120: go(c, .5, 0, clampf(c.w * 2.5, -1, 1)); held_ = absf(c.w)
 		ok(held_ < .12, "핸들로 버틸 수 있음 %.2f" % held_); c.fix(); ok(c.bent == 0, "고치면 돌아옴")
