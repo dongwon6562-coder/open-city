@@ -518,7 +518,7 @@ func tick(dt0: float) -> void:
 		elif not c.dead and c != game.car:
 			match c.mode:
 				"traffic": # 가까이 있지 않은 차는 두 번에 한 번만 생각한다. 그 사이에는 같은 핸들과 페달로 간다
-					if c.mission or absf(c.x - game.px) + absf(c.z - game.pz) < 22: drive_lane(c, dt)
+					if c.mission or c.panic > 0 or absf(c.x - game.px) + absf(c.z - game.pz) < 22: drive_lane(c, dt)
 					elif (_beat + i >> (1 if dt > dt0 else 0)) % 2 == 0: drive_lane(c, dt * 2)
 				"flee": drive_lane(c, dt)
 				"race": game.jobs.drive(c, dt)
