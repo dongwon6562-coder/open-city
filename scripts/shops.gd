@@ -167,6 +167,7 @@ func _tabs() -> Array:
 		"barber": return BARBER.keys().map(func(k): return [k, BARBER[k]])
 		"cars": return [["cars", "자동차"], ["bikes", "오토바이"]]
 		"boat": return [["buy", "배"], ["fish", "낚시"], ["mine", "내 배"]]
+		"gun": return [["buy", "총"], ["hunt", "사냥"], ["sell", "팔기"]] if hunter() else []
 		"mine": return []
 		"tune":
 			if Rides.boat(tuned): return [["fix", "정비"], ["paint", "색"], ["perf", "성능"]]
@@ -175,6 +176,7 @@ func _tabs() -> Array:
 		"home": return ([["rest", "쉬기"]] + ([["garage", "차고"]] if not cur.has("y") else []) + TABS.keys().map(func(k): return [k, TABS[k]])) if homes.has(cur.id) else []
 	return []
 
+func hunter() -> bool: return cur.get("id", "") in ["gun4", "gun5"] ## 숲 가까운 사냥용품점은 잡은 것을 사 준다
 func set_tab(k: String) -> void:
 	tab = k; page = 0; show = {}; note = ""; wear(); focus = ""; if tuned: _undo(); focus = {rim = "rim"}.get(k, "")
 	if cur.k == "cars": view_car("hatch" if k == "cars" else "scooter")
@@ -198,6 +200,8 @@ func items() -> Array:
 			if tab == "garage": return _garage_items()
 			return _wear_items(true)
 		"gun":
+			if tab == "hunt": return game.hunt.gear(self)
+			if tab == "sell": return game.hunt.sales(self)
 			for w in ["bat", "pistol", "smg", "shotgun", "rifle"]:
 				var W: Dictionary = Fight.WEAPONS[w]; var has: bool = game.fight.owned.has(w)
 				o.append({n = W.name, d = "가지고 있어요" if has else "가까이서 강하게 때려요" if w == "bat" else {pistol = "다루기 쉬워요", smg = "빠르게 쏟아 내요. 누르고 있으면 위로 튀어요", shotgun = "가까이서 여럿을 넘어뜨려요", rifle = "멀리서도 정확하고 세요"}[w] + ". 총알 %d발 포함" % W.box, p = -1 if has else W.price, on = has, f = _buy_gun.bind(w)})
@@ -210,12 +214,13 @@ func items() -> Array:
 			for e in [["드립 커피", "체력 +10. 술이 조금 깨요", 3, 10, -1.0], ["라테와 크루아상", "체력 +45", 9, 45, -1.0], ["당근 케이크", "체력 +60", 12, 60, 0.0]]: o.append({n = e[0], d = e[1], p = e[2], f = _sip.bind(e[2], e[3], e[4])})
 		"food":
 			for e in [["핫도그", "체력 +40", 4, 40], ["더블 치즈버거 세트", "체력을 가득 채워요", 9, 999]]: o.append({n = e[0], d = e[1], p = e[2], f = _eat.bind(e[2], e[3])})
+			if game.hunt.bag().any(func(e): return e.t in ["fish", "meat"]): o.append(game.hunt.sales(self, true)[0].merged({n = "잡은 고기와 물고기 팔기"}, true).merged({d = "$%s 줄게요" % game.hud.won(game.hunt.bag().reduce(func(a, e): return a + (game.hunt.price(e) if e.t in ["fish", "meat"] else 0), 0))}, true))
 			o.append({n = "비타민 주스 한 첩", d = "최대 체력 +10 (지금 %d, 최대 200)" % int(max_hp), p = 250, on = max_hp >= 200, f = _tonic})
 		"tune": return _tune_items()
 		"mine": return _mine_items()
 		"cars", "boat":
 			if tab == "mine": return _boat_items()
-			if tab == "fish": return game.relics.gear(self) + game.outdoors.gear(self)
+			if tab == "fish": return (game.hunt.sales(self, true).slice(0, 1) if game.hunt.bag().any(func(e): return e.t in ["fish", "meat"]) else []) + game.relics.gear(self) + game.outdoors.gear(self)
 			for e in (BOATS if cur.k == "boat" else BIKES if tab == "bikes" else CARS):
 				var T: Dictionary = Cars.TYPES[e[0]]; o.append({n = T.name, d = "최고 %d km/h · 튼튼함 %d" % [int(T.max * 3.6), int(T.hp)], p = e[1], sel = show.get("car", "") == e[0], f = _buy_car.bind(e[0], e[1])})
 	if cur.k == "gun": var hp: bool = game.pick; o.append({n = "만능 열쇠", d = "잠긴 차를 조용히 열어요", p = -1 if hp else 300, on = hp, f = func(): if not game.pick and pay(300): game.pick = true})

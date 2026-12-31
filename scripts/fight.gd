@@ -147,8 +147,9 @@ func _fire() -> void:
 	if not _lawful() and not me.inside: game.law.crime(.4, "shot")
 
 func _toward() -> float: ## 겨누는 방향
-	var me: People.Person = game.me; return atan2(lock.x - me.x, lock.z - me.z) if lock else atan2(carlock.x - me.x, carlock.z - me.z) if carlock else game.cam_yaw
-func _lawful() -> bool: return game.active >= 0 and game.story.hot() or in_fight() and (game.active >= 0 or not game.job.is_empty()) or game.crew.gang.size() > 0 or (lock != null and lock.kind == "thief")
+	var me: People.Person = game.me; var bs: Dictionary = game.hunt.aimed() if not lock and not carlock else {}; if bs.size(): return atan2(bs.p.x - me.x, bs.p.y - me.z)
+	return atan2(lock.x - me.x, lock.z - me.z) if lock else atan2(carlock.x - me.x, carlock.z - me.z) if carlock else game.cam_yaw
+func _lawful() -> bool: return game.active >= 0 and game.story.hot() or in_fight() and (game.active >= 0 or not game.job.is_empty()) or game.crew.gang.size() > 0 or game.hunt.fair() or (lock != null and lock.kind == "thief")
 ## 차창: 앞이나 왼쪽은 운전석 창, 오른쪽은 조수석 창으로 팔을 내민다
 func _window(c: Cars.Car, yaw: float) -> Vector3:
 	var q: Array = Cars.info[c.type].seat; var s := 1.0 if angle_difference(c.yaw, yaw) > -.35 else -1.0
@@ -175,7 +176,8 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 		if a > .3 and a < best and absf(d.cross(f)) < (.62 if q == aim else .38):
 			if Cover.shut(q, o): best = maxf(.3, a - .5); who = null # 숨은 곳에 맞는다
 			else: best = a; who = q
-	for q in (game.animals.list if not p.inside else []):
+	var bs: Dictionary = game.hunt.aimed() if p == game.me and not lock else {}; if bs.size(): var a: float = bs.p.distance_to(o); if a < best + 1.5: best = a; who = bs.b # 조준점이 가리킨 짐승
+	for q in (game.animals.list if not p.inside and bs.is_empty() else []):
 		var d := Vector2(q.x, q.z) - o; var a := d.dot(f)
 		if a > .3 and a < best and not q.dead and absf(d.cross(f)) < Animals.SPEC[q.k][1] * .4: best = a; who = q
 	for c in (game.cars.list if not p.inside else []):
@@ -191,7 +193,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 	if p == game.me and p.inside: game.rooms.smash(h.x, h.z, 1.6); if game.rooms.cur and f.angle_to(game.rooms.cur.cam - o) < .16 and f.angle_to(game.rooms.cur.cam - o) > -.16: game.rooms.smash(game.rooms.cur.cam.x, game.rooms.cur.cam.y, 1, true)
 	if who is People.Person:
 		zone = game.guns.zone(p, who, best); damage(who, dmg * (clampf(1.35 - best / r, .25, 1.0) if r < 25 else 1.0) * (game.guns.scale(who, zone) if who != game.me else 1.0), p, p.weapon == "shotgun" and best < 8 or p.weapon == "rifle" and zone != "arm" and randf() < .35, true); zone = ""
-	elif who is Animals.Beast: game.animals.hit(who, dmg, p.x, p.z)
+	elif who is Animals.Beast: (game.hunt.shot(who, dmg, bs.z if bs.size() else "") if p == game.me else game.animals.hit(who, dmg, p.x, p.z))
 	elif who is Cars.Car:
 		game.cars.hurt(who, dmg * .45); game.pursuit.shot(who, o, f, p); for q in 4: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 5, .1, 0, .25, Color(3, 2, .8))
 		Sfx.at("ping", Vector3(who.x, who.y + .8, who.z), .7, randf_range(.9, 1.2))
@@ -222,6 +224,11 @@ func progress(p: People.Person, dt: float) -> void:
 		if l < m.r and absf(q.y - p.y) < 1.2 and (d / maxf(l, .01)).dot(f) > .35:
 			damage(q, m.dmg, p, m.ko); hit = true
 			if p != game.me or m.dmg < 20 or m.has("up"): break
+	if not hit and p == game.me and not p.inside: # 덤비는 짐승도 때려서 쫓는다
+		for q in game.animals.list:
+			if q.dead or q.gone or q.k == Animals.DOG or q.d > m.r + 1.0: continue
+			var d := Vector2(q.x - p.x, q.z - p.z); if (d / maxf(d.length(), .01)).dot(f) > .3: game.animals.hit(q, m.dmg, p.x, p.z); q.by = true; q.stars = 1; Sfx.play("hit"); hit = true; if q.k == Animals.WOLF and not q.dead: q.st = "hunt"; q.mode = "back"; q.t = 1.8
+			if hit: break
 	if hit and p == game.me and game.brawl.holds() and m.get("z", "") != "push": game.brawl.wear()
 	if not hit and p == game.me and p.inside: game.rooms.smash(p.x + f.x * .9, p.z + f.y * .9)
 	elif not hit and p == game.me: # 자동차를 때리면 찌그러진다

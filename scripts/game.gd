@@ -7,7 +7,7 @@ const SHOP_COST := 100
 var cars: Cars
 var people: People
 var fight: Fight; var brawl: Brawl; var guns: Gunplay; var cover: Cover; var squad: Squad
-var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var saddle: Saddle; var street: Street; var shops: Shops; var homes: Homes
+var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var hunt: Hunt; var camp: Camp; var saddle: Saddle; var street: Street; var shops: Shops; var homes: Homes
 var weather: Weather
 var jobs: Jobs
 var law: Law
@@ -62,7 +62,7 @@ func _ready() -> void:
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); crew = Crew.new(); add_child(crew); crew.setup(self); ties = Ties.new(); add_child(ties); ties.setup(self); turf = Turf.new(); add_child(turf); turf.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self); homes = Homes.new(); add_child(homes); homes.setup(self)
-	meter = Meter.new(); add_child(meter); meter.setup(self); feel = Feel.new(); add_child(feel); feel.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
+	meter = Meter.new(); add_child(meter); meter.setup(self); feel = Feel.new(); add_child(feel); feel.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); hunt = Hunt.new(); add_child(hunt); hunt.setup(self); camp = Camp.new(); add_child(camp); camp.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
 	keep.game = self; story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
 
 # ---------- 저장 ----------
@@ -313,7 +313,7 @@ func _camera(dt: float) -> void:
 	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
 	cam.position = cam_pos + j; cam.look_at(tgt + side + (Vector3(f.x * cp, -sin(cam_pitch), f.y * cp) * 20 if aim else Vector3(f.x, 0, f.y) * 3))
 	if tipsy > .5: var tk := clampf((tipsy - .5) / 4, 0, 1); var tt := Time.get_ticks_msec() * .001; cam.rotate_object_local(Vector3.BACK, sin(tt * 1.1) * .09 * tk); cam.rotate_object_local(Vector3.UP, sin(tt * .7) * .05 * tk) # 취하면 흔들린다
-	cam.fov = lerpf(cam.fov, 18.0 if wayside.scope > 0 else 47.0 if aim else 62 + clampf(absf(v) - 14, 0, 30) * .55 + (9.0 if car and car.boost else 0.0) + (5.0 if not car and me.speed > 6.6 else 0.0) + clampf(hs - 5, 0, 8) * .9, (11 if aim else 3) * dt)
+	cam.fov = lerpf(cam.fov, 18.0 if wayside.scope > 0 else hunt.zoom() if aim else 62 + clampf(absf(v) - 14, 0, 30) * .55 + (9.0 if car and car.boost else 0.0) + (5.0 if not car and me.speed > 6.6 else 0.0) + clampf(hs - 5, 0, 8) * .9, (11 if aim else 3) * dt)
 
 ## 운전석에서 본 화면. 고개는 차를 따라가고, 손을 떼면 다시 앞을 본다
 func _cabin(tn: Vector2, dt: float) -> void:
@@ -333,7 +333,8 @@ func _cabin(tn: Vector2, dt: float) -> void:
 ## 손가락이 d만큼 움직였다. 천천히 끌면 곱게, 빨리 휙 끌면 크게 돈다
 func look(d: Vector2) -> void:
 	var k: float = sens * clampf(.62 + d.length() * .035, .62, 1.35) * (opt.aim if fight.aiming else 1.0)
-	if fight.aiming and fight.lock and opt.assist > 0: k *= [1.0, .8, .6][int(opt.assist)] # 겨눈 사람 위에서는 느려진다
+	if fight.aiming and hunt.zoom() < 47: k *= hunt.zoom() / 47.0
+	if fight.aiming and (fight.lock or hunt.aimed().size()) and opt.assist > 0: k *= [1.0, .8, .6][int(opt.assist)] # 겨눈 사람 위에서는 느려진다
 	guns.drag += d.y * .0040 * (-1 if opt.flip else 1) * k; _turn += Vector2(d.x * .0052, d.y * .0040 * (-1 if opt.flip else 1)) * k; cam_free = 1.1 if car else 1.6
 
 func next_fm() -> void:
@@ -507,6 +508,8 @@ func _walk(dt: float) -> void:
 	var s: Vector2 = hud.stick; var l := minf(s.length(), 1); var f := Vector2(sin(cam_yaw), cos(cam_yaw)); var d := (f * -s.y + Vector2(-f.y, f.x) * s.x).normalized(); var top := 0.0
 	if l > .12: top = lerpf(1.1, 2.0, (l - .12) / .4) if l < .52 else lerpf(3.4, 6.2, clampf((l - .52) / .36, 0, 1)); if hud.sprint: top = 7.3
 	if hoops.busy(): top = 0.0
+	elif hunt.act > 0 or camp.busy(): top = 0.0
+	elif hunt.low() and l < .52: top = minf(top, 1.25) # 짐승 가까이에서 살살 밀면 몸을 낮춘다
 	elif fight.guard: top = minf(top, 1.6)
 	elif me.at > 0: top = minf(top, 2.2)
 	elif me.aim: top = minf(top, 3.6)
@@ -543,6 +546,7 @@ var _wheelie := 0.0
 
 func harm(d: float) -> void:
 	if story.held(): return
+	d *= camp.tough()
 	health -= d; hurt_t = 4; Sfx.buzz(60, clampf(d * .03, .3, 1))
 	if not car and d > 4: Sfx.voice("ugh", me.fem, Vector3(px, me.y + 1.6, pz), .7)
 	if health <= 0 and state == "play": go_down("쓰러졌다")
@@ -670,7 +674,7 @@ func _physics_process(dt: float) -> void:
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	else: _unwall()
 	px = me.x; pz = me.z
-	if state != "title": City.at = 9; chase.tick(dt); pursuit.tick(dt); feel.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); crew.tick(dt); ties.tick(dt); turf.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
+	if state != "title": City.at = 9; chase.tick(dt); pursuit.tick(dt); feel.tick(dt); law.tick(dt); City.at = 10; rooms.tick(dt); City.at = 11; folk.tick(dt); estate.tick(dt); crew.tick(dt); ties.tick(dt); turf.tick(dt); tipsy = maxf(0, tipsy - dt / 45); City.at = 12; sights.tick(dt); outdoors.tick(dt); relics.tick(dt); guide.tick(dt); hoops.tick(dt); wayside.tick(dt); hunt.tick(dt); camp.tick(dt); animals.tick(dt); street.tick(dt); _breaking(dt); City.at = 13; _mission(dt); _world(dt)
 	if state == "down":
 		down_t -= dt
 		if down_t <= 0:
@@ -678,7 +682,7 @@ func _physics_process(dt: float) -> void:
 			if active >= 0: story.fail("쓰러졌어요" if down_why == "쓰러졌다" else "붙잡혔어요", true)
 			else: wake()
 	hurt_t -= dt
-	if hurt_t < 0 and moves.air > .3 and health < shops.max_hp * .6 and state == "play": health = minf(shops.max_hp * .6, health + 5 * dt)
+	var top: float = shops.max_hp * camp.heals(); if hurt_t < 0 and moves.air > .3 and health < top and state == "play": health = minf(top, health + 5 * dt)
 	City.at = 14; _camera(dt); (pursuit.view(cam, dt) if state == "play" else null); brawl.view(cam, dt); Geo.follow(cam.global_position); _tick_fx(dt); City.at = 15; cars.draw(night); fight.pose(); saddle.pose(); City.at = 16; if Engine.get_process_frames() != _seen: _seen = Engine.get_process_frames(); people.draw(); street.pose(); brawl.draw()
 	_marker_anim(); City.at = 17; _audio(); City.at = 18; hud.queue_redraw()
 

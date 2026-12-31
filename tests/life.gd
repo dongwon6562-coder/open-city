@@ -116,7 +116,7 @@ func fish() -> void:
 		await to(p); if O._water().size(): v = p; break
 	ok(v != Vector2.ZERO, "바닷가 %s" % v); await wait(10); ok(O.shore() == "", "낚싯대가 없으면 못 던짐")
 	var b: Dictionary = S.places.filter(func(p): return p.k == "boat")[0]; S.open(b); await process_frame; S.set_tab("fish"); g.cash = 9000; var l: Array = g.outdoors.gear(S); ok(l.size() == 4 and S.items().size() >= 4, "낚시 용품 %d가지" % l.size()); l[0].f.call(); g.outdoors.gear(S)[2].f.call(); ok(O.rod() == 1 and O.bait() == 1, "낚싯대와 미끼, 남은 돈 %d" % g.cash); g.hud.close_shop()
-	await to(v); await wait(20); ok(g.hud._use_name() == "낚시하기", "물가: " + g.hud._use_name()); g.hud._use(); ok(O.st == "wait" and O.pier.sea, "던짐"); var c0: int = g.cash; var got := await _catch(O, 2, 5000); ok(got >= 2 and g.cash > c0, "%d마리 +%d" % [got, g.cash - c0]); O._end()
+	await to(v); await wait(20); ok(g.hud._use_name() == "낚시하기", "물가: " + g.hud._use_name()); g.hud._use(); ok(O.st == "wait" and O.pier.sea, "던짐"); var c0: int = g.cash; var got := await _catch(O, 2, 5000); await wait(260); ok(got >= 2 and g.hunt.bag().size() >= 1, "%d마리, 가방 %d" % [got, g.hunt.bag().size()]); O._end()
 	var o := Vector2(-348, 1186); while W.land(o.x, o.y) > -9 and o.y < 2400: o.y += 10
 	var c = g.cars.make("cabin" if load("res://scripts/cars.gd").TYPES.has("cabin") else "jet", o.x, o.y, 0.0, "park"); g.me.x = o.x; g.me.z = o.y; g.px = o.x; g.pz = o.y; g._enter(c); await wait(30); c.vx = 0; c.vz = 0; await wait(20)
 	ok(g.hud._use_name() == "낚시하기", "배에서: %s 깊이 %.1f" % [g.hud._use_name(), W.land(c.x, c.z)]); g.jobs.rec["rod"] = 2; g.jobs.rec["bait"] = 2; g.jobs.rec["bait2"] = 40; g.hud._use(); ok(O.boat == c and O.pier.deep, "먼바다"); got = await _catch(O, 4, 8000); ok(got >= 3, "배에서 %d마리, 도감 %d" % [got, O.kinds()]); O._end()

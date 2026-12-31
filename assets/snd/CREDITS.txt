@@ -42,3 +42,12 @@
   https://huggingface.co/hexgrad/Kokoro-82M
 바퀴 터지는 소리와 터진 바퀴로 달리는 소리
   위에 적은 CC0 녹음(총, 버스의 공기 빼는 소리, 부딪히는 소리, 타이어)을 다듬어 만듦 (tools/chase_sounds.py)
+늑대 울음, 곰이 으르렁대는 소리, 수사슴(엘크) 울음, 물새(아비) 울음, 모닥불
+  미국 국립공원관리청(National Park Service) 옐로스톤 소리 자료실의 녹음. 퍼블릭 도메인(미국 정부 저작물, 제한 없이 쓸 수 있다고 안내됨)
+  https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm
+  https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLWolves20160111T20ms2.mp3
+  https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLWolvesDec252013.mp3
+  https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLgrizzlyC20160626SM303143.mp3
+  https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-ElkBugle2.mp3
+  https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLCOLO20160913T18ms.mp3
+  https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLMapleFire20160814T12ms.mp3

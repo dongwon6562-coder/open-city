@@ -624,12 +624,13 @@ func bars(h: Hud, s: Vector2) -> void: ## 대화 화면: 위아래 검은 띠와
 	h._t(h.txt, Vector2(s.x - h.ins.z - 12, s.y - k * .36), "누르면 넘어가요", 17, Color(h.PAPER, .5), HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 func panel(h: Hud, s: Vector2) -> void: ## 실패, 고르기, 이어서 하기
 	h.draw_rect(Rect2(Vector2.ZERO, s), Color(h.INK, .74)); h._t(h.big, Vector2(s.x / 2, s.y * .32), ask.t, 62, ask.col, HORIZONTAL_ALIGNMENT_CENTER, -1, false); if ask.s != "": h._t(h.txt, Vector2(s.x / 2, s.y * .32 + 48), ask.s, 25, h.PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
-	var n: int = ask.o.size(); var w := 360.0
+	var n: int = ask.o.size(); var w := minf(360.0, (s.x - 60) / n - 24)
 	for i in n:
 		var e: Array = ask.o[i]; var r := Rect2(s.x / 2 - (w * n + 24 * (n - 1)) / 2 + i * (w + 24), s.y * .52, w, 72); h._button(r, e[0], pick.bind(i), i == 0 and e.size() < 3)
 		if e.size() > 2: var L := rows(h.txt, e[2], 18, w - 10); for j in L.size(): h._t(h.txt, Vector2(r.get_center().x, r.end.y + 32 + j * 26), L[j], 18, Color(h.PAPER, .8), HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 ## 작은 지도에 경비가 보는 쪽을 그린다
 func radar(h: Hud, tr: Callable, c: Vector2, R: float) -> void:
+	game.hunt.radar(h, tr, c, R)
 	for w: Dictionary in watch + guns:
 		var p: People.Person = w.p; if p.ko or p.gone: continue
 		var v: Vector2 = tr.call(p.x, p.z); if v.length() > R - 6: continue

@@ -109,6 +109,7 @@ func drive(p: People.Person, dt: float) -> bool:
 	if p.stop > 0 and p.stop < 1000 and p.duty.k not in ["eat", "ride"]: p.stop -= dt; p.speed = 0; return true
 	match p.duty.k:
 		"roof": return game.relics.rest(p, dt)
+		"camp": return game.camp.drive(p, dt)
 		"vend": _vend(p, S, dt)
 		"line": return _in_line(p, S, dt)
 		"eat": return _eat(p, dt)
@@ -245,7 +246,7 @@ func bite_(p: People.Person, t: float, dt: float) -> void:
 func _me(dt: float) -> void:
 	var me: People.Person = game.me
 	if bite.is_empty():
-		if me.act and me.mo.is_empty() and not shows.mine and not transit.ride: me.act = {}
+		if me.act and me.mo.is_empty() and not shows.mine and not transit.ride and not game.camp.sat: me.act = {}
 		return
 	if game.car or game.state != "play" or me.inside or me.down > 0 or transit.ride or bite.t > 11 or game.saddle.on or game.sights.ride: game.health = minf(game.shops.max_hp, game.health + bite.left); bite = {}; me.act = {}; return
 	bite.t += dt; var n := minf(bite.left, FOOD[bite.k][2] / 9.0 * dt); bite.left -= n; game.health = minf(game.shops.max_hp, game.health + n)

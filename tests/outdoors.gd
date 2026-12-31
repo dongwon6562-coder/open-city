@@ -12,12 +12,13 @@ func _run() -> void:
 		for q in 900: # 부두 끝까지 걷는다
 			g.people.move(g.me, p.d.x, p.d.y, 5.0, 1 / 60.0); await process_frame
 			if O.label() == "낚시하기": break
-		ok(O.label() == "낚시하기", "%s 끝까지 걸어감 y=%.2f" % [p.name, g.me.y]); await wait(20); var cash: int = g.cash; O.use(); ok(O.st == "wait", "낚시 시작"); var got := 0; var lost := 0
+		ok(O.label() == "낚시하기", "%s 끝까지 걸어감 y=%.2f" % [p.name, g.me.y]); await wait(20); O.use(); ok(O.st == "wait", "낚시 시작"); var got := 0; var was := ""
 		for q in 60 * 100:
 			await process_frame
 			if O.st == "bite": O.use()
 			elif O.st == "reel" and q % 12 == 0 and O.tight < .72 and O.run <= 0: O.use()
-			if g.cash > cash: got += 1; cash = g.cash
+			if O.st == "show" and was != "show": got += 1
+			was = O.st
 			if got >= 3: break
 		ok(got >= 2, "물고기 %d마리 종류 %d" % [got, O.kinds()]); O._end()
 	var C = root.get_node("City")
@@ -26,6 +27,9 @@ func _run() -> void:
 		for k in 8:
 			var v: Vector2 = f[0] + Vector2.from_angle(k * TAU / 8) * 3; C.stream(v.x, v.y, true)
 			if C.hits(v.x, v.y, .34, C.ground(v.x, v.y) + .5).is_empty() and not C.solid_at(v.x, v.y, C.ground(v.x, v.y) + .9, false): to = v; break
-		g.respawn(to); await wait(20); var h: float = g.hour; g.health = 40; ok(O.label() != "", "쉬는 곳 " + O.label()); O.use(); await wait(5); ok(g.health > 90 and g.hour != h, "쉬고 나서 %.1f시" % g.hour)
+		g.respawn(to); await wait(20); var h: float = g.hour; g.health = 40; var K = g.camp; ok(O.label() != "" or K.label() == "불가에 앉기", "쉬는 곳 " + O.label() + K.label())
+		if f[3]: K.use(); await wait(3); K.guest = {}; g.jobs.rec["guest"] = int((g.clock + 6) / 24); K._sleep()
+		else: O.use()
+		await wait(5); ok(g.health > 90 and g.hour != h, "쉬고 나서 %.1f시" % g.hour)
 	g.respawn(Vector2(620, -6720)); await wait(10); var at: Vector2 = g._nearest(load("res://scripts/town.gd").hospital, "clinic"); ok(at.distance_to(Vector2(620, -6720)) < 400, "가까운 의원 %s" % at)
 	print("끝남 실패 %d" % bad); quit()

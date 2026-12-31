@@ -3,8 +3,8 @@ extends Node
 
 const DIR := "res://assets/snd/"
 ## 한 소리의 여러 버전: 같은 소리가 되풀이되지 않게 번갈아 쓴다
-const MANY := {shot = 4, smg = 3, rifle = 2, shell = 2, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, grass = 4, hit = 4, thunder = 3, swing = 4, cloth = 3, coin = 3, ugh = 6, yell = 5, scream = 4, yellw = 3, screamw = 3, cough = 4, laughm = 5, laughw = 4, ughw = 5, groanm = 5, groanw = 4, angrym = 5, angryw = 4, talkm = 7, talkw = 7, sighm = 3, horror = 2, panic = 3, dog = 3, crow = 2, gull = 2, cow = 2, hoof = 6, neigh = 3, ball = 4, clap = 2, shovel = 3, hammer = 3}
-const ONCE := ["pump", "shellin", "shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky", "rim", "swish", "saw", "busair", "busding", "burst", "pop"]
+const MANY := {howl = 3, growl = 3, shot = 4, smg = 3, rifle = 2, shell = 2, boom = 2, ping = 4, crash = 2, bump = 3, step = 6, grass = 4, hit = 4, thunder = 3, swing = 4, cloth = 3, coin = 3, ugh = 6, yell = 5, scream = 4, yellw = 3, screamw = 3, cough = 4, laughm = 5, laughw = 4, ughw = 5, groanm = 5, groanw = 4, angrym = 5, angryw = 4, talkm = 7, talkw = 7, sighm = 3, horror = 2, panic = 3, dog = 3, crow = 2, gull = 2, cow = 2, hoof = 6, neigh = 3, ball = 4, clap = 2, shovel = 3, hammer = 3}
+const ONCE := ["bugle", "loon", "pump", "shellin", "shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky", "rim", "swish", "saw", "busair", "busding", "burst", "pop"]
 ## 엔진 녹음마다 다섯 구간의 회전수(공회전 = 1), 차 소리마다 [쓸 녹음, 높이, 끝까지 밟았을 때의 회전수]
 const AT := {v6 = [1.0, 1.528, 1.938, 2.3, 3.216], v8 = [1.0, 1.312, 1.601, 2.163, 2.77], mt = [1.0, 1.606, 2.182, 2.534, 3.167], bo = [1.0, 1.229, 1.652, 1.914, 2.453]}
 const TONE := {i4 = ["v6", 1.16, 4.5], dsl = ["v6", .8, 3.5], v8 = ["v8", 1.0, 4.3], bike = ["mt", 1.2, 3.7], chop = ["mt", .82, 2.9], scoot = ["mt", 1.6, 2.7], jet = ["bo", 1.5, 2.5], out = ["bo", 1.05, 2.4], tug = ["bo", .55, 1.8]}
@@ -51,7 +51,7 @@ func _ready() -> void:
 	for i in 18: var p := AudioStreamPlayer3D.new(); p.bus = "World"; p.attenuation_filter_cutoff_hz = 5000; p.attenuation_filter_db = -18; p.panning_strength = .8; add_child(p); spots.append(p)
 	for i in 4: loops["car%d" % i] = _loop3(8.0, 90.0); loops["car%d" % i].bus = "Traffic"
 	for i in 2: loops["cop%d" % i] = _loop3(26.0, 320.0); loops["cop%d" % i].stream = _rec("siren", true)
-	loops.heli = _loop3(34.0, 420.0); loops.heli.stream = _rec("heli", true)
+	loops.heli = _loop3(34.0, 420.0); loops.heli.stream = _rec("heli", true); loops.campfire = _loop3(3.2, 45.0); loops.campfire.stream = _rec("campfire", true)
 	for k in TONE: _traffic[k] = _rec(TONE[k][0] + "0", true)
 	_traffic.pass = _rec("pass", true)
 
@@ -87,6 +87,14 @@ func siren(i: int, at: Vector3, dop: float, on: bool) -> void:
 		return
 	p.position = at; p.volume_db = -2; p.pitch_scale = dop * (1.0 + i * .035)
 	if not p.playing: p.play(i * 1.7)
+
+func campfire(at: Vector3, on: bool) -> void: ## 가까운 모닥불이 타닥거리는 소리
+	var p: AudioStreamPlayer3D = loops.campfire
+	if not on or not enabled:
+		if p.playing: p.stop()
+		return
+	p.position = at; p.volume_db = 2
+	if not p.playing: p.play(randf() * 8)
 
 func heli(at: Vector3, on: bool, dop := 1.0) -> void:
 	var p: AudioStreamPlayer3D = loops.heli

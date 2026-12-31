@@ -36,10 +36,11 @@ func deer() -> void:
 	var n := 0; var ran := 0; var sum := 0
 	for a in range(-20, 21):
 		for e in range(-20, 21):
-			var w: Array = A.wild_at(Vector2i(a, e)); if w.is_empty(): continue
+			var w: Array = A.wild_at(Vector2i(a, e)); if w.is_empty() or w[0] != 2 or g.hunt.leg_of(Vector2i(a, e)) >= 0: continue
 			sum += 1; if sum % 90 or n >= 3: continue
 			await to(w[1] + Vector2(70, 0)); if not A.herds.has(Vector2i(a, e)): continue
-			n += 1; var l: Array = A.herds[Vector2i(a, e)].l; var c: Vector2 = Vector2(l[0].x, l[0].z); g.me.x = c.x + 7; g.me.z = c.y; g.px = g.me.x; g.pz = g.me.z; await wait(180); ran += int(Vector2(l[0].x, l[0].z).distance_to(c) > 12)
+			n += 1; var l: Array = A.herds[Vector2i(a, e)].l; var c: Vector2 = Vector2(l[0].x, l[0].z); n += 0; g.me.x = c.x + 5; g.me.z = c.y; g.px = g.me.x; g.pz = g.me.z; for q in 90: g.me.speed = 5.0; await physics_frame
+			await wait(150); ran += int(Vector2(l[0].x, l[0].z).distance_to(c) > 12)
 	ok(sum > 100, "섬에 사는 야생 무리 %d" % sum); ok(n > 0 and ran == n, "가까이 가면 달아남 %d/%d" % [ran, n])
 func dog() -> void:
 	var s := side("farm", 5); await to(spot(s, 19)); var l: Array = A.list.filter(func(b): return b.k == 4 and b.own == null); ok(l.size() > 0, "농가의 개"); if l.is_empty(): return

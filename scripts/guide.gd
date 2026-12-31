@@ -15,6 +15,9 @@ const TIPS := {
 	sea = "바다로 걸어 들어가면 헤엄쳐요. 이 도시 바다 밑에는 배가 여덟 곳 가라앉아 있어요",
 	dive = "반짝이는 것에 다가가면 건질 수 있어요. 숨은 지도 둘레의 하늘색 고리예요",
 	fish = "부두 끝에서 낚시할 수 있어요. 물면 “챔질!”, 그다음엔 줄이 끊어지지 않게 감아요",
+	hunt = "흰 발자국 표시로 가서 “흔적 살피기”를 누르면 발자국이 빛나요. 바람을 마주 보고 다가가세요",
+	kill = "쓰러진 짐승 옆에서 “손질하기”를 누르세요. 가죽과 고기는 사냥용품점에서 사요",
+	camp = "불가에 앉으면 고기와 물고기를 굽거나 잘 수 있어요. 텐트가 있으면 숲 어디서나 야영해요",
 	horse = "말 옆에서 “타기”를 누르면 탈 수 있어요",
 	shop = "문 앞에서 “들어가기”를 누르면 가게에 들어가요",
 	job = "여기서 부업을 할 수 있어요. 돈을 버는 가장 쉬운 길이에요",
@@ -39,6 +42,9 @@ func want() -> String:
 	if game.car: return "drive" if not seen("drive") and game.car.speed() > 12 and not Rides.boat(game.car) else ""
 	if not seen("ladder") and game.moves.label() == "사다리 오르기": return "ladder"
 	if not seen("roof") and me.y > City.ground(v.x, v.y) + 5 and City.stand(v.x, v.y, me.y) != null: return "roof"
+	if not seen("camp") and game.camp.label() == "불가에 앉기": return "camp"
+	if not seen("kill") and game.hunt.carcass() != null: return "kill"
+	if not seen("hunt") and game.hunt.wild() and game.hunt.trails.values().any(func(T): return game.hunt._alive(T) and Array(T.clue).any(func(i): return i >= 0 and i < T.p.size() and T.p[i].distance_to(v) < 24)): return "hunt"
 	if not seen("horse") and game.saddle.near() != null: return "horse"
 	if not seen("fish") and World.piers.any(func(q): var o: Vector2 = v - q.a; var s0: float = o.dot(q.d); return s0 > -4 and s0 < q.L + 2 and absf(o.x * q.d.y - o.y * q.d.x) < 3): return "fish"
 	if not seen("court") and World.courts.any(func(q): return q.at.distance_to(v) < 12): return "court"
@@ -74,7 +80,7 @@ func things() -> Array:
 	var bars := []; for p in game.rooms.list: if p.k == "bar": bars.append(p.at + p.street * 2)
 	var war := []; for i in game.crew.open_lairs(): war.append(game.crew.spots[i])
 	return ([["핀치 패 근거지", "%d/4 무너뜨림" % game.crew.lairs.size(), war, "#e8502f"]] if war.size() else []) + [["위험한 구역", "%d/%d 정리함" % [game.turf.count(), Turf.ZONES.size()], range(Turf.ZONES.size()).filter(func(i): return not game.turf.quiet(i)).map(func(i): return game.turf.spots[i]), "#e8502f"], ["부하 구하기", "술집", bars, "#ff9a5a"], ["부업과 레이스", "돈 벌기", jobs, "#ffe14d"], ["가라앉은 배", "보물 %d/%d" % [R.count("rel", 8), 8], wr, "#6fd3e8"], ["옥상의 지도 조각", "%d/%d" % [R.maps(), Relics.MAPS.size()], mp, "#d8c49a"], ["볼거리", "%d/%d" % [S.count(), S.list.size()], si, "#ffc22e"],
-		["낚시", "%d가지 잡음" % game.outdoors.kinds(), World.piers.map(func(q): return q.a + q.d * (q.L - 4)), "#6fd3e8"], ["배 타기", "보트 가게", boats, "#4fd6c0"], ["목장의 말", "말 타기", pens, "#c99a6a"], ["농구", "3점 대결, 1대1", World.courts.map(func(q): return q.at), "#ff8a3a"], ["놀이기구", "관람차, 롤러코스터", Sights.RIDES.keys().map(func(k): return S.door(k)), "#ff9ad0"], ["불가와 온천", "쉬면 체력이 차요", game.outdoors.fires.map(func(q): return q[0]), "#ff9a55"]]
+		["사냥", "가죽 팔기, 텐트", game.shops.places.filter(func(p): return p.id in ["gun4", "gun5"]).map(func(p): return p.at), "#c9a26a"], ["낚시", "%d가지 잡음" % game.outdoors.kinds(), World.piers.map(func(q): return q.a + q.d * (q.L - 4)), "#6fd3e8"], ["배 타기", "보트 가게", boats, "#4fd6c0"], ["목장의 말", "말 타기", pens, "#c99a6a"], ["농구", "3점 대결, 1대1", World.courts.map(func(q): return q.at), "#ff8a3a"], ["놀이기구", "관람차, 롤러코스터", Sights.RIDES.keys().map(func(k): return S.door(k)), "#ff9ad0"], ["불가와 온천", "쉬면 체력이 차요", game.outdoors.fires.map(func(q): return q[0]), "#ff9a55"]]
 func near(l: Array) -> Array: var me := Vector2(game.px, game.pz); var o := l.duplicate(); o.sort_custom(func(a, b): return a.distance_squared_to(me) < b.distance_squared_to(me)); return o
 func go(k: String, l: Array) -> void:
 	var o := near(l); if o.is_empty(): return
