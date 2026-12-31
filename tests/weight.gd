@@ -1,7 +1,7 @@
 extends SceneTree
 ## 사람 48명을 움직이는 데 드는 계산 시간(그림 빼고): godot --headless --path . -s tests/weight.gd
 class Fake extends Node3D:
-	var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0
+	var me = null; var peek := 0.0; var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0
 func _initialize() -> void: run.call_deferred()
 func run() -> void:
 	var g := Fake.new(); root.add_child(g); var pp = load("res://scripts/people.gd").new(); g.add_child(pp); pp.setup(g); g.cam = Camera3D.new(); g.add_child(g.cam); g.cam.position = Vector3(0, 1.6, 0); seed(4)

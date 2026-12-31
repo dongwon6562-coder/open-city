@@ -20,7 +20,7 @@ instance uniform vec4 look : instance_index(7) = vec4(0.0); // 수염, 눈동자
 instance uniform vec4 headq : instance_index(8) = vec4(0.0, 0.0, 0.0, 1.0);
 varying flat vec2 lay;
 varying vec3 at; // 옷: 기본 자세의 자리 / 얼굴: 두피, 수염
-varying flat float flesh_;
+varying flat float flesh_; varying vec2 sew; varying flat float fab; // 끝단과 바느질 선까지의 거리(m), 천의 종류(0 면, 1 뜨개, 2 청, 3 모직, 4 두꺼운 면)
 varying float occ; // 구석의 그늘 (구워 둔 것)
 vec3 turn(vec3 v, vec4 q) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void vertex() {
@@ -28,7 +28,9 @@ void vertex() {
 #ifdef FACE
 	VERTEX += turn(expr(CUSTOM1, CUSTOM2), headq) + NORMAL * CUSTOM0.x * .05 * w; at = vec3(CUSTOM0.yz, 0.0); NORMAL = normalize(NORMAL + turn(expr_n(CUSTOM3, UV2), headq)); if (lay.y > 5.5 && lay.y < 6.5) VERTEX -= turn(vec3(0.0, 0.0, .0016), headq) * clamp(mood.z, 0.0, 1.2); // 크게 웃을 때 올라온 아래 눈꺼풀을 눈알이 뚫지 않게
 #else
-	VERTEX += NORMAL * CUSTOM0.x * w; at = CUSTOM0.yzw;
+	VERTEX += NORMAL * CUSTOM0.x * w; at = CUSTOM0.yzw; sew = UV2; int ly = int(lay.x);
+	fab = COLOR.a < .75 || ly == 15 ? 1.0 : ly == 2 ? 1.5 : ly == 26 || ly == 31 || ly == 12 || ly == 21 || ly == 48 ? 2.0 : ly == 16 || ly == 32 || ly == 7 || ly == 23 || ly == 42 || ly == 52 || ly == 9 || ly == 30 || ly == 50 ? 3.0 : ly == 5 || ly == 6 || ly == 20 || ly == 49 ? 4.0 : 0.0;
+	if (lay.y > 1.5 && lay.y < 2.5) VERTEX -= NORMAL * .010 * smoothstep(.92, .97, at.y); // 바지 허리가 윗옷 밑단을 뚫지 않게
 	// 옷자락: mood = 쏠리는 쪽(xyz)과 치마인지(w). 바람을 받는 쪽은 몸에 붙고 뒤쪽만 부푼다
 	float hem = lay.y > .5 && lay.y < 1.5 || lay.y > 3.5 && lay.y < 4.5 ? smoothstep(1.12, .84, at.y) * smoothstep(.27, .22, abs(at.x)) : lay.y > 1.5 && lay.y < 2.5 ? smoothstep(.86, .42, at.y) * mood.w * 1.15 : 0.0;
 	if (hem > .001) {
@@ -60,8 +62,27 @@ vec3 bend(vec3 n, vec3 v, vec2 uv, vec2 g) { // 접선 없이 노멀맵 쓰기
 float crease(vec3 p) {
 	float ax = abs(p.x), s = ax * .72 - p.y * .69, arm = smoothstep(.20, .27, ax); float w = sin(p.z * 26.0 + p.x * 9.0) * .9 + sin(p.y * 13.0 - p.z * 17.0 + p.x * 7.0) * 1.3;
 	float a = sin(s * 118.0 + w * 1.7) * (.35 + .65 * sin(s * 31.0 + w) * sin(p.z * 19.0 + s * 9.0)); float t = sin(p.y * 74.0 + ax * 46.0 + w * 2.1) * smoothstep(-.2, .9, sin(p.y * 15.0 + p.x * 12.0 + w));
-	float low = smoothstep(1.22, 1.0, p.y) * .8 + .22 + smoothstep(.10, .2, ax) * .4; float big = sin(p.y * 27.0 + ax * 24.0 * sign(p.x + .02) + w * 1.9 + p.z * 11.0) * (.5 + .5 * sin(p.y * 9.0 - p.x * 14.0 + w * 1.3)); // 천이 접힌 큰 주름
+	float low = smoothstep(1.22, 1.0, p.y) * .8 + .22 + smoothstep(.10, .2, ax) * .4; float big = sin(p.y * 27.0 + (p.x + .02) * 24.0 + w * 1.9 + p.z * 11.0) * (.5 + .5 * sin(p.y * 9.0 - p.x * 14.0 + w * 1.3)); // 천이 접힌 큰 주름
 	return mix(t * low * .0016 + big * low * .0052, a * .0017 + big * .0040, arm);
+}
+float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+// 천: 실의 결, 물 빠짐, 바느질 골과 실땀, 뜨개 옷의 골지 단. 높이(m)를 돌려주고 색 배율은 m에
+float cloth(vec2 uv, vec3 p, out float m) {
+	float px = length(fwidth(p)) + 1e-5; float big = n3(p * 26.0), mid = n3(p * vec3(95.0, 70.0, 95.0)); float sd = sew.y, hd = sew.x, h = 0.0; m = 1.0;
+	float close = clamp(1.5 - px * 2200.0, 0.0, 1.0); vec2 t = uv * 1500.0; float along = fract((p.x * .9 + p.y * 1.25 + p.z * .8) * 260.0); float line = smoothstep(.0016 + px, .0004, abs(sd - .0065));
+	float arm = smoothstep(.27, .33, abs(p.x)); vec3 aw = vec3(abs(p.x), p.yz) - (body.x > 7.5 ? vec3(.463, 1.062, .164) : vec3(.527, 1.123, .224)); float ang = mix(atan(p.x, p.z + .02) * 248.0, atan(dot(aw, vec3(.69, .72, 0.0)), dot(aw, vec3(-.518, .497, .691))) * 57.0, arm);
+	if (fab < .5) { h += (sin(t.x * 2.2) * .5 + sin(t.y * 1.7 + sin(t.x * 2.2))) * .00006 * close; m *= .95 + .10 * big; }
+	else if (fab < 1.75) { m *= .86 + .13 * big + .16 * mid; h += (mid - .5) * .0011 * clamp(1.5 - px * 260.0, 0.0, 1.0); h += abs(sin(t.x * 1.4 + abs(fract(t.y * .45) - .5) * 3.0)) * .00012 * close;
+		float cuff = fab > 1.25 ? 0.0 : smoothstep(.056, .052, hd); if (fab > 1.25) hd = 1.0; float rib = sin(ang); float rf = clamp(1.3 - px * 420.0, 0.0, 1.0); h += cuff * rib * .0009 * rf; m *= 1.0 - cuff * (.12 - .16 * rib * rf); h -= .0022 * exp(-pow((hd - .054) / .0035, 2.0)); m *= 1.0 - .28 * exp(-pow((hd - .054) / (.003 + px), 2.0)); }
+	else if (fab < 2.5) { m *= .74 + .34 * big + .20 * mid; float tw = sin((t.x + t.y) * 1.5); h += tw * .00008 * close; m *= 1.0 + .10 * tw * close; float worn = exp(-pow((sd - .007) / .006, 2.0)) * (.4 + mid) + exp(-pow((hd - .012) / .009, 2.0)) * (.3 + mid); m *= 1.0 + .34 * worn; }
+	else if (fab < 3.5) { m *= .95 + .07 * big + .05 * mid; h += sin((t.x - t.y) * 1.3) * .00004 * close; }
+	else { m *= .84 + .20 * big + .14 * mid; h += (sin(t.x * 1.6) * sin(t.y * 1.6)) * .00008 * close; m *= 1.0 + .22 * exp(-pow((sd - .006) / .006, 2.0)) * mid; }
+	h -= .0016 * exp(-pow(sd / (.0022 + px * .5), 2.0)); m *= 1.0 - .34 * smoothstep(.0030 + px, .0004, sd) * clamp(.0045 / px, .25, 1.0); // 옷본이 만나는 골
+	h += .0010 * sin((p.y * 150.0 + p.x * 130.0 + p.z * 90.0) + mid * 5.0) * exp(-sd * 90.0) * .6; // 바느질 자리가 우는 주름
+	if (fab > 1.5 && fab < 2.5 || fab > 3.5) { float s = max(line, smoothstep(.0016 + px, .0004, abs(hd - .017))) * step(.28, along) * clamp(.0022 / px, 0.0, 1.0); m *= 1.0 + s * (fab < 2.5 ? 1.1 : .45); h += s * .0004; }
+	else if (fab < .5) { h -= .0008 * exp(-pow((hd - .019) / (.0016 + px * .5), 2.0)); m *= 1.0 - .16 * smoothstep(.0022 + px, .0, abs(hd - .019)); }
+	return h;
 }
 vec3 lump(vec3 n, vec3 v, float h) {
 	vec3 px = dFdx(v), py = dFdy(v); vec3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); return normalize(max(abs(det), 1e-20) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
@@ -71,8 +92,9 @@ void fragment() {
 	float wet = 0.0; vec3 c; float rough = .85, spec = .2; vec3 N = NORMAL; int slot = int(lay.y + .5);
 	if (slot == 0) {
 		float fine; c = skin_at(UV, body.x, fine); if (fine < 0.0) { fine = 0.0; wet = .42; } float l = dot(c, vec3(.35, .5, .15));
-		vec3 px = dFdx(VERTEX), py = dFdy(VERTEX); float lx = dFdx(l), ly = dFdy(l); vec3 r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1);
-		N = normalize(max(abs(det), 1e-20) * N - sign(det) * (lx * r1 + ly * r2) * .0032 * fine / max(l, .12)); // 피부 그림의 밝고 어두움을 모공과 주름의 높낮이로
+		if (fine > .02 && wet < .1) { float f1, f2; vec3 L_ = vec3(.35, .5, .15); float e = .00075; float gx = dot(skin_at(UV + vec2(e, 0.0), body.x, f1), L_) - l, gy = dot(skin_at(UV + vec2(0.0, e), body.x, f2), L_) - l; // 피부 그림의 밝고 어두움을 모공과 주름의 높낮이로
+			float near_ = clamp(1.4 - length(fwidth(UV)) * 1400.0, 0.0, 1.0); vec2 q = UV * 2600.0; vec2 po = vec2(cos(q.x + sin(q.y * .7) * 1.7), cos(q.y * 1.1 + sin(q.x * .8) * 1.6)) * .055 * near_; // 가까이서만 보이는 잔결
+			N = bend(N, VERTEX, UV, -clamp(vec2(gx, gy) / max(l, .12) * 1.7, vec2(-.35), vec2(.35)) * fine + po); }
 		rough = .56 - .1 * (l - .3); spec = .4;
 #ifdef FACE
 		float gr = hash(floor(UV * 1500.0)); float stub = look.x * smoothstep(.05, .75, at.y); vec3 hc = hairc.rgb * .7 + c * .08;
@@ -96,7 +118,7 @@ void fragment() {
 #endif
 		k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, .8) * .82; c = k * t.b * t.b * 4.0; vec2 g = (t.rg * 2.0 - 1.0); N = bend(N, VERTEX, UV, vec2(-g.x, g.y) * 1.1);
 #ifndef FACE
-		if (slot == 1 && VERTEX.z > -12.0) { float h = crease(at); N = lump(N, VERTEX, h * clamp(1.4 - length(fwidth(at)) * 160.0, 0.0, 1.0)); c *= 1.0 + clamp(h * 42.0, -.24, .10); }
+		if (slot != 3 && VERTEX.z > -12.0) { float near_ = clamp(1.4 - length(fwidth(at)) * 160.0, 0.0, 1.0); float m; float h = cloth(UV, at, m); c *= mix(1.0, m, smoothstep(12.0, 9.0, -VERTEX.z)); if (slot == 1) { float w = crease(at); h += w; c *= 1.0 + clamp(w * 42.0, -.24, .10); } N = lump(N, VERTEX, h * near_); }
 #endif
 		if (slot == 3) { rough = .5; spec = .4; } else { float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.5); c += c * rim * .35; }
 		float hi = max(c.r, max(c.g, c.b)); if (hi > .5) c *= (.5 + .22 * (1.0 - exp((.5 - hi) / .22))) / hi; // 흰 천도 종이처럼 눈부시지 않게

@@ -7,5 +7,5 @@ void light() {
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec3 T = normalize(cross(NORMAL, cross(up, NORMAL)) + NORMAL * .05); vec3 h = normalize(LIGHT + VIEW);
 	float nl = dot(NORMAL, LIGHT); DIFFUSE_LIGHT += clamp(nl * .7 + .3, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 	float th = dot(normalize(T + NORMAL * (sa.x - 1.0) * .16), h), t2 = dot(normalize(T + NORMAL * (.14 + (sa.x - 1.0) * .22)), h); float s1 = pow(max(1.0 - th * th, 0.0), 90.0), s2 = pow(max(1.0 - t2 * t2, 0.0), 18.0);
-	SPECULAR_LIGHT += (vec3(.014) * s1 + (ALBEDO * .18 + .004) * s2) * sa.x * sa.y * clamp(nl + .3, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += smoothstep(.12, .55, length(cross(up, NORMAL))) * (vec3(.014) * s1 + (ALBEDO * .18 + .004) * s2) * sa.x * sa.y * clamp(nl + .3, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR;
 }

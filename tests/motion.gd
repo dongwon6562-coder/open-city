@@ -1,7 +1,7 @@
 extends SceneTree
 ## 움직임을 필름처럼 여러 장으로 찍는다: godot --path . -s tests/motion.gd -- 폴더 장면,장면… (fall, car, faint, rise, hit, gun, long, load, cloth, mount, horse, react 총소리에 놀람, bump 부딪힘, gaits 걸음새)
 class Fake extends Node3D:
-	var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0; var me = null; var animals; var saddle; var cam_pos := Vector3.ZERO; var quality := 2; var car = null; var state := "play"; var mv := Vector2.ZERO; var board = null; var cam_free := 0.0; var fight = {lock = null}; var opt = {cabin = false}; var hud = self
+	var me = null; var peek := 0.0; var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0; var animals; var saddle; var cam_pos := Vector3.ZERO; var quality := 2; var car = null; var state := "play"; var mv := Vector2.ZERO; var board = null; var cam_free := 0.0; var fight = {lock = null}; var opt = {cabin = false}; var hud = self
 	func toast(_s: String) -> void: pass
 	var law := self; var folk = null; var people = null
 	func say(p, t: String) -> void: p.say = t; p.say_t = 1.5

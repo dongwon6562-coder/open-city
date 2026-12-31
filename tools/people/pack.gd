@@ -16,9 +16,9 @@ func _init() -> void:
 			var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var C := PackedColorArray(); var W := PackedFloat32Array(); var big := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]; var cu := [PackedByteArray(), PackedByteArray(), PackedByteArray(), PackedByteArray()]
 			for i in n:
 				var o := i * st; P.append(Vector3(f[o], f[o + 1], f[o + 2])); N.append(Vector3(f[o + 3], f[o + 4], f[o + 5]).normalized()); U.append(Vector2(f[o + 6], f[o + 7])); if hair: U2.append(Vector2(f[o + 8], f[o + 10])); continue
-				C.append(Color8(int(f[o + 8]), int(f[o + 9]), roundi(f[o + 10] * 255))); for j in 4: W.append(f[o + 11 + nc + j])
-				if nc == 4:
-					var z: PackedByteArray = cu[0]; var e := z.size(); z.resize(e + 8); for j in 4: z.encode_half(e + j * 2, f[o + 11 + j])
+				C.append(Color8(int(f[o + 8]), int(f[o + 9]), roundi(f[o + 10] * 255), 128 if fmod(f[o + 9], 1.0) > .2 else 255)); for j in 4: W.append(f[o + 11 + nc + j])
+				if nc == 6:
+					U2.append(Vector2(f[o + 15], f[o + 16])); var z: PackedByteArray = cu[0]; var e := z.size(); z.resize(e + 8); for j in 4: z.encode_half(e + j * 2, f[o + 11 + j])
 				else:
 					# 얼굴: 살집, 두피, 수염 / 표정 여덟 가지의 움직임 / 표정 여섯 가지의 법선. 세 숫자를 실수 하나에 담는다
 					for j in 4: cu[0].append(clampi(roundi(f[o + 11 + j] / (.05 if j == 0 else 1.0) * 127), -127, 127) & 255)
@@ -29,7 +29,7 @@ func _init() -> void:
 			if hair: a[Mesh.ARRAY_TEX_UV2] = U2; fl = Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 			else:
 				a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_BONES] = b; a[Mesh.ARRAY_WEIGHTS] = W; a[Mesh.ARRAY_CUSTOM0] = cu[0]
-				if nc == 4: fl = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+				if nc == 6: fl = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT; a[Mesh.ARRAY_TEX_UV2] = U2
 				else:
 					fl = Mesh.ARRAY_CUSTOM_RGBA8_SNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT; a[Mesh.ARRAY_TEX_UV2] = U2
 					for g in 3: a[Mesh.ARRAY_CUSTOM1 + g] = big[g]; fl |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << (Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT + g * Mesh.ARRAY_FORMAT_CUSTOM_BITS)

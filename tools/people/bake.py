@@ -55,8 +55,24 @@ BODY={'m':dict(sex=1,race=(.55,.25,.2),muscle=.62,weight=.5,height=.56,ideal=.7)
 FAT={'m':dict(weight=.88,muscle=.5),'f':dict(weight=.88,muscle=.45)}
 S={}
 def al(V,ref): return V+(jt(ref,'head')-jt(V,'head')) # 머리 관절을 맞춤
+def relax(V):
+    """기본 자세의 벌어진 손가락을 모으고, 새끼손가락 쪽일수록 조금 더 굽힌다. 엄지는 검지 쪽으로 붙인다"""
+    V=V.copy()
+    for s in SD:
+        mid=jt(V,f'middle_03_{s}')-jt(V,f'middle_01_{s}'); mid/=np.linalg.norm(mid); ax=jt(V,f'pinky_01_{s}')-jt(V,f'index_01_{s}'); ax/=np.linalg.norm(ax); pn=np.cross(ax,mid); pn/=np.linalg.norm(pn); up=1. if s=='r' else -1.; J={f:jt(V,f'{f}_01_{s}') for f in('index','middle','ring','pinky','thumb')}; E={f:jt(V,f'{f}_03_{s}')-J[f] for f in J}
+        for f,fan,curl in (('index',-.02,-.10),('middle',0,0),('ring',.025,.07),('pinky',.06,.15),('thumb',0,0)):
+            m=np.zeros(len(V))
+            for k in((1,2,3) if f!='thumb' else (1,2,3)):
+                l=_w.get(f'{f}_0{k}_{s}',[])
+                if len(l): m[np.array([x[0] for x in l],int)]+=[x[1] for x in l]
+            m=np.clip(m,0,1); d=E[f]-pn*(E[f]@pn); a=np.arctan2(np.cross(mid,d)@pn,mid@d); th=(fan*np.sign(a) if f!='thumb' else a*.62)-a
+            def rot(k,t,m,o):
+                t=(t*m)[:,None]; q=V-o; return o+q*np.cos(t)+np.cross(k,q)*np.sin(t)+k*(q@k)[:,None]*(1-np.cos(t))
+            i=m>0; W2=rot(pn,th,m,J[f]); V[i]=W2[i]
+            if curl: W2=rot(ax,curl*up,m,J[f]); V[i]=W2[i]
+    return V
 for s in 'mf':
-    V=ground(shape(**BODY[s])); z=jt(V,'thigh_l')[2]; V=V-[0,0,z]; H=ground(shape(**(BODY[s]|FAT[s]))); H=H-[0,0,jt(H,'thigh_l')[2]]
+    V=relax(ground(shape(**BODY[s]))); z=jt(V,'thigh_l')[2]; V=V-[0,0,z]; H=relax(ground(shape(**(BODY[s]|FAT[s])))); H=H-[0,0,jt(H,'thigh_l')[2]]
     R,B=rig(V); N=normals(V,BF); S[s]=dict(V=V,R=R,B=B,N=N,H=H)
 # 얼굴: 이름 → (성별, 인종, 나이, 근육, 무게, 세부, 피부 층)
 E_='expression/units/caucasian/'
@@ -83,6 +99,35 @@ def shade(P,N,G,far=.3,n=128):
     t=sc.run(O.astype('f4'),D.astype('f4'),query='DISTANCE').reshape(len(P),n); return 1-(np.clip(1-t/far,0,1)**1.5).mean(1)
 def flat(V,F): return V,np.array([(q[0][0],q[x][0],q[x+1][0]) for q in F for x in range(1,len(q)-1)])
 # ---------- 부품 만들기 ----------
+def weld(P): return np.unique(np.round(P,5),axis=0,return_inverse=True)[1].ravel()
+def edges(I,g):
+    """모서리마다 (이은 점 짝, 원래 점 짝, 세모)"""
+    T=I.reshape(-1,3); a=np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]); k=np.sort(g[a],1); return a,k[:,0].astype('i8')*(g.max()+1)+k[:,1],np.tile(np.arange(len(T)),3)
+def sew(P,I,L,g,U):
+    """옷의 끝단(열린 모서리)과 옷본이 만나는 선(그림 좌표가 갈리는 모서리)"""
+    a,k,t=edges(I,g); c=(L[a[:,0],1]>=TOP)&(L[a[:,0],1]<=INNER)&(g[a[:,0]]!=g[a[:,1]]); a,k=a[c],k[c]; u,inv,n=np.unique(k,return_inverse=True,return_counts=True); w=np.take_along_axis(a,np.argsort(g[a],1),1); f=np.full(len(u),-1,'i8'); f[inv[::-1]]=np.arange(len(k))[::-1]; r=w[f[inv]]; split=np.zeros(len(u),bool); np.logical_or.at(split,inv,(np.linalg.norm(U[r]-U[w],axis=2)>2e-3).all(1)); open_=n==1
+    return u[open_],u[split&~open_]
+def finer(A,I,L,g,far):
+    """긴 모서리만 둥글게(PN) 나누고, 바느질 선 사이에 낀 모서리도 나눈다. A=[P,N,U,L,W,C]"""
+    P,N=A[0],A[1]; nw=np.zeros((g.max()+1,3)); np.add.at(nw,g,N); nw/=np.linalg.norm(nw,axis=1,keepdims=True)+1e-9; h,s=sew(P,I,L,g,A[2]); on=np.zeros(g.max()+1,bool); M=g.max()+1
+    for e in(h,s): on[e//M]=on[e%M]=True
+    a,k,t=edges(I,g); cl=(L[a[:,0],1]>=TOP)&(L[a[:,0],1]<=INNER); d=np.linalg.norm(P[a[:,0]]-P[a[:,1]],axis=1); line=np.isin(k,np.concatenate([h,s])); want=cl&((d>far)|(on[g[a[:,0]]]&on[g[a[:,1]]]&~line&(d>.004))); ks=np.unique(k[want]); cut=np.isin(k,ks)
+    raw=np.sort(a,1); rk=raw[:,0].astype('i8')*len(P)+raw[:,1]; ur,fi,ri=np.unique(rk[cut],return_index=True,return_inverse=True); e=raw[cut][fi]; new=np.full(len(a),-1,'i8'); new[cut]=len(P)+ri; x,y=e[:,0],e[:,1]; B=[(q[x]+q[y])/2 for q in A]; B[3]=A[3][x]
+    na,nb=nw[g[x]],nw[g[y]]; D=P[y]-P[x]; B[0]=np.round((P[x]+P[y])/2-((D*na).sum(1,keepdims=True)*na-(D*nb).sum(1,keepdims=True)*nb)/8,5); B[1]/=np.linalg.norm(B[1],axis=1,keepdims=True)+1e-9
+    n=len(I)//3; m=new.reshape(3,n).T; T=I.reshape(-1,3).astype('i8'); O=[]
+    for (p,q,r),(pq,qr,rp) in zip(T,m):
+        c=int(pq>=0)+int(qr>=0)+int(rp>=0)
+        if c==0: O+=[p,q,r]; continue
+        if c==3: O+=[p,pq,rp,pq,q,qr,rp,qr,r,pq,qr,rp]; continue
+        while not(pq>=0 and (c==1 or rp<0)): p,q,r,pq,qr,rp=q,r,p,qr,rp,pq
+        O+=[p,pq,r,pq,q,r] if c==1 else [p,pq,r,pq,qr,r,pq,q,qr]
+    return [np.concatenate([q,b]) for q,b in zip(A,B)],np.array(O,'u4')
+def hems(P,I,L,U):
+    """점마다 (끝단까지, 바느질 선까지) 거리(m)"""
+    from scipy.sparse.csgraph import dijkstra
+    g=weld(P); M=g.max()+1; a,k,t=edges(I,g); cl=(L[a[:,0],1]>=TOP)&(L[a[:,0],1]<=INNER); a=a[cl]; d=np.linalg.norm(P[a[:,0]]-P[a[:,1]],axis=1)+1e-7; G=coo_matrix((d,(g[a[:,0]],g[a[:,1]])),shape=(M,M)).tocsr(); G=G.minimum(G.T)+(G-G.minimum(G.T)) if 0 else G; o=[]
+    for e in sew(P,I,L,g,U): v=np.unique(np.concatenate([e//M,e%M])).astype(int); o.append(np.minimum(dijkstra(G,False,v,limit=.12,min_only=True),.12)[g] if len(v) else np.full(len(P),.12))
+    return np.stack(o,1)
 class Part:
     def __init__(s): s.P=[];s.N=[];s.U=[];s.L=[];s.W=[];s.C=[];s.I=[];s.n=0
     def add(s,V,N,T,F,W,cus,layer,slot,uvf=None):
@@ -102,7 +147,12 @@ class Part:
         if extra and extra.n:
             for a,b in zip((s.P,s.N,s.U,s.L,s.W,s.C),(extra.P,extra.N,extra.U,extra.L,extra.W,extra.C)): a+=b
             s.I+=[i+nb for i in extra.I]
-        P=np.concatenate(s.P);N=np.concatenate(s.N);U=np.concatenate(s.U);L=np.concatenate(s.L);W=np.concatenate(s.W);C=np.concatenate(s.C);I=np.concatenate(s.I).astype('u4'); own=[(P,I[:ni].astype(int))]; ao=np.ones(len(P)) if surf=='h' and not near else shade(P,N,own+list(near),*((.12,) if surf=='h' else ())); q=(L[:,1]>=TOP)&(L[:,1]<=ASIS)
+        P=np.concatenate(s.P); P=np.round(P,5) if surf=='a' and not name.startswith('face_') else P;N=np.concatenate(s.N);U=np.concatenate(s.U);L=np.concatenate(s.L);W=np.concatenate(s.W);C=np.concatenate(s.C);I=np.concatenate(s.I).astype('u4'); base=ni
+        if surf=='a' and not name.startswith('face_'):
+            for far in(.030,.021):
+                (P,N,U,L,W,C),I=finer([P,N,U,L,W,C],I,L,weld(P),far)
+            C=np.c_[C,hems(P,I,L,U)]; ni=nb=len(I); nb=len(P)
+        own=[(P,I[:ni].astype(int))]; ao=np.ones(len(P)) if surf=='h' and not near else shade(P,N,own+list(near),*((.12,) if surf=='h' else ())); q=(L[:,1]>=TOP)&(L[:,1]<=ASIS)
         if surf=='a' and q.any(): # 옷: 겹친 천 때문에 한 점만 까매지지 않게 이웃과 고르게
             T=I[:ni].reshape(-1,3).astype(int); e=np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]); e=np.concatenate([e,e[:,::-1]]); g=np.maximum(ao,.5)
             for _ in range(3): g=.4*g+.6*np.bincount(e[:,0],g[e[:,1]],len(P))/np.maximum(np.bincount(e[:,0],minlength=len(P)),1)
@@ -112,7 +162,7 @@ class Part:
         for k,(ratio,err) in enumerate(lods):
             J=I if k==0 else I[:ni]
             if ratio<1:
-                J=np.zeros_like(I[:ni]); n=mo.simplify(J,I[:ni],P.astype('f4'),target_index_count=int(ni*ratio)//3*3,target_error=err,options=0); J=J[:n]
+                J=np.zeros_like(I[:ni]); n=mo.simplify(J,I[:ni],P.astype('f4'),target_index_count=int(base*ratio)//3*3,target_error=err,options=0); J=J[:n]
             u,inv=np.unique(J,return_inverse=True); f=f'{name}_{surf}_{k}'
             np.concatenate([P[u],N[u],U[u],L[u],C[u],w[u]],1).astype('<f4').tofile(OUT+f+'.v'); o[u].astype('<i4').tofile(OUT+f+'.b'); inv.astype('<i4').tofile(OUT+f+'.i')
             meta.append(dict(f=f,name=name,surf=surf,lod=k,n=len(u),tris=len(J)//3,nc=C.shape[1]))
@@ -225,6 +275,7 @@ def main_mesh():
             if s not in sex: continue
             p=Part(); de=set()
             for g in parts: de|=garment(p,s,g,OFF.get(nm,.003),CUT.get(nm))
+            if nm in('hood','hoodp'): p.L[0]=p.L[0]+[0,.5] # 도톰한 천(골지 단)이라는 표시
             if nm in('hood','hoodp','rain'): hoodie(p,s,nm=='hood',nm!='rain')
             de|=set(np.where(hide(V,WT,S[s]))[0]) if hide else set()
             p.add(V,N,BT,[q for q in TF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); p.done(f'{s}_top_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta,[BO])
