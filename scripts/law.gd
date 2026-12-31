@@ -89,7 +89,7 @@ func calling(p: People.Person, dt: float) -> bool:
 
 # ---------- 시민과 이야기 ----------
 func near_ped(r := 4.2) -> People.Person:
-	if game.car or game.state != "play" or game.fight.in_fight(): return null
+	if game.car or game.state != "play" or game.fight.in_fight() or game.heist.mode == "sneak": return null
 	var b: People.Person = null; var bd := r; var f := Vector2(sin(game.cam_yaw), cos(game.cam_yaw))
 	for p in game.people.list:
 		if not p.kind in ["ped", "clerk"] or p.hidden or p.down > 0 or p.inside != game.me.inside: continue

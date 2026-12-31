@@ -151,7 +151,7 @@ func _go() -> void:
 				at(load("res://scripts/town.gd").fence); C.stream(g.px, g.pz, true); await f(5); ok(H.label() == "몫 나누기", H.label()); g.hud._use(); await f(3); print("   받은 돈 $", g.cash - c0); ok(g.cash - c0 > [7000, 16000, 36000][i], "몫을 받았다"); ok(g.job.is_empty() and g.target == null, "일이 끝났다")
 		"caught":
 			var b := await dark(1); for e in H.men: e.st = "gone"; e.q.gone = true
-			H.men = []; at(H.eyes[3].at + (b.nav[25] - H.eyes[3].at).normalized() * 3.0); for t in 1500: await physics_frame; if H.mode == "loud": break
+			H.men = []; at(H.eyes[3].at + Vector2(sin(H.eyes[3].base), cos(H.eyes[3].base)) * 3.0); for t in 1500: await physics_frame; if H.mode == "loud": break
 			ok(H.mode == "loud" and g.stars >= 3, "카메라에 잡히면 경찰을 부른다 별 %d" % g.stars); at(b.nav[1]); g.health = 1e5; g.me.hp = 1e5; for t in 2600: await physics_frame; g.bust = 0; if H.waves > 0 and g.homes._cops().size() > 1: break
 			ok(g.homes._cops().size() > 1, "경찰이 들어온다 %d" % g.homes._cops().size()); at(b.nav[34]); await f(500); g.bust = 0; var l := 1e9; for q in g.homes._cops(): l = minf(l, Vector2(q.x, q.z).distance_to(Vector2(g.px, g.pz))); ok(l < 14, "나를 찾아온다 %.1f" % l)
 			b = await dark(0); var e: Dictionary = H.men[0]; for t in 120: at(Vector2(e.q.x, e.q.z) + Vector2(sin(e.q.yaw), cos(e.q.yaw)) * 2.0); await physics_frame; if e.st == "hot": break

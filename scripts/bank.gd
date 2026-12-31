@@ -4,12 +4,15 @@ class_name Bank
 
 const D = preload("res://scripts/deco.gd")
 ## 이름, 간판, 난이도, 금고의 돈, 땅 번호
-const LIST := [["퍼스트 아일랜드 저축은행", "FIRST ISLAND SAVINGS", 1, 8000, 630], ["핼야드 신탁은행", "HALYARD TRUST", 2, 18000, 506], ["린던 머천트 은행", "LINDEN MERCHANT BANK", 3, 40000, 2800]]
+const LIST := [["올드 마켓 저축은행", "OLD MARKET SAVINGS", 1, 8000, 630], ["핼야드 신탁은행", "HALYARD TRUST", 2, 18000, 506], ["린던 머천트 은행", "LINDEN MERCHANT BANK", 3, 40000, 2800]]
 const LOT := {630: 0, 506: 1, 2800: 2}
 const SIZE := [18.0, 17.0, 4.6]
 const DEEP := 3.4 ## 기둥 뒤로 물러난 깊이
 const VAULT := Vector2(5.0, 10.7); const HOLE := 1.02 ## 금고문의 가운데와 구멍 반지름
 
+static func near(o: Vector2) -> bool: ## 은행 정문 앞인가
+	for j in LOT: var l: Array = World.lots[j]; if o.distance_to(Vector2(l[0], l[1]) + Vector2(sin(l[2]), cos(l[2])) * (l[4] / 2 + 4)) < l[3] / 2 + 1: return true
+	return false
 static func all() -> Array:
 	var o := []
 	for i in LIST.size(): var l: Array = World.lots[LIST[i][4]]; o.append({id = "bank%d" % i, k = "bank", n = i, name = LIST[i][0], near = Vector2(l[0], l[1]), kinds = [l[5]]})
@@ -110,7 +113,7 @@ static func fill(p: Dictionary, d: Deco) -> void:
 	wl.call(-X, -6.65, z - .15, z + .15); bx.call(-5.95, 2.25, z, 1.4, d.H - 2.25, .3, wc, wall[0]); d.box(m * (-5.25 + vu - r) / 2, 0, z, vu - r + 5.25, d.H, .3, wc, wall[0], true); d.box(m * (vu + r + X) / 2, 0, z, X - vu - r, d.H, .3, wc, wall[0], true); bx.call(vu, 2 * r + .02, z, 2 * r, d.H - 2 * r, .3, wc, wall[0])
 	for e in [-6.7, -5.2]: bx.call(e, 0, z, .1, 2.3, .36, wood.darkened(.2), D.WOOD)
 	bx.call(-5.95, 2.22, z, 1.6, .1, .36, wood.darkened(.2), D.WOOD)
-	_ring(d, m * vu, r + .02, z - .17, r - .05, r + .42, .1, Color("#8f979a")); for q in 16: var a := TAU * q / 16; d.turned(m * vu + cos(a) * (r + .24), r + .02 + sin(a) * (r + .24) - .03, z - .26, [[.045, 0.0], [.045, .06], [.0, .06]], Color("#d4d8da"), D.METAL, 6)
+	_ring(d, m * vu, r + .02, z - .17, r - .05, r + .42, .1, Color("#7c8588")); for q in 16: var a := TAU * q / 16; d.turned(m * vu + cos(a) * (r + .24), r + .02 + sin(a) * (r + .24) - .03, z - .26, [[.045, 0.0], [.045, .06], [.0, .06]], Color("#d4d8da"), D.METAL, 6)
 	for s in [-1.0, 1.0]: for q in 6: # 둥근 구멍의 귀퉁이를 메운다
 		var a := q * PI / 12; var x := r * cos(a + PI / 24); var yy := r * sin(a + PI / 12)
 		for t in [-1.0, 1.0]: if x < r - .02 and (t > 0 or yy < r - .1): bx.call(vu + s * (x + r) / 2, r + .02 + (r * sin(a) if t > 0 else -r * sin(a + PI / 12)), z, r - x, r * (sin(a + PI / 12) - sin(a)) + .01, .29, steel.darkened(.2), D.METAL)
@@ -154,7 +157,7 @@ static func fill(p: Dictionary, d: Deco) -> void:
 
 ## 둥근 쇠테 (벽에 붙은 고리)
 static func _ring(d: Deco, u: float, y: float, v: float, r0: float, r1: float, t: float, col: Color) -> void:
-	var n := 40; var c := d.w(u, v); var X := Vector3(d.side.x, 0, d.side.y); var Z := Vector3(d.axis.x, 0, d.axis.y); var o := Vector3(c.x, d.fl + y, c.y); d.sf.m = D.METAL; var U := [Vector2.ZERO, Vector2(.2, 0), Vector2(.2, .2), Vector2(0, .2)]; var flip := X.cross(Vector3.UP).dot(Z) < 0
+	var n := 40; var c := d.w(u, v); var X := Vector3(d.side.x, 0, d.side.y); var Z := Vector3(d.axis.x, 0, d.axis.y); var o := Vector3(c.x, d.fl + y, c.y); d.sf.m = D.METAL if r1 < 1.0 else D.PLAIN; var U := [Vector2.ZERO, Vector2(.2, 0), Vector2(.2, .2), Vector2(0, .2)]; var flip := X.cross(Vector3.UP).dot(Z) < 0
 	for q in n:
 		var a := TAU * q / n; var b := TAU * (q + 1) / n; var A := X * cos(a) + Vector3.UP * sin(a); var B := X * cos(b) + Vector3.UP * sin(b)
 		for e in [[o + A * r0 + Z * t, o + A * r1 + Z * t, o + B * r1 + Z * t, o + B * r0 + Z * t], [o + A * r1 + Z * t, o + A * r1, o + B * r1, o + B * r1 + Z * t], [o + A * r0, o + A * r0 + Z * t, o + B * r0 + Z * t, o + B * r0]]:
@@ -176,14 +179,14 @@ static func vault(p: Dictionary) -> Array:
 		for q in 5: var a := TAU * q / 5; for e in 4: d.box(u + cos(a) * (.09 + e * .09), cy + sin(a) * (.09 + e * .09) - .02, v - .32, .05, .05, .05, Color("#d8dcde"), D.METAL)
 		_ring(d, u, cy, v - .35, .34, .40, .06, Color("#d8dcde")); _disc(d, u, cy, v - .35, .1, .12, Color("#c9a45a"))
 	var n := hinge(p, VAULT.x + r + .12, v, func(d: Deco):
-		_disc(d, u, cy, v - .02, r + .06, .28, Color("#9aa2a5")); _disc(d, u, cy, v - .22, r - .16, .12, Color("#b4bbbe")); _disc(d, u, cy, v + .1, r - .06, .2, Color("#6f777a")); _ring(d, u, cy, v - .34, r - .34, r - .26, .03, Color("#c9a45a"))
+		_disc(d, u, cy, v - .02, r + .06, .28, Color("#858e92")); _disc(d, u, cy, v - .22, r - .16, .12, Color("#a3abae")); _disc(d, u, cy, v + .1, r - .06, .2, Color("#6f777a")); _ring(d, u, cy, v - .34, r - .34, r - .26, .03, Color("#c9a45a"))
 		for q in 12: var a := TAU * q / 12; d.turned(u + cos(a) * (r - .06), cy + sin(a) * (r - .06) - .03, v - .33, [[.04, 0.0], [.04, .06], [.0, .06]], Color("#e0e4e6"), D.METAL, 6)
 		for s in [-1, 1]: d.box(u + p.m * (r + .08), cy + s * .55 - .14, v - .1, .26, .28, .2, Color("#6f777a"), D.METAL)
 		d.box(u - .42, cy - .62, v - .33, .3, .22, .08, Color("#22272a")); d.glow(u - .42, cy - .5, v - .375, .2, .06, .01, Color(1.6, .3, .2)))
 	var hub := Node3D.new(); var k := hinge(p, VAULT.x, v, wheel); var o: Vector3 = k.position; p.room.remove_child(k); hub.position = Vector3(o.x, Rooms.FLOOR + cy, o.z) - n.position; hub.rotation = Vector3.ZERO; k.position = Vector3(0, -Rooms.FLOOR - cy, 0); hub.add_child(k); n.add_child(hub); return [n, hub]
 static func _disc(d: Deco, u: float, y: float, v: float, r: float, t: float, col: Color) -> void: # 벽을 보는 원판
 	var n := 40; var c := d.w(u, v); var X := Vector3(d.side.x, 0, d.side.y); var Z := Vector3(d.axis.x, 0, d.axis.y); var o := Vector3(c.x, d.fl + y, c.y); var R := []; for e in [[r - .02, t / 2], [r, t / 2 - .02], [r, -t / 2 + .02], [r - .02, -t / 2]]: var q := []; for i in n: var a := TAU * i / n; q.append(o + (X * cos(a) + Vector3.UP * sin(a)) * e[0] + Z * e[1]); R.append(q)
-	d.sf.m = D.METAL; d._loft(R, col)
+	d.sf.m = D.METAL if r < .3 else D.PLAIN; d._loft(R, col)
 static var _cash: ArrayMesh = null
 static func money(p: Dictionary, i: int) -> Node3D:
 	if _cash == null:

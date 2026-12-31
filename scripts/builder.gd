@@ -299,9 +299,10 @@ func _slot(e: World.Edge, s: float, side: float, q: int, seed: int) -> void:
 	_at(e, s, side, seed); var S := side; var r := R(); var r2 := R(); var r3 := R(); var bs := Transit.near_stop(o)
 	if bs < 7.5: pass # 버스 정류장 자리
 	elif q % 4 == 0: _lamps.append([0.0, S * (HR + .7), PI if S > 0 else 0.0])
+	elif Bank.near(o): pass # 은행 앞은 비운다
 	elif q % 4 and D in ["tower", "mid", "beach"] and r3 / .62 >= .62 and r3 / .62 < .68: pass # 노점 자리에는 나무를 심지 않는다
 	elif r < (.8 if D in ["row", "tower", "mid"] else .35): _trees.append([0.0, S * (HR + 1.3), 0 if D != "beach" else 1])
-	if lite: end(); return
+	if lite or Bank.near(o): end(); return
 	if bs > 21 and r2 < (.5 if D in ["row", "mid", "old", "beach"] else .22): # 세워 둔 차: 우측통행 방향
 		var v := w2(4.3, S * 6.75); if World.on_way(v.x, v.y, 90.0).is_empty() and not Works.inside(v): park_spots.append({x = 4.3, z = S * 6.75, yaw = PI / 2 if S > 0 else -PI / 2})
 	if bs > 7.5 and q % 4 and r3 < (.62 if D in ["tower", "old", "mid", "beach"] else .3): _item(D, S, q, r3 / .62 if D in ["tower", "old", "mid", "beach"] else .3 + r3 / .3 * .5, seed)

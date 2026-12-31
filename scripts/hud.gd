@@ -71,7 +71,8 @@ func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 	if game.brawl.holds() or not game.fight.is_gun(game.fight.weapon) and game.brawl.pick(2.1) != null: d.shove = [Vector2(r - 206, b - 316), 50.0]
 	elif game.folk.helpable(): d.help = [Vector2(r - 206, b - 300), 52.0]
 	elif game.law.near_ped():
-		d.talk = [Vector2(r - 196, b - 318), 42.0]; if game.fight.weapon != "fist": d.threat = [Vector2(r - 86, b - 334), 42.0]
+		if game.heist.mode != "loud": d.talk = [Vector2(r - 196, b - 318), 42.0]
+		if game.fight.weapon != "fist": d.threat = [Vector2(r - 86, b - 334), 42.0]
 	if game.state == "play" and game.nearest_car(): d.car = [Vector2(r - 196, b - 196), 58.0]
 	return d
 func _arrows() -> Dictionary: ## 운전을 좌우 버튼으로 할 때
