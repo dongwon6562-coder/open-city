@@ -1,5 +1,6 @@
 extends SceneTree
 ## 아무 자리나 찍는 사진기(그림 필요). snap.gd 폴더 시각 자리,… [날씨]
+##   Mdt_3_4_1.5_x_z = x, z 둘레에 놓인 것(dt, fall, twig, fern, shrub 따위)의 세 번째를 4m 떨어져 1.5m 높이에서
 ##   자리 = L부지번호_거리_각도_높이 (부지 앞에서 각도만큼 돌아선 자리) 또는 x_z_방향_숙임_높이(모두 도 단위)
 var g; var C; var W
 func _initialize() -> void: _run.call_deferred()
@@ -9,9 +10,14 @@ func _run() -> void:
 	g.hour = float(a[1]); g.weather.set_kind(a[3] if a.size() > 3 else "clear", true); g.state = "play"; g.hour = float(a[1]); g._set_env(); await process_frame
 	g.cam.attributes = null; root.disable_3d = true; g.process_mode = Node.PROCESS_MODE_DISABLED; var c := Camera3D.new(); root.add_child(c); c.far = 6000; c.fov = 60; c.current = true
 	for t in a[2].split(","):
-		var v := t.trim_prefix("L").split_floats("_"); var at: Vector3; var to: Vector3
+		var v := t.trim_prefix("L").split_floats("_", true); var at: Vector3; var to: Vector3
 		if t.begins_with("L"):
 			var l: Array = W.lots[int(v[0])]; var y: float = l[6]; var an: float = l[2] + deg_to_rad(v[2]); to = Vector3(l[0], y + 3, l[1]); at = Vector3(l[0] + sin(an) * v[1], 0, l[1] + cos(an) * v[1]); at.y = maxf(y, W.land(at.x, at.z)) + v[3]
+		elif t.begins_with("M"):
+			var e := t.substr(1).split("_"); C.stream(float(e[4]), float(e[5]), true); var got := []
+			for i in 60: C.stream(float(e[4]), float(e[5])); await process_frame
+			for k in C.live: if C.live[k] and C.live[k].full: for m in C.live[k].full.root.get_children(): if m is MultiMeshInstance3D and m.multimesh.mesh == C.shared[e[0]]: for i in m.multimesh.instance_count: got.append(m.multimesh.get_instance_transform(i).origin)
+			var hub := Vector3(float(e[4]), 0, float(e[5])); got.sort_custom(func(p, q): return Vector2(p.x - hub.x, p.z - hub.z).length() < Vector2(q.x - hub.x, q.z - hub.z).length()); to = got[int(e[1])]; print("찍음 ", t, " ", to, " / ", got.size()); at = to + Vector3(.7, 0, .7) * float(e[2]); at.y = maxf(W.land(at.x, at.z), to.y) + float(e[3])
 		else: at = Vector3(v[0], W.land(v[0], v[1]) + v[4], v[1]); to = at + Vector3(sin(deg_to_rad(v[2])), -tan(deg_to_rad(v[3])), cos(deg_to_rad(v[2])))
 		C.stream(at.x, at.z, true); for i in 45: C.stream(at.x, at.z); await process_frame
 		for i in 30: C.update_lawn(at)

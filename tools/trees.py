@@ -31,6 +31,7 @@ def pole(P, tall):
             for _ in range(4): c = (np.percentile(near, 10, 0) + np.percentile(near, 90, 0)) / 2
             rr = min(rr * 1.02, np.median(np.linalg.norm(near - c, axis=1)) * 1.05)
         C.append(c.copy()); R.append(max(min(rr, .3 if y < .001 else 9), .02))
+    R = [min(r, max(R[3], R[4]) * m) for r, m in zip(R, [1.55, 1.38, 1.22, 1.1] + [9] * 9)] # 밑동은 살짝만 벌어진다
     V, N, J = [], [], []; k = 7
     for y, c, r in zip(ys, C, R):
         for a in range(k): t = a * 2 * np.pi / k; V.append([c[0] + np.cos(t) * r, y - .05, c[1] + np.sin(t) * r]); N.append([np.cos(t), 0, np.sin(t)])
@@ -102,6 +103,8 @@ def atlas():
     json.dump({k: dict(V=b['V'].round(3).ravel().tolist(), N=b['VN'].round(3).ravel().tolist(), I=b['J'].ravel().tolist(), cards=b['cards'].round(4).tolist(), mid=b['mid'].tolist(), rad=float(b['rad']), W=float(b['W']), H=float(b['H']), fir=int(b['fir'])) for k, b in zip(ORDER, B)}, open(SRC + 'trees.json', 'w'))
 def trunk(name): # 줄기만 다시
     z = np.load(SRC + name + '.npz'); mats = json.loads(str(z['mats'])); P = z['P'] * (KIND[name][2] / z['P'][:, 1].max()); b = P[P[:, 1] < KIND[name][2] * .04]; P[:, [0, 2]] -= b[:, [0, 2]].mean(0); isT = np.array([bool(re.search(KIND[name][0], m)) and 'dead' not in m for m, _ in mats])
-    B = dict(np.load(SRC + name + '_b.npz')); B['V'], B['VN'], B['J'] = pole(P[z['T'][isT[z['M']]]].reshape(-1, 3), KIND[name][2]); np.savez(SRC + name + '_b.npz', **B)
+    for e in ('_b', '_c'):
+        if not os.path.exists(SRC + name + e + '.npz'): continue
+        B = dict(np.load(SRC + name + e + '.npz')); B['V'], B['VN'], B['J'] = pole(P[z['T'][isT[z['M']]]].reshape(-1, 3), KIND[name][2]); np.savez(SRC + name + e + '.npz', **B)
 if __name__ == '__main__':
     for k in sys.argv[1:]: atlas() if k == 'atlas' else trunk(k[1:]) if k[0] == '-' else bake(k)

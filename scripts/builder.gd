@@ -497,8 +497,8 @@ func _floor(x0: float, z0: float, rg: RandomNumberGenerator, add: Callable) -> v
 			for t in _trees: if ok and Geometry2D.get_closest_point_to_segment(Vector2(t[0], t[1]), Vector2(a.x, a.z), Vector2(b.x, b.z)).distance_to(Vector2(t[0], t[1])) < .8: ok = false
 			if not ok: continue
 			var f := (b - a).normalized(); var r := Vector3.UP.cross(f).normalized(); var up := f.cross(r)
-			if kind == 12: add.call(12, x, (a.y + b.y) / 2 + .16 * s, z, Basis(f, up, f.cross(up)).scaled(Vector3(s, s, s)), Color.WHITE, 8)
-			else: add.call(14, a.x, a.y + .16, a.z, Basis(r, f, r.cross(f)).scaled(Vector3(.78, .78, .78) * s), Color.WHITE, 8)
+			if kind == 12: add.call(12, x, (a.y + b.y) / 2 + .06 * s, z, Basis(f, up, f.cross(up)).scaled(Vector3(s, s, s)), Color.WHITE, 8)
+			else: add.call(14, a.x, a.y + .09, a.z, Basis(r, f, r.cross(f)).scaled(Vector3(.78, .78, .78) * s), Color.WHITE, 8)
 			var m := maxi(2, int(L / .9)); for i in m + 1: var v := a.lerp(b, (i + .0) / m); circle_col(v.x, v.z, .34 if kind == 12 else .26, v.y + (.75 if kind == 12 else .42))
 		else: var bx := (d - n * d.dot(n)).normalized(); add.call(13, x, y, z, Basis(bx, n, bx.cross(n)).scaled(Vector3(s, s, s)), Color.WHITE.darkened(rg.randf() * .25), 0)
 
