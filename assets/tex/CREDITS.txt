@@ -12,3 +12,7 @@ https://polyhaven.com (CC0 1.0, 출처 표시 의무 없음. 고마운 마음으
   땅: forrest_ground_01, grass_path_2, forest_leaves_03, leaves_forest_ground, dirt_floor, rock_face_03, cliff_side, gravel_road, aerial_rocks_02
   집: white_planks_clean, roof_slates_02, grey_roof_01, red_brick, stacked_stone_wall, weathered_plank_siding, corrugated_iron_02, brown_planks_09
 tools/trees.py와 tools/plants.py가 게임에 맞게 줄이고 사진판으로 바꿨다.
+
+공장, 부두, 시골 흙길 (https://polyhaven.com, CC0 1.0)
+  벽과 철판: box_profile_metal_sheet, worn_corrugated_iron, container_side, painted_metal_shutter, rust_coarse_01, concrete_wall_006, factory_brick, green_metal_rust
+  땅: gravel_ground_01, dry_ground_rocks, dry_mud_field_001, concrete_floor_worn_001

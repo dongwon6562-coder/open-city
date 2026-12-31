@@ -52,7 +52,7 @@ void fragment() {
 	if (g.a > .02) { vec4 l2 = lay(2.0, p, 2.6, far1); float w2 = clamp(g.a * 2.2 - .7 + (l2.a - l0.a) * .8 + (mid - .5) * .6, 0.0, 1.0); c = mix(c, mix(vec3(dot(l2.rgb, vec3(.3, .6, .1))), l2.rgb, .55) * vec3(1.45, 1.35, 1.2), w2 * .9); nm = mix(nm, texture(land_n, vec3(p / 2.6, 2.0)).rgb, w2); }
 	vec2 fu = abs(n.x) > abs(n.z) ? vec2(p.y, -wp.y) : vec2(p.x, -wp.y); float red = k3.r; vec3 rock = vec3(.2);
 	if (steep > .01 || wp.y < 2.2 || n.y < .93) { vec4 r0 = lay(4.0, fu, 7.0, smoothstep(40.0, 160.0, dist)); rock = mix(vec3(dot(r0.rgb, vec3(.33))), r0.rgb, .35) * .95; vec3 rn = texture(land_n, vec3(fu / 7.0, 4.0)).rgb; if (red > .02) { rock = mix(rock, lay(5.0, fu, 11.0, smoothstep(60.0, 200.0, dist)).rgb * 1.15, red); rn = mix(rn, texture(land_n, vec3(fu / 11.0, 5.0)).rgb, red); }
-		if (wild) { float hill = smoothstep(.95, .86, n.y) * (1.0 - red); vec4 l7 = lay(7.0, p, 19.0, 0.0); c = mix(c, l7.rgb * vec3(1.15, 1.1, 1.0), hill * smoothstep(.2, .6, l7.a + hill * .5)); }
+		if (wild) { float hill = smoothstep(.95, .86, n.y) * (1.0 - red); vec4 l7 = lay(7.0, p, 19.0, 0.0); l7.rgb = mix(vec3(dot(l7.rgb, vec3(.33))), l7.rgb, .55); c = mix(c, l7.rgb * vec3(1.05, 1.06, 1.0), hill * smoothstep(.2, .6, l7.a + hill * .5)); }
 		c = mix(c, rock, steep); nm = mix(nm, rn, steep); }
 	if (wild) { // 붉은 황무지, 줄 맞춘 밭, 산꼭대기의 눈
 		if (red > .01) { // 붉은 황무지: 고운 모래, 돌 박힌 흙, 검게 그을린 자갈밭이 섞이고 물이 지나간 자리는 옅다

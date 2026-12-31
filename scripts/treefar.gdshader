@@ -15,6 +15,6 @@ void vertex() {
 void fragment() {
 	vec2 u = clamp(UV, vec2(.006), vec2(.994)) * vec2(.25, .125); vec4 a = texture(tex, cell.xy + u); vec4 b = texture(tex, cell.zw + u); vec4 t = mix(a, b, mixk); vec3 n = mix(texture(tex_n, cell.xy + u).rgb, texture(tex_n, cell.zw + u).rgb, mixk) * 2.0 - 1.0; float lod = textureQueryLod(tex, u).y;
 	t.rgb = (a.rgb * a.a * (1.0 - mixk) + b.rgb * b.a * mixk) / max(t.a, .01); vec3 c = dye(t.rgb, tint_) * mix(vec3(.80, .80, .76), vec3(.66, .66, .62), smoothstep(.03, .0, t.g - t.r * 1.32)); c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .82); float leaf = smoothstep(-.01, .02, t.g - t.r * .92); n = normalize(rt * n.x + vec3(0.0, n.y, 0.0) + fw * n.z);
-	float open = sky_vis(wp, vec3(0.0)); ALBEDO = c * 1.35; BACKLIGHT = c * vec3(1.0, 1.05, .5) * 1.1 * leaf; ROUGHNESS = .7; SPECULAR = .12; AO = mix(.3, 1.0, open) * mix(.6, .95, UV.y < .8 ? 1.0 - UV.y : .5); AO_LIGHT_AFFECT = .3;
+	float open = sky_vis(wp, vec3(0.0)); ALBEDO = c * 1.16; BACKLIGHT = c * vec3(1.0, 1.05, .5) * .85 * leaf; ROUGHNESS = .7; SPECULAR = .12; AO = mix(.3, 1.0, open) * mix(.6, .95, UV.y < .8 ? 1.0 - UV.y : .5); AO_LIGHT_AFFECT = .3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALPHA = t.a * (1.0 + clamp(lod, 0.0, 6.0) * .06); ALPHA_SCISSOR_THRESHOLD = .46;
 }

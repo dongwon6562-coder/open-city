@@ -152,7 +152,7 @@ static func make_chunk(cx: int, cz: int, lt: bool) -> Builder:
 	B._ground(x0, z0)
 	if not stop: B._lots()
 	if not stop: B._streets()
-	if not stop: B.sites.build(); B._wild(x0, z0); B._instances()
+	if not stop: B.sites.build(); B._wild(x0, z0); B._ruts(); B._instances()
 	B.commit(); B.sites.b = null; B.sites = null; B._batches = {}; B._mark = {}; B._trash = null; return B # 서로 붙들고 있으면 조각을 지워도 메모리가 남는다
 
 # ---------- 땅 ----------
@@ -479,6 +479,21 @@ func _wild(x0: float, z0: float) -> void:
 	if far_: _crops(x0, z0)
 	_set.clear()
 ## 밭 가장자리: 한쪽은 바람막이 나무와 덤불, 나머지는 철사 울타리
+## 흙길 지름길과 흙길 경주장에 파인 바퀴 자국 두 줄. 군데군데 옅어진다
+func _ruts() -> void:
+	if lite: return
+	for l: Array in [World.cuts, World.rings]: for c: Dictionary in l:
+		var P: Array = c.p; var n := P.size()
+		for q in n - 1:
+			var m: Vector2 = (P[q] + P[q + 1]) / 2; if not own(m) or not World.on_way(m.x, m.y, 200.0).is_empty(): continue
+			var f0: Vector2 = (P[mini(q + 1, n - 1)] - P[maxi(q - 1, 0)]).normalized(); var f1: Vector2 = (P[mini(q + 2, n - 1)] - P[q]).normalized(); var g := _b("ao", m.x, m.y); var st := maxi(1, ceili(P[q].distance_to(P[q + 1]) / 1.8))
+			for s: float in [-1, 1]:
+				var k0 := g.p.size()
+				for i in st + 1:
+					var t := float(i) / st; var f := f0.lerp(f1, t).normalized(); var r := Vector2(-f.y, f.x); var a := .16 + .26 * (.5 + .5 * sin((q + t) * .7 + s * 3.0) * sin((q + t) * .23))
+					for e in 4: var v: Vector2 = P[q].lerp(P[q + 1], t) + r * (s * .84 + [-.36, -.15, .15, .36][e]); g.p.append(Vector3(v.x, World.land(v.x, v.y) + .035, v.y)); g.n.append(Vector3.UP); g.u.append(Vector2.ZERO); g.c.append(Color(.07, .045, .03, a if e in [1, 2] else 0.0)); g.t.append_array([1.0, 0.0, 0.0, 1.0])
+				for i in st: for e in 3: var z := k0 + i * 4 + e; g.i.append_array([z, z + 5, z + 1, z, z + 4, z + 5])
+
 func _hedges(x0: float, z0: float) -> void:
 	var R2 := Rect2(x0, z0, CH, CH); var o := R2.get_center()
 	for f in World.fields:
