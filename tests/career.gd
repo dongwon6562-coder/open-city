@@ -47,12 +47,14 @@ func shop(id: String, tab: String, names: Array) -> void:
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); seed(int(a[0]) if a.size() else 1); C = root.get_node("City"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); root.disable_3d = true
 	g = load("res://main.tscn").instantiate(); root.add_child(g); H = g.hud; H.set_process(false); g.auto_quality = false; g.start(); await wait(5); var E = g.estate; var B = g.crew
-	var L := ["deliver", "race1", "race5", "race2", "bounty", "race0", "race4", "deliver", "race7"]; var n := 0; var all: Array = g.rooms.list + g.shops.places; all = all.filter(func(p): return E.PRICE.has(p.k) and Vector2(p.at).length() < 1500); all.sort_custom(func(p, q): return E.price(p) < E.price(q))
+	var L := ["deliver", "race1", "race5", "race2", "bounty", "race0", "deliver", "bounty"]; var n := 0; var all: Array = g.rooms.list + g.shops.places; all = all.filter(func(p): return E.PRICE.has(p.k) and Vector2(p.at).length() < 1500); all.sort_custom(func(p, q): return E.price(p) < E.price(q))
 	say("시작, 살 수 있는 가게 %d곳" % all.size())
 	while n < 40 and B.deal != "done":
 		await job(L[n % L.size()]); n += 1
 		if E.raid.size(): var id: String = E.raid.id; await hop(E.place(id).at + E.place(id).get("street", E.place(id).get("out")) * 25); say("습격 %s: %s" % [E.place(id).name, await brawl(80)])
 		if not g.fight.owned.has("pistol") and g.cash > 900: await shop("gun0", "", ["권총", "방탄조끼"]); say("권총과 조끼")
+		if g.shops.garage.is_empty() and g.cash > 4400: g.cash -= 3900; g.shops.garage.append({t = "sedan", col = "#1f3f6b", eng = 1, tire = 0, body = 0}); g.shops.last_car = 0; say("라온 세단과 엔진 1단계")
+		if g.shops.garage.size() == 1 and g.cash > 17000: g.cash -= 14600; g.shops.garage.append({t = "sport", col = "#5b3b8c", eng = 2, tire = 1, body = 0}); g.shops.last_car = 1; L.append_array(["race4", "race7"]); say("제트 GT와 손보기")
 		var next = null; for p in all: if not E.mine.has(p.id): next = p; break
 		if next and g.cash > E.price(next) + 400: await shop(next.id, "own", ["인수하기"]); say("가게 %d번째 %s, 하루 $%d" % [E.mine.size(), next.name, E.per_day()])
 		if E.mine.size(): for id in E.mine: E.collect(id)

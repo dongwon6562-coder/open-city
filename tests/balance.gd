@@ -1,7 +1,7 @@
 extends "res://tests/play.gd"
 ## 난이도 재기: -s tests/balance.gd -- race race4 차 엔진 타이어 [씨앗] [솜씨]   (차가 -면 빌린 차)
 ##   fight 세기 무기 체력 조끼 [씨앗]   : 그 세기의 무리와 여섯 판
-##   turf : 위험한 구역과 무장 경찰, goal : 다음 목표의 차례
+##   turf : 위험한 구역과 무장 경찰, goal : 다음 목표의 차례, pic 폴더 : 화면 사진
 ##   menu : 고르는 화면과 규칙 확인
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); C = root.get_node("City"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); root.disable_3d = true
@@ -12,6 +12,7 @@ func _go() -> void:
 		"menu": await _menu()
 		"turf": await _turf()
 		"goal": await _goals()
+		"pic": await _pic(a[1])
 	quit()
 func wait(n: int) -> void: for i in n: await physics_frame
 var over := false; var g_len := 0
@@ -89,3 +90,13 @@ func _goals() -> void:
 		if "단계" in e.n: S.garage[-1]["eng" if "엔진" in e.n else "tire"] += 1; continue
 		for t in load("res://scripts/cars.gd").TYPES: if e.n.ends_with(load("res://scripts/cars.gd").TYPES[t].name): S.garage.append({t = t, col = "#5b3b8c", eng = 0, tire = 0, body = 0}); break
 	ok(n > 15 and n < 40, "목표 %d개를 차례로 다 이룸" % n); await wait(60)
+func _snap(d: String, n: String) -> void:
+	g.cam.attributes = null; H.queue_redraw(); for q in 4: await process_frame
+	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s.jpg" % [d, n])
+func _pic(d: String) -> void:
+	DirAccess.make_dir_recursive_absolute(d); var S = g.shops; root.disable_3d = false; H.set_process(true); g.hour = 15.0; g.cash = 3400; S.homes.home0 = true; S.max_hp = 130.0; g.health = 130; g.fight.give("pistol", 60); g.fight.give("smg", 90); S.garage = [{t = "sport", col = "#5b3b8c", eng = 1, tire = 1, body = 0}, {t = "sedan", col = "#1f3f6b", eng = 0, tire = 0, body = 0}]
+	for id in ["race4", "bounty"]:
+		var p: Dictionary = S.places.filter(func(q): return q.id == id)[0]; g.respawn(p.at); await wait(20); S.open(p); await _snap(d, id); H.close_shop(); await wait(2)
+	var T = g.turf; var s: Vector2 = T.spots[4]; g.respawn(s + Vector2(0, 40)); await wait(20)
+	if T.foes.size(): var q = T.foes[0]; g.respawn(Vector2(q.x, q.z) + (Vector2(g.px, g.pz) - Vector2(q.x, q.z)).normalized() * 8 + Vector2(3, 0)); g.cam_yaw = atan2(q.x - g.px, q.z - g.pz); T._told = -1; H.toast("위험한 구역  %s  %s" % ["★★★☆", T.ZONES[4][0]]); g.cash += 50; await wait(12); g.cam_yaw = atan2(q.x - g.px, q.z - g.pz); await wait(6)
+	await _snap(d, "turf"); H.open_menu(); await _snap(d, "map")

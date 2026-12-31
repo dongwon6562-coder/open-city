@@ -25,8 +25,8 @@ static func places() -> Array:
 	])
 ## 지나갈 곳들. 그 사이는 길 찾기가 진짜 도로로 잇는다
 const TRACKS := {
-	race0 = {rank = 1, pay = 350, via = [Vector2(140, 200), Vector2(260, -40), Vector2(20, -200), Vector2(-180, 60), Vector2(-60, 330), Vector2(180, 420)]},
-	race1 = {rank = 1, pay = 450, via = [Vector2(20, -860), Vector2(260, -960), Vector2(120, -1180), Vector2(-160, -1060), Vector2(-240, -800), Vector2(20, -720)]},
+	race0 = {rank = 1, pay = 500, via = [Vector2(140, 200), Vector2(260, -40), Vector2(20, -200), Vector2(-180, 60), Vector2(-60, 330), Vector2(180, 420)]},
+	race1 = {rank = 1, pay = 600, via = [Vector2(20, -860), Vector2(260, -960), Vector2(120, -1180), Vector2(-160, -1060), Vector2(-240, -800), Vector2(20, -720)]},
 	race2 = {rank = 2, pay = 1100, via = [Vector2(60, 1130), Vector2(-240, 1180), Vector2(60, 1230), Vector2(400, 1130), Vector2(560, 1220), Vector2(150, 1100)]},
 	race3 = {rank = 4, pay = 5000, via = [Vector2(-180, 60), Vector2(-880, 60), Vector2(-960, -420), Vector2(-820, 180), Vector2(-200, 260), Vector2(300, 100), Vector2(760, 160)]},
 	race4 = {rank = 3, pay = 2200, via = [Vector2(760, -360), Vector2(1050, -300), Vector2(1080, 60), Vector2(800, 180), Vector2(680, -120), Vector2(860, -560)]},
@@ -35,7 +35,7 @@ const TRACKS := {
 	race7 = {rank = 3, pay = 2400, via = [Vector2(4180, -330), Vector2(4380, -1200), Vector2(3520, -2850)]},
 	race8 = {rank = 4, pay = 5500, via = [Vector2(2780, -4960), Vector2(1750, -5730), Vector2(1240, -6450), Vector2(984, -6581)]},
 	race9 = {rank = 2, pay = 1300, via = [Vector2(-3480, -2620), Vector2(-3350, -2220), Vector2(-3170, -1680), Vector2(-3642, -881)]},
-	race10 = {rank = 3, pay = 2600, ring = 0}, race11 = {rank = 2, pay = 1300, ring = 1}, race12 = {rank = 1, pay = 500, ring = 2}, # 도로가 아니라 흙길 경주장을 돈다
+	race10 = {rank = 3, pay = 2600, ring = 0}, race11 = {rank = 2, pay = 1300, ring = 1}, race12 = {rank = 1, pay = 700, ring = 2}, # 도로가 아니라 흙길 경주장을 돈다
 }
 const RIVALS := [["맥스", "#e5b32b"], ["대시", "#1f7a8c"], ["록시", "#5b3b8c"]]
 
@@ -51,7 +51,7 @@ func say(s: String) -> void: game.hud.toast(s)
 ## 고르고 시작하는 일(레이스, 현상금)이면 고를 것들. 빈 목록이면 바로 시작한다
 var pick := -2; var lvl := 1 ## 고른 차(-1 빌린 차, -2 마지막에 탄 차), 현상금의 세기
 const MUD := 5.2 ## 흙길 굽이를 도는 빠르기
-const REWARD := [0, 500, 1300, 3000, 7000]; const BAND := [0, 3, 4, 6, 7]; const CHIEF := [0.0, 0.0, 150.0, 280.0, 480.0]
+const REWARD := [0, 600, 1300, 3000, 7000]; const BAND := [0, 3, 4, 6, 7]; const CHIEF := [0.0, 0.0, 150.0, 280.0, 480.0]
 func offers(p: Dictionary) -> Array:
 	var o := []
 	if p.id == "bounty":
