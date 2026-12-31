@@ -7,6 +7,6 @@ float h2(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33);
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 void fragment() {
 	vec2 p = vec2(UV.x * 2.0 - 1.0, UV.y); float t = TIME * 1.9 + sd; float n = n2(vec2(p.x * 2.4 + sd, p.y * 3.0 - t * 1.5)) * .6 + n2(vec2(p.x * 5.5 - sd, p.y * 6.5 - t * 2.9)) * .3 + n2(vec2(p.x * 12.0, p.y * 12.0 - t * 4.2)) * .1;
-	p.x += (n - .5) * .7 * p.y; float w = .62 * (1.0 - pow(p.y, 1.3)) * smoothstep(-.05, .16, p.y) + .02; float b = 1.0 - smoothstep(w * .25, w, abs(p.x)); float f = clamp(b * 1.5 - (1.0 - n) * (.5 + 1.25 * p.y), 0.0, 1.0);
-	vec3 c = mix(vec3(.55, .07, .005), vec3(1.0, .33, .035), smoothstep(.05, .4, f)); c = mix(c, vec3(1.0, .74, .28), smoothstep(.45, .95, f)); ALBEDO = c * f * 2.1 * (1.0 - .35 * p.y); ALPHA = 1.0;
+	p.x += (n - .5) * .7 * p.y; float w = .80 * (1.0 - pow(p.y, 1.3)) * smoothstep(-.05, .16, p.y) + .02; float b = 1.0 - smoothstep(w * .25, w, abs(p.x)); float f = clamp(b * 1.5 - (1.0 - n) * (.5 + 1.25 * p.y), 0.0, 1.0);
+	vec3 c = mix(vec3(.55, .07, .005), vec3(1.0, .33, .035), smoothstep(.05, .4, f)); c = mix(c, vec3(1.0, .74, .28), smoothstep(.45, .95, f)); ALBEDO = c * f * 1.25 * (1.0 - .35 * p.y); ALPHA = 1.0;
 }

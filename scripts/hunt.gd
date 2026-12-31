@@ -19,11 +19,11 @@ const PACKS := [[6, "작은 자루", 0], [12, "사냥 배낭", 240], [22, "큰 �
 const DIRS := ["북", "북동", "동", "남동", "남", "남서", "서", "북서"]
 
 var game; var wind := Vector2.RIGHT; var gust := .5; var trails := {}; var drops := [] ## 바람이 부는 쪽과 세기, 칸마다 발자국 길, 핏자국 [자리, 크기]
-var act := 0.0; var _of: Animals.Beast = null; var _t := 0.0; var _mt := 0.0; var _mm: MultiMesh; var _at := Vector2.INF; var _dirty := true; var _aim := {}; var _aim_f := -1; var _near := false; var _low := false; var legs := []; var _call := 20.0; var _hint := 0.0; var full_t := 0.0
+var act := 0.0; var _of: Animals.Beast = null; var _t := 0.0; var _mt := 0.0; var _mm: MultiMesh; var _tm: ShaderMaterial; var _at := Vector2.INF; var _dirty := true; var _aim := {}; var _aim_f := -1; var _near := false; var _low := false; var legs := []; var _call := 20.0; var _hint := 0.0; var full_t := 0.0
 
 func setup(g) -> void:
 	game = g; var q := QuadMesh.new(); q.size = Vector2.ONE; q.orientation = PlaneMesh.FACE_Y; var m := ShaderMaterial.new(); m.shader = load("res://scripts/track.gdshader"); m.render_priority = 1
-	_mm = MultiMesh.new(); _mm.transform_format = MultiMesh.TRANSFORM_3D; _mm.use_custom_data = true; _mm.mesh = q; _mm.instance_count = 360; _mm.visible_instance_count = 0; var mi := MultiMeshInstance3D.new(); mi.multimesh = _mm; mi.material_override = m; mi.custom_aabb = Geo.ALL; mi.cast_shadow = 0; add_child(mi)
+	_mm = MultiMesh.new(); _mm.transform_format = MultiMesh.TRANSFORM_3D; _mm.use_custom_data = true; _mm.mesh = q; _mm.instance_count = 360; _mm.visible_instance_count = 0; var mi := MultiMeshInstance3D.new(); mi.multimesh = _mm; mi.material_override = m; _tm = m; mi.custom_aabb = Geo.ALL; mi.cast_shadow = 0; add_child(mi)
 	for i in LEG.size(): legs.append(_lair(i))
 func rec() -> Dictionary: return game.jobs.rec
 static func info(b: Animals.Beast) -> Dictionary: return GAME.get(Animals.KIND[b.k], {})
@@ -219,20 +219,20 @@ func _draw_tracks(me: Vector2) -> void:
 	_dirty = false; _at = me; var n := 0; var R := 31.0; var all := _mm.instance_count
 	for q in range(drops.size() - 1, -1, -1):
 		var e: Array = drops[q]; if n >= 80 or e[0].distance_to(me) > R: continue
-		_mm.set_instance_transform(n, _flat(e[0], e[2] * TAU, e[1] * 1.6, e[1] * 1.6, .035)); _mm.set_instance_custom_data(n, Color(5, 0, e[2])); n += 1
+		_mm.set_instance_transform(n, _flat(e[0], e[2] * TAU, e[1] * 2.9, e[1] * 2.9, .035)); _mm.set_instance_custom_data(n, Color(5, 0, e[2])); n += 1
 	for k in trails:
 		var T: Dictionary = trails[k]; if not _alive(T): continue
-		var F: Array = GAME[Animals.KIND[T.k]].foot; var hot := minf(1, T.hot * .1); var big: float = F[1] * (1.35 if T.leg >= 0 else 1.0) * (1.0 + .35 * hot); var P: PackedVector2Array = T.p; var done := 0.0
+		var F: Array = GAME[Animals.KIND[T.k]].foot; var hot := minf(1, T.hot * .1); var big: float = F[1] * (1.35 if T.leg >= 0 else 1.0) * (1.35 + .5 * hot); var P: PackedVector2Array = T.p; var done := 0.0
 		for i in P.size() - 1:
 			var a := P[i]; var b := P[i + 1]; var L := a.distance_to(b); if a.distance_to(me) > R or L < .1: continue
 			var u := (b - a) / L; var sd := Vector2(-u.y, u.x); var m := int(L / F[2])
 			for q in m:
 				if n >= all: break
 				var e := fposmod(sin(i * 91.7 + q * 13.3) * 4375.5, 1.0); var p := a + u * (q + .5) * L / m + sd * ((.13 if q % 2 else -.13) * (big / .2) + (e - .5) * .12); if F[0] == 3: p = a + u * (q + .5) * L / m
-				_mm.set_instance_transform(n, _flat(p, atan2(u.x, u.y) + (e - .5) * .3, big * .72, big, .03)); _mm.set_instance_custom_data(n, Color(F[0], hot if i >= (T.clue[T.got] if T.got >= 0 and T.got < T.clue.size() else 0) else hot * .3, e)); n += 1
+				_mm.set_instance_transform(n, _flat(p, atan2(u.x, u.y) + (e - .5) * .3, big * 1.3, big * 1.8, .03)); _mm.set_instance_custom_data(n, Color(F[0], hot if i >= (T.clue[T.got] if T.got >= 0 and T.got < T.clue.size() else 0) else hot * .3, e)); n += 1
 		for i in T.clue.size():
 			var j: int = T.clue[i]; if n >= all or j < 0 or j >= P.size() or P[j].distance_to(me) > R: continue
-			_mm.set_instance_transform(n, _flat(P[j], j * 1.7, .95, .95, .025)); _mm.set_instance_custom_data(n, Color(4, .55 if i > T.got else 0.0, fposmod(j * .37, 1))); n += 1
+			_mm.set_instance_transform(n, _flat(P[j], j * 1.7, 1.7, 1.7, .025)); _mm.set_instance_custom_data(n, Color(4, .55 if i > T.got else 0.0, fposmod(j * .37, 1))); n += 1
 	_mm.visible_instance_count = n
 func _flat(p: Vector2, yaw: float, w: float, l: float, up: float) -> Transform3D:
 	var y := World.land(p.x, p.y); var nx := World.land(p.x + .5, p.y) - y; var nz := World.land(p.x, p.y + .5) - y; var N := Vector3(-nx * 2, 1, -nz * 2).normalized(); var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - N * f.dot(N)).normalized(); return Transform3D(Basis(N.cross(f) * w, N, -f * l), Vector3(p.x, y + up, p.y))
@@ -334,6 +334,7 @@ func tick(dt: float) -> void:
 		if b.hurt <= 0 or b.dead or b.gone: continue
 		b.hp -= b.hurt * dt; b.acc2 += b.sp * dt; if b.acc2 > 2.4: b.acc2 = 0; drop(Vector2(b.x, b.z) + Vector2(randf() - .5, randf() - .5) * .4, randf_range(.10, .24))
 		if b.hp <= 0: b.dead = true; b.st = "dead"; b.sp = 0; Sfx.at("fall", Vector3(b.x, b.y + .5, b.z), 1, .75)
+	if _mm.visible_instance_count > 0: _tm.set_shader_parameter("me", Vector3(me.x, 0, me.y))
 	if _mt <= 0: _mt = .35; if _dirty or me.distance_to(_at) > 4: if trails.size() + drops.size() > 0 or _mm.visible_instance_count > 0: _draw_tracks(me)
 func L_foes() -> bool: return game.fight.in_fight()
 func _calls(me: Vector2) -> void: ## 멀리서 들리는 짐승 소리

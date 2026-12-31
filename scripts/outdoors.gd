@@ -45,7 +45,7 @@ static func _fire_mesh() -> Mesh:
 	var m := ShaderMaterial.new(); m.shader = load("res://scripts/flame.gdshader"); return g.mesh(m)
 ## 불을 하나 피운다. fires에 넣은 것을 돌려준다
 func light(v: Vector2) -> Array:
-	var f := MeshInstance3D.new(); f.mesh = _flame; f.position = Vector3(v.x, World.land(v.x, v.y) + .1, v.y); f.visibility_range_end = 220; f.cast_shadow = 0; add_child(f); var e := [v, [f.position + Vector3.UP * 1.2, 13.0], f, true]; fires.append(e); return e
+	var f := MeshInstance3D.new(); f.mesh = _flame; f.position = Vector3(v.x, World.land(v.x, v.y) + .1, v.y); f.visibility_range_end = 220; f.cast_shadow = 0; add_child(f); var e := [v, [f.position + Vector3.UP * .9, 15.0], f, true]; fires.append(e); return e
 
 static func _pool(i: int) -> Vector2: var L := World.lay(i); var a: float = L[1]; return L[0] + Vector2(-5 * cos(a) + -2 * sin(a), 5 * sin(a) + -2 * cos(a)) # 큰 탕의 자리
 func _show(on: bool) -> void: _rod.visible = on; _cord.visible = on; _bob.visible = on
@@ -221,4 +221,4 @@ func draw(h: Hud, s: Vector2) -> void:
 func lights(l: Array, o: Vector3) -> void:
 	var now := Time.get_ticks_msec() * .001
 	for f in fires:
-		var d := Vector2(f[1][0].x - o.x, f[1][0].z - o.z).length(); if f[3] and d < 90: l.append([f[1][0], f[1][1], Lamps.rgb(Color("#ff9a45"), (1.5 + .3 * sin(now * 13) + .2 * sin(now * 7.3)) * clampf((90 - d) / 10, 0, 1)), -9999.0, Vector3.ZERO, -2.0, f[1][0], f[1][1] * .95])
+		var d := Vector2(f[1][0].x - o.x, f[1][0].z - o.z).length(); if f[3] and d < 90: l.append([f[1][0], f[1][1], Lamps.rgb(Color("#ff9a45"), (4.6 + .7 * sin(now * 13) + .5 * sin(now * 7.3)) * clampf((90 - d) / 10, 0, 1)), -9999.0, Vector3.ZERO, -2.0, f[1][0], f[1][1] * .95])
