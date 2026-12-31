@@ -448,19 +448,21 @@ func _wild(x0: float, z0: float) -> void:
 	if lite: return
 	var S: Dictionary = City.shared; var far_ := World.out(x0 + CH / 2, z0 + CH / 2); var cells := {} # Vector3i(칸, 종류): 종류 0 풀 띠, 1 고사리, 2와 3 덤불, 4부터 바위
 	var add := func(kind: int, x: float, y: float, z: float, bs: Basis, c: Color, st: int) -> void:
-		var w := 50.0 if kind < 4 else CH; var k := Vector3i(floori(x / w), floori(z / w), kind) # 바위는 조각마다 한 묶음
+		var w := 50.0 if kind < 4 or kind == 11 else CH; var k := Vector3i(floori(x / w), floori(z / w), kind) # 바위는 조각마다 한 묶음
 		if not cells.has(k): cells[k] = []
 		cells[k].append([Transform3D(bs, Vector3(x, y, z)), c, st])
 	for q in yard: # 농구장: 풀을 걷고, 기둥과 철망에 부딪히게 한다
 		begin(q.at.x, q.at.y, q.yaw, q.y); clear_grass(0, 0, 32, 20); end()
 		if World.chunk_of(q.at.x, q.at.y) == ck: begin(q.at.x, q.at.y, q.yaw, q.y); Hoops.solid(self); end()
-	for q in 2600:
+	for q in 3600:
 		var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; var h := hash(Vector2(x, z)); var y := World.land(x, z); var g := growth(x, z, y, h)
 		if g.is_empty() or bare.has(Vector2i(roundi(x), roundi(z))) or World.sdf(x, z) < 3.5 or World.wild(x, z, 1) > 25 and q % 3 or not World.out(x, z) and World.soil(x, z, 3) < 120: continue # 깎은 잔디밭은 발밑의 촘촘한 풀(City.update_lawn)만 심는다
-		var wood := World.soil(x, z, 3) > 120; var u := rg.randf(); if u > .5 and World.district(x, z) == "sub": continue
+		var wood := World.soil(x, z, 3) > 120; var u := rg.randf(); if far_ and not wood and sin(x * .19 + sin(z * .12) * 2.4) + cos(z * .23 + sin(x * .1) * 2.4) < -.55 + (h & 31) * .02: continue # 풀은 무리 지어 난다
+		if u > .5 and World.district(x, z) == "sub": continue
 		if not World.on_way(x, z, y + 3).is_empty(): continue
 		var s := .8 + rg.randf() * .7; var kind := 0; if u < (.10 if wood else .0): kind = 1
-		elif u < (.15 if wood else .012 if far_ else .0): kind = 2 + (floori(x / 50) * 3 + floori(z / 50) * 5 & 1) # 한 칸에 덤불은 한 가지
+		elif wood and u < .14: kind = 11
+		elif u < (.18 if wood else .012 if far_ else .0): kind = 2 + (floori(x / 50) * 3 + floori(z / 50) * 5 & 1) # 한 칸에 덤불은 한 가지
 		var cl: Color = g[3]; if kind: cl = Color("#e8ecd8").darkened(rg.randf() * .25) if kind == 1 else Color(["#e6e6d0", "#dfe0c0", "#e8d8b8"][h % 3]).darkened(rg.randf() * .2); s *= 1.0 + rg.randf() * .5; g = [0, 1.0, 1.0]
 		add.call(kind, x, y - .02, z, Basis(Vector3.UP, rg.randf() * TAU).scaled(Vector3(s * g[1], s * g[2], s * g[1])), cl, g[0])
 	if far_: for q in 130: # 바위: 산비탈, 황무지, 물가에 많다
@@ -469,16 +471,37 @@ func _wild(x0: float, z0: float) -> void:
 		var ok := true; for i in World.spots.size(): var sp: Array = World.lay(i); if sp[0].distance_squared_to(Vector2(x, z)) < World.ROOM[World.spots[i][0]] ** 2: ok = false
 		if not ok: continue
 		var k: int = 5 if wood and rg.randf() < .25 else 6 if wood and rg.randf() < .3 else ([0, 4][rg.randi() % 2] if red else (ck.x * 2 + ck.y + 2 * (rg.randi() % 2)) % 5); var s := pow(rg.randf(), 3.0) * (2.6 if y > 60 or red else 1.2) + .3; if k > 4: s = .7 + rg.randf() * .5
-		var cl := Color("#e8a888") if red else Color.WHITE.darkened(rg.randf() * .2); var up := Vector3.UP.lerp(st, .8 if k != 5 else .2).normalized(); var yw := rg.randf() * TAU; var bx := Vector3(cos(yw), 0, sin(yw)); bx = (bx - up * bx.dot(up)).normalized(); add.call(4 + k, x, y - .08 * s, z, Basis(bx, up, bx.cross(up)).scaled(Vector3(s, s * (.8 + rg.randf() * .4), s)), cl, 0)
+		var cl := Color("#e8a888") if red else Color.WHITE.darkened(rg.randf() * .2); var up := Vector3.UP.lerp(st, .8 if k != 5 else .2).normalized(); var yw := rg.randf() * TAU; var bx := Vector3(cos(yw), 0, sin(yw)); bx = (bx - up * bx.dot(up)).normalized(); add.call(4 + k, x, y - .08 * s, z, Basis(bx, up, bx.cross(up)).scaled(Vector3(s, s * (.8 + rg.randf() * .4), s)), cl, 8 if wood else 0)
 		if s > .75 and k != 6: circle_col(x, z, s * .75, y + s * .75)
+	if far_: _floor(x0, z0, rg, add)
 	for e in _set: var o: Vector3 = e[1].origin; add.call(e[0], o.x, o.y, o.z, e[1].basis, Color.WHITE, 0)
 	for k: Vector3i in cells:
-		var l: Array = cells[k]; var tm := Geo.multi(root, [S.tuft, S.fern, S.shrub, S.shrub2, S.r0, S.r1, S.r2, S.r3, S.r4, S.st, S.log][k.z], 0, true, k.z > 1); tm.use_custom_data = true; tm.instance_count = l.size(); var lo := INF; var hi := -INF
+		var l: Array = cells[k]; var tm := Geo.multi(root, [S.tuft, S.fern, S.shrub, S.shrub2, S.r0, S.r1, S.r2, S.r3, S.r4, S.st, S.log, S.sapling, S.dt, S.twig, S.fall][k.z], 0, true, k.z > 1); tm.use_custom_data = true; tm.instance_count = l.size(); var lo := INF; var hi := -INF
 		for q in l.size(): var T: Transform3D = l[q][0]; tm.set_instance_transform(q, T); tm.set_instance_color(q, l[q][1]); tm.set_instance_custom_data(q, Color(l[q][2] / 8.0, 0, 0, 0)); lo = minf(lo, T.origin.y); hi = maxf(hi, T.origin.y)
-		var w := 50.0 if k.z < 4 else CH; tm.custom_aabb = AABB(Vector3(k.x * w - 3, lo - 3, k.y * w - 3), Vector3(w + 6, hi - lo + 8, w + 6)); root.get_child(-1).visibility_range_end = 95.0 if k.z == 0 else 75.0 if k.z == 1 else 130.0 if k.z < 4 else 230.0
+		var w := 50.0 if k.z < 4 or k.z == 11 else CH; tm.custom_aabb = AABB(Vector3(k.x * w - 3, lo - 3, k.y * w - 3), Vector3(w + 6, hi - lo + 8, w + 6)); root.get_child(-1).visibility_range_end = 95.0 if k.z == 0 else 75.0 if k.z == 1 else 130.0 if k.z < 4 or k.z == 11 else 85.0 if k.z == 13 else 230.0
 
 	if far_: _crops(x0, z0)
 	_set.clear()
+## 숲 바닥: 떨어진 가지, 부러진 줄기, 쓰러진 소나무
+func _floor(x0: float, z0: float, rg: RandomNumberGenerator, add: Callable) -> void:
+	for q in 90:
+		var x := x0 + rg.randf() * CH; var z := z0 + rg.randf() * CH; var u := rg.randf(); var yw := rg.randf() * TAU; var s := .8 + rg.randf() * .5
+		if World.soil(x, z, 3) < 120 or World.soil(x, z, 0) > 30: continue
+		var y := World.land(x, z); if y < 1.2 or World.sdf(x, z) < 7 or World.wild(x, z, 1) > 25 or World.wild(x, z, 2) > 40 or not World.on_way(x, z, y + 6).is_empty() or bare.has(Vector2i(roundi(x), roundi(z))): continue
+		var n := World.normal(x, z); var d := Vector3(sin(yw), 0, cos(yw)); var kind := 13 if u < .62 else 12 if u < .84 else 14
+		if kind != 13: # 긴 것은 양 끝 땅에 걸쳐 눕힌다. 산길과 야영지는 비운다
+			var L := (4.0 if kind == 12 else 13.0) * s; var a := Vector3(x, 0, z) - d * L / 2; var b := Vector3(x, 0, z) + d * L / 2; a.y = World.land(a.x, a.z); b.y = World.land(b.x, b.z); var ok := absf((a.y + b.y) / 2 - y) < .35 and n.y > .8 and a.y > 1 and b.y > 1
+			for v: Vector3 in [a, Vector3(x, y, z), b]: ok = ok and World.sdf(v.x, v.z) > 7 and World.wild(v.x, v.z, 2) < 40 and World.on_way(v.x, v.z, v.y + 6).is_empty()
+			for i in World.spots.size(): if (World.lay(i)[0] as Vector2).distance_to(Vector2(x, z)) < World.ROOM[World.spots[i][0]] + L / 2: ok = false
+			for T in World.trails: for i in T.size() - 1: if ok and Geometry2D.get_closest_point_to_segment(Vector2(x, z), T[i], T[i + 1]).distance_to(Vector2(x, z)) < L / 2 + 2: ok = false
+			for t in _trees: if ok and Geometry2D.get_closest_point_to_segment(Vector2(t[0], t[1]), Vector2(a.x, a.z), Vector2(b.x, b.z)).distance_to(Vector2(t[0], t[1])) < .8: ok = false
+			if not ok: continue
+			var f := (b - a).normalized(); var r := Vector3.UP.cross(f).normalized(); var up := f.cross(r)
+			if kind == 12: add.call(12, x, (a.y + b.y) / 2 + .16 * s, z, Basis(f, up, f.cross(up)).scaled(Vector3(s, s, s)), Color.WHITE, 8)
+			else: add.call(14, a.x, a.y + .16, a.z, Basis(r, f, r.cross(f)).scaled(Vector3(.78, .78, .78) * s), Color.WHITE, 8)
+			var m := maxi(2, int(L / .9)); for i in m + 1: var v := a.lerp(b, (i + .0) / m); circle_col(v.x, v.z, .34 if kind == 12 else .26, v.y + (.75 if kind == 12 else .42))
+		else: var bx := (d - n * d.dot(n)).normalized(); add.call(13, x, y, z, Basis(bx, n, bx.cross(n)).scaled(Vector3(s, s, s)), Color.WHITE.darkened(rg.randf() * .25), 0)
+
 ## 밭 가장자리: 한쪽은 바람막이 나무와 덤불, 나머지는 철사 울타리
 ## 흙길 지름길과 흙길 경주장에 파인 바퀴 자국 두 줄. 군데군데 옅어진다
 func _ruts() -> void:
@@ -546,8 +569,10 @@ static func growth(x: float, z: float, y: float, h: int) -> Array:
 		return [2, 1.0, 1.0, Color("#e2cf86")] if k >= 5 else [] # 줄 맞춘 작물은 _crops가 심는다
 	if World.wild(x, z, 2) > 60 and World.sdf(x, z) < 2.6: return []
 	if World.wild(x, z, 0) > 60: return [3, .7, .8, Color("#b99368")] if r < 9 else []
-	if World.soil(x, z, 3) > 120: return [5 if r < 34 else 1, 1.0, .9, c.darkened(.12)] if r < 50 else []
-	if y > 150: return [3 if r < 30 else 2, .9, .7, Color("#b8ac80")] if r < 44 else []
+	if World.soil(x, z, 3) > 120: # 숲: 고사리 풀, 쐐기풀, 풀이 저마다 무리를 짓고 사이는 낙엽만 남는다
+		var m := sin(x * .13 + sin(z * .09) * 2.0) + cos(z * .15 + sin(x * .07) * 2.0) + (r & 15) * .03
+		return [6, 1.0, .95, c.darkened(.10)] if m > 1.15 else [5, 1.0, .95, c.darkened(.12)] if m > .45 else [1, 1.0, .9, c.darkened(.12)] if m > -.1 else [7, .8, .6, c.darkened(.2)] if r < 9 else []
+	if y > 150: return [3 if r < 26 else 7 if r < 36 else 2, .9, .7, Color("#b8ac80")] if r < 44 else []
 	return [[1, 1, 2, 2, 3, 1, 2, 0][int((sin(x * .021) + cos(z * .017)) * 2 + 4 + (r & 3)) & 7], 1.0, .95, Color("#cdca96")]
 
 # ---------- 건물의 부분 ----------
@@ -925,10 +950,11 @@ static func make_shared() -> Dictionary:
 		var lg := Geo.new(); var lo := Vector3(-4.7, 5.64 - q * .37, .135); for e in 14: lg.tri(lo, lo + Vector3(cos(TAU * e / 14), sin(TAU * e / 14), 0) * .145, lo + Vector3(cos(TAU * (e + 1) / 14), sin(TAU * (e + 1) / 14), 0) * .145, Color.WHITE); var mt := Geo.mat({shading_mode = 0, cull_mode = 2}); City._sig_mats.append(mt); S.lens.append(lg.mesh(mt))
 	# 풀, 고사리, 덤불, 바위(tools/plants.py)
 	var get_ := func(n: String, m: Material) -> Mesh: var me: ArrayMesh = load("res://assets/trees/%s.res" % n).duplicate(); me.surface_set_material(0, m); return me
-	var pt := load("res://assets/trees/plants.webp"); City._lawn_mesh = get_.call("lawn", City._sm("plant", {tex = pt, strip = 1.0, reach = 21.0})); S.tuft = get_.call("lawn", City._sm("plant", {tex = pt, strip = 1.0})); var pm := City._sm("plant", {tex = pt, sway = .05}); for n in ["fern", "shrub", "shrub2"]: S[n] = get_.call(n, pm)
+	var pt := load("res://assets/trees/plants.webp"); City._lawn_mesh = get_.call("lawn", City._sm("plant", {tex = pt, strip = 1.0, reach = 21.0, gain = 1.3})); S.tuft = get_.call("lawn", City._sm("plant", {tex = pt, strip = 1.0, gain = 1.3})); var pm := City._sm("plant", {tex = pt, sway = .05, gain = 1.0}); for n in ["fern", "shrub", "shrub2", "sapling"]: S[n] = get_.call(n, pm)
 	var rg := Geo.new() # 길게 선 판 셋과 가로지르는 판 다섯: 이랑을 따라 봐도 비지 않는다
-	for q in 3: rg.quad(Vector3(q * 1.2 - 1.2, .28, (q - 1) * .1), Vector3(.64, 0, .16 if q % 2 else -.16), Vector3(0, .3, 0), Vector3.UP, Color.WHITE, Vector4(.002, .752, .248, .998))
-	for q in 5: rg.quad(Vector3(q * .72 - 1.44, .28, 0), Vector3(.12 if q % 2 else -.10, 0, .32), Vector3(0, .3, 0), Vector3.UP, Color.WHITE, Vector4(.02 + q * .02, .752, .14 + q * .02, .998))
+	for q in 3: rg.quad(Vector3(q * 1.2 - 1.2, .28, (q - 1) * .1), Vector3(.64, 0, .16 if q % 2 else -.16), Vector3(0, .3, 0), Vector3.UP, Color.WHITE, Vector4(.002, .876, .248, .999))
+	for q in 5: rg.quad(Vector3(q * .72 - 1.44, .28, 0), Vector3(.12 if q % 2 else -.10, 0, .32), Vector3(0, .3, 0), Vector3.UP, Color.WHITE, Vector4(.02 + q * .02, .876, .14 + q * .02, .999))
 	S.row = rg.mesh(City._sm("plant", {tex = pt, strip = 1.0, sway = .06}))
-	var rm := City._sm("rock", {tex = load("res://assets/trees/rocks.webp"), land_n = City.arr("land_n")}); for n in ["r0", "r1", "r2", "r3", "r4", "st", "log"]: S[n] = get_.call(n, rm)
+	var rm := City._sm("rock", {tex = load("res://assets/trees/rocks.webp"), land_n = City.arr("land_n")}); for n in ["r0", "r1", "r2", "r3", "r4", "st", "log", "dt", "twig"]: S[n] = get_.call(n, rm)
+	var fl := ArrayMesh.new(); fl.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, S.tree[2].surface_get_arrays(0)); fl.surface_set_material(0, S.tree[2].surface_get_material(0)); S.fall = fl # 쓰러진 소나무 줄기
 	Sites.shared(S); return S

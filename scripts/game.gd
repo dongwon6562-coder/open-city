@@ -170,6 +170,13 @@ func _lights(dt: float) -> void:
 	Lamps.tick(dt, night if on else 0.0, cam.global_position, -cam.global_basis.z, out_, dyn, weather.wet, _shades() if on and out_ and quality > 0 else [])
 
 ## 밤에 그림자를 드리울 가까운 사람과 차
+## 풀을 밟고 지나가는 것: 사람, 짐승, 차
+func _tread(dt: float) -> void:
+	var l := []; var R := Tread.REACH
+	for p in people.list: if not p.hidden and not p.inside and absf(p.x - cam_pos.x) < R and absf(p.z - cam_pos.z) < R: l.append([Vector3(p.x, p.y, p.z), p.yaw, .22, .22 if p.down <= 0 else .8, .85])
+	for b in animals.list: if not b.gone and b.k != Animals.DOG and absf(b.x - cam_pos.x) < R and absf(b.z - cam_pos.z) < R: l.append([Vector3(b.x, b.y, b.z), b.yaw, .25, .6, .8])
+	for c in cars.list: if absf(c.x - cam_pos.x) < R and absf(c.z - cam_pos.z) < R: l.append([Vector3(c.x, c.y, c.z), c.yaw, float(c.spec.get("W", 1.8)) / 2, float(c.spec.get("L", 4.4)) / 2, 1.0])
+	Tread.tick(dt, cam_pos, l)
 func _shades() -> Array:
 	var l := []; var eye := cam.global_position; var f := -cam.global_basis.z
 	for p in people.list:
@@ -645,7 +652,7 @@ func _job_end(why: String) -> void:
 # ---------- 매 프레임 ----------
 var _seen := -1 ## 사람은 화면 한 장에 한 번만 그린다(느릴 때 같은 일을 여러 번 하지 않게)
 func _physics_process(dt: float) -> void:
-	City.at = 0; City.stream(px, pz); City.at = 1; City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.at = 2; City.update_lawn(cam_pos); City.at = 3; City.update_props(dt)
+	City.at = 0; City.stream(px, pz); City.at = 1; City.update_spins(dt); City.update_signals(dt); City.update_steam(cam_pos, Time.get_ticks_msec() * .001); City.at = 2; City.update_lawn(cam_pos); _tread(dt); City.at = 3; City.update_props(dt)
 	hour = fmod(hour + dt / 60.0, 24.0); clock += dt / 60.0; _env_t -= dt
 	if _env_t <= 0: City.at = 4; _env_t = .5; _set_env()
 	if not cover.on.is_empty() and (car or saddle.on or state != "play" or sights.ride or street.transit.ride): cover.leave()

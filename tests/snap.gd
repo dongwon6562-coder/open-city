@@ -14,6 +14,7 @@ func _run() -> void:
 			var l: Array = W.lots[int(v[0])]; var y: float = l[6]; var an: float = l[2] + deg_to_rad(v[2]); to = Vector3(l[0], y + 3, l[1]); at = Vector3(l[0] + sin(an) * v[1], 0, l[1] + cos(an) * v[1]); at.y = maxf(y, W.land(at.x, at.z)) + v[3]
 		else: at = Vector3(v[0], W.land(v[0], v[1]) + v[4], v[1]); to = at + Vector3(sin(deg_to_rad(v[2])), -tan(deg_to_rad(v[3])), cos(deg_to_rad(v[2])))
 		C.stream(at.x, at.z, true); for i in 45: C.stream(at.x, at.z); await process_frame
+		for i in 30: C.update_lawn(at)
 		c.global_position = at; c.look_at(to); C.root.visible = true
 		if g.hour > 19.6 or g.hour < 5.6: # 서 있는 불빛은 뒤에서 계산이 끝나야 켜진다
 			for i in 60: load("res://scripts/lamps.gd").tick(.1, 1.0, at, -c.global_basis.z, true, [], g.weather.wet); await process_frame
