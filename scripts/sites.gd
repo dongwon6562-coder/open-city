@@ -143,38 +143,8 @@ func house(j: int, _lw: float, ld: float) -> void:
 		if World.sdf(fv.x, fv.y) > 9: for q in 11: var fx := -7.6 + q * 1.52; b._b("prop", 0, 0).box(fx, .15 + b.gy(fx, -ld / 2 - 7), -ld / 2 - 7, 1.4, 1.5, .06, Color("#a98a62").darkened(b._dr.randf() * .12))
 
 # ---------- 공장 지대: 공장, 창고, 컨테이너 마당, 주유소 ----------
-func works(j: int, w: float, d: float) -> void:
-	var c := Color(b.pick(["#9c6a52", "#8d8f8c", "#7f9ba6", "#b0a184", "#b8674a"])); var k := j % 7; var g := big(0, 0); var mt := "far" if b.lite else "metal"
-	if k == 6: _gas(w, d); return
-	if k == 2 or k == 5: # 컨테이너 마당
-		for a in int(w / 3.6): for e in 2:
-			var px := -w / 2 + 2 + a * 3.6; var pz := (e - .5) * minf(d - 9, 13.0); var n := b._rng.randi() % 4; var gh := b.gy(px, pz)
-			if n == 0 or absf(gh) > 2.5: continue
-			for q in n: var cc := Color(b.pick(["#c8553d", "#2f7d8c", "#e0a43a", "#5a7d4a", "#3d5a8c", "#d8d4c8"])); b._b(mt, px, pz).box(px, .15 + gh + q * 2.7, pz, 2.6, 2.7, 9.0, cc, 0.0 if b.lite else 2.4, 2.7)
-			b.box_col(px, pz, 2.6, 9, gh + n * 2.7)
-		return
-	var h := 7 + b.R() * 5; b.base(w, d, Color("#8b877d")); b._b(mt, 0, 0).box(0, .15, 0, w, h, d, c, 0.0 if b.lite else 3.0, 3); b.box_col(0, 0, w, d, h + 1)
-	if k in [0, 3]: # 톱니 지붕
-		var n := maxi(2, int(d / 7)); var st := d / n
-		for q in n: var zz := -d / 2 + (q + .5) * st; g.quad(Vector3(0, h + 1.4, zz), Vector3(w / 2, 0, 0), Vector3(0, 1.25, -st / 2), Vector3(0, st / 2, 1.25).normalized(), Color("#6f7476")); g.quad(Vector3(0, h + 1.4, zz - st / 2), Vector3(-w / 2, 0, 0), Vector3(0, 1.25, 0), Vector3.FORWARD, Color("#a9bcc4"))
-	else: gable(0, h + .15, 0, w + .8, d + .8, 2.4, w > d, Color("#6b7478"), c)
-	if k == 0: # 굴뚝
-		var hh := 26 + b.R() * 14; var px := w / 2 - 3; g.body([[h, 2.0, 2.0, px, -d / 4], [hh, 1.25, 1.25, px, -d / 4]], Color("#a86a54"), 2, 10); for e in 2: g.body([[hh - 5 - e * 5, 1.46, 1.46, px, -d / 4], [hh - 3 - e * 5, 1.42, 1.42, px, -d / 4]], Color("#efe9dc"), 2, 10)
-		if not b.lite: b.vents.append(Vector3(px, hh, -d / 4))
-	if b.lite: return
-	b._shade(0, 0, w, d); var fz := d / 2; var n2 := maxi(1, int(w / 9))
-	for q in n2: var px := (q - (n2 - 1) / 2.0) * w / n2; b._b("metal", px, 0).box(px, .15, fz + .05, 4.6, 4.2, .15, Color("#5e6e78"), 3, 3); window(px, 5.9, fz, Vector3.BACK, 5.0, 1.0)
-	if j % 2: b._sign(0, 0, w, d, 0, 5.2, j % 28)
-	if j % 3 == 0: for q in 2: var px := -w / 2 + 3 + q * 5; b._b("metal", px, fz).box(px, .15 + b.gy(px, fz + 3), fz + 3.0, 2.4, 1.3, 1.6, Color("#3d6f4f") if q else Color("#4d6272"), 2, 2); b.box_col(px, fz + 3.0, 2.4, 1.6, 1.6)
-
-func _gas(w: float, d: float) -> void:
-	var red := Color("#c9372c"); bigbox(0, 4.6, 2, minf(w, 17), .9, 10, Color("#f2efe6")); bigbox(0, 4.75, 2, minf(w, 17) + .2, .5, 10.2, red); b.base(minf(w, 14), 5, Color("#8b877d")); bigbox(0, .15, -d / 2 + 2.5, minf(w, 14), 3.6, 5, Color("#ece8de")); bigbox(0, 3.3, -d / 2 + 2.5, minf(w, 14) + .3, .7, 5.3, red); b.box_col(0, -d / 2 + 2.5, minf(w, 14), 5, 4)
-	if b.lite: return
-	for e: float in [-5.5, 5.5]: b._b("plain", 0, 0).box(e, -1, 2, .4, 5.7, .4, Color("#d8d4c8")); b.box_col(e, 2, .5, .5, 4.5)
-	for e: float in [-3.0, 3.0]:
-		var gh := b.gy(e, 2); b._b("plain", 0, 0).box(e, .05 + gh, 2, 1.4, .25, 4.4, Color("#b9b6ae"))
-		for f: float in [-1, 1]: var g := b._b("prop", 0, 0); g.box(e, .33 + gh, 2 + f * 1.2, .7, 1.65, .55, Color("#ece8de")); g.box(e, 1.55 + gh, 2 + f * 1.2, .74, .42, .6, red); g.box(e + .36, 1.1 + gh, 2 + f * 1.2, .03, .3, .4, Color("#20262a")); b.box_col(e, 2 + f * 1.2, .8, .7, 2)
-	b._b("win", 0, 0).quad(Vector3(0, 4.55, 2), Vector3(6, 0, 0), Vector3(0, 0, 3.4), Vector3.DOWN, Color.WHITE, Vector4(.75, .5, .75, .5)); window(-3, 1.9, -d / 2 + 5, Vector3.BACK, 5, 1.8); window(3.4, 1.9, -d / 2 + 5, Vector3.BACK, 3, 1.8)
+func works(j: int, w: float, d: float) -> void: Yard.works(self, j, w, d)
+func _gas(w: float, d: float) -> void: Yard.gas(self, w, d)
 
 ## 전광판 광장 둘레의 건물에 다는 큰 화면
 func screens(w: float, d: float, h: float) -> void:
@@ -209,16 +179,25 @@ func _stad() -> void:
 		for t in 7: # 계단식 관중석
 			var r0 := 37 + t * 3.6; var r1 := r0 + 3.6; var y0 := 1.0 + t * 2.6; var A: Vector2 = ring.call(a0, r0); var B: Vector2 = ring.call(a1, r0); var C: Vector2 = ring.call(a1, r1); var D: Vector2 = ring.call(a0, r1); var y1 := y0 + 2.6; var c: Color = seat[(q / 5 + t / 3) % 3].darkened(.06 * (q % 2))
 			if gate and t < 2: continue
-			g.tri(Vector3(A.x, y0, A.y), Vector3(C.x, y1, C.y), Vector3(D.x, y1, D.y), c); g.tri(Vector3(A.x, y0, A.y), Vector3(B.x, y0, B.y), Vector3(C.x, y1, C.y), c)
+			if b.lite: g.tri(Vector3(A.x, y0, A.y), Vector3(C.x, y1, C.y), Vector3(D.x, y1, D.y), c); g.tri(Vector3(A.x, y0, A.y), Vector3(B.x, y0, B.y), Vector3(C.x, y1, C.y), c); continue
+			var aisle := q % 4 == 0; Yard.face(self, Vector3(A.x, y0, A.y), Vector3(B.x, y0, B.y), Vector3(C.x, y1, C.y), Vector3(D.x, y1, D.y), Color("#8f8b80") if aisle else c.lerp(Color("#4c5458"), .38), Yard.CONC if aisle else Yard.ROLL, .04)
 		var A: Vector2 = ring.call(a0, 62.2); var B: Vector2 = ring.call(a1, 62.2); var v := (A + B) / 2; var nn := (v - Vector2(cx, cz)).normalized(); var hv := (B - A) / 2; var y := 5.5 if gate else .15
 		var h3 := Vector3(hv.x, 0, hv.y); var N3 := Vector3(-hv.y, 0, hv.x).normalized(); if N3.dot(Vector3(nn.x, 0, nn.y)) < 0: N3 = -N3
 		if Vector3.UP.cross(N3).dot(h3) < 0: h3 = -h3
-		g.quad(Vector3(v.x, (y + 23) / 2, v.y), h3, Vector3(0, (23 - y) / 2, 0), N3, Color("#cfcabd") if q % 2 else Color("#bdb8ab")); g.quad(Vector3(v.x, 21.4, v.y) + N3 * .15, h3, Vector3(0, 1.0, 0), N3, Color("#2f5f8c"))
-		g.quad(Vector3(v.x, 25.5, v.y) - N3 * 5, h3 * .95, Vector3(0, -.8, 0) - N3 * -6, (Vector3.UP * 6 + N3 * .8).normalized(), Color("#e9e6dc")); g.quad(Vector3(v.x, 25.4, v.y) - N3 * 5, -h3 * .95, Vector3(0, -.8, 0) - N3 * -6, -(Vector3.UP * 6 + N3 * .8).normalized(), Color("#9a978e")) # 차양
+		var yg := Yard.g(self, v.x, v.y); var wl := hv.length() * 2; var Q := func(o: Vector3, hw: Vector3, up: Vector3, nn3: Vector3, cc: Color, k: int, ag: float) -> void: var l := hw.length(); yg.quad(o, hw, up, nn3, Yard.c(self, cc, k, ag), Vector4(q * wl - l, o.y - up.y, q * wl + l, o.y + up.y))
+		var V := func(h: float, off: float) -> Vector3: return Vector3(v.x, h, v.y) + N3 * off
+		Q.call(V.call((y + 23) / 2, 0), h3, Vector3(0, (23 - y) / 2, 0), N3, Color("#b4afa2") if q % 2 else Color("#a8a396"), Yard.CONC, .35); Q.call(V.call(21.6, .15), h3, Vector3(0, .9, 0), N3, Color("#2a527a"), Yard.STEEL, .15)
+		g.quad(Vector3(v.x, 25.5, v.y) - N3 * 5, h3 * .95, Vector3(0, -.8, 0) - N3 * -6, (Vector3.UP * 6 + N3 * .8).normalized(), Color("#a9aaa4")); g.quad(Vector3(v.x, 25.4, v.y) - N3 * 5, -h3 * .95, Vector3(0, -.8, 0) - N3 * -6, -(Vector3.UP * 6 + N3 * .8).normalized(), Color("#6f6f6a")) # 차양
+		if not b.lite: # 바깥벽: 튀어나온 기둥, 층마다 난 긴 구멍, 일 층의 문과 매표소
+			var pil := Vector3(A.x, 0, A.y); var hp := h3.normalized() * .45; Q.call(pil + N3 * .7 + Vector3(0, 11.5, 0), hp, Vector3(0, 11.5, 0), N3, Color("#c4bfb2"), Yard.CONC, .3)
+			for f: float in [-1, 1]: var sn := hp.normalized() * f; Q.call(pil + hp * f + N3 * .2 + Vector3(0, 11.5, 0), N3 * -.5 * f, Vector3(0, 11.5, 0), sn, Color("#b4afa2"), Yard.CONC, .3)
+			for t in 2: Q.call(V.call(10.2 + t * 5.0, .02), h3 * .86, Vector3(0, 1.1, 0), N3, Color("#14181b"), Yard.STEEL, .03); Q.call(V.call(8.85 + t * 5.0, .22), h3, Vector3(0, .28, 0), N3, Color("#c4bfb2"), Yard.CONC, .5); Q.call(V.call(9.9 + t * 5.0, .06), h3 * .86, Vector3(0, .05, 0), N3, Color("#8d9698"), Yard.STEEL, .3)
+			if not gate: Q.call(V.call(2.1, .05), h3 * .66, Vector3(0, 1.75, 0), N3, Color(["#2a527a", "#6c7274", "#6c7274"][q % 3]), Yard.ROLL, .4); Q.call(V.call(4.1, .12), h3 * .72, Vector3(0, .24, 0), N3, Color("#3f4649"), Yard.STEEL, .5)
 		if not gate:
 			for t in 4: var w: Vector2 = ring.call((a0 + a1) / 2, 42 + t * 6.3); b.circle_col(w.x, w.y, 4.6, 23)
 	for a in 4: # 조명탑
-		var an := a * PI / 2 + PI / 4; var p: Vector2 = ring.call(an, 66); g.box(p.x, .15, p.y, 1.2, 38, 1.2, Color("#8a9094")); g.box(p.x, 36, p.y, 8, 5, .8 if a % 2 else .8, Color("#f4f1e4")); b.box_col(p.x, p.y, 1.4, 1.4, 38)
+		var an := a * PI / 2 + PI / 4; var p: Vector2 = ring.call(an, 66); Yard.box(self, p.x, .15, p.y, 1.2, 38, 1.2, Color("#8a9094"), Yard.STEEL, .5); Yard.box(self, p.x, 36, p.y, 8, 5, .8, Color("#5d6568"), Yard.STEEL, .3)
+		for q in (0 if b.lite else 24): var lx := p.x - 3.4 + q % 6 * 1.36; for f: float in [-1, 1]: g.box(lx, 36.4 + q / 6 * 1.15, p.y + f * .45, 1.0, .8, .2, Color("#f4f1e4")); b.box_col(p.x, p.y, 1.4, 1.4, 38)
 	if b.lite: big(cx, cz).flat(cx, .3, cz, 78, 70, Color("#5f8f45")); return
 	b._b("grass", cx, cz).flat(cx, .2, cz, 82, 74, Color("#5f9445"), 7); var m := b._b("plain", cx, cz); var wh := Color("#f0efe6")
 	for q in 13: m.flat(cx - 30 + q * 5, 0.26, cz, .16, 40, wh)
@@ -329,13 +308,17 @@ func _term() -> void: # 터미널: 흰 물결 지붕과 유리벽
 func _tower() -> void: # 관제탑
 	big(x, z).body([[.1, 3.4, 3.4, x, z], [34, 2.6, 2.6, x, z], [36, 5.2, 5.2, x, z], [37, 5.6, 5.6, x, z]], Color("#dedbd2"), 2, 12); big(x, z).body([[37, 5.2, 5.2, x, z], [41, 6.2, 6.2, x, z]], Color("#3d5a68"), 2, 12); big(x, z).body([[41, 6.6, 6.6, x, z], [42, 6.4, 6.4, x, z], [43, 1, 1, x, z], [52, .1, .1, x, z]], Color("#c9372c"), 2, 12); b.circle_col(x, z, 3.6, 42)
 
+func _arch(px: float, pz: float, dz: float, a: float, e: float, c: Color) -> void:
+	var o := Vector3(px, 4, pz + dz); var G := Yard.g(self, px, pz); var q := G.p.size(); G.tri(o, o + Vector3(cos(a) * 26, sin(a) * 13, 0), o + Vector3(cos(e) * 26, sin(e) * 13, 0), Yard.c(self, c.lightened(.06), Yard.SHEET, .35)); for j in 3: G.u[q + j] = Vector2(G.p[q + j].x, -4 - G.p[q + j].y)
 func _hangar() -> void:
 	for t in 2:
 		var x := (t - .5) * 60.0; var z := 0.0; var c := Color(["#8fa3ad", "#a9a48f"][t]); 
 		var g := big(x, z); b.box_col(x, z + 4, 52, 44, 18)
-		for q in 10: var a0 := PI * q / 10; var a1 := PI * (q + 1) / 10; var p := Vector3(x + cos(a0) * 26, 4 + sin(a0) * 13, z + 4); var e := Vector3(x + cos(a1) * 26, 4 + sin(a1) * 13, z + 4); var m := (a0 + a1) / 2; g.quad((p + e) / 2, Vector3(0, 0, -22) , (e - p) / 2, Vector3(cos(m), sin(m), 0), c.darkened(.05 * (q % 2)))
-		for q in 10: var a0 := PI * q / 10; var a1 := PI * (q + 1) / 10; g.tri(Vector3(x, 4, z - 18), Vector3(x + cos(a1) * 26, 4 + sin(a1) * 13, z - 18), Vector3(x + cos(a0) * 26, 4 + sin(a0) * 13, z - 18), c.lightened(.1)); g.tri(Vector3(x, 4, z + 26), Vector3(x + cos(a0) * 26, 4 + sin(a0) * 13, z + 26), Vector3(x + cos(a1) * 26, 4 + sin(a1) * 13, z + 26), c.lightened(.1))
-		g.box(x, .15, z + 4, 52, 3.85, 44, c); g.box(x, .15, z - 18.2, 38, 11, .3, Color("#5e6e78"))
+		for q in 10: var a0 := PI * q / 10; var a1 := PI * (q + 1) / 10; var p := Vector3(x + cos(a0) * 26, 4 + sin(a0) * 13, z + 4); var e := Vector3(x + cos(a1) * 26, 4 + sin(a1) * 13, z + 4); var m := (a0 + a1) / 2; Yard.g(self, x, z).quad((p + e) / 2, Vector3(0, 0, -22) , (e - p) / 2, Vector3(cos(m), sin(m), 0), Yard.c(self, c, Yard.SHEET, .4), Vector4(0, 5 + q * 5, 44, 10 + q * 5))
+		for q in 10: var a0 := PI * q / 10; var a1 := PI * (q + 1) / 10; _arch(x, z, -18.0, a1, a0, c); _arch(x, z, 26.0, a0, a1, c)
+		Yard.box(self, x, .15, z + 4, 52, 3.85, 44, c, Yard.SHEET, .45); Yard.box(self, x, -3, z + 4, 52.3, 3.9, 44.3, Color("#8f8b80"), Yard.CONC, .5)
+		for q in 6: Yard.box(self, x - 15.9 + q * 6.36, .15, z - 18.2 - (q % 2) * .12, 6.3, 11, .3, Color("#6a7a84"), Yard.SHEET, .3, q * 7.0)
+		if not b.lite: Yard.box(self, x, 11.1, z - 18.3, 40, .7, .8, Color("#4a5458"), Yard.STEEL, .4); Yard.box(self, x, .1, z - 18.4, 39, .14, .7, Color("#4a5458"), Yard.STEEL, .6)
 	plane(8, -48, .6)
 
 # ---------- 공원의 연못과 정자, 등대, 부두 ----------
@@ -357,11 +340,16 @@ func _light() -> void: # 등대
 	var lc := CylinderMesh.new(); lc.top_radius = 0; lc.bottom_radius = 2.6; lc.height = 2.2; b._add(lc, Vector3(0, 29.7, 0), Geo.mat({albedo_color = Color("#cf4a34")}))
 
 func _crane() -> void: # 항구 크레인
-	var g := big(0, 0); var c := Color("#d8553c")
-	for s in [-8, 8]:
-		for a in [-7, 7]: g.box(a, -3, s, 1.2, 37, 1.2, c); b.box_col(a, s, 1.2, 1.2, 34)
-		g.box(0, 18, s, 15, 1, 1, c); g.box(0, 34, s, 15, 1.2, 1.2, c)
-	g.box(14, 35, 0, 62, 1.8, 2.4, c); g.box(-2, 36.8, 0, 6, 4, 5, Color("#eee6d2")); g.box(0, 35, 0, 1.4, 16, 1.4, c)
+	var c := Color("#b5452c"); var K := Yard.STEEL
+	for s: float in [-8, 8]:
+		for a: float in [-7, 7]: Yard.box(self, a, -3, s, 1.2, 37, 1.2, c, K, .45, a); b.box_col(a, s, 1.2, 1.2, 34); Yard.box(self, a, .15, s, 2.2, 1.0, 2.0, Color("#33393b"), K, .6)
+		Yard.box(self, 0, 18, s, 15, 1, 1, c, K, .4); Yard.box(self, 0, 34, s, 15, 1.2, 1.2, c, K, .4)
+		if not b.lite: for f: float in [-1, 1]: Builder._rod(b._b("plain", 0, s), Vector3(-7 * f, 18.5, s), Vector3(7 * f, 34, s), .22, c.darkened(.15)); Builder._rod(b._b("plain", 0, s), Vector3(-7 * f, 1, s), Vector3(7 * f, 18, s), .2, c.darkened(.15))
+	Yard.box(self, 14, 35, 0, 62, 1.8, 2.4, c, K, .35); Yard.box(self, -2, 36.8, 0, 6, 4, 5, Color("#c4bfae"), Yard.SHEET, .4); Yard.box(self, 0, 35, 0, 1.4, 16, 1.4, c, K, .4)
+	if b.lite: return
+	var p := b._b("plain", 0, 0); for f: float in [-16, 24, 44]: for e: float in [-.8, .8]: Builder._rod(p, Vector3(0, 50.8, e * .4), Vector3(f, 36.8, e), .09, Color("#2b3032"))
+	Yard.box(self, 26, 33.6, 0, 3, 1.5, 3, Color("#c99a22"), K, .4); for f: float in [-1, 1]: for e: float in [-1, 1]: Builder._rod(p, Vector3(26 + f, 33.6, e), Vector3(26 + f, 16.8, e), .04, Color("#1c1f20"))
+	Yard.box(self, 26, 16.2, 0, 2.6, .6, 9, Color("#c99a22"), K, .4); Yard.crate(self, 26, 13.4, 0, Color("#27455f"), .3)
 
 ## 롤러코스터 길: 닫힌 고리
 static var _track := PackedVector3Array()

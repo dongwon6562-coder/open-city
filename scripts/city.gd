@@ -175,7 +175,7 @@ func build(parent: Node3D) -> void:
 	for e in [["glass", 1.5, .75, .85], ["office", 1.5, .5, .5], ["brick", 1.5, .5, .45], ["deco", 1.5, .5, .5]]: _wall(e[0], {spec = e[2], shine = e[3], lit = e[1], glass_tint = Vector3(.62, .84, .95) if e[0] == "glass" else Vector3.ONE, reveal = .08 if e[0] == "glass" else .32})
 	_mats.shop = _sm("store", {shops = arr("shops"), shops_n = arr("shops_n"), rooms = arr("rooms")})
 	_lit("sign", {albedo_texture = tex("sign"), emission_texture = tex("sign")}, 1.5, .12)
-	_mats.plain = _solid("cast", {scale = .25}); _mats.home = _sm("home", {tex = arr("home"), tex_n = arr("home_n")}); _mats.pane = _sm("pane", {rooms = arr("rooms")})
+	_mats.plain = _solid("cast", {scale = .25}); _mats.home = _sm("home", {tex = arr("home"), tex_n = arr("home_n")}); _mats.yard = _sm("yard", {tex = arr("yard"), tex_n = arr("yard_n"), conc = tex("conc")}); _mats.pane = _sm("pane", {rooms = arr("rooms")})
 	_mats.awning = _sm("matte2", {tex = tex("awning")})
 	_mats.grass = Geo.mat({albedo_texture = tex("grass"), normal_enabled = true, normal_texture = tex("grass_n"), normal_scale = .7})
 	_mats.roof = _solid("roof", {mapped = 1.0, wetness = 1.0})

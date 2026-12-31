@@ -739,9 +739,6 @@ func _brown(x: float, z: float, w: float, d: float, h: float, side: int, tint: C
 ## 덤불: 어두운 속 위에 잎가지 판을 여러 방향으로 두른다
 func bush(at: Vector3, r: float, c: Color) -> void: _bushes.append([F * at if _in else at, r, c])
 
-func _crate(x: float, z: float, y: float, rot: bool) -> void:
-	_b("metal", x, z).box(x, y, z, 2.6 if rot else 9.0, 2.7, 9.0 if rot else 2.6, Color(pick(["#c8553d", "#2f7d8c", "#e0a43a", "#5a7d4a", "#3d5a8c", "#d8d4c8"])), 2.4, 2.7)
-
 func _old_h() -> float: _oh = 3.7 + 3.25 * (2 + _rng.randi() % 4); return _oh
 
 ## 높은 건물의 한 단

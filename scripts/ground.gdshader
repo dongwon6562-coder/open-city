@@ -7,7 +7,7 @@ uniform sampler2D sdf : filter_linear, repeat_disable;
 uniform sampler2D gnd : filter_linear, repeat_disable;
 uniform sampler2D asph : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D asph_n : filter_linear_mipmap;
 uniform sampler2D pave : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D pave_n : filter_linear_mipmap;
-uniform sampler2DArray land : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray land_n : filter_linear_mipmap, repeat_enable; // 0 풀밭 1 마른 흙풀 2 낙엽 3 흙 4 바위 5 붉은 절벽 6 자갈흙 7 바위 비탈
+uniform sampler2DArray land : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray land_n : filter_linear_mipmap, repeat_enable; // 0 풀밭 1 마른 흙풀 2 낙엽 3 흙 4 바위 5 붉은 절벽 6 자갈흙 7 바위 비탈 8 자갈 흙길 9 돌 박힌 마른 흙 10 마른 진흙 11 낡은 콘크리트
 uniform sampler2D conc : source_color, filter_linear_mipmap_anisotropic;
 #include "shade.gdshaderinc"
 #include "res://scripts/deep.gdshaderinc"
@@ -15,6 +15,7 @@ global uniform float rain_k;
 uniform sampler2D sdf2 : filter_linear, repeat_disable; uniform sampler2D gnd2 : filter_linear, repeat_disable; uniform sampler2D gnd3 : filter_linear, repeat_disable; // 도시 바깥 10km: 길 거리(4m), 바닥(5m), 시골 바닥(붉은 땅, 밭, 흙길, 밭 방향)
 uniform sampler2D walk_d : filter_linear, repeat_disable; // 공원 산책로까지의 거리
 varying vec3 wp; varying vec3 wn;
+float nz(float x) { return clamp((x - .787) * 4.2 + .5, 0.0, 1.0); } // 콘크리트 사진(밝고 고름)을 0~1 얼룩으로
 // 젖은 길에서 되비친 빛을 따라가 길가 건물에 닿는 곳을 찾는다. 닿으면 가게 불빛과 창문, 못 닿으면 하늘
 vec3 street_at(vec3 o, vec3 r) {
 	vec2 h = normalize(r.xz + vec2(1e-5)); float sl = r.y / max(length(r.xz), .02); float t = 0.0; float hit = 0.0; float d = 0.0;
@@ -67,7 +68,12 @@ void fragment() {
 	// 위: 도심 물가는 돌
 	 vec3 sandc = texture(conc, p / 7.0).rgb * vec3(.74, .63, .46) * (wild ? .72 : 1.0); float sand = max(g.g, shore * step(d, 60.0));
 	c = mix(c, sandc, sand); c = mix(c, c * .55, smoothstep(.5, -.1, wp.y)); bump *= 1.0 - sand * .6;
-	c = mix(c, texture(conc, p / 8.0).rgb * mix(vec3(.30, .30, .29), mix(vec3(.40, .32, .22), vec3(.48, .28, .18), k3.r), smoothstep(.1, .5, k3.b)) * (.75 + .35 * v), smoothstep(.0, 1.0, g.b + (mid - .5) * .7 * step(.02, g.b)));
+	if (g.b > .02) { // 공장 마당과 흙마당: 판으로 부은 콘크리트가 닳아 자갈이 드러나고, 기름과 물 얼룩이 있다. 시골 흙길 둘레는 자갈 섞인 흙
+		float dirt_ = smoothstep(.1, .5, k3.b); vec4 y8 = lay(8.0, p, 3.4, far1), y9 = lay(k3.r > .5 ? 9.0 : 10.0, p, 4.2, far1); float nb = nz(big), nm_ = nz(mid); y8.rgb = mix(vec3(dot(y8.rgb, vec3(.33))), y8.rgb, .55); vec3 yc = y8.rgb * vec3(.62, .58, .54); vec3 yn = texture(land_n, vec3(p / 3.4, 8.0)).rgb;
+		if (dirt_ < .99) { vec4 y11 = lay(11.0, p, 3.3, far1); vec2 sl = p / 4.6; vec2 e = abs(fract(sl) - .5); float jo = max(smoothstep(.488, .496, e.x), smoothstep(.488, .496, e.y)) * smoothstep(70.0, 20.0, dist); float s1 = h21(floor(sl) + 5.0); vec3 slab = y11.rgb * vec3(1.45, 1.42, 1.34) * (.78 + .34 * s1) * (1.0 - .6 * jo);
+			slab *= 1.0 - .5 * smoothstep(.66, .95, nz(texture(conc, p * .16 + 3.1).r)) * step(.45, s1); float worn = smoothstep(.48, .92, nb * .65 + nm_ * .35 + (y8.a - .5) * .25 + .10 * jo); vec3 gy = mix(slab, y8.rgb * vec3(.55, .54, .52), worn); yc = mix(gy, yc, dirt_); yn = mix(mix(texture(land_n, vec3(p / 3.3, 11.0)).rgb, yn, worn), yn, dirt_); }
+		if (dirt_ > .01) yc = mix(yc, mix(yc * mix(vec3(1.0), vec3(1.0, .62, .42), k3.r), y9.rgb * mix(vec3(.72, .68, .62), vec3(.95, .68, .50), k3.r), smoothstep(.35, .7, nb * .6 + nm_ * .4)), dirt_);
+		float gk = smoothstep(.0, 1.0, g.b + (mid - .5) * .7 * step(.02, g.b)); c = mix(c, yc * (.80 + .3 * nb), gk); nm = mix(nm, yn, gk); }
 	float rough = 1.0; float spec = .15;
 	// 보도
 	float wk = 9.0; if (!wild) { // 공원 산책로: 오래된 아스팔트, 가장자리는 밟혀서 흙이 드러난다
@@ -88,8 +94,11 @@ void fragment() {
 		float patch_ = smoothstep(.60, .64, big + mid * .25); a *= mix(1.0, .86, patch_) * (.93 + .12 * v);
 		float lane = abs(fract((-d - .2) / 3.4) - .5) * 3.4; float wear = smoothstep(.42, .12, abs(lane - .82)); a *= 1.0 - .13 * wear * step(d, -.6); a *= 1.0 - .20 * smoothstep(.45, .0, lane) * step(d, -1.2) * (.4 + .6 * mid); // 바퀴가 지나 매끈해진 자국과 가운데 기름때
 		a = mix(a, a * .66, smoothstep(-.8, -.15, d)); // 배수로의 때
-		if (k3.b > .3) { vec3 e_ = texture(conc, p / 5.0).rgb; float rut = smoothstep(.55, .1, abs(abs(-d - 2.7) - .0)); a = e_ * mix(vec3(.36, .28, .19), vec3(.46, .25, .16), k3.r) * (.85 + .3 * v) * (1.0 - .22 * rut); road *= smoothstep(.3, -1.2, d + (mid - .5) * 1.6); }
-		c = mix(c, a, road); nm = mix(nm, texture(asph_n, p / 8.0).rgb, road); bump = mix(bump, .8, road); walk = mix(walk, 1.0, road);
+		if (k3.b > .3) { // 흙길: 다져진 바퀴 자국 두 줄, 가운데와 가장자리에 쌓인 자갈, 군데군데 물 고였던 자리
+			vec4 e8 = lay(8.0, p, 3.1, far1), e9 = lay(k3.r > .5 ? 9.0 : 10.0, p, 3.7, far1); float wob = (nz(mid) - .5) * .5; float rd = abs(lane - .82 + wob * .5); float rut = smoothstep(.62, .12, rd) * step(d, -.5); float berm = smoothstep(.55, .95, rd) * (1.0 - rut);
+			vec3 grit = e8.rgb * mix(vec3(.60, .54, .46), vec3(.78, .46, .30), k3.r), pack_ = e9.rgb * mix(vec3(.88, .80, .68), vec3(1.05, .70, .48), k3.r); a = mix(grit, pack_, clamp(rut * .85 + (nz(big) - .5) * .7 + (e9.a - e8.a) * .3 * (1.0 - far1), 0.0, 1.0)); a *= (1.0 - .20 * rut) * (1.0 + .14 * berm) * (.86 + .22 * nz(big)); a *= 1.0 - .34 * smoothstep(.70, .92, nz(texture(conc, p * .085 + 1.7).r)) * rut;
+			nm = mix(nm, texture(land_n, vec3(p / 3.1, 8.0)).rgb, road); road *= smoothstep(.3, -1.2, d + (nz(mid) - .5) * 1.9); }
+		c = mix(c, a, road); if (k3.b <= .3) nm = mix(nm, texture(asph_n, p / 8.0).rgb, road); bump = mix(bump, .8, road); walk = mix(walk, 1.0, road);
 		float curb = (wild ? smoothstep(.2, .5, g.r) : 1.0) * smoothstep(aa, -aa, abs(d - .17) - .17) * step(d, 1.5); vec3 cc = texture(conc, p * .4).rgb * vec3(.74, .73, .70); c = mix(c, cc, curb * (1.0 - smoothstep(60.0, 160.0, dist)));
 		if (dist < 70.0 && !wild) { float e = 1.0 / 1501.0; vec2 gr = vec2(texture(sdf, us + vec2(e, 0.0)).r - d, texture(sdf, us + vec2(0.0, e)).r - d); float lip = smoothstep(.0, .05, d) * smoothstep(.16, .08, d); n = normalize(n - vec3(gr.x, 0.0, gr.y) * lip * .9); }
 	}
