@@ -98,8 +98,8 @@ func steps(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 		var t := q / 30.0; var sp := 1.4 if t < 1.6 else 0.0 if t < 3.2 else 5.2; var yw := PI / 2 if t < 2.1 else -PI / 2
 		p.speed = sp; pp.pace(p, sp, 1.0 / 30); p.yaw = lerp_angle(p.yaw, yw, 9.0 / 30); p.x += sin(p.yaw) * sp / 30; p.z += cos(p.yaw) * sp / 30; pp.draw()
 		if q % 4 == 0:
-			C.position = Vector3(p.x, y0 + 1.0, p.z + 5); C.look_at(Vector3(p.x, y0 + .95, p.z)); for z in 3: await RenderingServer.frame_post_draw
-			var im := root.get_texture().get_image(); var sz := im.get_size(); im = im.get_region(Rect2i(sz.x / 2 - 150, 0, 300, sz.y)); im.save_png(a[0] + "/s_%02d.png" % s); s += 1
+			C.position = Vector3(p.x, y0 + 1.0, p.z + 5.4); C.fov = 25; C.look_at(Vector3(p.x, y0 + .95, p.z)); for z in 3: await RenderingServer.frame_post_draw
+			var im := root.get_texture().get_image(); var sz := im.get_size(); im = im.get_region(Rect2i(sz.x / 2 - sz.y * 3 / 10, 0, sz.y * 6 / 10, sz.y)); im.save_png(a[0] + "/s_%02d.png" % s); s += 1
 	pp.step = -1
 
 func _soul(k: int):

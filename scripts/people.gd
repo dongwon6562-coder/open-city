@@ -32,6 +32,7 @@ class Person:
 	var mo := {}; var roof := false; var wet := false; var jam := 0.0; var soak := 0.0 ## 넘고 오르고 헤엄치는 중(moves.gd), 지붕도 딛는가, 막혀 있은 시간
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
 	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var wear := ["", ""]; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
+	var ln := 0.0; var lnv := 0.0; var sv0 := 0.0; var puff := 0.0 ## 빨라지고 느려질 때 몸이 쏠린 만큼(용수철), 지난 빠르기, 숨이 찬 정도
 	var safe := false; var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
 	var id := -1; var why := ""; var dest := -1; var plan := []; var goal := {}; var seen := 0.0; var tries := 0; var base := Rooms.FLOOR; var sit := 0.0; var way := []; var cut := Vector4.ZERO; var skirt := Color.WHITE; var carry := ""; var carryc := Color.WHITE; var bag := 0 ## 1 가방을 뺏긴 사람, 2 가방을 든 도둑
@@ -523,6 +524,8 @@ func _stand(p: Person, dt: float, tm: float, ok: bool) -> void:
 	if w != p.pose and p.pw > .02: p.pw = maxf(0, p.pw - dt * 4.5)
 	else: p.pose = w; p.pw = minf(1, p.pw + dt * 2.4) if w else 0.0
 
+static func rqless(p: Person) -> bool: return p.ride.is_empty() and p.via.is_empty() and not p.air
+
 static func _mix(a: Basis, b: Basis, w: float) -> Basis:
 	return a if w <= 0 else b.orthonormalized() if w >= 1 else Basis(a.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), w))
 
@@ -567,6 +570,9 @@ func draw() -> void:
 		var run := clampf((p.sv - 1.7) / 3.0, 0, 1); var mv := clampf(p.sv / .5, 0, 1); var amp := clampf(p.sv / 1.35, .35, 1.15); var ch: Array[float] = [fmod(p.seed * 13.7, 1.0), fmod(p.seed * 31.3, 1.0), fmod(p.seed * 57.9, 1.0)] # 사람마다 다른 걸음새: 들썩임, 팔, 구부정함
 		p.gk = p.gk.lerp(manner(p), minf(1, 2.5 * dt)); var u := p.phase / TAU; var walk := mv * (1 - run) * amp; var jog := mv * run; var t0 := tm + p.phase0
 		var dy := angle_difference(p.yaw0, p.yaw); p.yaw0 = p.yaw; p.turn = lerpf(p.turn, clampf(dy / maxf(dt, .004), -5, 5), minf(1, 9 * dt)); p.acc = lerpf(p.acc, clampf(p.speed - p.sv, -3.0, 3.0) if not still else 0.0, minf(1, 9 * dt)); p.bank = lerpf(p.bank, clampf(-dy / maxf(dt, .004) * p.sv * .012, -.24, .24), minf(1, 8 * dt))
+		var sd_ := minf(dt, .03)
+		if sd_ > .0005: var ac := clampf((p.sv - p.sv0) / maxf(dt, .004), -16, 16) if not still and rqless(p) else 0.0; p.sv0 = p.sv; p.lnv += ((ac * .017 - p.ln) * 95 - p.lnv * 11) * sd_; p.ln = clampf(p.ln + p.lnv * sd_, -.24, .24)
+		p.puff = move_toward(p.puff, 1.0, dt * .12) if run > .6 else move_toward(p.puff, 0.0, dt * .10)
 		var base := Transform3D(Basis(Vector3.UP, p.yaw), Vector3(p.x, p.y + p.hop, p.z)); var hm: String = p.hoop.get("m", "") if p.down <= 0 and p.stag <= 0 else ""
 		# 쓰러진 동안은 관절 계산이 몸을 움직이고, 일어날 때는 웅크린 자세를 거쳐 선다
 		var act := p.act if p.down <= 0 and p.stag <= 0 and (p.flee <= 0 or p.fright) and p.hands <= 0 and p.at <= 0 and p.rag == null and p.hello <= 0 else {}
@@ -605,13 +611,14 @@ func draw() -> void:
 		if p.air or dn: hy = HIP; hx = 0; hz = 0
 		var dk := smoothstep(0.0, 1.0, p.duck) if not dn and rq.is_empty() and p.fall <= 0 else 0.0; hy -= cr * .44 * HIP + dk * .54 * HIP; hz -= .1 * cr + .06 * dk
 		if p.lame > 0 and not dn: var lp := maxf(0, s1) * mv; hy -= .075 * lp; hx += .045 * lp # 절뚝인다
+		if not plant and rq.is_empty(): hy -= maxf(0, -p.ln) * .22; hz += p.ln * .12 # 멈출 때 무릎으로 받는다
 		if act: hy -= act.get("drop", 0.0); hx += act.get("hx", 0.0); hz += act.get("hz", 0.0)
 		var sat := p.sit > 0 and not dn and mv < .1; if sat: hy = p.sit + .1; hx = 0; hz = 0
 		if vk >= 0: sat = true; hx = 0; hz = -.10 * sin(vk * PI); hy = lerpf(HIP, Cars.info[p.via.c.type].seat[1] / p.size + .03, smoothstep(.15, 1.0, vk))
 		var pyaw := -c1 * (.1 * walk + .16 * jog) + twist * .45; var fdy := 0.0; if B.lod < 2 and mv < 1 and not sat: fdy = (angle_difference(p.yaw, p.ft[0][1] - .16) + angle_difference(p.yaw, p.ft[1][1] + .16)) * .5; pyaw += clampf(fdy, -.9, .9) * .55 * (1 - mv) # 엉덩이는 발을 따라 늦게 돈다
 		var proll := s1 * .045 * walk * (1.7 if p.long else 1.0) + s1 * .03 * jog + sway * .075 + p.bank * .4
-		var H := Transform3D(Basis(Vector3.UP, pyaw) * Basis(Vector3.BACK, proll) * Basis(Vector3.RIGHT, .1 * jog), Vector3(hx, hy, hz)); var breath := sin(t0 * 1.9) * .006 * (1 + 1.5 * jog)
-		var lean := .2 * jog + .035 * walk + (-.42 * ext if kick else .2 * ext - .08 * pull) + .85 * cr + .40 * dk + .07 * aw + (sin(vk * PI) * .75 - vk * .16 if vk >= 0 else 0.0) + (.16 if p.guard else .1 if ready and not p.aim else 0.0) + .03 * c2 * walk + p.acc * .055 + (ch[2] * .07 + (.13 if p.old else 0.0) + p.gk.w) * (0.0 if plant or p.kind == "player" else 1.0) # 떠날 때 앞으로, 멈출 때 뒤로 기운다
+		var H := Transform3D(Basis(Vector3.UP, pyaw) * Basis(Vector3.BACK, proll) * Basis(Vector3.RIGHT, .1 * jog), Vector3(hx, hy, hz)); var breath := sin(t0 * 1.9) * .006 * (1 + 1.5 * jog) + sin(t0 * 4.4) * .011 * p.puff * (1 - run)
+		var lean := .2 * jog + .035 * walk + (-.42 * ext if kick else .2 * ext - .08 * pull) + .85 * cr + .40 * dk + .07 * aw + (sin(vk * PI) * .75 - vk * .16 if vk >= 0 else 0.0) + (.16 if p.guard else .1 if ready and not p.aim else 0.0) + .03 * c2 * walk + p.ln + p.puff * (1 - mv) * .07 * (0.0 if plant else 1.0) + (ch[2] * .07 + (.13 if p.old else 0.0) + p.gk.w) * (0.0 if plant or p.kind == "player" else 1.0) # 떠날 때 앞으로, 멈출 때 뒤로 기운다
 		if act: lean += act.get("lean", 0.0); proll += act.get("roll", 0.0); H.basis = Basis(Vector3.UP, pyaw + act.get("hip", 0.0)) * Basis(Vector3.BACK, proll) * Basis(Vector3.RIGHT, .1 * jog + act.get("tilt", 0.0))
 		var t2 := Transform3D(Basis(Vector3.UP, c1 * (.13 * walk + .24 * jog) + twist + clampf(fdy, -.9, .9) * .15 * (1 - mv)) * Basis(Vector3.BACK, -s1 * .03 * walk + p.bank * .8 - sway * .05 - act.get("roll", 0.0) * .7) * Basis(Vector3.RIGHT, lean), H * R.waist)
 		if p.jolt.length_squared() > 1e-6: t2.basis = Basis(Vector3.UP, p.jolt.y) * Basis(Vector3.BACK, p.jolt.z) * Basis(Vector3.RIGHT, p.jolt.x) * t2.basis
@@ -723,6 +730,7 @@ func draw() -> void:
 			bone.call(3 + q * 2, th); bone.call(4 + q * 2, sh); bone.call(11 + q, ft); bone.call(23 + q, ft * Transform3D(Basis(Vector3.RIGHT, -clampf(fp, 0, .7) if not fk else 0.0), R.toe[q]))
 			# 팔: 반대쪽 다리와 함께 흔들리고, 앞으로 올 때 팔꿈치가 더 굽는다
 			var fw := c1 * -sd; var fl := cos(u * TAU - .55) * -sd; var aa := -fw * (.36 * walk * (.6 + .75 * ch[1]) * maxf(.1, p.gk.y) + .8 * jog) + .06 * walk + .12 * jog - .03 * sway; var el := -.16 - .2 * idle - (.1 + .26 * maxf(0, fl)) * walk - (1.35 + .3 * fl) * jog; var out := sd * (.13 - .06 * jog + 1.1 * fallen) + sway * .02; var tw := -sd * .25 * jog
+			if not plant: aa += p.ln * (1.5 if p.ln < 0 else .7) + p.puff * .05 * sin(t0 * 4.4) * (1 - mv); out += sd * absf(p.ln) * .55; el -= absf(p.ln) * .8
 			if sat: aa = -.62; el = -.75; out = -sd * .02
 			if ready: aa = -.95 + sin(t0 * 4) * .04 if q == 0 else -.7 + sin(t0 * 4 + 1) * .04; el = -1.9 if q == 0 else -2.15; out = -sd * .1; tw = -sd * .2
 			if cr > 0: aa = lerpf(aa, -1.0, cr); el = lerpf(el, -.55, cr); out = lerpf(out, sd * .1, cr)
