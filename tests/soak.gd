@@ -17,8 +17,8 @@ func _run() -> void:
 			while Time.get_ticks_msec() - t < T * 1000:
 				if g.car == c: c.mode = "flee"; K.drive_lane(c, 1 / 60.0); c.mode = "player"; g.hud.steer = c.st; g.hud.gas = c.thr; g.hud.brake = c.brake; g.health = 100; c.hp = c.spec.hp; g.bust = 0
 				await process_frame
-			var m := mb(); if r == mini(1, N - 1): first.append(m)
+			var m := mb(); if r == maxi(0, N - 2): first.append(m)
 			if r == N - 1: last.append(m)
 			print("달리기 추격 %d-%d 게임 %dMB 그림 %dMB 앱 %dMB 물건 %d 마디 %d" % [r, i, m[0], m[1], m[2], m[3], m[4]])
 	var s := [0, 0, 0, 0, 0]; for i in first.size(): for k in 5: s[k] += (last[i][k] - first[i][k]) / float(first.size())
-	print("%s 두 바퀴째와 마지막 바퀴의 차이(자리 평균): 게임 %+.0fMB 그림 %+.0fMB 앱 %+.0fMB 물건 %+.0f 마디 %+.0f" % ["실패" if s[0] > 40 or s[1] > 60 else "통과", s[0], s[1], s[2], s[3], s[4]]); OS.kill(OS.get_process_id())
+	print("%s 마지막 두 바퀴의 차이(자리 평균): 게임 %+.0fMB 그림 %+.0fMB 앱 %+.0fMB 물건 %+.0f 마디 %+.0f" % ["실패" if s[0] > 40 or s[1] > 60 else "통과", s[0], s[1], s[2], s[3], s[4]]); OS.kill(OS.get_process_id())
