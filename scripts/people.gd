@@ -530,7 +530,7 @@ static func _mix(a: Basis, b: Basis, w: float) -> Basis:
 func _gun(p: Person, t2: Transform3D, sh: Vector3, aw: float, long_: bool) -> Transform3D:
 	var k := p.kick * p.kick; var load_ := sin(clampf(p.rel, 0, 1) * PI) if p.rel >= 0 else 0.0; var a := lerpf(.85, 0.0, aw) - k * (.10 if long_ else .22) + load_ * .3 * (1.0 if long_ else -1.0); var y := lerpf(.55, 0.0, aw) if long_ else load_ * .35
 	var b := Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, a) * Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)) # 총열이 앞, 총 위쪽이 위
-	if long_: return Transform3D(b, sh + t2.basis * Vector3(.075, .015, .03) + Vector3(-.01 * (1 - aw), -.13 * (1 - aw), .165 * (1 - aw) - .035 * k) - b * Vector3(0, -.13 + .02 * (1 - aw), 0))
+	if long_: return Transform3D(b, sh + t2.basis * Vector3(.075, .015, .03 if p.weapon == "smg" else .115) + Vector3(-.01 * (1 - aw), -.13 * (1 - aw), .165 * (1 - aw) - .035 * k) - b * Vector3(0, -.13 + .02 * (1 - aw), 0))
 	return Transform3D(b, Vector3(-.045, sh.y + .075 - load_ * .12, sh.z + .46 - .05 * k - load_ * .1) - b * Vector3(0, -.345, -.03))
 
 func _mood(p: Person, tm: float) -> Array: return Mien.of(p, tm, game)
@@ -540,7 +540,7 @@ func draw() -> void:
 	for k in _m: _n[k] = 0
 	Figure.pump(); _tick += 1; var planes: Array[Plane] = game.cam.get_frustum() if game.cam else [] as Array[Plane]
 	for p in list:
-		if p.hidden and p.ride.is_empty() and p.via.is_empty() or n >= CAP: continue
+		if p.hidden and p.ride.is_empty() and p.via.is_empty() or n >= CAP or p == game.me and game.peek > .5: continue
 		var mid := Vector3(p.x, p.y + 1, p.z)
 		if mid.distance_squared_to(eye) > 150: # 화면 밖 먼 사람은 건너뛴다
 			var out0 := false

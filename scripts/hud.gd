@@ -470,6 +470,7 @@ func _draw() -> void:
 		var w := txt.get_string_size(objective, 0, -1, 24).x + 44; _box(Rect2(s.x / 2 - w / 2, ins.y + 4, w, 44), Color(INK, .68), 22); _t(txt, Vector2(s.x / 2, ins.y + 34), objective, 24, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 	if game.timer >= 0: _t(big, Vector2(s.x / 2, ins.y + 96), "%d:%02d" % [int(game.timer) / 60, int(game.timer) % 60], 42, RED if game.timer < 10 else SUNC, HORIZONTAL_ALIGNMENT_CENTER)
 	# 조작
+	game.hunt.glass(self, s)
 	if not (game.car and game.opt.arrows): disc(_base, 84, Color(INK, .3), true, -1, true); ring(_base, 82, 0, TAU, 48, Color(SUNC, .95) if sprint else Color(PAPER, .55), 5 if sprint else 3, true)
 	if game.car and not game.opt.arrows: for q in [-1, 1]: strip(PackedVector2Array([_base + Vector2(q * 52, -12), _base + Vector2(q * 65, 0), _base + Vector2(q * 52, 12)]), Color(PAPER, .8), 5, true)
 	if not (game.car and game.opt.arrows): disc(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)

@@ -344,6 +344,10 @@ func _calls(me: Vector2) -> void: ## 멀리서 들리는 짐승 소리
 	elif h < 8.5 or h > 17: Sfx.at("bugle", at, .4, randf_range(.9, 1.0), 22)
 
 # ---------- 화면 ----------
+func glass(h: Hud, s: Vector2) -> void: ## 조준경 둘레
+	if game.peek < .5 or not rec().has("scope") or game.car: return
+	var R := s.y * .47; var al: float = (game.peek - .5) * 2; h.draw_arc(s / 2, R + s.x * .4, 0, TAU, 96, Color(.01, .01, .012, .96 * al), s.x * .8, true); h.draw_arc(s / 2, R - 5, 0, TAU, 96, Color(0, 0, 0, .35 * al), 12, true)
+	for q in 4: var u := Vector2.from_angle(q * PI / 2); h.draw_line(s / 2 + u * R * .30, s / 2 + u * R, Color(0, 0, 0, .75 * al), 3); h.draw_line(s / 2 + u * 34, s / 2 + u * R * .30, Color(0, 0, 0, .7 * al), 1.4)
 func draw(h: Hud, s: Vector2) -> void:
 	if not wild() or game.story.held(): return
 	var gun: bool = game.fight.is_gun(game.fight.weapon); var hot := false; var me := Vector2(game.px, game.pz)

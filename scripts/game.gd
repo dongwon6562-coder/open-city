@@ -34,7 +34,7 @@ var traffic_max := 15; var ped_max := 24
 var meter: Meter; var feel: Feel; var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
 var sens := 1.0; var keep := Keep.new() ## 진행 지키기(keep.gd)
 var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true, cabin = false, tips = true} ## 조작 설정
-var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0; var _side := .42 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
+var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0; var _side := .42; var peek := 0.0 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
 var mv := Vector2.ZERO; var jump_t := 0.0; var board: Cars.Car = null; var board_t := 0.0 ## 걷는 속도, 미리 누른 점프, 타러 가는 차
 var night := 0.0; var _env_t := 0.0
 
@@ -309,7 +309,8 @@ func _camera(dt: float) -> void:
 		var q := tgt + side + back * (want * i / n)
 		if City.solid_at(q.x, q.z, q.y): d = maxf(.9 if not me.inside else .45, want * (i - 1) / n - .25); break
 	cam_dist = (d if d < want - .05 else lerpf(cam_dist, d, minf(1, 12 * dt))) if d < cam_dist else lerpf(cam_dist, d, (4.0 - minf(2, _off.length())) * dt)
-	cam_pos = tgt + side + back * cam_dist; cam_pos = rooms.fit(cam_pos) if rooms.cur else Vector3(cam_pos.x, maxf(maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z, tgt.y) + .35), World.SEA + .28 if not moves.sunk() else -99.0), cam_pos.z)
+	peek = move_toward(peek, 1.0 if aim and hunt.zoom() < 47 else 0.0, dt * 6); side *= 1 - peek * .8 # 사냥 소총으로 겨누면 눈으로 들여다본다. 내 몸은 people.draw가 뺀다
+	cam_pos = tgt + side + back * cam_dist * (1 - peek * .97); cam_pos = rooms.fit(cam_pos) if rooms.cur else Vector3(cam_pos.x, maxf(maxf(cam_pos.y, City.ground(cam_pos.x, cam_pos.z, tgt.y) + .35), World.SEA + .28 if not moves.sunk() else -99.0), cam_pos.z)
 	shake = maxf(0, shake - dt * 1.6); var j := Vector3(randf() - .5, randf() - .5, randf() - .5) * shake * .35
 	cam.position = cam_pos + j; cam.look_at(tgt + side + (Vector3(f.x * cp, -sin(cam_pitch), f.y * cp) * 20 if aim else Vector3(f.x, 0, f.y) * 3))
 	if tipsy > .5: var tk := clampf((tipsy - .5) / 4, 0, 1); var tt := Time.get_ticks_msec() * .001; cam.rotate_object_local(Vector3.BACK, sin(tt * 1.1) * .09 * tk); cam.rotate_object_local(Vector3.UP, sin(tt * .7) * .05 * tk) # 취하면 흔들린다
