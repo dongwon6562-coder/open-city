@@ -30,7 +30,7 @@ void vertex() {
 #else
 	VERTEX += NORMAL * CUSTOM0.x * w; at = CUSTOM0.yzw; sew = UV2; int ly = int(lay.x);
 	fab = COLOR.a < .75 || ly == 15 ? 1.0 : ly == 2 ? 1.5 : ly == 26 || ly == 31 || ly == 12 || ly == 21 || ly == 48 ? 2.0 : ly == 16 || ly == 32 || ly == 7 || ly == 23 || ly == 42 || ly == 52 || ly == 9 || ly == 30 || ly == 50 ? 3.0 : ly == 5 || ly == 6 || ly == 20 || ly == 49 ? 4.0 : 0.0;
-	if (lay.y > 1.5 && lay.y < 2.5) { vec2 rad = at.xz / max(length(at.xz), .02); VERTEX -= vec3(rad.x, 0.0, rad.y) * .017 * smoothstep(.91, .96, at.y); } // 바지 허리가 윗옷 밑단을 뚫지 않게
+	if (lay.y > 1.5 && lay.y < 2.5) { vec2 rad = at.xz / max(length(at.xz), .02); VERTEX -= vec3(rad.x, 0.0, rad.y) * .017 * step(mood.w, .01) * smoothstep(.91, .96, at.y); } // 바지 허리가 윗옷 밑단을 뚫지 않게
 	// 옷자락: mood = 쏠리는 쪽(xyz)과 치마인지(w). 바람을 받는 쪽은 몸에 붙고 뒤쪽만 부푼다
 	float hem = lay.y > .5 && lay.y < 1.5 || lay.y > 3.5 && lay.y < 4.5 ? smoothstep(1.12, .84, at.y) * smoothstep(.27, .22, abs(at.x)) : lay.y > 1.5 && lay.y < 2.5 ? smoothstep(.86, .42, at.y) * mood.w * 1.15 : 0.0;
 	if (hem > .001) {
@@ -106,7 +106,12 @@ void fragment() {
 	} else if (slot == 7) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c * vec3(.95, .86, .72); c = pow(c, vec3(.62)) * vec3(.92, .87, .78) * TOOTH; rough = mix(.8, .22, TOOTH); spec = .5 * TOOTH; }
 	else if (slot == 5) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c; }
 	else {
-		vec3 t = texture(cloth_t, vec3(UV, lay.x)).rgb; vec3 k = slot == 1 ? top.rgb : slot == 2 ? legs.rgb : slot == 3 ? shoes.rgb : inner.rgb;
+#ifdef FACE
+		vec3 t = texture(cloth_t, vec3(UV, lay.x)).rgb;
+#else
+		vec3 t = texture(cloth_t, vec3(UV, lay.x), fab > 1.25 && fab < 1.75 || fab > 2.5 && fab < 3.5 ? 1.8 : 0.0).rgb; // 모직과 후드 모자는 그림의 잔털이 짐승 털 같아 뭉갠다
+#endif
+		vec3 k = slot == 1 ? top.rgb : slot == 2 ? legs.rgb : slot == 3 ? shoes.rgb : inner.rgb;
 #ifndef FACE
 		if (slot == 1 && body.z > .5) { // 윗옷 무늬
 			float w = fwidth(at.y) + .0004; float q = 0.0; int kind = int(body.z + .5);
