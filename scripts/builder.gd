@@ -448,7 +448,7 @@ func _wild(x0: float, z0: float) -> void:
 	if lite: return
 	var S: Dictionary = City.shared; var far_ := World.out(x0 + CH / 2, z0 + CH / 2); var cells := {} # Vector3i(칸, 종류): 종류 0 풀 띠, 1 고사리, 2와 3 덤불, 4부터 바위
 	var add := func(kind: int, x: float, y: float, z: float, bs: Basis, c: Color, st: int) -> void:
-		var w := 50.0 if kind < 4 or kind == 11 else CH; var k := Vector3i(floori(x / w), floori(z / w), kind) # 바위는 조각마다 한 묶음
+		var w := 50.0 if kind < 4 or kind in [11, 13] else CH; var k := Vector3i(floori(x / w), floori(z / w), kind) # 바위는 조각마다 한 묶음
 		if not cells.has(k): cells[k] = []
 		cells[k].append([Transform3D(bs, Vector3(x, y, z)), c, st])
 	for q in yard: # 농구장: 풀을 걷고, 기둥과 철망에 부딪히게 한다
@@ -476,9 +476,9 @@ func _wild(x0: float, z0: float) -> void:
 	if far_: _floor(x0, z0, rg, add)
 	for e in _set: var o: Vector3 = e[1].origin; add.call(e[0], o.x, o.y, o.z, e[1].basis, Color.WHITE, 0)
 	for k: Vector3i in cells:
-		var l: Array = cells[k]; var tm := Geo.multi(root, [S.tuft, S.fern, S.shrub, S.shrub2, S.r0, S.r1, S.r2, S.r3, S.r4, S.st, S.log, S.sapling, S.dt, S.twig, S.fall][k.z], 0, true, k.z > 1); tm.use_custom_data = true; tm.instance_count = l.size(); var lo := INF; var hi := -INF
+		var l: Array = cells[k]; var tm := Geo.multi(root, [S.tuft, S.fern, S.shrub, S.shrub2, S.r0, S.r1, S.r2, S.r3, S.r4, S.st, S.log, S.sapling, S.dt, S.twig, S.fall][k.z], 0, true, k.z > 1 and k.z != 13); tm.use_custom_data = true; tm.instance_count = l.size(); var lo := INF; var hi := -INF
 		for q in l.size(): var T: Transform3D = l[q][0]; tm.set_instance_transform(q, T); tm.set_instance_color(q, l[q][1]); tm.set_instance_custom_data(q, Color(l[q][2] / 8.0, 0, 0, 0)); lo = minf(lo, T.origin.y); hi = maxf(hi, T.origin.y)
-		var w := 50.0 if k.z < 4 or k.z == 11 else CH; tm.custom_aabb = AABB(Vector3(k.x * w - 3, lo - 3, k.y * w - 3), Vector3(w + 6, hi - lo + 8, w + 6)); root.get_child(-1).visibility_range_end = 95.0 if k.z == 0 else 75.0 if k.z == 1 else 130.0 if k.z < 4 or k.z == 11 else 85.0 if k.z == 13 else 230.0
+		var w := 50.0 if k.z < 4 or k.z in [11, 13] else CH; tm.custom_aabb = AABB(Vector3(k.x * w - 3, lo - 3, k.y * w - 3), Vector3(w + 6, hi - lo + 8, w + 6)); root.get_child(-1).visibility_range_end = 95.0 if k.z == 0 else 75.0 if k.z == 1 else 105.0 if k.z < 4 or k.z == 11 else 60.0 if k.z == 13 else 140.0 if k.z > 11 else 230.0
 
 	if far_: _crops(x0, z0)
 	_set.clear()
