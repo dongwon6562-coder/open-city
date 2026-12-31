@@ -55,7 +55,12 @@ void fragment() {
 		if (wild) { float hill = smoothstep(.95, .86, n.y) * (1.0 - red); vec4 l7 = lay(7.0, p, 19.0, 0.0); c = mix(c, l7.rgb * vec3(1.15, 1.1, 1.0), hill * smoothstep(.2, .6, l7.a + hill * .5)); }
 		c = mix(c, rock, steep); nm = mix(nm, rn, steep); }
 	if (wild) { // 붉은 황무지, 줄 맞춘 밭, 산꼭대기의 눈
-		if (red > .01) { vec4 l6 = lay(6.0, p, 4.0, far1); vec4 l3 = lay(3.0, p, 3.4, far1); vec3 rc = mix(l6.rgb * vec3(1.05, 1.08, 1.05), l3.rgb * vec3(.55, .54, .52), smoothstep(.35, .7, big + (l3.a - .5) * .3)); c = mix(c, mix(rc, rock, smoothstep(.93, .80, n.y)), red); nm = mix(nm, texture(land_n, vec3(p / 4.0, 6.0)).rgb, red * (1.0 - steep)); }
+		if (red > .01) { // 붉은 황무지: 고운 모래, 돌 박힌 흙, 검게 그을린 자갈밭이 섞이고 물이 지나간 자리는 옅다
+			vec4 l6 = lay(6.0, p, 4.0, far1); vec4 l3 = lay(3.0, p, 3.4, far1); vec4 l9 = lay(9.0, p, 4.6, far1 * .8); float m1 = nz(big) * .6 + nz(mid) * .4, m2 = nz(texture(conc, p * .0031 + .37).r), m3 = nz(texture(conc, vec2(p.x * .9 - p.y * .3, p.y * .24 + p.x * .1) * .019).r);
+			vec3 rc = mix(l6.rgb * vec3(1.0, .98, .92), l3.rgb * vec3(.50, .45, .40), smoothstep(.35, .7, m1 + (l3.a - .5) * .3)); float stony = smoothstep(.38, .68, m1 * .5 + m2 * .5 + (l9.a - .5) * .35); rc = mix(rc, l9.rgb * vec3(.98, .72, .54), stony * .85);
+			rc *= mix(vec3(1.06, 1.0, .92), vec3(.62, .54, .50), smoothstep(.55, .85, m2 * .6 + nz(mid) * .4)); rc = mix(rc, rc * vec3(1.22, 1.24, 1.26), smoothstep(.62, .85, m3)); rc *= .84; c = mix(c, mix(rc, rock * mix(1.0, .82, m3), smoothstep(.93, .80, n.y)), red); nm = mix(nm, mix(texture(land_n, vec3(p / 4.0, 6.0)).rgb, texture(land_n, vec3(p / 4.6, 9.0)).rgb, stony), red * (1.0 - steep)); }
+		else if (g.g < .5) { // 들판: 풀이 닳아 돌 섞인 흙이 드러난 자리와 누렇게 마른 자리
+			float m1 = nz(texture(conc, p * .0067 + .2).r) * .55 + nz(mid) * .45; vec4 l8 = lay(8.0, p, 3.8, far1); float bare = smoothstep(.60, .84, m1 + (l8.a - l0.a) * .18) * (1.0 - g.a) * .8; c = mix(c, l8.rgb * vec3(.60, .53, .42), bare); nm = mix(nm, texture(land_n, vec3(p / 3.8, 8.0)).rgb, bare); c *= mix(vec3(1.0), vec3(.80, .86, .82), smoothstep(.5, .15, m1)); }
 		vec2 fq = (p - vec2(-5000.0, -7800.0)) / 5.0; ivec2 f0 = ivec2(floor(fq)); vec2 fw = fract(fq); vec4 fv = vec4(0.0); float fc = 0.0; /* 밭 가장자리가 계단처럼 보이지 않게 둘레 네 칸을 섞는다 */
 		for (int q = 0; q < 4; q++) { ivec2 o_ = ivec2(q & 1, q >> 1); vec4 t_ = texelFetch(gnd3, f0 + o_, 0); fc += step(.15, t_.g) * (o_.x == 1 ? fw.x : 1.0 - fw.x) * (o_.y == 1 ? fw.y : 1.0 - fw.y); if (t_.g > fv.g) { fv = t_; } } float fk = floor(fv.g * 255.0 / 45.0 - .1); float isf = smoothstep(.42, .58, fc + (mid - .5) * .3);
 		if (isf > 0.0) { // 흙 이랑 위에 작물. 멀리서는 줄이 뭉개져 고른 색이 된다

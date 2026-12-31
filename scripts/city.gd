@@ -177,7 +177,7 @@ func build(parent: Node3D) -> void:
 	_lit("sign", {albedo_texture = tex("sign"), emission_texture = tex("sign")}, 1.5, .12)
 	_mats.plain = _solid("cast", {scale = .25}); _mats.home = _sm("home", {tex = arr("home"), tex_n = arr("home_n")}); _mats.yard = _sm("yard", {tex = arr("yard"), tex_n = arr("yard_n"), conc = tex("conc")}); _mats.pane = _sm("pane", {rooms = arr("rooms")})
 	_mats.awning = _sm("matte2", {tex = tex("awning")})
-	_mats.grass = Geo.mat({albedo_texture = tex("grass"), normal_enabled = true, normal_texture = tex("grass_n"), normal_scale = .7})
+	_mats.grass = Geo.mat({albedo_color = Color(.66, .62, .74), albedo_texture = tex("grass"), normal_enabled = true, normal_texture = tex("grass_n"), normal_scale = .7})
 	_mats.roof = _solid("roof", {mapped = 1.0, wetness = 1.0})
 	_mats.pave = Geo.mat({albedo_texture = tex("pave"), normal_enabled = true, normal_texture = tex("pave_n"), roughness_texture = tex("pave_r"), roughness_texture_channel = 1, roughness = 1.0, metallic_specular = .25})
 	_mats.metal = _sm("matte", {tex = tex("metal"), rough = .55, spec = .45})
