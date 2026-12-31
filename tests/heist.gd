@@ -35,6 +35,28 @@ func danger(v: Vector2, ahead: float) -> bool: # 그 자리에 ahead초 뒤에 �
 	if H.cams: for i in H.eyes.size(): var e = H.eyes[i]; var d: Vector2 = v - e.at; if not e.dead and d.length() < 6.8 and absf(angle_difference(H.aim_at(i, H._t + ahead), atan2(d.x, d.y))) < .37 and g.homes.clear(e.at, v): return true
 	for e in H.men: if e.st != "out": var o := Vector2(e.q.x, e.q.z); var d: Vector2 = v - o; if d.length() < 8.5 and absf(angle_difference(e.q.yaw, atan2(d.x, d.y))) < .95 and g.homes.clear(o, v, 0.0, .95): return true
 	return false
+func hold(_v: Vector2) -> bool: # 한 프레임 동안 보이는 적을 쏜다
+	if H.p == null: return false
+	var t = null; var r := 13.0
+	for q in g.people.list:
+		if q.ko or q.gone or q.down > 0 or not (q.kind == "cop" or H.men.any(func(e): return e.q == q and e.st == "hot")): continue
+		var o := Vector2(q.x, q.z); var l := o.distance_to(Vector2(g.px, g.pz)); if l < r and g.homes.clear(o, Vector2(g.px, g.pz)): r = l; t = q
+	g.hud.guard = t != null; g.hud.fire = t != null and Engine.get_physics_frames() % 40 < 28
+	if t: g.cam_yaw = lerp_angle(g.cam_yaw, atan2(t.x - g.px, t.z - g.pz), .2); g.cam_free = 9; g.hud.stick = Vector2.ZERO
+	if H.can() == "fix": H.use_in()
+	if H.can() == "vault": H._tool("code" if H.code else "drill")
+	if OS.has_environment("LOG") and Engine.get_physics_frames() % 60 == 0: print("   ", snappedf(H._t, .1), " 체력 ", int(g.health), " ", g.state, " 쓰러짐 ", g.me.down, " 적 ", [t.kind, int(t.hp), snappedf(r, .1)] if t else [], " 별 ", g.stars, " 잡힘 ", snappedf(g.bust, .1), " 알약 ", g.fight.ammo.get("rifle", 0) if "ammo" in g.fight else 0, " 경비 ", H.men.map(func(e): return [e.st, int(e.q.hp)]), " 겨눔 ", g.fight.aiming, " 표적 ", g.fight.lock.kind if g.fight.lock else "-", " 시점 ", snappedf(angle_difference(g.cam_yaw, atan2(t.x - g.px, t.z - g.pz)), .01) if t else 0, [t.hidden, t.safe, t.ally, t.wait, snappedf(t.y - g.me.y, .1), C.blocked(g.px, g.pz, t.x, t.z, 1.3, g.me.y, t.y)] if t else [], " 빗나감각 ", snappedf(angle_difference(g.me.yaw, atan2(t.x - g.px, t.z - g.pz)), .01) if t else 0, " 탄 ", g.fight.mag.get("rifle", -1) if "mag" in g.fight else -1, " 장전 ", snappedf(g.fight.reload, .1), " 손든 ", t.hands if t else 0, " 잠금 ", H.lock, " 드릴 ", H.drill)
+	await physics_frame; return t != null
+func go(to: Vector2) -> void: # 적이 보이면 멈춰 쏘고 아니면 뛴다
+	var P: Array = g.homes.path(Vector2(g.px, g.pz), to)
+	for i in 60 * 45:
+		if H.p == null: return
+		if await hold(to): continue
+		var me := Vector2(g.px, g.pz); while P.size() and me.distance_to(P[0]) < .35: P.pop_front()
+		if P.is_empty(): break
+		if i % 90 == 89: P = g.homes.path(me, to)
+		var d: Vector2 = P[0] - me; g.cam_yaw = atan2(d.x, d.y); g.cam_free = 9; g.hud.stick = Vector2(0, -.75 if me.distance_to(P[0]) > 1 else -.45)
+	g.hud.stick = Vector2.ZERO; g.hud.fire = false; g.hud.guard = false
 func covered(v: Vector2) -> bool: # 카메라가 한 바퀴 도는 동안 한 번도 안 비추는 자리
 	if H.cams:
 		for k in 28:
@@ -166,6 +188,24 @@ func _go() -> void:
 			clean(); g.cash = 9000; at(load("res://scripts/town.gd").fence); C.stream(g.px, g.pz, true); await f(4); ok(H.label() == "은행 털 준비하기", H.label()); g.hud._use(); await f(3); ok(g.hud.shop and g.shops.items().size() == 4, "계획 화면"); g.shops.tap(g.shops.items()[0]); ok(g.way_pt != null, "지도에 표시"); g.shops.set_tab("gear"); for i in 6: g.shops.tap(g.shops.items()[i])
 			ok(H.kit.size() == 6 and g.cash == 9000 - 3000, "장비를 샀다 $%d" % g.cash); g.shops.tap(g.shops.items()[0]); ok(g.cash == 6000, "두 번 사지 않는다"); g.hud.close_shop(); var b := await day(0); H.loud(); await f(3); ok(H.masked and g.me.shades, "변장한다"); H.got = 3; at(b.door); await f(2); g.rooms.leave(); await f(6); ok(H.carry.get("car") != null, "달아날 차가 있다"); g.clear_stars(); g.unseen = 5; for i in 300: await physics_frame; g.unseen = 5
 			ok(not H.masked, "변장을 벗는다")
+		"raid": # 낮에 힘으로: raid 은행 씨앗 부하수. 진짜 체력으로 끝까지
+			clean(); var L: Array = load("res://scripts/crew.gd").ROSTER.keys().slice(0, int(a[3])); for k in L: g.crew.men[k] = {st = "with", id = "", xp = 0, owe = 0, till = 0.0}
+			var b := await day(int(a[1])); H.kit = {bag = 1, drill = 1}; H.note_(int(a[1])).see = {cam = 1, vault = 1, guard = 1, back = 1}; g.fight.give("rifle", 240); g.fight.weapon = "rifle"; g.health = 100
+			await go(b.nav[1]); for e in H.men: face(Vector2(e.q.x, e.q.z))
+			H.loud(); if H._seen.has("boss") and is_instance_valid(H._seen.boss): H.threat(H._seen.boss)
+			await go(b.gate + b.axis * .7); if H.can() == "gate": await do("gate")
+			print("  창구 문 ", H.opened("gate"), " ", snappedf(H._t, 1), "초 체력 ", int(g.health)); await go(b.staff - b.axis * -.2); if H.can() == "staff": await do("staff")
+			await go(b.vault + b.axis * .1); print("  금고 앞 ", snappedf(H._t, 1), "초 체력 ", int(g.health), " ", H.can())
+			for t in 60 * 70:
+				if H.p == null or H.opened("vault"): break
+				await hold(b.vault)
+			print("  금고 열림 ", H.p != null and H.opened("vault"), " ", snappedf(H._t, 1), "초 체력 ", int(g.health), " 별 ", g.stars, " 경찰 ", g.homes._cops().size())
+			for s in b.spots.size():
+				if H.p == null or H.got >= 10: break
+				if H._pile(b.spots[s][2], 1.0) >= 0: await go(b.spots[s][2]); if H.p and H.can().begins_with("cash"): await do("cash")
+			var n: int = H.got; if H.p: print("  담음 ", n, " ", snappedf(H._t, 1), "초 체력 ", int(g.health)); await go(b.back)
+			var hp: float = g.health; if H.p and H.can() == "out": H.use_in(); await f(5)
+			print("습격 ", a[1], " 씨앗 ", a[2], " 부하 ", a[3], " 담은 수 ", n, "+", H.hand, " 체력 ", int(hp), " 별 ", g.stars, " 나옴 ", H.p == null and H.carry.size() > 0, " ", snappedf(H._t, 1), "초 물결 ", H.waves)
 		"map": # 카메라가 비추는 자리: + 가끔 X 자주 # 막힘
 			var b := await dark(int(a[1]))
 			for vv in range(32, -1, -1):
