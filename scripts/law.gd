@@ -167,7 +167,7 @@ func _pursuit(dt: float) -> void:
 		if d < 13 and slow and absf(c.speed()) < 4 and not c.officer and game.state == "play":
 			var f: Vector2 = c.fwd(); var p: People.Person = game.people.make("cop", c.x + f.y * 1.8, c.z - f.x * 1.8); p.car = c; c.officer = p; game.cars.ride_in(p, c, 1.0, true)
 	for p in game.people.list:
-		if p.kind == "cop" and p.down <= 0 and p.inside and inside and game.rooms.cur.has("dwell"):
+		if p.kind == "cop" and p.down <= 0 and p.inside and inside and game.rooms.cur.has("nav"):
 			if game.homes.sees(p): game.seen = true; near = near or Vector2(p.x - game.px, p.z - game.pz).length() < 1.6
 		elif p.kind == "cop" and p.down <= 0 and p.inside == game.me.inside:
 			var d := Vector2(p.x - game.px, p.z - game.pz).length()
@@ -188,7 +188,7 @@ func lose() -> void: game.clear_stars(); post("escape"); Sfx.play("win", .6); ga
 
 func _fence() -> void:
 	var c: Cars.Car = game.car
-	if not c or game.enter_t > 0 or _fence_t > 0 or game.stars > 0 or game.active >= 0 or game.jobs.on() or absf(c.speed()) > 2 or Vector2(c.x, c.z).distance_to(Town.fence) > 5: return
+	if not c or game.heist.carry.size() or game.enter_t > 0 or _fence_t > 0 or game.stars > 0 or game.active >= 0 or game.jobs.on() or absf(c.speed()) > 2 or Vector2(c.x, c.z).distance_to(Town.fence) > 5: return
 	_fence_t = 4
 	if c.own >= 0: game.hud.toast("내 차는 팔 수 없어요"); return
 	if c.mission or c.dead: return

@@ -358,7 +358,7 @@ func _idle(e: Dictionary, dt: float, at: Vector2) -> void: # 앉았다 일어나
 func _cops() -> Array: return game.people.list.filter(func(q): return q.kind == "cop" and q.inside and not q.gone and not q.ko)
 ## 안에 들어온 경찰의 한 걸음 (people.gd의 _cop이 부른다). 보이면 쫓고, 안 보이면 방마다 뒤진다
 func search(q: People.Person, dt: float) -> bool:
-	var p = game.rooms.cur; if p == null or not p.has("dwell"): return false
+	var p = game.rooms.cur; if p == null or not p.has("nav"): return false
 	var at := Vector2(q.x, q.z); var me := Vector2(game.px, game.pz); var S: Dictionary = q.sq; q.speed = 0
 	if S.is_empty(): S.todo = _round(p); S.path = []; S.wait = .3
 	if sees(q) and game.stars > 0:

@@ -7,7 +7,7 @@ const SHOP_COST := 100
 var cars: Cars
 var people: People
 var fight: Fight; var brawl: Brawl; var guns: Gunplay; var cover: Cover; var squad: Squad
-var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var hunt: Hunt; var camp: Camp; var saddle: Saddle; var street: Street; var shops: Shops; var homes: Homes
+var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var hunt: Hunt; var camp: Camp; var saddle: Saddle; var street: Street; var shops: Shops; var homes: Homes; var heist: Heist
 var weather: Weather
 var jobs: Jobs
 var law: Law
@@ -61,7 +61,7 @@ func _ready() -> void:
 	law = Law.new(); add_child(law); law.setup(self)
 	jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); crew = Crew.new(); add_child(crew); crew.setup(self); ties = Ties.new(); add_child(ties); ties.setup(self); turf = Turf.new(); add_child(turf); turf.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
-	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self); homes = Homes.new(); add_child(homes); homes.setup(self)
+	heist = Heist.new(); heist.game = self; add_child(heist); rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self); homes = Homes.new(); add_child(homes); homes.setup(self); heist.setup(self)
 	meter = Meter.new(); add_child(meter); meter.setup(self); feel = Feel.new(); add_child(feel); feel.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); hunt = Hunt.new(); add_child(hunt); hunt.setup(self); camp = Camp.new(); add_child(camp); camp.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
 	keep.game = self; story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
 
@@ -512,6 +512,7 @@ func _walk(dt: float) -> void:
 	elif hunt.act > 0 or camp.busy(): top = 0.0
 	elif hunt.low() and l < .52: top = minf(top, 1.25) # 짐승 가까이에서 살살 밀면 몸을 낮춘다
 	elif fight.guard: top = minf(top, 1.6)
+	elif heist.heavy(): top = minf(top, 5.6)
 	elif me.at > 0: top = minf(top, 2.2)
 	elif me.aim: top = minf(top, 3.6)
 	if not me.inside and not me.air: var wd := World.SEA - me.y; if wd > .3: top *= lerpf(1.0, .42, clampf((wd - .3) / .8, 0, 1)) # 물살을 헤치며 걷는다

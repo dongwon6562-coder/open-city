@@ -143,7 +143,7 @@ func _fire() -> void:
 	if weapon == "shotgun": _spray(me, to, w.dmg)
 	if weapon == "shotgun": for q in 4: _tracer(_muzzle(me), me.yaw + randf_range(-.13, .13), randf_range(8, 14))
 	game.people.scare(me.x, me.z, game.guns.feel(weapon).hush)
-	if me.inside: game.rooms.start_rob()
+	if me.inside: game.rooms.start_rob(true)
 	if not _lawful() and not me.inside: game.law.crime(.4, "shot")
 
 func _toward() -> float: ## 겨누는 방향
@@ -171,7 +171,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 		if City.solid_at(o.x + f.x * step, o.y + f.y * step, p.y + 1.3): best = step; break
 	for q in game.people.list:
 		if absf(q.y - p.y) > 2: continue
-		if q == p or q.hidden or q.ko or q.down > .8 or (p.kind == q.kind and p.kind in ["foe", "cop", "guard"]) or q.ally and p == game.me or q == game.npc or q.safe or p.ally and q.kind != "foe": continue
+		if q == p or q.hidden or q.ko or q.down > .8 or (p.kind == q.kind and p.kind in ["foe", "cop", "guard"]) or q.ally and p == game.me or q == game.npc or q.safe or p.ally and q.kind != "foe" and not (q.kind == "cop" and game.heist.p != null): continue
 		var d := Vector2(q.x, q.z) - o; var a := d.dot(f)
 		if a > .3 and a < best and absf(d.cross(f)) < (.62 if q == aim else .38):
 			if Cover.shut(q, o): best = maxf(.3, a - .5); who = null # 숨은 곳에 맞는다
@@ -190,6 +190,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 	var m := _muzzle(p, yaw); _tracer(m, yaw, best); Lamps.fire(m)
 	game.guns.flash(p.weapon, m, f)
 	var h := m + Vector3(f.x, 0, f.y) * (best - .6)
+	if p == game.me and game.heist.p != null: game.heist.shot(o, f)
 	if p == game.me and p.inside: game.rooms.smash(h.x, h.z, 1.6); if game.rooms.cur and f.angle_to(game.rooms.cur.cam - o) < .16 and f.angle_to(game.rooms.cur.cam - o) > -.16: game.rooms.smash(game.rooms.cur.cam.x, game.rooms.cur.cam.y, 1, true)
 	if who is People.Person:
 		zone = game.guns.zone(p, who, best); damage(who, dmg * (clampf(1.35 - best / r, .25, 1.0) if r < 25 else 1.0) * (game.guns.scale(who, zone) if who != game.me else 1.0), p, p.weapon == "shotgun" and best < 8 or p.weapon == "rifle" and zone != "arm" and randf() < .35, true); zone = ""
@@ -219,7 +220,7 @@ func progress(p: People.Person, dt: float) -> void:
 	p.struck = true; var f := Vector2(sin(p.yaw), cos(p.yaw)); var hit := false
 	if m.has("out"): game.brawl.release(p); return
 	for q in game.people.list:
-		if q == p or q.hidden or q.ko or q.down > .8 or q == game.npc or q.safe or (p.kind == "foe" and q != game.me and not q.ally) or (q.ally and p == game.me) or p.ally and q.kind != "foe": continue
+		if q == p or q.hidden or q.ko or q.down > .8 or q == game.npc or q.safe or (p.kind == "foe" and q != game.me and not q.ally) or (q.ally and p == game.me) or p.ally and q.kind != "foe" and not (q.kind == "cop" and game.heist.p != null): continue
 		var d := Vector2(q.x - p.x, q.z - p.z); var l := d.length()
 		if l < m.r and absf(q.y - p.y) < 1.2 and (d / maxf(l, .01)).dot(f) > .35:
 			damage(q, m.dmg, p, m.ko); hit = true
@@ -353,7 +354,7 @@ func foe(p: People.Person, dt: float) -> void:
 		var want := 1.35 if p.token or gun else 3.1
 		if not clear or l > 14: # 건물을 돌아서 간다
 			p.pt -= dt
-			if p.pt <= 0: p.pt = 1.0; p.path = PackedVector2Array(game.homes.path(Vector2(p.x, p.z), Vector2(tg.x, tg.z))) if p.inside and game.rooms.cur and game.rooms.cur.has("dwell") else City.route(p.x, p.z, tg.x, tg.z) if not clear else PackedVector2Array([Vector2(tg.x, tg.z)])
+			if p.pt <= 0: p.pt = 1.0; p.path = PackedVector2Array(game.homes.path(Vector2(p.x, p.z), Vector2(tg.x, tg.z))) if p.inside and game.rooms.cur and game.rooms.cur.has("nav") else City.route(p.x, p.z, tg.x, tg.z) if not clear else PackedVector2Array([Vector2(tg.x, tg.z)])
 			p.path = City.trim(p.path, p.x, p.z, p.y); go = (p.path[0] - Vector2(p.x, p.z)).normalized() if p.path.size() else d; sp = 5.6; p.yaw = atan2(go.x, go.y)
 		elif l > want + .25: go = d; sp = 5.2 if l > 5 else 3.4
 		elif l < want - .5: go = -d; sp = 2.2

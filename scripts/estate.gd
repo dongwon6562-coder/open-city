@@ -144,17 +144,17 @@ func _haul_step() -> void:
 func step() -> void:
 	if raid.size(): _raid_step()
 	elif haul.size(): _haul_step()
-	elif trade.step() or game.crew.step() or game.turf.step(): pass
+	elif trade.step() or game.crew.step() or game.turf.step() or game.heist.step(): pass
 	else: game.job = {}
 func drop() -> void: ## 쓰러지거나 그만둘 때
 	if haul.size() and haul.car: haul.car.mission = false
-	haul = {}; trade.drop(); game.crew.drop(); game.turf.drop(); if raid.size(): _raid_end(false)
+	haul = {}; trade.drop(); game.crew.drop(); game.turf.drop(); game.heist.drop(); if raid.size(): _raid_end(false)
 	if game.job.has("own"): _clear()
 
 # ---------- 저장 ----------
 func pack() -> Dictionary:
 	var o := {}; for id in mine: o[id] = {mess = mine[id].get("mess", false), held = int(mine[id].held), up = mine[id].up.keys(), boost = mine[id].boost}
-	return {mine = o, let_ = let_, crew = game.crew.pack(), trade = trade.pack(), ties = game.ties.pack()}
+	return {mine = o, let_ = let_, crew = game.crew.pack(), trade = trade.pack(), ties = game.ties.pack(), heist = game.heist.pack()}
 func unpack(d: Dictionary) -> void:
 	mine = {}; let_ = {}; _at = -1.0; _day = -1; var o: Dictionary = d.get("mine", {})
 	for id in o: # 지도가 바뀌어 사라진 가게는 건너뛴다
@@ -162,5 +162,5 @@ func unpack(d: Dictionary) -> void:
 		var u := {}; for k in o[id].get("up", []): if UP.has(k): u[k] = true
 		mine[id] = {mess = bool(o[id].get("mess", false)), held = maxf(0, float(o[id].get("held", 0))), up = u, boost = minf(game.clock + 48.0, float(o[id].get("boost", 0)))}
 	var r: Dictionary = d.get("let_", {}); for id in r: if place(id).get("k", "") == "home": let_[id] = float(r[id])
-	game.crew.unpack(d.get("crew", {})); trade.unpack(d.get("trade", {})); game.ties.unpack(d.get("ties", {}))
-func wipe() -> void: drop(); game.crew.wipe(); trade.unpack({}); game.ties.unpack({}); plan = ""; mine = {}; let_ = {}; raid = {}; haul = {}
+	game.crew.unpack(d.get("crew", {})); trade.unpack(d.get("trade", {})); game.ties.unpack(d.get("ties", {})); game.heist.unpack(d.get("heist", {}))
+func wipe() -> void: drop(); game.crew.wipe(); trade.unpack({}); game.ties.unpack({}); game.heist.unpack({}); plan = ""; mine = {}; let_ = {}; raid = {}; haul = {}

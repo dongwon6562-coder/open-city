@@ -162,6 +162,7 @@ func act(p: People.Person, dt: float) -> void:
 		if aboard().size() < seats() and (o.distance_to(me) < 3.6 or o.distance_to(me) > 25): p.hidden = true; return
 		if seats() > 0 and aboard().size() < seats() and absf(game.car.speed()) < 6: _walk(p, me, 6.4, dt)
 		return
+	if p.inside and game.heist.p != null: game.heist.mate(p, k, dt); return
 	var t := _foe(p, 26.0 if m.st == "with" else 34.0)
 	if t: _fight(p, k, t, dt); return
 	p.stance = 0; p.aim = false; p.weapon = "fist"; if p.hp < p.maxhp: p.hp = minf(p.maxhp, p.hp + 6 * dt)

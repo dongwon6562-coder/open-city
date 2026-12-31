@@ -197,6 +197,7 @@ func _lots() -> void:
 		if not lite and k in ["tower", "mid", "old", "beach"]: # 옆이나 뒤가 길을 보면 거기에도 가게를 낸다
 			for s in [1, 2, 3]: var v := w2(NN[s].x * (w / 2 + 4), NN[s].z * (d / 2 + 4)); if World.sdf(v.x, v.y) < 4.4: _sides.append(s)
 		if Metro.lots.has(j): Metro.house(self, j, w, d)
+		elif Bank.LOT.has(j): Bank.house(self, Bank.LOT[j], w, d)
 		else: call("_lot_" + k, j, w, d)
 		end()
 

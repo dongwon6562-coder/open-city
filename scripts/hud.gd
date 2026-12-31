@@ -166,6 +166,7 @@ func _use() -> void:
 	if game.relics.label() != "": game.relics.use(); return
 	if game.moves.swims(game.me): return
 	if game.brawl.label() != "": game.brawl.use(); return
+	if game.heist.label() != "": game.heist.use(); return
 	if game.wayside.label() != "": game.wayside.use(); return
 	if game.animals.label() != "": game.animals.use(); return
 	if game.street.label() != "": game.street.use(); return
@@ -193,6 +194,7 @@ func _use_name() -> String:
 	if game.relics.label() != "": return game.relics.label()
 	if not game.me.mo.is_empty(): return ""
 	if game.brawl.label() != "": return game.brawl.label()
+	if game.heist.label() != "": return game.heist.label()
 	if game.wayside.label() != "": return game.wayside.label()
 	if game.saddle.on: return ""
 	if game.animals.label() != "": return game.animals.label()
@@ -420,8 +422,9 @@ func _law_marks() -> void:
 	if n: _t(txt, Vector2(x - 2 - n * 40, y + 7), "경찰이 아는 것", 16, Color(PAPER, .85), HORIZONTAL_ALIGNMENT_RIGHT)
 	if game.law.sus > .05: _bar("경찰이 쳐다보고 있어요", game.law.sus, SUNC)
 	var R: Rooms = game.rooms
-	var hb: Array = game.homes.bar()
-	if hb: _bar(hb[0], hb[1], TEAL if hb[0] != "소리" else RED if hb[1] > .7 else SUNC)
+	var hb: Array = game.homes.bar(); var hh: Array = game.heist.bar(); game.heist.draw(self)
+	if hh: _bar(hh[0], hh[1], RED if hh.size() > 2 and hh[2] else TEAL)
+	elif hb: _bar(hb[0], hb[1], TEAL if hb[0] != "소리" else RED if hb[1] > .7 else SUNC)
 	elif R.cur and R.act != "": _bar(Rooms.LABEL[R.act], R.act_p, TEAL)
 	elif game.brk: _bar("차 문 여는 중", 1 - game.brk_t / (1.9 if game.pick else .8), TEAL)
 	if R.cur and R.robbing:

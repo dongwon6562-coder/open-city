@@ -2,7 +2,7 @@ class_name Shops
 extends Node3D
 ## 가게, 내 집, 옷장, 차고. 화면은 hud.gd가 items()를 받아 그린다.
 
-const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], bar = ["술", "#ff9a5a"], job = ["일", "#ffe14d"], tune = ["정", "#5aa9ff"], boat = ["배", "#4fd6c0"], mine = ["내 차", "#ffc22e"], gem = ["보", "#8fd0ff"], cafe = ["커", "#d8a878"], barber = ["머", "#ff9ac0"]}
+const KIND := {wear = ["옷", "#ff7fb0"], gun = ["총", "#e8502f"], food = ["밥", "#8fd46a"], cars = ["차", "#5ad0e8"], home = ["집", "#c79bff"], bar = ["술", "#ff9a5a"], job = ["일", "#ffe14d"], tune = ["정", "#5aa9ff"], boat = ["배", "#4fd6c0"], mine = ["내 차", "#ffc22e"], gem = ["보", "#8fd0ff"], cafe = ["커", "#d8a878"], barber = ["머", "#ff9ac0"], heist = ["금", "#ffb03a"], bank = ["금", "#e8c85a"]}
 static func all() -> Array:
 	return Town.seat([
 		{id = "wear0", k = "wear", name = "웨이브 의류점", near = Vector2(60, 300)},
@@ -169,6 +169,8 @@ func _tabs() -> Array:
 		"boat": return [["buy", "배"], ["fish", "낚시"], ["mine", "내 배"]]
 		"gun": return [["buy", "총"], ["hunt", "사냥"], ["sell", "팔기"]] if hunter() else []
 		"mine": return []
+		"heist": return [["plan", "은행"], ["gear", "장비"]]
+		"bank": return [["in", "맡기기"], ["out", "찾기"]]
 		"tune":
 			if Rides.boat(tuned): return [["fix", "정비"], ["paint", "색"], ["perf", "성능"]]
 			if Rides.bike(tuned): return [["fix", "정비"], ["paint", "색"], ["look", "겉모습"], ["perf", "성능"]]
@@ -190,6 +192,7 @@ func items() -> Array:
 	if tab == "crew": return game.crew.hire_items(cur.id)
 	match cur.k:
 		"job": return game.jobs.offers(cur)
+		"heist", "bank": return game.heist.shop(self)
 		"wear", "barber": return _wear_items(false)
 		"home":
 			if not homes.has(cur.id): return [{n = "%s 사기" % cur.name, d = "잠자기, 차고, 옷장을 쓸 수 있어요", p = cur.price, f = _buy_home}]
