@@ -828,7 +828,7 @@ func _prop(p: City.Prop, v: Vector2, r: float, h: float, mm: Array) -> void:
 	p.pos = Vector3(v.x, World.land(v.x, v.y), v.y); p.idx = mm[1]; p.mms = [mm[0], mm[2]]; p.yaw = roundf(fposmod(v.x * 3.1 + v.y * 1.7, 4.0)) * PI / 2 + v.x * .05; circle_col(v.x, v.y, r, p.pos.y + h, p); City._set_prop(p)
 
 const LEAF := [["#a9823f", "#9a6a35", "#a89a45", "#7f8f45", "#a5562f", "#8f9a4a"], ["#4c6a47", "#5a7350"]]
-const NEARTREE := 72.0 ## 이보다 먼 나무는 사진 한 장으로 그린다
+const NEARTREE := 60.0 ## 이보다 먼 나무는 사진 한 장으로 그린다
 ## 나무 자리: 그물 하나에 한 묶음. 물든 색을 자리마다 넘긴다
 func _grove(me: Mesh, n: int, ab: AABB, shadow: bool) -> MultiMesh:
 	var mm := Geo.multi(root, me, 0, false, shadow); mm.use_custom_data = true; mm.use_colors = not shadow; mm.instance_count = n; mm.custom_aabb = ab; return mm

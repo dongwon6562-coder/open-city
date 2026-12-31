@@ -11,9 +11,11 @@ void vertex() {
 }
 void fragment() {
 	vec4 t = texture(tex, UV, -.6); vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); float lod = clamp(textureQueryLod(tex, UV).y, 0.0, 5.0);
+	if (t.a < .22) discard; // 빈 곳은 잎과 빛을 셈하기 전에 버린다
 	float a = t.a * (1.0 + lod * .16) * smoothstep(.20, .52, abs(dot(g, normalize(VERTEX))));
 	vec2 tx = UV * vec2(2048.0, 4096.0); float l0 = floor(lod); float w0 = mix(7.0, 2.9, min(lod, 1.0)); vec2 n = mix(leaf_at(tx, w0 * exp2(l0)), leaf_at(tx, w0 * exp2(l0 + 1.0)), fract(lod)); float mag = max(smoothstep(.55, .22, length(dFdx(tx)) + length(dFdy(tx))), smoothstep(.2, 1.4, lod)); // 사진이 뭉개지는 거리에서는 화면에 보이는 크기의 잎으로 다시 가른다. 멀어져도 덩어리가 되지 않는다
-	a -= mag * n.x * .55; t.rgb *= mix(1.0, .38 + 1.1 * n.y, .25 + .6 * mag);
+	a -= mag * n.x * .55; if (a < .46) discard;
+	t.rgb *= mix(1.0, .38 + 1.1 * n.y, .25 + .6 * mag);
 	vec3 c = dye(t.rgb, tint_) * mix(vec3(.80, .80, .76), vec3(.66, .66, .62), smoothstep(.03, .0, t.g - t.r * 1.32)); c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .82); float sh = COLOR.r; float open = sky_vis(wp, vec3(0.0)); float leaf = smoothstep(-.01, .02, t.g - t.r * .92);
 	ALBEDO = c * 1.28 * mix(.55, 1.0, sh); BACKLIGHT = c * vec3(1.0, 1.05, .5) * 1.15 * leaf * sh; ROUGHNESS = .6; SPECULAR = .2; AO = mix(.3, 1.0, open) * sh; AO_LIGHT_AFFECT = .35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize((INV_VIEW_MATRIX * vec4(FRONT_FACING ? NORMAL : -NORMAL, 0.0)).xyz), 0.0)).xyz);

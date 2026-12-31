@@ -9,7 +9,7 @@ void vertex() {
 	root_ = MODEL_MATRIX[3].xyz; tint_ = INSTANCE_CUSTOM; vec3 d = MAIN_CAM_INV_VIEW_MATRIX[3].xyz - root_; d.y = 0.0; d = normalize(d + vec3(1e-4, 0.0, 0.0)); fw = d; rt = vec3(d.z, 0.0, -d.x);
 	vec3 l = normalize(inverse(mat3(MODEL_MATRIX)) * d); float v = fract(atan(l.x, l.z) / 6.28318 + 1.0) * 8.0; float a = floor(v); mixk = smoothstep(.3, .7, v - a); float b = mod(a + 1.0, 8.0); a = mod(a, 8.0);
 	cell = vec4(mod(a, 4.0) / 4.0, (COLOR.g * 2.0 + floor(a / 4.0)) / 8.0, mod(b, 4.0) / 4.0, (COLOR.g * 2.0 + floor(b / 4.0)) / 8.0);
-	vec2 mid = (floor(root_.xz / 50.0) + .5) * 50.0; bool near = COLOR.r >= 0.0 && distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, vec3(mid.x, COLOR.r, mid.y)) < 72.0; // builder.gd NEARTREE
+	vec2 mid = (floor(root_.xz / 50.0) + .5) * 50.0; bool near = COLOR.r >= 0.0 && distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, vec3(mid.x, COLOR.r, mid.y)) < 60.0; // builder.gd NEARTREE
 	float s = near ? 0.0 : length(MODEL_MATRIX[0].xyz); float h = length(MODEL_MATRIX[1].xyz); vec2 q = VERTEX.xy * COLOR.ba; wp = root_ + rt * q.x * s + vec3(0.0, q.y * h, 0.0); wp += blow(wp, root_, q.y, .07); VERTEX = near ? vec3(0.0) : (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 }
 void fragment() {
