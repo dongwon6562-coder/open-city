@@ -15,9 +15,10 @@ static func _put(x: float, z: float, d: Vector2, k: float) -> void:
 	_d[i] = int(k * 255); _d[i + 1] = int(d.x * 127 + 128); _d[i + 2] = int(d.y * 127 + 128); _on[i] = k
 
 ## who = [자리, 바라보는 쪽, 반폭, 반길이, 세기]
+## 그림을 자주 보내면 가상 Mac의 드라이버가 꺼져서, 1초에 여섯 번만 그리고 풀이 없는 곳에서는 보내지 않는다
 static func tick(dt: float, eye: Vector3, who: Array) -> void:
 	_t += dt
-	if _t < .066 or not _tex: return
+	if _t < .16 or not _tex: return
 	var gone := _t / BACK; _t = 0.0; var dirty := not _on.is_empty()
 	for i: int in _on.keys():
 		var k: float = _on[i] - gone
@@ -25,7 +26,7 @@ static func tick(dt: float, eye: Vector3, who: Array) -> void:
 		else: _on[i] = k; _d[i] = int(k * 255)
 	for e: Array in who:
 		var p: Vector3 = e[0]
-		if absf(p.x - eye.x) > REACH or absf(p.z - eye.z) > REACH or p.y - World.land(p.x, p.z) > .7 or World.paved(p.x, p.z): continue # 길 위에는 누울 풀이 없다
+		if absf(p.x - eye.x) > REACH or absf(p.z - eye.z) > REACH or p.y - World.land(p.x, p.z) > .7 or World.paved(p.x, p.z) or Builder.growth(p.x, p.z, p.y, 0).is_empty(): continue # 누울 풀이 없는 곳
 		var f := Vector2(sin(e[1]), cos(e[1])); var r := Vector2(-f.y, f.x); var w: float = e[2]; var l: float = e[3]; var a := -l; dirty = true
 		while a <= l + .01:
 			var b := -w
