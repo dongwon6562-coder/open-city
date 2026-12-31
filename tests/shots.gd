@@ -6,6 +6,7 @@ func _initialize() -> void:
 	if a.size() > 0: out = a[0]
 	if a.size() > 1: want = a[1].split(",")
 	DirAccess.make_dir_recursive_absolute(out)
+	DirAccess.remove_absolute("user://save.json")
 	g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 ## 느린 컴퓨터에서는 FAST=1로 기다리는 동안 3D를 그리지 않는다
 func frames(n: int) -> void:

@@ -1,7 +1,7 @@
 extends SceneTree
 ## 소리 검사: 장면마다 게임이 실제로 섞어 내보내는 소리를 파일로 녹음한다. godot --headless --path . --fixed-fps 60 -s tests/sound.gd -- 출력폴더 drive,town,...
 var g; var C; var W; var out := ""; var rec: AudioEffectRecord
-func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
+func _initialize() -> void: DirAccess.remove_absolute("user://save.json"); g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 func wait(s: float, f := Callable()) -> void: ## 소리는 실제 시간으로 흐른다
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < s * 1000:

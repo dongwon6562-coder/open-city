@@ -4,6 +4,7 @@ var g; var bad := 0
 func _initialize() -> void: _run.call_deferred()
 func ok(c: bool, s: String) -> void: print("통과  " if c else "실패  ", s); bad += 0 if c else 1
 func _run() -> void:
+	DirAccess.remove_absolute("user://save.json")
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.hud.set_process(false); g.auto_quality = false; g.start(); g.set_physics_process(false); var K = g.cars; var C = root.get_node("City"); g.weather.set_kind("clear", true); K.list.clear(); g.people.list.assign([g.me]); var res := {}; var W = load("res://scripts/world.gd"); var R: Array = W.sites.runway; var X: float = R[0]; var Z: float = R[1]; C.stream(X, Z, true)
 	for t in g.cars.TYPES.keys().filter(func(k): return not g.cars.TYPES[k].has("cls")):
 		var c = K.make(t, X, Z + 240, PI, "player"); K.list.assign([c]); var dt := 1 / 60.0; var tm := 0.0; var gears := {}

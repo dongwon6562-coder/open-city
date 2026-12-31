@@ -4,6 +4,7 @@ var g; var C; var bad := 0
 func ok(c: bool, s: String) -> void: print("통과 " if c else "실패 ", s); bad += 0 if c else 1
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
+	DirAccess.remove_absolute("user://save.json")
 	seed(4); C = root.get_node("City"); g = load("res://main.tscn").instantiate(); root.add_child(g); g.start(); for i in 20: await physics_frame
 	var inn := {me = 0, foe = 0, cover = 0}; var n := {me = 0, foe = 0, cover = 0}; var out := 0; var put := 0; var where := []
 	for spot: Vector2 in [Vector2(-296, 385), Vector2(40, -200), Vector2(-250, 300), Vector2(300, 100), Vector2(-600, -300)]:

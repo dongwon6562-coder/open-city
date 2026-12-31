@@ -11,6 +11,7 @@ func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, n]); print("shot ", n, " fps ", Engine.get_frames_per_second())
 func _run() -> void:
+	DirAccess.remove_absolute("user://save.json")
 	var a := OS.get_cmdline_user_args(); out = a[0]; var k: String = a[1]; DirAccess.make_dir_recursive_absolute(out); root.get_node("Sfx").enabled = false; g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; g.start(); g.hour = 18.2 if k != "food0" else 12.5; g.fight.weapon = "fist"; await fr(10)
 	if k.begins_with("sub"):
 		var S = load("res://scripts/metro.gd").stations; var s = S[0]; for q in S: if q.stop == "스크린 스퀘어": s = q

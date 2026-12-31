@@ -6,6 +6,7 @@ var g; var C; var W
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); C = root.get_node("City"); W = load("res://scripts/world.gd"); root.get_node("Sfx").enabled = false; seed(7)
+	DirAccess.remove_absolute("user://save.json")
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await process_frame; g.start(); g.set_physics_process(false); g.hud.visible = false
 	g.hour = float(a[1]); g.weather.set_kind(a[3] if a.size() > 3 else "clear", true); g.state = "play"; g.hour = float(a[1]); g._set_env(); await process_frame
 	g.cam.attributes = null; root.disable_3d = true; g.process_mode = Node.PROCESS_MODE_DISABLED; var c := Camera3D.new(); root.add_child(c); c.far = 6000; c.fov = 60; c.current = true

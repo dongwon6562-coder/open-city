@@ -1,7 +1,7 @@
 extends SceneTree
 ## 도심을 달리며 재질과 그림이 처음 화면에 들어오는 자리를 적는다(멈칫의 원인 찾기): godot --headless --path . --fixed-fps 60 -s tests/firsts.gd
 var g; var W = load("res://scripts/world.gd"); var seen := {}
-func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
+func _initialize() -> void: DirAccess.remove_absolute("user://save.json"); g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 func _mats(n: GeometryInstance3D) -> Array:
 	var o := []; if n.material_override: return [n.material_override]
 	var m: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null; if m == null: return o

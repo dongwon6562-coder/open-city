@@ -4,6 +4,7 @@ var bad := 0
 func ok(v: bool, s: String) -> void: print("통과 " if v else "실패 ", s); bad += 0 if v else 1
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
+	DirAccess.remove_absolute("user://save.json")
 	var g = load("res://main.tscn").instantiate(); root.add_child(g); root.get_node("Sfx").enabled = false; for q in 12: await process_frame
 	g.start(); var L = load("res://scripts/lamps.gd"); g.weather.set_kind("clear", true)
 	for v: Vector2 in [Vector2(40, 60), Vector2(-104, -214), Vector2(-20, -60)]:

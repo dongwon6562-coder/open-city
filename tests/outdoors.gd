@@ -5,6 +5,7 @@ func ok(c: bool, s: String) -> void: print("통과 " if c else "실패 ", s); ba
 func wait(n: int) -> void: for i in n: await process_frame
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
+	DirAccess.remove_absolute("user://save.json")
 	seed(5); root.get_node("Sfx").enabled = false; g = load("res://main.tscn").instantiate(); root.add_child(g); g.start(); var W = load("res://scripts/world.gd"); var O = g.outdoors; g.hour = 14.0
 	for i in [0, 4]:
 		var p: Dictionary = W.piers[i]; var a: Vector2 = p.a - p.d * 3; g.respawn(a); await wait(40); g.cam_yaw = atan2(p.d.x, p.d.y)

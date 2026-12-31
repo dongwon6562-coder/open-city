@@ -2,7 +2,7 @@ extends SceneTree
 ## 놀다가 새로 준비하는 셰이더(파이프라인) 수를 센다. 놀이 중에 생기면 그 순간 멈칫한다: godot --path . --rendering-method mobile -s tests/pipes.gd -- fx|place|town
 const KEYS := [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
 var g; var C; var W; var was := [0, 0, 0, 0]; var total := 0
-func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
+func _initialize() -> void: DirAccess.remove_absolute("user://save.json"); g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 func fr(n: int) -> void: for i in n: await process_frame
 func step(nm: String) -> void:
 	await fr(3); var now := KEYS.map(func(k): return int(Performance.get_monitor(k))); var d := range(4).map(func(i): return now[i] - was[i]); was = now

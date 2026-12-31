@@ -32,7 +32,7 @@ var enter_t := 0.0; var down_t := 0.0; var down_why := ""; var hurt_t := 0.0; va
 var _lamp_t := 0.0; var _hid := []
 var traffic_max := 15; var ped_max := 24
 var meter: Meter; var feel: Feel; var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
-var sens := 1.0
+var sens := 1.0; var keep := Keep.new() ## 진행 지키기(keep.gd)
 var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true, cabin = false, tips = true} ## 조작 설정
 var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0; var _side := .42 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
 var mv := Vector2.ZERO; var jump_t := 0.0; var board: Cars.Car = null; var board_t := 0.0 ## 걷는 속도, 미리 누른 점프, 타러 가는 차
@@ -63,29 +63,28 @@ func _ready() -> void:
 	pursuit = Pursuit.new(); add_child(pursuit); pursuit.setup(self); chase = Chase.new(); add_child(chase); chase.setup(self); crew = Crew.new(); add_child(crew); crew.setup(self); ties = Ties.new(); add_child(ties); ties.setup(self); turf = Turf.new(); add_child(turf); turf.setup(self); estate = Estate.new(); add_child(estate); estate.setup(self); shops = Shops.new(); add_child(shops); shops.setup(self)
 	rooms = Rooms.new(); add_child(rooms); rooms.setup(self); metro = Metro.new(); add_child(metro); metro.setup(self); folk = Folk.new(); add_child(folk); folk.setup(self); homes = Homes.new(); add_child(homes); homes.setup(self)
 	meter = Meter.new(); add_child(meter); meter.setup(self); feel = Feel.new(); add_child(feel); feel.setup(self); sights = Sights.new(); add_child(sights); sights.setup(self); outdoors = Outdoors.new(); add_child(outdoors); outdoors.setup(self); hoops = Hoops.new(); add_child(hoops); hoops.setup(self); wayside = Wayside.new(); add_child(wayside); wayside.setup(self); animals = Animals.new(); add_child(animals); animals.setup(self); saddle = Saddle.new(); add_child(saddle); saddle.setup(self); street = Street.new(); add_child(street); street.setup(self); relics = Relics.new(); add_child(relics); relics.setup(self); guide = Guide.new(); add_child(guide); guide.setup(self)
-	story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
+	keep.game = self; story = Story.new(); add_child(story); story.setup(self); load_save(); set_quality(quality); _set_env(); _spawn_npc(); if Geo.made != null: _show(false); _hold()
 
 # ---------- 저장 ----------
 func save() -> void:
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({v = 2, cash = cash, clock = clock, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}))
+	Keep.put(SAVE, JSON.stringify({v = 2, at = keep.at, cash = cash, clock = clock, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}), true)
 
 func load_save() -> void:
-	if not FileAccess.file_exists(SAVE): return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if not d is Dictionary: return
+	var d := Keep.load_(SAVE)
+	if d.is_empty(): return
 	fresh = int(d.get("cash", 0)) == 0 and d.get("story", {}).get("done", {}).is_empty() and d.get("story", {}).get("cp", {}).is_empty()
 	clock = float(d.get("clock", 0)); cash = int(d.get("cash", 0)); hour = float(d.get("hour", 15.5)); Sfx.enabled = bool(d.get("sound", true)); sens = float(d.get("sens", 1)); var od: Dictionary = d.get("opt", {}); Sfx.haptic = bool(d.get("haptic", true)); Sfx.fm = 1 if od.get("radio", true) else 0
 	for k in opt: if od.has(k): opt[k] = od[k]
 	quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
 	story.unpack(d.get("story", {})); health = shops.max_hp
 	if Weather.KINDS.has(d.get("weather", "")): weather.set_kind(d.weather, true)
+	if not fresh and meter.loop < 2: keep.unpack(d.get("at")) # 켜자마자 두 번 잇달아 꺼진 자리에서는 잇지 않는다
 	for i in d.get("found", []): if int(i) < City.pickups.size(): City.pickups[int(i)].got = true
 
 func reset_save() -> void:
 	cash = 0; hour = 15.5; shops.wipe(); folk.mem = {}; folk.away = {}; tipsy = 0
 	for p in City.pickups: p.got = false
-	jobs.stop(); story.fresh(); clear_stars(); respawn(Town.start); save()
+	jobs.stop(); story.fresh(); clear_stars(); respawn(Town.start); keep.at = {}; save()
 
 func found() -> int: return City.pickups.filter(func(p): return p.got).size()
 
@@ -398,7 +397,7 @@ var fresh := true ## 저장된 것이 없는 첫 시작
 func start_new() -> void: start(); story.opening()
 func start() -> void:
 	if ready_k < 1: for e in _held.values(): _wake(e) # 준비를 기다리지 않고 시작하면 떼어 둔 모양을 모두 돌려준다
-	_show(true); hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; hud.toast("저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요"); story.resume()
+	_show(true); hud.fade = 3.0; state = "play"; cam_yaw = me.yaw; cam_dist = 4; keep.place(); hud.toast("지난번에 갑자기 꺼졌어요. 꺼지기 직전부터 이어서 해요 (기록은 조작 설정의 '속도 기록'에)" if meter.died and cash > 0 else "저장된 곳부터 이어서 시작해요" if cash > 0 else "도시를 마음대로 돌아다녀 보세요. 지도에 가게와 부업이 있어요"); story.resume()
 
 func nearest_car() -> Cars.Car:
 	var best: Cars.Car = null; var bd := 4.2
@@ -657,6 +656,7 @@ func _physics_process(dt: float) -> void:
 	if _env_t <= 0: City.at = 4; _env_t = .5; _set_env()
 	if not cover.on.is_empty() and (car or saddle.on or state != "play" or sights.ride or street.transit.ride): cover.leave()
 	if cover.on.is_empty(): me.duck = move_toward(me.duck, 0, dt * 5)
+	if state == "play": keep.tick(dt)
 	enter_t -= dt; Engine.time_scale = .3 if fight.slow > 0 and state == "play" else .38 if pursuit.slow > 0 and state == "play" else 1.0
 	if state == "play":
 		if car: _drive(dt)

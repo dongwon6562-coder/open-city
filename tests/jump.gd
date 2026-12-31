@@ -3,6 +3,7 @@ extends SceneTree
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	var how: String = OS.get_cmdline_user_args()[0]; seed(3); root.get_node("Sfx").enabled = false; var C = root.get_node("City"); var t0 := Time.get_ticks_msec()
+	DirAccess.remove_absolute("user://save.json")
 	var g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await process_frame; var vp := root.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
 	print("켜기 ", Time.get_ticks_msec() - t0, "ms"); while load("res://scripts/geo.gd").made != null: await process_frame
 	print("준비 끝 ", Time.get_ticks_msec() - t0, "ms"); g.start(); g.weather.set_kind("clear", true); g.hour = 12.0; if how == "plain": g.sun.shadow_enabled = false

@@ -5,6 +5,7 @@ func info() -> Array:
 	for i in 2: await process_frame
 	return [RenderingServer.get_rendering_info(1), RenderingServer.get_rendering_info(2)]
 func _go() -> void:
+	DirAccess.remove_absolute("user://save.json")
 	seed(3); root.get_node("Sfx").enabled = false; var C = root.get_node("City"); var W = load("res://scripts/world.gd"); var g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await process_frame
 	g.start(); g.weather.set_kind("clear", true); g.hour = 12.0; g.hud.visible = false
 	var e = null

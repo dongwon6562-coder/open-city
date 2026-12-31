@@ -4,6 +4,7 @@ var g; var bad := 0
 func ok(c: bool, s: String) -> void: print("통과 " if c else "실패 ", s); bad += 0 if c else 1
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
+	DirAccess.remove_absolute("user://save.json")
 	seed(3); root.get_node("Sfx").enabled = false; g = load("res://main.tscn").instantiate(); root.add_child(g); g.start(); await process_frame
 	var Fig = load("res://scripts/figure.gd"); var Clo = load("res://scripts/closet.gd"); var miss := {}; var many := {}; var share := {}
 	for c in [["tower", 0.0, 13.0], ["mid", 0.0, 13.0], ["old", 0.0, 13.0], ["row", 0.0, 13.0], ["beach", 0.0, 13.0], ["fact", 0.0, 13.0], ["sub", 0.0, 13.0], ["town", 0.0, 13.0], ["wild", 0.0, 13.0], ["mid", 1.0, 13.0], ["mid", 0.0, 23.0]]:

@@ -3,6 +3,7 @@ extends SceneTree
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	seed(3); root.get_node("Sfx").enabled = false; var C = root.get_node("City"); var W = load("res://scripts/world.gd")
+	DirAccess.remove_absolute("user://save.json")
 	var g = load("res://main.tscn").instantiate(); root.add_child(g); for i in 3: await process_frame
 	g.start()
 	for v in [Vector2.ZERO, Vector2(620, -6720), Vector2(-2300, -6000), Vector2(2900, -1750), Vector2(150, 1160), Vector2(90, 330), Vector2(620, -6720)]:

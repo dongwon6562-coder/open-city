@@ -14,6 +14,7 @@ func _initialize() -> void: _run.call_deferred()
 func _part(s: String) -> Array: var q := s.split("/"); return [int(q[0]), int(q[1])]
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); C = root.get_node("City"); W = load("res://scripts/world.gd"); root.get_node("Sfx").enabled = false; seed(7)
+	DirAccess.remove_absolute("user://save.json")
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await process_frame; g.start(); g.set_physics_process(false); g.hud.visible = false
 	match a[0]:
 		"dump": _dump(a[1], _part(a[2]))

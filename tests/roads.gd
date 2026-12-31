@@ -5,7 +5,7 @@ func ok(c: bool, s: String) -> void:
 	print("  ", "좋음 " if c else "실패 ", s)
 	if not c: bad += 1
 func frames(n: int) -> void: for i in n: await physics_frame
-func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
+func _initialize() -> void: DirAccess.remove_absolute("user://save.json"); g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 func only() -> void: for c in g.cars.list.duplicate(): if c != g.car: g.cars.list.erase(c)
 func pl(type: String, x: float, z: float, yaw: float, y := -999.0) -> void:
 	if g.car: g.car.mode = "park"; g.car = null

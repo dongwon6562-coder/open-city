@@ -4,6 +4,7 @@ const AT := [["공원", -60, -380, 190], ["공장", 805, 560, -120], ["컨테이
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	var N := int((OS.get_cmdline_user_args() + PackedStringArray(["240"]))[0]); var C = root.get_node("City"); var W = load("res://scripts/world.gd"); root.get_node("Sfx").enabled = false; seed(7); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
+	DirAccess.remove_absolute("user://save.json")
 	var g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await process_frame; g.start(); g.set_physics_process(false); g.hour = 12.0; g.weather.set_kind("clear", true); await process_frame
 	g.process_mode = Node.PROCESS_MODE_DISABLED; var c := Camera3D.new(); root.add_child(c); c.far = 6000; c.fov = 60; c.current = true; var v := root.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(v, true)
 	for p in AT:

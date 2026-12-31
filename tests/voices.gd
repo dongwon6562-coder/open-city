@@ -8,6 +8,7 @@ func wait(n: int) -> void:
 		for p in g.people.list: if p.vox: var k: String = p.vox.stream.resource_path.get_file().trim_suffix(".ogg").rstrip("0123456789"); log[k + (":w" if p.long else ":m")] = log.get(k + (":w" if p.long else ":m"), 0) + 1
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
+	DirAccess.remove_absolute("user://save.json")
 	seed(4); S = root.get_node("Sfx"); g = load("res://main.tscn").instantiate(); root.add_child(g); g.start(); g.hour = 13; g.weather.set_kind("clear", true); await wait(30)
 	for p in g.people.list: if p != g.me: p.gone = true
 	await wait(20); var o := Vector2(g.px, g.pz); var f := Vector2(sin(g.cam_yaw), cos(g.cam_yaw)); var H = g.street.chats; var seen := {}

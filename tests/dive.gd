@@ -1,7 +1,7 @@
 extends SceneTree
 ## 물속 속도: godot --path . -s tests/dive.gd -- [시각]. 가라앉은 세 곳 둘레를 헤엄치며 화면 시간을 잰다
 var g
-func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
+func _initialize() -> void: DirAccess.remove_absolute("user://save.json"); g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); for i in 5: await process_frame
 	g.auto_quality = false; g.start(); g.weather.set_kind("clear", true); g.hour = float(a[0]) if a.size() else 13.0; g._set_env()

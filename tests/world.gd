@@ -46,7 +46,7 @@ func _without(a: Array) -> void:
 	if a.has("lit"): RenderingServer.frame_pre_draw.connect(func(): root.get_node("City").set_night(1.0)) # 낮인데 불빛은 켬
 func a_dir(a: Array) -> Vector2: return a[1]
 func frames(n: int) -> void: for i in n: await process_frame
-func _initialize() -> void: g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
+func _initialize() -> void: DirAccess.remove_absolute("user://save.json"); g = load("res://main.tscn").instantiate(); root.add_child(g); _run.call_deferred()
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); var out: String = a[0]; var C = root.get_node("City"); g.auto_quality = false
 	await frames(5); g.start(); g.weather.set_kind(a[3] if a.size() > 3 else "clear", true); g.weather.tick(.01); if a.has("norain"): g.weather._drops.layers = 0
