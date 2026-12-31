@@ -7,7 +7,7 @@ const SKIN := ["#8f9a9c", "#a9a28d", "#5f7885", "#8d9484", "#9b8468", "#7d3a2c"]
 const NAMES := ["HOLLOWAY MACHINE CO.", "TIDEWATER COLD STORAGE", "BRANNOCK STEEL", "MERIDIAN FREIGHT", "ASHBY PAPER MILL", "PIER NINE CANNERY", "NORTHGATE TOOL & DIE", "PELHAM LUMBER", "HARBOR ROPE WORKS", "DUNMORE GLASS", "KESTREL BOILER CO.", "EASTPOINT WAREHOUSE"]
 const IRON := Color("#3f4649"); const GALV := Color("#9aa1a3"); const YELLOW := Color("#c99a22")
 
-static func g(S: Sites, px: float, pz: float) -> Geo: return S.b._b("far" if S.b.lite else "yard", px, pz)
+static func g(S: Sites, px: float, pz: float) -> Geo: return S.b._b("far" if S.b.lite else "trim" if S.small else "yard", px, pz)
 static func c(S: Sites, col: Color, k: int, age := .3) -> Color:
 	if S.b.lite: return Color("#80604c") if k == BRICK else Color("#6e4a34") if k == RUST else col.darkened(.12)
 	return Color(col.r, col.g, col.b, (k + clampf(age, .03, .97)) / 8.0)
@@ -32,7 +32,7 @@ static func crate(S: Sites, x: float, y: float, z: float, col: Color, age: float
 	var P := func(a: float, h: float, e: float, w: float, hh: float, d: float, cc: Color, k: int, ag: float) -> void:
 		if rot: box(S, x + e, y + h, z + a, d, hh, w, cc, k, ag, uo)
 		else: box(S, x + a, y + h, z + e, w, hh, d, cc, k, ag, uo)
-	P.call(0, .06, 0, W - .10, H - .1, L - .10, col, CRATE, age); var fr := col.darkened(.18)
+	S.small = false; P.call(0, .06, 0, W - .06, H - .02, L - .06, col, CRATE, age); S.small = true; var fr := col.darkened(.18)
 	for a: float in [-1, 1]:
 		for h: float in [0, H - .13]: P.call(a * (W / 2 - .05), h, 0, .1, .13, L, fr, STEEL, age * .9)
 		for e: float in [-1, 1]: P.call(a * (W / 2 - .07), 0, e * (L / 2 - .07), .14, H, .14, fr, STEEL, age * .9)
@@ -40,9 +40,10 @@ static func crate(S: Sites, x: float, y: float, z: float, col: Color, age: float
 	# 문 쪽: 매끈한 두 짝과 잠금 막대 넷
 	for a: float in [-1, 1]:
 		P.call(a * .57, .18, L / 2 - .035, 1.1, H - .38, .05, col.lightened(.03), STEEL, age); for f: float in [.32, .86]: P.call(a * f, .12, L / 2 + .02, .045, H - .26, .045, GALV, STEEL, age); P.call(a * (f + (.1 if f < .5 else -.1)), 1.05, L / 2 + .02, .22, .05, .03, GALV, STEEL, age)
-	P.call(.57, 1.75, L / 2 - .008, .5, .34, .01, Color("#c9c6ba"), STEEL, .1)
+	P.call(.57, 1.75, L / 2 - .008, .5, .34, .01, Color("#c9c6ba"), STEEL, .1); S.small = false
 
-static func works(S: Sites, j: int, w: float, d: float) -> void:
+static func works(S: Sites, j: int, w: float, d: float) -> void: _works(S, j, w, d); S.small = false
+static func _works(S: Sites, j: int, w: float, d: float) -> void:
 	var b := S.b; var k := j % 7
 	if k == 6: gas(S, w, d); return
 	if k == 2 or k == 5: stack(S, w, d); return
@@ -61,14 +62,14 @@ static func works(S: Sites, j: int, w: float, d: float) -> void:
 		var hh := 26 + b.R() * 14; var px := w / 2 - 3; var cz := -d / 4; tube(S, [[h, 2.0, 2.0, px, cz], [hh, 1.25, 1.25, px, cz]], Color("#98857c"), BRICK, .4, 16); tube(S, [[hh - .9, 1.46, 1.46, px, cz], [hh + .1, 1.5, 1.5, px, cz]], Color("#8f8b80"), CONC, .8, 16)
 		if not b.lite: b.vents.append(Vector3(px, hh, cz)); for q in 5: tube(S, [[h + 4 + q * (hh - h - 6) / 5, 1.9 - q * .13, 1.9 - q * .13, px, cz], [h + 4.14 + q * (hh - h - 6) / 5, 1.9 - q * .13, 1.9 - q * .13, px, cz]], IRON, STEEL, .8, 16)
 	if b.lite: return
-	b._shade(0, 0, w, d); var fz := d / 2; var n2 := maxi(1, int(w / 9)); var fr := IRON if saw else col.darkened(.45)
+	S.small = true; b._shade(0, 0, w, d); var fz := d / 2; var n2 := maxi(1, int(w / 9)); var fr := IRON if saw else col.darkened(.45)
 	for q in n2: # 셔터 문: 문틀, 말림통, 노란 말뚝, 등
 		var px := (q - (n2 - 1) / 2.0) * w / n2; var rc := Color(["#7f8a8c", "#5b6f78", "#8a7f6a", "#6f3b30"][(j + q) % 4]); var up := 1.1 if (j + q) % 4 == 1 else 0.0
 		box(S, px, .15, fz + .02, 4.7, 4.3, .08, Color("#17191a"), STEEL, .05); box(S, px, .15 + up, fz + .06, 4.5, 4.2 - up, .1, rc, ROLL, age, floorf(b._dr.randf() * 9)); for e: float in [-1, 1]: box(S, px + e * 2.38, .15, fz + .12, .2, 4.35, .26, fr, STEEL, age)
 		box(S, px, 4.4, fz + .2, 5.0, .55, .44, fr, STEEL, age); box(S, px, -.2, fz + .7, 4.9, .37, 1.3, Color("#8f8b80"), CONC, .7)
 		for e: float in [-1, 1]: tube(S, [[-.6 + b.gy(px, fz + .9), .09, .09, px + e * 2.75, fz + .85], [1.1 + b.gy(px, fz + .9), .09, .09, px + e * 2.75, fz + .85]], YELLOW, STEEL, .5, 8)
 		b._b("prop", px, fz).box(px, 5.15, fz + .28, .34, .2, .5, Color("#24282a"))
-	walls(S, j, w, d, h, n2, saw, fr, age)
+	walls(S, j, w, d, h, n2, saw, fr, age); S.small = true
 	if j % 2: # 벽에 칠한 회사 이름. 오래돼 바랬다
 		var t := Label3D.new(); t.text = NAMES[(j * 7 + int(w)) % NAMES.size()]; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 96; t.pixel_size = minf(.0105, (w - 2.5) / (t.text.length() * 60.0)); t.outline_size = 0; t.shaded = true; t.double_sided = false; t.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 		t.modulate = Color("#cfc8b6") if saw or col.v < .55 else Color("#2c3f4c"); t.visibility_range_end = 160; t.transform = b.F * Transform3D(Basis(), Vector3(0, h - .35 if not saw else h - .75, fz + (.3 if saw else .06))); b.root.add_child(t)
@@ -85,11 +86,12 @@ static func walls(S: Sites, j: int, w: float, d: float, h: float, n2: int, saw: 
 		var n: Vector3 = b.NN[s]; var L := d if s % 2 else w; var r := Vector3.UP.cross(n); var o := n * (a if s % 2 else e); var m := maxi(2, roundi(L / 5.5))
 		var B := func(t: float, y: float, off: float, wd: float, hh: float, dp: float, cc: Color, k: int, ag: float) -> void: var v := o + r * t + n * off; box(S, v.x, y, v.z, dp if s % 2 else wd, hh, wd if s % 2 else dp, cc, k, ag, t)
 		if saw: # 벽돌 기둥 사이마다 높은 쇠창
+			S.small = false
 			for q in m + 1:
 				var t := (float(q) / m - .5) * (L - .7); var hit := false
 				if s == 0: for i in n2: hit = hit or absf(t - (i - (n2 - 1) / 2.0) * w / n2) < 2.9
 				B.call(t, 5.0 if hit else .15, .11, .7, h - (4.85 if hit else 0.0), .22, Color("#98908a"), BRICK, age)
-			B.call(0, top - .5, .16, L + .5, .55, .34, Color("#8f8b80"), CONC, .8)
+			B.call(0, top - .5, .16, L + .5, .55, .34, Color("#8f8b80"), CONC, .8); S.small = true
 			for q in m:
 				var t := ((q + .5) / m - .5) * (L - .7); var cell := (L - .7) / m; var hi := h - 5.6 if s == 0 else h - 2.6; var y := top - .9 - hi / 2
 				if hi < .9: continue
@@ -100,7 +102,7 @@ static func walls(S: Sites, j: int, w: float, d: float, h: float, n2: int, saw: 
 			for q in m: if (q + j + s) % 3 and (s or h > 7.4): panes(S, o + r * ((q + .5) / m - .5) * L + Vector3.UP * (top - 1.35), n, L / m - .9, 1.0, 4, 1)
 		if s and s != 2 and h > 6: # 옆벽: 환기구와 지붕으로 올라가는 굵은 배관
 			var t := L * (.18 if (j + s) % 2 else -.22); B.call(t, 2.2, .1, 1.3, 1.3, .2, GALV, STEEL, age); B.call(t, 2.3, .24, 1.1, 1.1, .1, Color("#2a2e30"), ROLL, .1)
-			var t2 := t + 2.4; B.call(t2, 1.2, .45, .7, h + 1.0, .7, GALV, STEEL, age + .15); for q in 4: B.call(t2, 1.3 + q * h / 4, .45, .8, .09, .8, GALV.darkened(.15), STEEL, age); B.call(t2, top + 1.0, -.3, .7, .7, 2.2, GALV, STEEL, age)
+			var t2 := t + 2.4; S.small = false; B.call(t2, 1.2, .45, .7, h + 1.0, .7, GALV, STEEL, age + .15); S.small = true; for q in 4: B.call(t2, 1.3 + q * h / 4, .45, .8, .09, .8, GALV.darkened(.15), STEEL, age); B.call(t2, top + 1.0, -.3, .7, .7, 2.2, GALV, STEEL, age)
 		for f: float in ([-1.0, 1.0] if s % 2 == 0 else []): B.call(f * (L / 2 - .5), .2, .16, .13, h - .1, .13, fr.lightened(.12), STEEL, age + .1)
 	# 사람이 드나드는 문
 	if w > 13: var px := -a + 1.6; box(S, px, .15, e + .1, 1.25, 2.35, .16, fr, STEEL, age); box(S, px, .15, e + .15, 1.0, 2.2, .1, Color("#55636a"), STEEL, .4); box(S, px, 2.7, e + .5, 1.7, .08, 1.0, fr, STEEL, age); b._b("prop", px, e).box(px + .36, 1.1, e + .23, .12, .05, .08, Color("#c9ccca"))
@@ -124,7 +126,7 @@ static func roof(S: Sites, w: float, d: float, y: float, h: float, ax: bool, tin
 		for f: float in [-1, 1]: # 박공 끝막이
 			var p0: Vector3 = P.call(s * (W + o), -dy, f * (D + o)); var p1: Vector3 = P.call(s * (W + o), h, 0); var nn: Vector3 = P.call(s, -y, 0); var v := Vector3(0, .14, 0); var u := (p1 - p0) / 2; g(S, p0.x, p0.z).quad((p0 + p1) / 2 + nn * .02, u if u.cross(v).dot(nn) > 0 else -u, v, nn, c(S, GALV.darkened(.1), STEEL, age), Vector4(0, 5, u.length() * 2, 5.3))
 	if S.b.lite: return
-	var n := maxi(1, int(W * 2 / 7))
+	S.small = true; var n := maxi(1, int(W * 2 / 7))
 	for q in n: var p: Vector3 = P.call((q + .5) / n * W * 2 - W, h - .15, 0); box(S, p.x, p.y, p.z, 1.9 if ax else 1.0, .75, 1.0 if ax else 1.9, GALV, STEEL, age); box(S, p.x, p.y + .75, p.z, 2.2 if ax else 1.4, .1, 1.4 if ax else 2.2, GALV.darkened(.15), STEEL, age)
 
 ## 컨테이너 마당
@@ -136,11 +138,12 @@ static func stack(S: Sites, w: float, d: float) -> void:
 		for q in n: var cc := Color(b.pick(PAINT)); var age := b.R(); crate(S, px, .15 + gh + q * 2.7, pz, cc, .12 + age * age * .7)
 		b.box_col(px, pz, 2.6, 9, gh + n * 2.7); if not b.lite: b._shade(px, pz, 2.6, 9, 1.2, .17 + gh, .5)
 
-static func gas(S: Sites, w: float, d: float) -> void:
+static func gas(S: Sites, w: float, d: float) -> void: _gas(S, w, d); S.small = false
+static func _gas(S: Sites, w: float, d: float) -> void:
 	var b := S.b; var red := Color("#a8281f"); var wh := Color("#cbc8bd"); var cw := minf(w, 17); var bw := minf(w, 14); var bz := -d / 2 + 2.5; var fz := bz + 2.5
 	box(S, 0, 4.6, 2, cw, .9, 10, wh, STEEL, .12); box(S, 0, 4.72, 2, cw + .16, .42, 10.16, red, STEEL, .15, 0, false); box(S, 0, -7, bz, bw + .2, 7.5, 5.2, Color("#8f8b80"), CONC, .5); box(S, 0, .3, bz, bw, 3.5, 5, Color("#c2bdae"), BRICK if int(w) % 2 else SHEET, .15); box(S, 0, 3.3, bz, bw + .3, .75, 5.3, red, STEEL, .2)
 	b.box_col(0, bz, bw, 5, 4); if b.lite: return
-	b._shade(0, bz, bw, 5); g(S, 0, 2).quad(Vector3(0, 4.6, 2), Vector3(cw / 2, 0, 0), Vector3(0, 0, 5), Vector3.DOWN, c(S, wh, STEEL, .1), Vector4(0, 5, cw, 15))
+	S.small = true; b._shade(0, bz, bw, 5); S.small = false; g(S, 0, 2).quad(Vector3(0, 4.6, 2), Vector3(cw / 2, 0, 0), Vector3(0, 0, 5), Vector3.DOWN, c(S, wh, STEEL, .1), Vector4(0, 5, cw, 15)); S.small = true
 	for e: float in [-5.5, 5.5]: box(S, e, -1, 2, .4, 5.7, .4, wh, STEEL, .35, e); box(S, e, -1, 2, .56, 1.9, .56, red, STEEL, .3); b.box_col(e, 2, .5, .5, 4.5)
 	for e: float in [-3.0, 3.0]:
 		var gh := b.gy(e, 2); box(S, e, .02 + gh, 2, 1.4, .28, 4.6, Color("#98948a"), CONC, .6); for f: float in [-1, 1]: tube(S, [[gh, .08, .08, e, 2 + f * 2.15], [1.15 + gh, .08, .08, e, 2 + f * 2.15]], YELLOW, STEEL, .3, 8)

@@ -4,6 +4,7 @@ extends RefCounted
 ## 큰 덩어리를 먼저 정하고 lite면 거기서 멈춘다. 그래서 멀리서 본 모습과 가까이서 본 모습이 같다.
 
 const P := 84.0
+var small := false ## 참이면 yard.gd가 만드는 것을 가까울 때만 그리는 묶음(trim)에 넣는다
 var b: Builder; var x := 0.0; var z := 0.0 ## 지역 좌표의 가운데라 늘 0
 func _init(o: Builder) -> void: b = o
 
