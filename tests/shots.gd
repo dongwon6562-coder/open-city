@@ -87,7 +87,7 @@ func _run() -> void:
 		g.me.yaw = a[1]; var h: float = City().ground(o.x, o.y); var q := 0
 		for e in [[-3.6, .7, 1.9, 6.0, 0.0, 1.1, 55.0], [1.2, .2, 1.65, 6.0, 0.0, 1.35, 40.0], [2.2, -1.9, 1.6, -1.0, .6, 1.2, 40.0]]:
 			if OS.has_environment("VIEW") and int(OS.get_environment("VIEW")) != q: q += 1; continue
-			var c: Vector2 = o + f * e[0] + r * e[1]; var t: Vector2 = o + f * e[3] + r * e[4]; g.cam.fov = e[6]; g.cam.position = Vector3(c.x, h + e[2], c.y); g.cam.look_at(Vector3(t.x, h + e[5], t.y)); for z in 6: g.people.draw(); OS.delay_msec(60)
+			var c: Vector2 = o + f * e[0] + r * e[1]; var t: Vector2 = o + f * e[3] + r * e[4]; g.cam.fov = e[6]; g.cam.position = Vector3(c.x, h + e[2], c.y); g.cam.look_at(Vector3(t.x, h + e[5], t.y)); g.cam.attributes = null; for z in 6: g.people.draw(); OS.delay_msec(60)
 			want.append("crowd%d" % q); await shot(want[-1]); q += 1
 		quit(); return
 	if "talk" in want:
