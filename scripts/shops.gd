@@ -109,7 +109,9 @@ func tap(e: Dictionary) -> void: ## 물건 줄을 누른다. 바뀐 것이 없�
 
 # ---------- 열고 닫기 ----------
 func open(p: Dictionary) -> void:
-	if p.k == "job": game.jobs.start(p); return
+	if p.k == "job":
+		if game.jobs.on() or game.active >= 0 or not game.job.is_empty() or game.jobs.offers(p).is_empty(): game.jobs.start(p); return
+		cur = p; page = 0; show = {}; note = ""; tab = ""; spin = 0.0; preview(); game.hud.open_shop(); return
 	game.estate.collect(p.id)
 	cur = p; page = 0; show = {}; note = ""; tab = tabs()[0][0] if tabs().size() else ""
 	var me: People.Person = game.me; me.x = p.at.x; me.z = p.at.y; me.yaw = atan2(p.out.x, p.out.y); me.speed = 0; me.phase = 0; me.stance = 0; me.at = 0; me.aim = false; me.weapon = "fist"
@@ -185,6 +187,7 @@ func items() -> Array:
 	var o := []; if tab == "own": return game.estate.items(cur)
 	if tab == "crew": return game.crew.hire_items(cur.id)
 	match cur.k:
+		"job": return game.jobs.offers(cur)
 		"wear", "barber": return _wear_items(false)
 		"home":
 			if not homes.has(cur.id): return [{n = "%s 사기" % cur.name, d = "잠자기, 차고, 옷장을 쓸 수 있어요", p = cur.price, f = _buy_home}]
@@ -387,16 +390,36 @@ func honk(i: int) -> void: var h := honk_of(i); Sfx.play(h[0], h[1], h[2])
 
 # ---------- 내 차 부르기 ----------
 ## 다음에 살 만한 것 하나: 집과 차를 번갈아 조금씩 비싼 것으로 [n 이름, p 값, at 자리]
-const LADDER := ["home0", "hatch", "home1", "sedan", "suv", "home8", "sport", "home2", "home3", "home4", "home5"]
+## 다음에 살 것들: 차례와, 사면 무엇을 할 수 있게 되는지
+const LADDER := [["home0", "자고 저장할 수 있는 첫 집"], ["pistol", "'보통' 상대와 싸울 수 있어요"], ["hatch", "차를 훔치지 않아도 돼요"], ["smg", "'어려움' 상대와 맞설 수 있어요"], ["sedan", "조금 손보면 '보통' 레이스를 이겨요"], ["home1", "차를 두는 차고가 있는 집"], ["suv", "흙길 레이스에 좋아요"], ["shop", "하루마다 돈이 들어와요"], ["home8", "북쪽 항구 마을의 집"],
+	["sport", "'어려움' 레이스를 이길 수 있어요"], ["rifle", "센 총 두 자루면 '최고' 상대도 해 볼 만해요"], ["eng", "세 단계까지 올리면 '최고' 레이스를 이겨요"], ["tire", "굽은 길에서 덜 미끄러져요"], ["home2", "도심이 내려다보이는 집"], ["home3", "마당이 있는 이층집"], ["home4", "바닷가 집"], ["home5", "도시 꼭대기. 마지막 목표예요"]]
+func _closest(kinds: Array) -> Vector2:
+	var here := Vector2(game.px, game.pz); var at := Vector2.INF
+	for p in places: if p.k in kinds and p.at.distance_to(here) < at.distance_to(here): at = p.at
+	return at
+func _best(k: String) -> Dictionary: ## 가장 빠른 내 자동차에서 다음에 손볼 것
+	var top := {}
+	for g in garage: if not Cars.TYPES[g.t].has("cls") and value(g.t) >= value("sport") and (top.is_empty() or Rank.power(spec_of(g)) > Rank.power(spec_of(top))): top = g
+	return top if not top.is_empty() and int(top.get(k, 0)) < 3 else {}
 func goal() -> Dictionary:
-	for k: String in LADDER:
+	for e: Array in LADDER:
+		var k: String = e[0]
 		if k.begins_with("home"):
 			if homes.has(k): continue
-			var i := places.find_custom(func(p): return p.id == k); if i >= 0: return {n = places[i].name, p = places[i].price, at = places[i].at}
+			var i := places.find_custom(func(p): return p.id == k); if i >= 0: return {n = places[i].name, p = places[i].price, at = places[i].at, why = e[1]}
+		elif Fight.WEAPONS.has(k):
+			if not game.fight.owned.has(k): return {n = Fight.WEAPONS[k].name, p = Fight.WEAPONS[k].price, at = _closest(["gun"]), why = e[1]}
+		elif k == "shop":
+			if game.estate.mine.is_empty(): return {n = "내 가게 하나", p = _cheap[0], at = _cheap[1], why = e[1]} if _cheap.size() or _find_cheap() else {}
+		elif TUNE.has(k):
+			var g := _best(k); if not g.is_empty(): return {n = "%s %s %d단계" % [Cars.TYPES[g.t].name, TUNE[k][0], int(g.get(k, 0)) + 1], p = TUNE[k][1] * (int(g.get(k, 0)) + 1), at = Town.garages[0], why = e[1]}
 		elif not garage.any(func(g): return value(g.t) >= value(k) and g.t not in Rides.BOATS):
-			var here := Vector2(game.px, game.pz); var at := Vector2.INF; for p in places: if p.k == "cars" and p.at.distance_to(here) < at.distance_to(here): at = p.at
-			return {n = "내 차 " + Cars.TYPES[k].name, p = value(k), at = at}
+			return {n = "내 차 " + Cars.TYPES[k].name, p = value(k), at = _closest(["cars"]), why = e[1]}
 	return {}
+var _cheap := []
+func _find_cheap() -> bool: ## 도시에서 가장 싼 가게
+	for p in game.rooms.list + places: if Estate.sells(p.k) and Vector2(p.at).length() < 1500 and (_cheap.is_empty() or game.estate.price(p) < _cheap[0]): _cheap = [game.estate.price(p), p.at]
+	return _cheap.size() > 0
 func open_mine() -> void:
 	cur = {k = "mine", name = "내 차", at = Vector2(game.px, game.pz), out = Vector2(1, 0)}; tab = ""; page = 0; show = {}; note = ""; spin = 0; game.hud.open_shop()
 func _mine_items() -> Array:

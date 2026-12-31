@@ -504,7 +504,7 @@ func _goal(p: Vector2) -> void:
 	if _cash >= 0 and game.cash > _cash: goal_t = 7.0
 	_cash = game.cash; goal_t -= get_process_delta_time(); if goal_t <= 0 or game.stars > 0 or game.active >= 0 and _title_t <= 0 or line != "": return
 	var g: Dictionary = game.shops.goal(); if g.is_empty(): return
-	var a := clampf(minf(goal_t, 1.0) * 1.5, 0, 1); var w := 230.0; var k := clampf(float(game.cash) / g.p, 0, 1); _box(Rect2(p.x - w - 10, p.y, w + 20, 62), Color(INK, .62 * a), 12)
+	var a := clampf(minf(goal_t, 1.0) * 1.5, 0, 1); var w := maxf(230.0, txt.get_string_size(g.why, 0, -1, 14).x); var k := clampf(float(game.cash) / g.p, 0, 1); _box(Rect2(p.x - w - 10, p.y, w + 20, 62 + (22 if g.why else 0)), Color(INK, .62 * a), 12); _t(txt, Vector2(p.x, p.y + 68), g.why, 14, Color(PAPER, .8 * a), HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 	_t(txt, Vector2(p.x, p.y + 24), ("살 수 있어요: " if k >= 1 else "다음 목표: ") + g.n, 17, Color(SUNC if k >= 1 else PAPER, a), HORIZONTAL_ALIGNMENT_RIGHT, -1, false); _box(Rect2(p.x - w, p.y + 38, w, 9), Color(PAPER, .2 * a), 4); if k > .03: _box(Rect2(p.x - w, p.y + 38, w * k, 9), Color(SUNC, a), 4)
 
 func _blip(p: Vector2, col: Color, r := 7.0) -> void: disc(p, r + 2, INK, true, -1, true); disc(p, r, col, true, -1, true)
@@ -524,6 +524,7 @@ func _near_marks() -> void:
 	for p in City.pickups: if not p.got: o.append([Vector2(p.x, p.z), Color("#ff7a3a"), 3.0])
 	for i in game.sights.list.size(): if not game.sights.seen(i): o.append([game.sights.list[i][1], Color(PAPER, .8), 4.0])
 	for q in World.courts: o.append([q.at, Color("#ff8a3a"), 5.0])
+	for i in Turf.ZONES.size(): if not game.turf.quiet(i): o.append([game.turf.spots[i], Color(Rank.COL[Turf.ZONES[i][1]]), 7.0])
 	_marks = o.filter(func(e): return e[0].distance_to(_mark_o) < 260)
 
 func _minimap() -> void:
@@ -596,6 +597,8 @@ func _draw_shop() -> void:
 		for q in tb.size():
 			var tr := Rect2(x + q * (tw + 6), y, tw, 48); var on: bool = S.tab == tb[q][0]; _box(tr, SUNC if on else Color(PAPER, .12), 12); _t(txt, tr.get_center() + Vector2(0, 7), tb[q][1], 19 if tb.size() > 6 else 21, INK if on else PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false); _btn.append([tr, S.set_tab.bind(tb[q][0])])
 		y += 60
+	if S.cur.k == "job": _t(txt, Vector2(x, y + 12), S.cur.d, 19, Color(PAPER, .8), 0, -1, false); if game.jobs.TRACKS.has(S.cur.id): _t(txt, Vector2(x, y + 40), Rank.label(game.jobs.TRACKS[S.cur.id].rank), 21, Color(Rank.COL[game.jobs.TRACKS[S.cur.id].rank]), 0, -1, false); y += 26
+	if S.cur.k == "job": y += 28
 	var li := S.items(); var foot := 54.0; li = li.filter(func(e): return e != null)
 	if li.size() and li[0].has("sw"): # 색판
 		var n := 5; var g := (w - 12.0 * (n - 1)) / n; var gh := minf(g * .62, (s.y - ins.w - foot - y) / ceilf(li.size() / float(n)) - 12)
@@ -615,6 +618,7 @@ func _draw_shop() -> void:
 		_t(txt, rr.position + Vector2(ix, 32 if e.d != "" else 43), e.n, 24, PAPER, 0, -1, false); _t(txt, rr.position + Vector2(ix, 57), e.d, 17, Color(PAPER, .72), 0, -1, false)
 		if e.has("bar"): for b in 3: _box(Rect2(rr.position + Vector2(w * .52 + b * 34, 20), Vector2(28, 8)), SUNC if b < e.bar else Color(PAPER, .2), 4)
 		var cp: int = S.cost(int(e.p)); if cp != e.p and e.p > 0: _t(txt, rr.position + Vector2(w - 20, 62), "%d%% %s" % [absi(roundi((float(cp) / e.p - 1) * 100)), "할인" if cp < e.p else "비싸게"], 14, TEAL if cp < e.p else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
+		if e.has("gain"): _t(txt, rr.position + Vector2(w - 20, 32), "+$" + won(e.gain), 23, SUNC, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		if e.p >= 0: _t(txt, rr.position + Vector2(w - 20, 44 if cp == e.p else 38), "$" + won(cp) if cp > 0 else "무료", 23, SUNC if game.cash >= cp else RED, HORIZONTAL_ALIGNMENT_RIGHT, -1, false)
 		elif on: strip(PackedVector2Array([rr.position + Vector2(w - 44, 35), rr.position + Vector2(w - 35, 45), rr.position + Vector2(w - 18, 24)]), TEAL, 5, true)
 		_btn.append([rr, S.tap.bind(e)])
@@ -690,7 +694,8 @@ func _draw_map(r: Rect2) -> void:
 	for q in game.shops.places: put.call(q.at, Shops.KIND[q.k][0], Color(Shops.KIND[q.k][1]))
 	if game.ties.nook.size(): put.call(game.ties.nook.at, "숨", TEAL)
 	if game.ties.stash.size(): put.call(game.ties.stash.at, "$", SUNC)
-	for i in game.crew.open_lairs(): put.call(game.crew.spots[i], "적", RED)
+	for i in game.crew.open_lairs(): put.call(game.crew.spots[i], "적%d" % Crew.LAIR[i][0], RED)
+	for i in Turf.ZONES.size(): put.call(game.turf.spots[i], "위%d" % Turf.ZONES[i][1], Color(PAPER, .5) if game.turf.quiet(i) else Color(Rank.COL[Turf.ZONES[i][1]]))
 	for id in game.estate.mine: put.call(game.estate.place(id).at, "내", SUNC)
 	for id in game.shops.homes: put.call(game.estate.place(id).at, "집", SUNC)
 	for i in game.sights.list.size():

@@ -144,11 +144,11 @@ func _haul_step() -> void:
 func step() -> void:
 	if raid.size(): _raid_step()
 	elif haul.size(): _haul_step()
-	elif trade.step() or game.crew.step(): pass
+	elif trade.step() or game.crew.step() or game.turf.step(): pass
 	else: game.job = {}
 func drop() -> void: ## 쓰러지거나 그만둘 때
 	if haul.size() and haul.car: haul.car.mission = false
-	haul = {}; trade.drop(); game.crew.drop(); if raid.size(): _raid_end(false)
+	haul = {}; trade.drop(); game.crew.drop(); game.turf.drop(); if raid.size(): _raid_end(false)
 	if game.job.has("own"): _clear()
 
 # ---------- 저장 ----------

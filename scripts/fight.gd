@@ -295,6 +295,7 @@ func spawn(at: Vector2, n: int, o := {}) -> Array:
 		var p: People.Person = game.people.make("foe", x, z); p.top = Color(["#25272d", "#33363e", "#3a2a2c"][i % 3]); p.jacket = true; p.inner = Color("#b02a2e"); p.legs = Color("#1c1e23"); p.long = i % 4 == 3; p.hp = o.get("hp", 48.0); p.maxhp = p.hp
 		var ws: Array = o.get("w", ["fist"]); p.weapon = ws[i % ws.size()]; p.hp *= 1.65 if not is_gun(p.weapon) else 1.2; p.maxhp = p.hp
 		p.skill = o.get("skill", 1.0); p.wait = o.get("wait", false); p.yaw = atan2(game.px - x, game.pz - z)
+		if o.has("rank"): p.rank = o.rank; p.cap = o.get("cap", false); if o.has("top"): p.top = Color(o.top[i % o.top.size()])
 		if o.has("boss") and i == 0: p.boss = true; p.job = "suit"; p.hp = o.boss; p.maxhp = p.hp; p.top = Color("#e6e1d6"); p.legs = Color("#e6e1d6"); p.inner = Color("#7a1c22"); p.size = 1.12; p.hair = Color("#b9b9b9"); p.long = false; p.shades = true; p.skill = 1.5
 		out.append(p)
 	return out
@@ -360,8 +361,8 @@ func foe(p: People.Person, dt: float) -> void:
 
 ## 별 3개부터 경찰도 총을 쓴다
 func cop_gun(p: People.Person, l: float, dt: float) -> bool:
-	p.weapon = "pistol" if game.stars >= 3 else "fist"; p.aim = false
-	if game.stars >= 3 and not game.car and not p.inside and game.state == "play" and (is_gun(weapon) or not game.cover.on.is_empty()) and game.squad.tick(p, game.me, 6.0, dt): return true
+	p.weapon = "pistol" if game.stars >= 3 else "fist"; p.aim = false; if p.rank: p.weapon = "smg" if p.seed < .6 else "rifle"
+	if game.stars >= 3 and not game.car and not p.inside and game.state == "play" and (is_gun(weapon) or not game.cover.on.is_empty()) and game.squad.tick(p, game.me, 6.0 if not p.rank else 8.0, dt): return true
 	if game.stars < 3 or game.car or l > 24 or l < 2.5 or game.state != "play" or City.blocked(p.x, p.z, game.px, game.pz, 1.3, p.y, game.me.y): return false
 	p.aim = true; p.cool -= dt
 	if p.cool <= 0: p.cool = randf_range(1.6, 2.6); p.warn = .5; p.shot_t = .5

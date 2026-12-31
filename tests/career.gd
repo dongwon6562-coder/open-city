@@ -14,7 +14,7 @@ func job(k: String) -> void:
 	for p in g.shops.places: if p.id == k:
 		await hop(p.at); if g.job.size(): return
 		if "pistol" in g.fight.owned: g.fight.weapon = "bat"
-		g.shops.open(p); if not g.jobs.on(): say("시작 못 함 " + H._toast); fails += 1; return
+		g.jobs.lvl = 1 if not "pistol" in g.fight.owned else 2; g.jobs.start(p); if not g.jobs.on(): say("시작 못 함 " + H._toast); fails += 1; return
 	physics_frame.connect(_tick)
 	while not over: await physics_frame
 	H.stick = Vector2.ZERO; H.fire = false; H.gas = 0; H.steer = 0; H.brake = 0; H.guard = false; await wait(20)

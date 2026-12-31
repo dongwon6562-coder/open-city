@@ -238,7 +238,7 @@ func deal_items() -> Array:
 	match deal:
 		"ask": return [{n = "핀치 패에게 돈 내기", d = "수입의 25%를 떼 가지만 습격하지 않아요", p = -1, f = settle.bind("pay")}, {n = "거절하기", d = "습격이 와요. 근거지 세 곳을 무너뜨리면 두목이 나와요", p = -1, f = settle.bind("war")}]
 		"pay": return [{n = "핀치 패에게 그만 내기", d = "지금은 수입의 %d%%를 떼 가요. 끊으면 습격이 와요" % roundi(cut() * 100), p = -1, f = settle.bind("war")}]
-		"war": return [{n = "핀치 패와 싸우는 중 · %d/4" % lairs.size(), d = "지도의 '적' 표시로 가세요. 무너뜨릴 때마다 모든 가게 수입 +10%", p = -1, on = true, f = func(): pass}]
+		"war": return [{n = "핀치 패와 싸우는 중 · %d/4" % lairs.size(), d = "지도의 '적' 표시로 가세요. 별이 적은 곳부터 치면 쉬워요. 무너뜨릴 때마다 수입 +10%", p = -1, on = true, f = func(): pass}]
 	return []
 func settle(d: String) -> void:
 	deal = d; game.shops.note = "이제 핀치 패가 건드리지 않아요" if d == "pay" else "전쟁이에요. 지도에 근거지가 표시됐어요"; Sfx.play("coin" if d == "pay" else "star", .7); game.save()
@@ -271,15 +271,16 @@ func _lairs(me: Vector2) -> void:
 	if game.active >= 0 or game.stars > 0 or game.me.inside: return
 	for i in open_lairs():
 		if spots[i].distance_to(me) < 85:
-			var o := _tough(); o.wait = true; if i == 3: o.boss = 420.0
-			gang = {i = i, foes = game.fight.spawn(spots[i], 5 + lairs.size(), o), on = false, more = 1}; break
-## 근거지를 하나씩 잃을수록 남은 패가 더 단단히 버틴다
-func _tough() -> Dictionary: return {w = ["pistol", "bat", "pistol", "smg" if lairs.size() > 1 else "pistol", "bat"] if lairs.size() < 3 else ["pistol", "bat", "shotgun", "smg", "bat"], hp = 62.0 + 7.0 * lairs.size(), skill = 1.05 + .06 * lairs.size(), r = 7.0}
+			var o := _tough(i); o.wait = true; if i == 3: o.boss = 420.0
+			gang = {i = i, foes = game.fight.spawn(spots[i], LAIR[i][1], o), on = false, more = 1}; break
+## 근거지마다 지키는 무리의 세기와 수가 정해져 있다. 어느 곳부터 칠지는 내가 고른다
+const LAIR := [[2, 5], [3, 5], [3, 6], [4, 6]]
+func _tough(i: int) -> Dictionary: return Rank.foes(LAIR[i][0], {r = 7.0})
 func _backup(n: int) -> void: ## 반쯤 쓰러지면 뒤쪽에서 지원이 온다
 	var at: Vector2 = spots[gang.i]; var me := Vector2(game.px, game.pz); var d := (at - me).normalized() if at.distance_to(me) > 1 else Vector2(0, 1); var v := at + d * 14
 	for a in [0.0, .8, -.8, 1.6, -1.6]:
 		var q := at + d.rotated(a) * 16; if World.land(q.x, q.y) > .5 and City.hits(q.x, q.y, .6, City.ground(q.x, q.y) + .6).is_empty(): v = q; break
-	var o := _tough(); o.r = 3.0; gang.more -= 1; gang.foes += game.fight.spawn(v, n, o); game.hud.toast("핀치 패의 지원이 왔어요!"); Sfx.play("star", .6)
+	var o := _tough(gang.i); o.r = 3.0; gang.more -= 1; gang.foes += game.fight.spawn(v, n, o); game.hud.toast("핀치 패의 지원이 왔어요!"); Sfx.play("star", .6)
 func _clear_gang() -> void:
 	for f in gang.foes: if not f.ko: f.gone = true
 	gang = {}
@@ -287,7 +288,7 @@ func _clear_gang() -> void:
 func step() -> bool:
 	if gang.is_empty() or not gang.on: return false
 	var n: int = gang.foes.filter(func(f): return not f.ko and not f.gone).size(); game.hud.objective = "핀치 패를 쓰러뜨리세요  ·  %d명 남음" % n
-	if gang.more > 0 and n <= gang.foes.size() / 2: _backup(3 + lairs.size() / 2); return true
+	if gang.more > 0 and n <= gang.foes.size() / 2: _backup(2 + int(LAIR[gang.i][0] > 2)); return true
 	if n == 0:
 		var i: int = gang.i; var pay := 1200 if i < 3 else 6000; lairs[i] = true; gang = {}; game.estate._clear(); game.cash += pay; game.law.shame(-5)
 		if i == 3: deal = "done"; game.hud.passed("사일러스 핀치를 몰아냈어요", pay); game.hud._title = "이제 이 도시의 가게는 안전해요"

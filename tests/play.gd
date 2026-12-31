@@ -1,7 +1,7 @@
 extends SceneTree
 var W = load("res://scripts/world.gd")
 ## 봇이 부업과 싸움, 가게를 해본다: -s tests/play.gd -- deliver|race0|race1|race2|arena|bounty|shops [씨앗]
-var g; var H; var C; var t := 0.0; var what := ""; var stuck := 0.0; var rev := 0.0; var pt := 0.0; var path := PackedVector2Array(); var lp := Vector2.ZERO; var saw := 0.0; var worst := 0.0; var went := false; var title := ""; var fin := []; var rc := []; var gap := []
+var g; var H; var C; var t := 0.0; var what := ""; var stuck := 0.0; var rev := 0.0; var pt := 0.0; var path := PackedVector2Array(); var lp := Vector2.ZERO; var saw := 0.0; var worst := 0.0; var went := false; var title := ""; var fin := []; var rc := []; var gap := []; var hand := 1.0 ## 운전 솜씨
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); what = a[0]; seed(int(a[1]) if a.size() > 1 else 1); C = root.get_node("City"); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json")
@@ -9,7 +9,8 @@ func _go() -> void:
 	if what == "shops": _shops(); return
 	for p in g.shops.places: if p.id == what: g.respawn(p.at); g.fight.give("bat"); g.fight.weapon = "bat"; if what == "bounty": g.fight.give("pistol", 90)
 	await physics_frame; await physics_frame; var n: Dictionary = g.shops.near(); if n.is_empty(): print("실패: 가게 앞이 아님"); quit(1); return
-	g.shops.open(n); physics_frame.connect(_tick)
+	if what == "bounty": g.jobs.lvl = int(a[2]) if a.size() > 2 else 1
+	g.jobs.start(n); physics_frame.connect(_tick)
 func ok(c: bool, s: String) -> void: print("통과  " if c else "실패  ", s)
 func press(n: String) -> void:
 	H._btn.clear()
@@ -43,10 +44,10 @@ func drive(p: Vector2, dt: float, stop: bool) -> void:
 		line = path.slice(best + 1) if best + 1 < path.size() else PackedVector2Array([p])
 	var q := line[-1]; var look := 8 + absf(v) * .5
 	for k in line.size(): if line[k].distance_to(me) > look: q = line[k]; break
-	var want := 36.0 if not stop else 22.0; var run := me.distance_to(line[0])
+	var hold: float = sqrt(g.car.spec.gp * float(g.car.spec.get("grip", 1.0)) / 34.0) * hand if not stop else 1.0; var want: float = g.car.spec.max * .95 * hand if not stop else 22.0; var run := me.distance_to(line[0])
 	for k in range(1, line.size() - 1): # 굽은 곳 앞에서 줄인다
 		run += line[k].distance_to(line[k - 1]); if run > 100: break
-		var bend := absf((line[k] - line[k - 1]).angle_to(line[k + 1] - line[k])); if bend > .15: want = minf(want, sqrt(pow(clampf(4.5 / bend, 7, 36), 2) + 2 * 6 * maxf(0, run - 8)))
+		var bend := absf((line[k] - line[k - 1]).angle_to(line[k + 1] - line[k])); if bend > .15: want = minf(want, sqrt(pow(clampf(4.5 * hold / bend, 7, 50), 2) + 2 * 6 * maxf(0, run - 8)))
 	if stop and l < 25: q = p; want = clampf((l - 3) * .8, 2, 26)
 	elif stop: var hd := (q - me).normalized(); q += Vector2(-hd.y, hd.x) * 3.0 # 오른쪽 차로로
 	var an := aim(q)

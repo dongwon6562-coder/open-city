@@ -143,7 +143,7 @@ func step(c: Car, dt: float) -> void:
 		elif s.has("rwd") and c.thr > .8 and absf(c.steer) > .7 and vf > 5 and vf < 19: hold *= .72 # 뒷바퀴 굴림은 힘을 주면 뒤가 흐른다
 		elif mine and (K[0] != "f" or c.brake > 0): hold *= maxf(.55, sqrt(maxf(0, 1 - minf(used, .95) ** 2))) # 앞뒤로 쓴 만큼 옆으로 버틸 힘이 준다
 		elif c.brake > .7 and vf > 12: hold *= .85
-		var gr := 1.0 if mine else clampf(wet * G[0], .5, 1); var bite := 7.5 if mine else 7.5 * lerpf(.34, 1, (gr - .5) * 2) # 다른 차는 미끄러운 바닥에서 뒤가 크게 흐른다
+		var gr := 1.0 if mine else lerpf(1, clampf(wet * G[0], .5, 1), .35 if c.mode == "race" else 1.0); var bite := 7.5 if mine else 7.5 * lerpf(.34, 1, (gr - .5) * 2) # 다른 차는 미끄러운 바닥에서 뒤가 크게 흐른다
 		if mine and K[0] == "r" and c.thr > .6 and vf > 7: var push := absf(c.steer) * c.thr * clampf(1.25 - vf / top, 0, 1); hold *= 1 - .30 * push; bite = 7.5 * (1 - .55 * push) # 뒷바퀴 굴림은 힘을 주면 뒤가 흐른다
 		if absf(c.bent) > 0: hold *= 1 - .15 * absf(c.bent)
 		if absf(vr) > 6: hold *= .82

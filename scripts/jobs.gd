@@ -9,7 +9,7 @@ static func places() -> Array:
 		{id = "race1", k = "job", name = "메이플 힐 레이스", d = "상대 세 명, 꺾는 길이 많은 코스", near = Vector2(20, -860), kinds = ["row"]},
 		{id = "race2", k = "job", name = "해안 레이스", d = "상대 세 명, 바닷가 놀이공원 둘레", near = Vector2(60, 1130)},
 		{id = "arena", k = "job", name = "부두 싸움터", d = "끝없이 몰려오는 상대", near = Vector2(640, 520), kinds = ["fact"]},
-		{id = "bounty", k = "job", name = "현상금 게시판", d = "숨어 있는 무리를 찾아 쓰러뜨리기", near = Vector2(-190, 240)},
+		{id = "bounty", k = "job", name = "현상금 게시판", d = "상대의 세기를 골라 숨은 무리를 쓰러뜨리기", near = Vector2(-190, 240)},
 		{id = "race3", k = "job", name = "큰 다리 레이스", d = "상대 세 명, 다리 셋을 건너는 긴 코스", near = Vector2(-180, 60)},
 		{id = "race4", k = "job", name = "린던 레이스", d = "상대 세 명, 길고 빠른 큰길", near = Vector2(760, -360)},
 		{id = "race5", k = "job", name = "오크리지 레이스", d = "상대 세 명, 주택가 골목", near = Vector2(-1020, -880), kinds = ["sub"]},
@@ -25,17 +25,17 @@ static func places() -> Array:
 	])
 ## 지나갈 곳들. 그 사이는 길 찾기가 진짜 도로로 잇는다
 const TRACKS := {
-	race0 = {pay = 500, via = [Vector2(140, 200), Vector2(260, -40), Vector2(20, -200), Vector2(-180, 60), Vector2(-60, 330), Vector2(180, 420)]},
-	race1 = {pay = 700, via = [Vector2(20, -860), Vector2(260, -960), Vector2(120, -1180), Vector2(-160, -1060), Vector2(-240, -800), Vector2(20, -720)]},
-	race2 = {pay = 1000, via = [Vector2(60, 1130), Vector2(-240, 1180), Vector2(60, 1230), Vector2(400, 1130), Vector2(560, 1220), Vector2(150, 1100)]},
-	race3 = {pay = 2200, via = [Vector2(-180, 60), Vector2(-880, 60), Vector2(-960, -420), Vector2(-820, 180), Vector2(-200, 260), Vector2(300, 100), Vector2(760, 160)]},
-	race4 = {pay = 1300, via = [Vector2(760, -360), Vector2(1050, -300), Vector2(1080, 60), Vector2(800, 180), Vector2(680, -120), Vector2(860, -560)]},
-	race5 = {pay = 1300, via = [Vector2(-1020, -880), Vector2(-820, -960), Vector2(-900, -1200), Vector2(-1120, -1080), Vector2(-1160, -780), Vector2(-900, -700)]},
-	race6 = {pay = 2400, via = [Vector2(-3150, -6400), Vector2(-2300, -5950), Vector2(-2000, -5300), Vector2(-1980, -4900)]},
-	race7 = {pay = 2000, via = [Vector2(4180, -330), Vector2(4380, -1200), Vector2(3520, -2850)]},
-	race8 = {pay = 2600, via = [Vector2(2780, -4960), Vector2(1750, -5730), Vector2(1240, -6450), Vector2(984, -6581)]},
-	race9 = {pay = 2200, via = [Vector2(-3480, -2620), Vector2(-3350, -2220), Vector2(-3170, -1680), Vector2(-3642, -881)]},
-	race10 = {pay = 2600, ring = 0}, race11 = {pay = 2200, ring = 1}, race12 = {pay = 2000, ring = 2}, # 도로가 아니라 흙길 경주장을 돈다
+	race0 = {rank = 1, pay = 350, via = [Vector2(140, 200), Vector2(260, -40), Vector2(20, -200), Vector2(-180, 60), Vector2(-60, 330), Vector2(180, 420)]},
+	race1 = {rank = 1, pay = 450, via = [Vector2(20, -860), Vector2(260, -960), Vector2(120, -1180), Vector2(-160, -1060), Vector2(-240, -800), Vector2(20, -720)]},
+	race2 = {rank = 2, pay = 1100, via = [Vector2(60, 1130), Vector2(-240, 1180), Vector2(60, 1230), Vector2(400, 1130), Vector2(560, 1220), Vector2(150, 1100)]},
+	race3 = {rank = 4, pay = 5000, via = [Vector2(-180, 60), Vector2(-880, 60), Vector2(-960, -420), Vector2(-820, 180), Vector2(-200, 260), Vector2(300, 100), Vector2(760, 160)]},
+	race4 = {rank = 3, pay = 2200, via = [Vector2(760, -360), Vector2(1050, -300), Vector2(1080, 60), Vector2(800, 180), Vector2(680, -120), Vector2(860, -560)]},
+	race5 = {rank = 2, pay = 1000, via = [Vector2(-1020, -880), Vector2(-820, -960), Vector2(-900, -1200), Vector2(-1120, -1080), Vector2(-1160, -780), Vector2(-900, -700)]},
+	race6 = {rank = 3, pay = 2600, via = [Vector2(-3150, -6400), Vector2(-2300, -5950), Vector2(-2000, -5300), Vector2(-1980, -4900)]},
+	race7 = {rank = 3, pay = 2400, via = [Vector2(4180, -330), Vector2(4380, -1200), Vector2(3520, -2850)]},
+	race8 = {rank = 4, pay = 5500, via = [Vector2(2780, -4960), Vector2(1750, -5730), Vector2(1240, -6450), Vector2(984, -6581)]},
+	race9 = {rank = 2, pay = 1300, via = [Vector2(-3480, -2620), Vector2(-3350, -2220), Vector2(-3170, -1680), Vector2(-3642, -881)]},
+	race10 = {rank = 3, pay = 2600, ring = 0}, race11 = {rank = 2, pay = 1300, ring = 1}, race12 = {rank = 1, pay = 500, ring = 2}, # 도로가 아니라 흙길 경주장을 돈다
 }
 const RIVALS := [["맥스", "#e5b32b"], ["대시", "#1f7a8c"], ["록시", "#5b3b8c"]]
 
@@ -47,6 +47,27 @@ func setup(g) -> void: game = g
 func fresh() -> void: for k in rec.keys(): if (k.begins_with("race") and not k.ends_with("_wins")) or k.begins_with("cam") or k.begins_with("haul"): rec.erase(k)
 func on() -> bool: return id != ""
 func say(s: String) -> void: game.hud.toast(s)
+
+## 고르고 시작하는 일(레이스, 현상금)이면 고를 것들. 빈 목록이면 바로 시작한다
+var pick := -2; var lvl := 1 ## 고른 차(-1 빌린 차, -2 마지막에 탄 차), 현상금의 세기
+const MUD := 5.2 ## 흙길 굽이를 도는 빠르기
+const REWARD := [0, 500, 1300, 3000, 7000]; const BAND := [0, 3, 4, 6, 7]; const CHIEF := [0.0, 0.0, 150.0, 280.0, 480.0]
+func offers(p: Dictionary) -> Array:
+	var o := []
+	if p.id == "bounty":
+		for n in range(1, 5): o.append({n = "%s %d명  %s" % [Rank.FOE[n].who, BAND[n], Rank.stars(n)], d = Rank.advice(game, n), p = -1, gain = REWARD[n], f = _pick.bind(p, -2, n)})
+	elif TRACKS.has(p.id):
+		var T: Dictionary = TRACKS[p.id]; var need := Rank.power(rival(T.rank)); var L := []
+		for i in game.shops.garage.size(): if not Cars.TYPES[game.shops.garage[i].t].has("cls"): L.append(i)
+		L.sort_custom(func(a, b): return Rank.power(game.shops.spec_of(game.shops.garage[a])) > Rank.power(game.shops.spec_of(game.shops.garage[b]))); L.append(-1)
+		for i in L:
+			var g: Dictionary = game.shops.garage[i] if i >= 0 else lent(); var w := Rank.power(game.shops.spec_of(g)); var gap := w - need
+			o.append({n = "%s%s 타고 출발" % ["빌린 " if i < 0 else "내 ", Cars.TYPES[g.t].name], d = "차의 힘 %d, 상대 %d. %s" % [w, need, "흙길은 차보다 솜씨예요" if T.has("ring") else "내 차가 훨씬 빨라요" if gap > 12 else "이길 만해요" if gap > -6 else "운전을 아주 잘해야 이겨요" if gap > -16 else "이 차로는 이기기 어려워요"], p = -1, gain = T.pay, f = _pick.bind(p, i, 1)})
+	return o
+func _pick(p: Dictionary, car: int, n: int) -> void: pick = car; lvl = n; game.hud.close_shop(); start(p)
+func dirt_of(k: String) -> bool: return TRACKS.get(k, {}).has("ring") or k == "race9"
+func lent() -> Dictionary: return {t = "suv" if dirt_of(game.shops.cur.get("id", id)) else "sedan", col = "#c9302c", eng = 0, tire = 0, body = 0}
+func rival(n: int) -> Dictionary: var R: Dictionary = Rank.RACER[n]; var d := dirt_of(game.shops.cur.get("id", id)); return game.shops.spec_of({t = R.dirt if d else R.car, eng = R.mud[0] if d else R.eng, tire = R.mud[0] if d else R.tire, body = 2})
 
 func start(p: Dictionary) -> void:
 	if on(): return
@@ -179,14 +200,15 @@ func _grid(_p: Dictionary) -> void:
 		var q := Vector2(c.x, c.z) - a
 		if absf(q.dot(s)) < 11 and q.dot(d) > -12 and q.dot(d) < 75: c.gone = true
 	cs.list = cs.list.filter(func(c): return not c.gone)
-	var i: int = game.shops.last_car; var own: bool = i >= 0 and i < game.shops.garage.size() and not Cars.TYPES[game.shops.garage[i].t].has("cls"); var g: Dictionary = game.shops.garage[i] if own else {t = "suv" if dirt() else "sport", col = "#c9302c"}
+	var i: int = game.shops.last_car if pick == -2 else pick; var own: bool = i >= 0 and i < game.shops.garage.size() and not Cars.TYPES[game.shops.garage[i].t].has("cls"); var g: Dictionary = game.shops.garage[i] if own else lent(); pick = -2
+	var R: Dictionary = Rank.RACER[TRACKS[id].rank]; var rs := rival(TRACKS[id].rank)
 	if own: var o = game.shops.out_car(i); if o: o.gone = true; cs.list.erase(o)
 	for k in 4:
 		var at := 34.0 - (k / 2) * 9; d = way(at); s = Vector2(-d.y, d.x); yaw = atan2(d.x, d.y); var q := pt(at) + s * (2.0 if k % 2 else -2.0); var c: Cars.Car
 		if k == 3:
 			c = cs.make(g.t, q.x, q.y, yaw, "park", g.col); mine = c
 			if own: c.mod = g; c.spec = game.shops.spec_of(g); c.hp = c.spec.hp; c.own = i
-		else: c = cs.make("suv" if dirt() else "sport", q.x, q.y, yaw, "race", RIVALS[k][1]); c.hp *= 3; c.skill = .86 + k * .04 + .03 * minf(5, rec.get(id + "_wins", 0)); racers.append(c)
+		else: c = cs.make(R.dirt if dirt_of(id) else R.car, q.x, q.y, yaw, "race", RIVALS[k][1]); c.spec = rs; c.hp = rs.hp * 3; c.skill = (R.mud[1] if dirt_of(id) else R.skill) - .05 + k * .05; racers.append(c)
 		c.mission = true; c.cp = 1; c.s = at; c.driver = true
 	mine.mode = "player"; game.car = mine; game.me.hidden = true; game.cam_yaw = yaw; game.cam_pitch = .17; game.cam_dist = 7; count = 3.6; _mark()
 
@@ -234,14 +256,14 @@ func drive(c: Cars.Car, dt: float) -> void:
 	else: c.jam = maxf(0, c.jam - dt * 2)
 	if c.jam > 3.0: # 굽잇길에서 벗어나 끼이면 길 위로 되돌린다
 		var h := way(c.s); var p := pt(c.s); c.jam = 0; c.x = p.x; c.z = p.y; c.y = World.land(p.x, p.y) + .3; c.yaw = atan2(h.x, h.y); c.vx = h.x * 4; c.vz = h.y * 4
-	var v := c.speed(); var me := Vector2(c.x, c.z); var a := c.s + 8 + absf(v) * .5; var d := way(a); var lane := 1.6 + (racers.find(c) - 1) * 1.5; var tg := pt(a) + Vector2(-d.y, d.x) * lane; var here := way(c.s); var s := Vector2(-here.y, here.x)
+	var v := c.speed(); var me := Vector2(c.x, c.z); var a := c.s + 8 + absf(v) * .5; var d := way(a); var lane := 1.6 + (racers.find(c) - 1) * 1.5 if not dirt() else (racers.find(c) - 1) * 1.1; var tg := pt(a) + Vector2(-d.y, d.x) * lane; var here := way(c.s); var s := Vector2(-here.y, here.x)
 	for o in game.cars.list: # 앞차 비켜 가기
 		if o == c or absf(o.y - c.y) > 3: continue
 		var q := Vector2(o.x, o.z) - me; var f := q.dot(here); var side := q.dot(s)
 		if f > 2 and f < 9 + absf(v) * .8 and absf(side) < 2.6 and o.speed() * o.fwd().dot(here) < v - 2: tg += s * (-3.4 if (me - pt(c.s)).dot(s) + side > 0 else 3.4); break
-	var gap := c.s - mine.s; var want := 33.0 * c.skill - clampf(gap * .05, -6, 5); var an: float = game.cars._aim(c, tg)
+	var gap := c.s - mine.s; var want: float = c.spec.max * .93 * c.skill - clampf(gap * .02, 0, 2); var hold: float = c.skill * sqrt(c.spec.gp * float(c.spec.get("grip", 1.0)) / 34.0); var an: float = game.cars._aim(c, tg)
 	for k in 6: # 앞의 굽은 정도를 보고 미리 줄인다
-		var q := c.s + k * 12.0; var bend := absf(way(q - 6).angle_to(way(q + 10))); if bend > .12: want = minf(want, sqrt(pow(clampf((4.0 if not dirt() else 4.4) / bend, 8, 36), 2) + 2 * 7.5 * k * 12))
+		var q := c.s + k * 12.0; var bend := absf(way(q - 6).angle_to(way(q + 10))); if bend > .12: want = minf(want, sqrt(pow(clampf((4.6 if not dirt() else MUD) * hold / bend, 8, 50), 2) + 2 * 7.5 * k * 12))
 	if absf(an) > .5: want = minf(want, 10)
 	c.st = clampf(an * 2.2, -1, 1); game.cars._throttle(c, want, v, dt)
 
@@ -267,17 +289,17 @@ func _hideout() -> void:
 		center = v; game.target = v; game.gps_t = 0; return
 	stop("지금은 붙은 현상금이 없어요")
 
-func _bounty() -> void:
-	var lv: int = int(rec.get("bounty", 0)); var d := Vector2(game.px, game.pz).distance_to(center)
+func _bounty() -> void: # 상대의 세기는 고른 대로다. 몇 건을 해결했든 같다
+	var d := Vector2(game.px, game.pz).distance_to(center)
 	if foes.is_empty():
-		game.hud.objective = "%d번째 현상금: 숨은 곳으로 가세요" % (lv + 1)
+		game.hud.objective = "%s 현상금: 숨은 곳으로 가세요" % Rank.FOE[lvl].who
 		if d < 75:
-			var ws := ["fist", "bat"] if lv < 2 else ["bat", "pistol", "fist"] if lv < 5 else ["pistol", "bat", "pistol"]
-			foes = game.fight.spawn(center, mini(8, 3 + lv / 2), {w = ws, hp = 45.0 + lv * 4, skill = 1 + lv * .05, r = 4.0, boss = 130.0 + lv * 25, wait = true})
+			var o := Rank.foes(lvl, {r = 4.0, wait = true}); if CHIEF[lvl] > 0: o.boss = CHIEF[lvl]
+			foes = game.fight.spawn(center, BAND[lvl], o)
 		return
 	var n := foes.filter(func(f): return not f.ko).size(); game.hud.objective = "무리를 모두 쓰러뜨리세요  ·  남은 상대 %d명" % n
 	if d > 160: stop("현상금 무리를 놓쳤어요")
-	elif n == 0: rec.bounty = lv + 1; win("현상금 %d건 해결" % (lv + 1), 400 + lv * 120)
+	elif n == 0: rec.bounty = int(rec.get("bounty", 0)) + 1; win("%s 현상금 해결" % Rank.FOE[lvl].who, REWARD[lvl])
 	else: game.target = null if d < 32 else center
 
 func tick(dt: float) -> void:

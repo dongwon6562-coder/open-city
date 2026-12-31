@@ -37,6 +37,7 @@ class Person:
 	var id := -1; var why := ""; var dest := -1; var plan := []; var goal := {}; var seen := 0.0; var tries := 0; var base := Rooms.FLOOR; var sit := 0.0; var way := []; var cut := Vector4.ZERO; var skirt := Color.WHITE; var carry := ""; var carryc := Color.WHITE; var bag := 0 ## 1 가방을 뺏긴 사람, 2 가방을 든 도둑
 	# 싸움
 	var maxhp := 60.0; var atk := ""; var at := 0.0; var ad := 1.0; var struck := false; var stag := 0.0; var stance := 0.0; var guard := false; var aim := false; var kick := 0.0; var weapon := "fist"
+	var rank := 0 ## 세기(rank.gd)
 	var ko := false; var boss := false; var ally := false; var wait := false; var token := false; var cool := 0.0; var warn := 0.0; var shot_t := 0.0; var skill := 1.0; var grudge := 0.0; var hurt_t := 0.0; var phase0 := randf() * 6
 	var path := PackedVector2Array(); var pt := 0.0; var follow = null
 	var reel := {}; var dodge := 0.0; var dodge_s := 0.0; var temper := ""; var throws := 0; var quit := false; var held := ""; var guard_t := 0.0; var dazed := false; var lame := 0.0; var bared := false; var gave := false; var burst := 0 ## 싸움(brawl.gd): 휘청임, 피하는 중과 그 옆, 성격, 던질 병, 그만둘지 정했나, 던지기 전 무기, 막는 시간, 정신을 못 차렸나
@@ -115,7 +116,7 @@ func make(kind: String, x: float, z: float, y := -999.0) -> Person:
 	if p.cut.y > 0: p.inner = Color(["#efece4", "#1d2026", "#d8a03a", "#b8322c", "#24406e", "#e4d6b8"].filter(func(q): return absf(Color(q).v - p.top.v) > .25).pick_random())
 	if p.long and randf() < .38: p.cut.w = 1; p.cut.z = .62; p.skirt = Color([p.top.to_html(false), "#23262c", "#6b3a42", "#c9b48c", "#38506e", "#7a8a5a"].pick_random())
 	elif not p.jacket and randf() < .22: p.cut.z = .47
-	if kind == "cop": p.cut = Vector4(.35, 0, 0, 0); p.top = Color("#3f6f9f"); p.legs = Color("#1d2530"); p.cap = true; p.long = false; p.jacket = false; p.size = 1.03; p.beard = .2
+	if kind == "cop": p.cut = Vector4(.35, 0, 0, 0); p.top = Color("#3f6f9f"); p.legs = Color("#1d2530"); p.cap = true; p.long = false; p.jacket = false; p.size = 1.03; p.beard = .2; if game.stars >= 4: p.rank = 3; p.hp = 110; p.maxhp = 110; p.skill = 1.3; p.top = Color("#1b2026"); p.jacket = true; p.inner = Color("#14171b") # 별이 넷이면 무장 경찰
 	if kind == "player": p.cut = Vector4.ZERO; p.cheer = .3; p.top = Color("#b3682f"); p.legs = Color("#26303c"); p.skin = Color("#e2b48c"); p.hair = Color("#17140f"); p.long = false; p.jacket = false; p.size = 1.02; p.shape = Vector4(.1, -.1, 0, 0); p.beard = .22; p.iris = .1; p.cheer = 0; p.style = "hair"; p.kit = true; p.hp = 100
 	list.append(p); return p
 
