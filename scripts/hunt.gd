@@ -67,7 +67,7 @@ func sense(b: Animals.Beast, dt: float, me: Vector2) -> void:
 		if b.d < (62.0 if v > 6 else 30.0): b.wary = 1.0
 	else:
 		var R := reach(b, me, v); b.why = R[1]
-		if b.d < R[0]: b.wary += dt * (.22 + 1.6 * (1 - b.d / R[0])); if b.d < 5: b.wary += dt * 3
+		if b.d < R[0]: b.wary += dt * (.22 + 1.6 * (1 - b.d / R[0]) + (3.0 if b.d < 5 else 0.0))
 		else: b.wary = maxf(0, b.wary - dt * .13)
 	if b.wary >= 1: _alarm(b, me)
 	elif b.wary > .3 and b.st not in ["look", "run", "hunt"]: b.st = "look"; b.t = randf_range(2, 4)

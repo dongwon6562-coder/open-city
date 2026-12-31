@@ -69,7 +69,7 @@ func opened(k: String) -> bool: return not gone.has(k)
 func _eye(e: Dictionary) -> Node3D:
 	var u: float = e.room.x; var v: float = e.room.y; var n: Node3D = Bank.hinge(p, u, v, func(d): d.box(p.m * u, e.y + .06, v, .13, .13, .3, Color("#d8dcdc"), 16); d.box(p.m * u, e.y + .07, v + .17, .09, .1, .06, Color("#0c0e10"), 18); d.glow(p.m * u + .045, e.y + .165, v + .16, .025, .025, .02, Color(2.6, .2, .1)))
 	if _cone_m == null:
-		var g := Geo.new(); for i in 10: var a := -.42 + .084 * i; g.tri(Vector3.ZERO, Vector3(sin(a), 0, cos(a)) * 6.6, Vector3(sin(a + .084), 0, cos(a + .084)) * 6.6, Color.WHITE)
+		var g := Geo.new(); for i in 10: var a := -.3 + .06 * i; g.tri(Vector3.ZERO, Vector3(sin(a), 0, cos(a)) * 6.6, Vector3(sin(a + .06), 0, cos(a + .06)) * 6.6, Color.WHITE)
 		_cone_m = g.mesh(null)
 	var c := MeshInstance3D.new(); c.mesh = _cone_m; c.material_override = Geo.mat({shading_mode = 0, transparency = 1, cull_mode = 2, albedo_color = Color(1, .85, .4, .16)}); c.position = Vector3(e.at.x, Rooms.FLOOR + .03, e.at.y); c.visible = false; p.room.add_child(c); cones.append(c); return n
 func _guard(at: Vector2, yaw: float, st: String, armed := true) -> People.Person:
@@ -153,7 +153,8 @@ func _outside(dt: float) -> void:
 		var was := _pick; _pick += dt / 3.6; if int(was * 7) != int(_pick * 7): Sfx.play("tap", .25, randf_range(.8, 1.3))
 		if q.is_empty() or game.me.down > 0: _pick = -1.0; game.hud.toast("문 따기를 그만뒀어요")
 		elif _pick >= 1: _pick = -1.0; Sfx.play("ping", .5); sneak_in(q)
-	if masked and game.stars == 0 and game.unseen > 2.5 or masked and carry.get("ghost", false): _dust += dt; if _dust > 3: _dust = 0; _unmask()
+	if masked and game.stars == 0 and game.unseen > 2.5 or masked and carry.get("ghost", false):
+		_dust += dt; if _dust > 3: _dust = 0; _unmask()
 	elif masked and carry.is_empty() and game.stars == 0: _dust += dt; if _dust > 6: _dust = 0; _unmask()
 	if _out.size() and not game.me.inside: # 함께 나온 부하
 		for i in _out.size(): var k: String = _out[i]; if game.crew.men.has(k) and game.crew.men[k].st == "with" and not game.crew.body.has(k) and not game.car: var a: float = game.me.yaw + PI + (i - 1) * .8; var v := me2() + Vector2(sin(a), cos(a)) * 1.5; if City.hits(v.x, v.y, .4, game.me.y + .5).is_empty(): game.crew._put(game.crew._make(k, v), v)
@@ -262,7 +263,8 @@ func _drill_node() -> void:
 		d.box(u, 1.0, 10.02, .7, .06, .3, Color("#2a2d30"), 17); d.box(u, 1.06, 9.98, .26, .28, .5, Color("#d89a1f"), 16); d.box(u, 1.12, 10.3, .07, .07, .22, Color("#c9ced0"), 17); d.box(u + .02, 1.34, 9.9, .1, .1, .22, Color("#1c1e20"), 16))
 func _stop() -> void:
 	var x := pingpong(dial.t, 1.0); var wd := .115 if knows("vault") else .08
-	if absf(x - dial.z) < wd: dial.i += 1; Sfx.play("ping", .5, .8 + dial.i * .15); Sfx.buzz(25, .6); dial.z = randf_range(.15, .85); if dial.i >= dial.n: dial = {}; _open("vault"); Sfx.play("parry", .5); game.hud.toast("번호를 찾았어요. 금고가 열려요")
+	if absf(x - dial.z) < wd:
+		dial.i += 1; Sfx.play("ping", .5, .8 + dial.i * .15); Sfx.buzz(25, .6); dial.z = randf_range(.15, .85); if dial.i >= dial.n: dial = {}; _open("vault"); Sfx.play("parry", .5); game.hud.toast("번호를 찾았어요. 금고가 열려요")
 	else:
 		dial.miss += 1; noise = minf(1.2, noise + .34); Sfx.play("tap", .8, .6); Sfx.buzz(60, .9)
 		if dial.miss % 3 == 0: noise = 1.2; game.hud.toast("드르륵! 소리가 크게 났어요")
@@ -370,7 +372,7 @@ func _eyes(dt: float) -> void:
 	for i in eyes.size():
 		var e: Dictionary = eyes[i]; if not cams or e.dead: cones[i].visible = false; continue
 		e.yaw = aim_at(i, _t); e.node.rotation.y = e.yaw - atan2(-p.axis.x, -p.axis.y); cones[i].visible = lit; cones[i].rotation.y = e.yaw
-		var d: Vector2 = me2() - e.at; var see: bool = d.length() < 6.6 and absf(angle_difference(e.yaw, atan2(d.x, d.y))) < .44 and game.homes.clear(e.at, me2())
+		var d: Vector2 = me2() - e.at; var see: bool = d.length() < 6.6 and absf(angle_difference(e.yaw, atan2(d.x, d.y))) < .31 and game.homes.clear(e.at, me2())
 		if mode == "loud": if see and not masked and not _seen.has("cam"): _seen.cam = 1; game.law.known.wear = {k = game.law.wear_key(), t = 240.0}; game.hud.toast("카메라에 얼굴이 찍혔어요. 나간 뒤 옷을 갈아입으세요")
 		if mode != "sneak": continue
 		e.k = clampf(e.k + dt * ([.75, .95, 1.2][p.n] if see else -.5), 0, 1); if see: on = true
@@ -380,7 +382,7 @@ func _eyes(dt: float) -> void:
 func eye(q: People.Person, far := 9.0) -> bool:
 	if q.ko or q.down > 0: return false
 	var a := Vector2(q.x, q.z); var d := me2() - a; var l := d.length(); if l < 1.0: return true
-	return l < far and absf(angle_difference(q.yaw, atan2(d.x, d.y))) < .8 and game.homes.clear(a, me2())
+	return l < far and absf(angle_difference(q.yaw, atan2(d.x, d.y))) < .8 and game.homes.clear(a, me2(), 0.0, .95 if game.me.duck > .4 else 1.45) # 몸을 낮추면 낮은 가구에도 가린다
 func _man(e: Dictionary, dt: float) -> void:
 	var q: People.Person = e.q; if e.st == "out": return
 	if q.gone or q.ko: e.st = "out"; return

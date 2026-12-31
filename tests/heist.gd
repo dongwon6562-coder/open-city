@@ -32,23 +32,52 @@ func walk(to: Vector2, sp := .42, limit := 1500, near := .5) -> bool: # 스틱�
 			last = Vector2(g.px, g.pz)
 	g.hud.stick = Vector2.ZERO; await f(6); return Vector2(g.px, g.pz).distance_to(to) < near + .4
 func danger(v: Vector2, ahead: float) -> bool: # 그 자리에 ahead초 뒤에 서 있으면 보일까
-	if H.cams: for i in H.eyes.size(): var e = H.eyes[i]; var d: Vector2 = v - e.at; if not e.dead and d.length() < 6.8 and absf(angle_difference(H.aim_at(i, H._t + ahead), atan2(d.x, d.y))) < .5 and g.homes.clear(e.at, v): return true
-	for e in H.men: if e.st != "out": var o := Vector2(e.q.x, e.q.z); var d: Vector2 = v - o; if d.length() < 8.5 and absf(angle_difference(e.q.yaw, atan2(d.x, d.y))) < .95 and g.homes.clear(o, v): return true
+	if H.cams: for i in H.eyes.size(): var e = H.eyes[i]; var d: Vector2 = v - e.at; if not e.dead and d.length() < 6.8 and absf(angle_difference(H.aim_at(i, H._t + ahead), atan2(d.x, d.y))) < .37 and g.homes.clear(e.at, v): return true
+	for e in H.men: if e.st != "out": var o := Vector2(e.q.x, e.q.z); var d: Vector2 = v - o; if d.length() < 8.5 and absf(angle_difference(e.q.yaw, atan2(d.x, d.y))) < .95 and g.homes.clear(o, v, 0.0, .95): return true
 	return false
+func covered(v: Vector2) -> bool: # 카메라가 한 바퀴 도는 동안 한 번도 안 비추는 자리
+	if H.cams:
+		for k in 28:
+			if danger(v, k * .5): return false
+	return not danger(v, 0.0)
+func clear_run(P: Array, me: Vector2) -> bool: # 다음 숨을 자리까지 가는 동안 안 보이나
+	var t := 0.0; var o := me; var seen := 0.0
+	for q in P:
+		var n := maxi(1, int(o.distance_to(q) / .4))
+		for k in range(1, n + 1):
+			var v: Vector2 = o.lerp(q, float(k) / n); t += o.distance_to(q) / n / 1.8
+			if danger(v, t): seen += o.distance_to(q) / n / 1.8; if seen > .5: return false
+			if t > .8 and seen < .5 and covered(v): return true
+		o = q
+	return true
 func sneak(to: Vector2, careful: bool) -> bool:
-	var P: Array = g.homes.path(Vector2(g.px, g.pz), to); var safe := [Vector2(g.px, g.pz)]
+	var P: Array = g.homes.path(Vector2(g.px, g.pz), to); var safe := Vector2(g.px, g.pz); var run := not careful; var back := false
 	for i in 60 * 80:
 		if H.p == null or H.mode != "sneak": return false
 		if H.can() == "grab": H.use_in(); await f(5); continue
-		var me := Vector2(g.px, g.pz); if P.is_empty() or me.distance_to(to) < .45: break
-		var d: Vector2 = P[0] - me; if d.length() < (.3 if P.size() > 1 else .4): P.pop_front(); continue
-		var go := true; if careful: for k in 5: if danger(me + d.normalized() * minf(d.length(), k * .4), k * .22): go = false; break
-		if not go and danger(me, .15): d = safe[0] - me; if d.length() > .3: go = true; P = g.homes.path(safe[0], to)
-		if go: g.cam_yaw = atan2(d.x, d.y); g.cam_free = 9; g.hud.stick = Vector2(0, -.5)
-		else:
-			g.hud.stick = Vector2.ZERO; if i % 20 == 0 and not danger(me, .5): safe[0] = me; P = g.homes.path(me, to)
+		var me := Vector2(g.px, g.pz)
+		if not back and (P.is_empty() or me.distance_to(to) < .45): break
+		if careful and i % 6 == 0:
+			if covered(me): safe = me; back = false
+			if not back: P = g.homes.path(me, to); run = clear_run(P, me)
+			if not run and not back and danger(me, .4) and me.distance_to(safe) > .3: back = true; P = g.homes.path(me, safe)
+		for e in H.men: # 등을 보이고 가까이 있는 경비는 뒤에서 재운다
+			var o := Vector2(e.q.x, e.q.z); var m2: Vector2 = me - o
+			if careful and e.st != "out" and m2.length() < 4.5 and absf(angle_difference(e.q.yaw, atan2(m2.x, m2.y))) > 1.7 and g.homes.clear(me, o): P = g.homes.path(me, o); run = true; back = false; break
+		var d := Vector2.ZERO
+		while not P.is_empty():
+			d = P[0] - me
+			if d.length() < .3: P.pop_front()
+			else: break
+		if back and P.is_empty(): back = false
+		if not P.is_empty() and (run or back): g.cam_yaw = atan2(d.x, d.y); g.cam_free = 9; g.hud.stick = Vector2(0, -.5)
+		else: g.hud.stick = Vector2.ZERO
+		if i % 60 == 0 and OS.has_environment("LOG"): var r: Vector2 = me - H.p.at; print("   ", snappedf(H._t, .1), " u%.1f v%.1f" % [r.dot(H.p.side) * H.p.m, -r.dot(H.p.axis)], " 카메라 ", H.eyes.map(func(e): return snappedf(e.k, .01)), " 경비 ", H.men.map(func(e): return [e.st, snappedf(e.k, .01), snappedf(Vector2(e.q.x, e.q.z).distance_to(me), .1)]), " 가기 ", run, back)
 		await physics_frame
-	g.hud.stick = Vector2.ZERO; await f(10); return Vector2(g.px, g.pz).distance_to(to) < 1.0
+	if OS.has_environment("LOG") and H.p:
+		var pr := func(v): var r: Vector2 = v - H.p.at; return "u%.1f v%.1f" % [r.dot(H.p.side) * H.p.m, -r.dot(H.p.axis)]
+		print("   도착 ", pr.call(Vector2(g.px, g.pz)), " 목표 ", pr.call(to), " 길 ", P.map(pr))
+	g.hud.stick = Vector2.ZERO; await f(10); return H.p != null and Vector2(g.px, g.pz).distance_to(to) < 1.0
 func _go() -> void:
 	root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); W = load("res://scripts/world.gd"); C = root.get_node("City"); root.disable_3d = true; var a := OS.get_cmdline_user_args(); seed(int(a[2]) if a.size() > 2 else 3)
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await f(3); g.start(); await f(3); H = g.heist; g.opt.tips = false; g.weather.set_kind("clear", true)
@@ -137,9 +166,27 @@ func _go() -> void:
 			clean(); g.cash = 9000; at(load("res://scripts/town.gd").fence); C.stream(g.px, g.pz, true); await f(4); ok(H.label() == "은행 털 준비하기", H.label()); g.hud._use(); await f(3); ok(g.hud.shop and g.shops.items().size() == 4, "계획 화면"); g.shops.tap(g.shops.items()[0]); ok(g.way_pt != null, "지도에 표시"); g.shops.set_tab("gear"); for i in 6: g.shops.tap(g.shops.items()[i])
 			ok(H.kit.size() == 6 and g.cash == 9000 - 3000, "장비를 샀다 $%d" % g.cash); g.shops.tap(g.shops.items()[0]); ok(g.cash == 6000, "두 번 사지 않는다"); g.hud.close_shop(); var b := await day(0); H.loud(); await f(3); ok(H.masked and g.me.shades, "변장한다"); H.got = 3; at(b.door); await f(2); g.rooms.leave(); await f(6); ok(H.carry.get("car") != null, "달아날 차가 있다"); g.clear_stars(); g.unseen = 5; for i in 300: await physics_frame; g.unseen = 5
 			ok(not H.masked, "변장을 벗는다")
+		"map": # 카메라가 비추는 자리: + 가끔 X 자주 # 막힘
+			var b := await dark(int(a[1]))
+			for vv in range(32, -1, -1):
+				var line := "%4.1f " % (vv * .5)
+				for uu in range(-18, 19):
+					var v: Vector2 = b.at + b.side * (uu * .5 * b.m) - b.axis * (vv * .5); var n := 0
+					if not g.homes.clear(v, v + Vector2(.05, .05), .22): line += "#"; continue
+					for i in H.eyes.size():
+						var e = H.eyes[i]; var d: Vector2 = v - e.at
+						if d.length() < 6.8 and g.homes.clear(e.at, v): for k in 28: if absf(angle_difference(H.aim_at(i, k * .5), atan2(d.x, d.y))) < .31: n += 1
+					line += "." if n == 0 else ("+" if n < 10 else "X")
+				print(line)
+			for e in H.men: var o := Vector2(e.q.x, e.q.z); var v: Vector2 = b.back; print("  ", e.st, " 뒷문이 보이나 ", g.homes.clear(o, v), " ", g.homes.clear(o, v, 0, .95)); for k in 20: var x: Vector2 = o.lerp(v, k / 19.0) - b.at; printraw(" [%.1f %.1f %s]" % [x.dot(b.side) * b.m, -x.dot(b.axis), C.solid_at(x.x + b.at.x, x.y + b.at.y, 1.45 + 0.0 + load("res://scripts/rooms.gd").FLOOR, false)])
+			print("")
 		"bot": # 진짜 조작만으로 밤에 턴다. 씨앗을 바꿔 여러 번
 			var b := await dark(int(a[1])); H.kit = {steth = 1, bag = 1}; H.note_(int(a[1])).see = {cam = 1, vault = 1, guard = 1, back = 1}; H.men.map(func(e): return e.st); var ok1: bool = await sneak(b.console, true); if H.can() == "cams": await do("cams")
-			print("  카메라 ", H.cams, " 상태 ", H.mode, " ", snappedf(H._t, 1), "초"); await sneak(b.staff + b.axis * -.9, true); if H.can() == "staff": await do("staff")
+			print("  카메라 ", H.cams, " 상태 ", H.mode, " ", snappedf(H._t, 1), "초")
+			for t in 60 * 45: # 경비실에서 순찰이 지나가 등을 보이거나 멀어지기를 기다린다
+				var q = H.men[0].q; var v := Vector2(q.x, q.z); var d: float = v.distance_to(Vector2(g.px, g.pz)); if H.men[0].st != "beat" or d > 11 or d < 4.5 and absf(angle_difference(q.yaw, atan2(g.px - v.x, g.pz - v.y))) > 1.8: break
+				await physics_frame
+			await sneak(b.staff + b.axis * -.9, true); if H.can() == "staff": await do("staff")
 			await sneak(b.vault, true); if H.can() == "vault": H.use_in()
 			for t in 3000:
 				if H.dial.is_empty(): break
@@ -148,5 +195,5 @@ func _go() -> void:
 			await f(150); for s in b.spots.size(): if H.got < 10 and H.p: await sneak(b.spots[s][2], false); if H.can().begins_with("cash"): await do("cash")
 			if H.p: await sneak(b.back, true); await f(3)
 			var n: int = H.got; if H.can() == "out": H.use_in(); await f(5)
-			print("봇 ", a[1], " 씨앗 ", a[2], ok1, " 담은 수 ", n, " 들킴 ", H.mode == "loud" or not H.carry.get("ghost", false), " 별 ", g.stars, " 나옴 ", H.p == null)
+			print("봇 ", a[1], " 씨앗 ", a[2], ok1, " 담은 수 ", n, " 들킴 ", H.mode == "loud" or not H.carry.get("ghost", false), " 별 ", g.stars, " 나옴 ", H.p == null, " ", snappedf(H._t, 1), "초")
 	print("끝  실패 ", bad); OS.kill(OS.get_process_id())

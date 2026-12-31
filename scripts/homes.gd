@@ -253,12 +253,13 @@ func _unhide() -> void:
 	hid = -1; saw = false; Sfx.play("cloth", .5)
 
 # ---------- 보기와 길 찾기 ----------
-func clear(a: Vector2, b: Vector2, r := 0.0) -> bool:
+func clear(a: Vector2, b: Vector2, r := 0.0, h := 1.45) -> bool:
 	var n := maxi(1, ceili(a.distance_to(b) / .09)); if r > 0: n = maxi(1, ceili(a.distance_to(b) / .2))
 	for i in n + 1:
 		var v := a.lerp(b, float(i) / n)
-		if r > 0: if City.hits(v.x, v.y, r, Rooms.FLOOR + .5).size(): return false
-		elif City.solid_at(v.x, v.y, Rooms.FLOOR + 1.45, false): return false
+		if r > 0:
+			if City.hits(v.x, v.y, r, Rooms.FLOOR + .5).size(): return false
+		elif City.solid_at(v.x, v.y, Rooms.FLOOR + h, false): return false
 	return true
 func sees(q: People.Person) -> bool:
 	if hid >= 0 or q.down > 0 or q.gone: return false
