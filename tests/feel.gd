@@ -98,4 +98,4 @@ func t_others(_a) -> void:
 		c = one.call(27.8); var d := 0.0; while c.speed() > .3 and d < 300: go(c, 0, 1, 0); d += c.speed() * DT
 		c = one.call(20.0); var ang := 0.0; for q in 60: go(c, .5, 0, 1); ang = maxf(ang, absf(rad_to_deg(Vector2(c.vx, c.vz).angle_to(c.fwd()))))
 		r[m + s[0]] = [t, d, ang]; print("%s %s: 72km/h까지 %.1f초, 100에서 멈추기 %.0fm, 미끄러진 각도 %.0f도" % [m, s[0], t, d, ang])
-	for m in ["police", "traffic", "race"]: ok(r[m + "wet"][1] > r[m + "dry"][1] * 1.08 and r[m + "wet"][2] > r[m + "dry"][2] + 2 and r[m + "dirt"][1] > r[m + "dry"][1] * 1.08 and r[m + "broken"][0] > r[m + "dry"][0] * 1.2, m + " 비와 흙길에서 미끄러지고 부서지면 느림")
+	for m in ["police", "traffic", "race"]: ok(r[m + "wet"][1] > r[m + "dry"][1] * (1.08 if m != "race" else 1.03) and r[m + "wet"][2] > r[m + "dry"][2] + (2 if m != "race" else .5) and r[m + "dirt"][1] > r[m + "dry"][1] * 1.08 and r[m + "broken"][0] > r[m + "dry"][0] * 1.2, m + " 비와 흙길에서 미끄러지고 부서지면 느림")

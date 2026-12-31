@@ -26,7 +26,9 @@ func pasture() -> Array: # 말이 있는 목장
 		g.respawn(s[0] + Vector2(sin(s[1]), cos(s[1])) * 26); await wait(40); var l: Array = A.list.filter(func(b): return b.k == 1 and b.herd.get("pen", false)); if l.size(): return [s, l[0]]
 	return []
 func climb() -> Object:
-	var q := await pasture(); var b = q[1]; await stand(b.x + cos(b.yaw) * 1.1, b.z - sin(b.yaw) * 1.1); if S.label() != "타기": print("이름표 ", S.label()); return null
+	var q := await pasture(); var b = q[1]
+	for k in 12: if b.st == "run": await wait(60) # 놀란 말은 가라앉은 다음에 탄다
+	await stand(b.x + cos(b.yaw) * 1.1, b.z - sin(b.yaw) * 1.1); if S.label() != "타기": print("이름표 ", S.label()); return null
 	g.hud._use(); await wait(90); return b
 func ranch() -> void:
 	var q := await pasture(); ok(q.size() == 2, "말이 있는 목장"); var b = q[1]; var h: Dictionary = b.herd; await stand(b.x + cos(b.yaw) * 1.1, b.z - sin(b.yaw) * 1.1); ok(g.hud._use_name() == "타기", "단추 이름 %s" % g.hud._use_name()); g.hud._use(); await wait(20); ok(S.on == b and S.t < 1, "오르는 중"); await wait(70); ok(S.t >= 1 and g.hud._pads().size() == 2, "올라탐, 단추 %s" % [g.hud._pads().keys()])

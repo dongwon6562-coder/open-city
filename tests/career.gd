@@ -17,6 +17,7 @@ func job(k: String) -> void:
 		g.jobs.lvl = 1 if not "pistol" in g.fight.owned else 2; g.jobs.start(p); if not g.jobs.on(): say("시작 못 함 " + H._toast); fails += 1; return
 	physics_frame.connect(_tick)
 	while not over: await physics_frame
+	if g.jobs.on(): g.jobs.stop()
 	H.stick = Vector2.ZERO; H.fire = false; H.gas = 0; H.steer = 0; H.brake = 0; H.guard = false; await wait(20)
 	if g.state == "down": await wait(260)
 	g.health = maxf(g.health, 60)
