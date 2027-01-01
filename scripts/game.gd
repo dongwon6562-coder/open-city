@@ -149,7 +149,7 @@ func _lights(dt: float) -> void:
 	# 눈이 익듯이: 높은 건물 사이에서는 조금 밝게, 탁 트인 곳에서는 조금 어둡게
 	var o := 0.0
 	for v in [Vector2.ZERO, Vector2(18, 0), Vector2(-18, 0), Vector2(0, 18), Vector2(0, -18)]: o += World.sky_open(px + v.x, pz + v.y) * .2
-	var ex := lerpf(lerpf(1.60, .78, smoothstep(.3, .9, o)), 1.45, night) * (1.0 - .30 * weather.cover * (1.0 - night) * smoothstep(.25, .8, o) * (1.0 - .45 * weather.cloud)); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); snap_eye = false
+	var cv: float = 0.0 if me.inside else weather.cover; var ex := lerpf(lerpf(1.60, .78, smoothstep(.3, .9, o)), 1.45, night) * (1.0 - lerpf(.38, .30, smoothstep(.25, .8, o)) * cv * (1.0 - night) * (1.0 - .45 * weather.cloud)); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); env.glow_hdr_threshold = 1.0 + 1.5 * cv * (1.0 - night); snap_eye = false
 	if weather.bolt > 0: env.background_energy_multiplier = 1 + weather.bolt * 3; env.ambient_light_energy = 1.6 * weather.bolt + .5
 	elif env.background_energy_multiplier > 1: env.background_energy_multiplier = 1; _set_env()
 	for p in _hid: City._set_prop(p)
