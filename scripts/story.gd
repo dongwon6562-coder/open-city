@@ -314,6 +314,7 @@ func _host() -> bool: var p: People.Person = game.npc; return p != null and not 
 
 # ---------- 대화 ----------
 func start_talk() -> void:
+	if not cast.has(b.with): next(); return # 말할 사람이 없으면 멈춰 서지 않고 다음으로
 	var p: People.Person = cast[b.with]; var me: People.Person = game.me; var a := Vector2(p.x, p.z); var d := (Vector2(me.x, me.z) - a).normalized(); if d == Vector2.ZERO: d = Vector2(sin(p.yaw), cos(p.yaw))
 	for i in 13: # 마주 설 빈자리
 		var v := a + d.rotated((i + 1) / 2 * (.5 if i % 2 else -.5)) * 1.6

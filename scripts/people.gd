@@ -536,12 +536,23 @@ func _gun(p: Person, t2: Transform3D, sh: Vector3, aw: float, long_: bool) -> Tr
 
 func _mood(p: Person, tm: float) -> Array: return Mien.of(p, tm, game)
 
+## 셈이 깨진 값(NaN)은 스스로 낫지 않고 몸이 사라진 채로 남는다. 무엇이 깨졌는지 남기고 처음 값으로 돌린다
+func mend(p: Person) -> void:
+	var bad := []
+	for k: String in ["yaw", "speed", "sv", "phase", "hop", "ln", "lnv", "bank", "turn", "acc", "puff", "go"]: if not is_finite(p.get(k)): bad.append(k); p.set(k, 0.0)
+	if not (p.jolt.is_finite() and p.joltv.is_finite()): bad.append("jolt"); p.jolt = Vector3.ZERO; p.joltv = Vector3.ZERO
+	if not is_finite(p.x + p.z): bad.append("xz"); p.x = game.px if is_finite(game.px) else 0.0; p.z = game.pz if is_finite(game.pz) else 0.0; p.gone = p != game.me
+	if not is_finite(p.y): bad.append("y"); p.y = City.ground(p.x, p.z)
+	p.ft = [[Vector2(1e6, 0), 0.0, -1.0, Vector2.ZERO, 0.0], [Vector2(1e6, 0), 0.0, -1.0, Vector2.ZERO, 0.0]]; p.yaw0 = p.yaw; p.from = Vector3.INF; p.gk = Vector4(1, 1, 0, 0); p.hs = Vector3.ZERO; p.hv = Vector3.ZERO
+	print("사람 셈이 깨져 고침: ", bad, " ", p.kind, " ", p.job, " ", p.feel, " 말 ", p == game.me and game.saddle.on != null, " 기운 ", p.stag, " ", p.down, " ", p.at, " ", p.atk, " 놀람 ", p.fright)
+
 func draw() -> void:
 	var n := 0; var dt0 := get_process_delta_time() if step < 0 else step; var dt := dt0; var tm := Time.get_ticks_msec() * .001; var eye: Vector3 = game.cam.global_position if game.cam else Vector3.ZERO
 	for k in _m: _n[k] = 0
 	Figure.pump(); _tick += 1; var planes: Array[Plane] = game.cam.get_frustum() if game.cam else [] as Array[Plane]
 	for p in list:
 		if p.hidden and p.ride.is_empty() and p.via.is_empty() or n >= CAP or p == game.me and game.peek > .5: continue
+		if not is_finite(p.x + p.y + p.z + p.yaw + p.speed + p.sv + p.phase + p.hop + p.ln + p.lnv + p.bank + p.turn + p.acc + p.puff + p.go + p.jolt.x + p.jolt.y + p.jolt.z + p.joltv.x + p.joltv.y + p.joltv.z): mend(p)
 		var mid := Vector3(p.x, p.y + 1, p.z)
 		if mid.distance_squared_to(eye) > 150: # 화면 밖 먼 사람은 건너뛴다
 			var out0 := false
