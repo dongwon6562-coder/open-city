@@ -1,12 +1,12 @@
 extends SceneTree
-## 멈칫한 화면마다 무엇을 하고 있었는지 적는다(그림 빼고): godot --headless --path . -s tests/hitch.gd -- [drive|chase|wood|walk|night|spin|spinw] [초] [몇 ms부터]
+## 멈칫한 화면마다 무엇을 하고 있었는지 적는다(그림 빼고): godot --headless --path . -s tests/hitch.gd -- [drive|chase|wood|walk|night|spin|spinw] [초] [몇 ms부터] [시작할 x] [z]
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); var what := a[0]; var sec := float(a[1]) if a.size() > 1 else 60.0; var lim := float(a[2]) if a.size() > 2 else 16.0; seed(3); root.get_node("Sfx").enabled = false; DirAccess.remove_absolute("user://save.json"); var C = root.get_node("City"); var W = load("res://scripts/world.gd")
 	var g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; for i in 3: await process_frame
 	while DisplayServer.get_name() != "headless" and g.ready_k < 1 and Time.get_ticks_msec() < 120000: await process_frame # 준비 화면을 다 기다린다
 	Engine.max_fps = 60; g.start(); if what == "night": g.hour = 21.0
-	var o := Vector2(-2300, -6000) if what == "wood" else Vector2.ZERO; var e = null
+	var o := Vector2(float(a[3]), float(a[4])) if a.size() > 4 else Vector2(-2300, -6000) if what == "wood" else Vector2.ZERO; var e = null
 	for q in W.edges: if q.k == "main" and q.len > 90 and (e == null or q.at(q.len / 2)[0].distance_to(o) < e.at(e.len / 2)[0].distance_to(o)): e = q
 	var l = g.cars.lane_at(e, 1.0, 40, 3.0); g.respawn(l[0] + (Vector2(-l[1].y, l[1].x) * 6 if what == "walk" else Vector2.ZERO)); g.health = 1e9; g.shops.max_hp = 1e9
 	if not what in ["walk", "spin", "spinw"]:

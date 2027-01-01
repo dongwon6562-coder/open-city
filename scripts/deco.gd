@@ -39,7 +39,15 @@ static func warm() -> Array:
 	var o := []; var s := Slab.new(); s.quad(Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK, Color.WHITE); o.append([s.mesh(_smat("surf")), null, false])
 	for k in ["furn", "cut"]:
 		var f := Pile.new(); f.p = s.p; f.n = s.n; f.u = s.u; f.l = s.m2; f.c = s.c; f.t = s.t; f.i = s.i; o.append([f.mesh(_smat(k)), null, false])
-	var g := Geo.new(); g.quad(Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK, Color.WHITE); o.append([g.mesh(Geo.mat({shading_mode = 0})), null, false]); o.append([g.mesh(Geo.mat({transparency = 1, shading_mode = 0, cull_mode = 0})), null, false]); o.append([_blob(g, s.m2), null, false]); return o
+	var g := Geo.new(); g.quad(Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK, Color.WHITE); o.append([g.mesh(Geo.mat({shading_mode = 0})), null, false]); o.append([g.mesh(Geo.mat({transparency = 1, shading_mode = 0, cull_mode = 0})), null, false]); o.append([_blob(g, s.m2), null, false])
+	# 시작하는 거리에 없는 재질(집, 마당, 창, 전광판, 가라앉은 물건 따위)도 미리 그린다. 빠져 있어서 그 거리에 처음 들어설 때 1초 넘게 멈췄다
+	var had := {}
+	for e in Geo.made: for i in e[0].get_surface_count(): var m = e[0].surface_get_material(i); if m is ShaderMaterial: had[m.shader] = 1
+	for m in City._mats.values() + [Wrecks.mat(false)]: if m is ShaderMaterial and not had.has(m.shader): had[m.shader] = 1; o.append([g.mesh(m), null, true]); o.append([g.mesh(m), true, true])
+	o.append([g.mesh(_smat("rock")), true, true])
+	for c in [0, 2]: for k in [0, 1]: o.append([g.mesh(Geo.mat({cull_mode = c, shading_mode = k})), null, true])
+	for k in [0, 1]: var bm := BoxMesh.new(); bm.material = Geo.mat({shading_mode = k}); o.append([bm, null, true])
+	return o
 static func _blob(b: Geo, u2: PackedVector2Array) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = b.p; a[Mesh.ARRAY_NORMAL] = b.n; a[Mesh.ARRAY_TEX_UV] = b.u; a[Mesh.ARRAY_TEX_UV2] = u2; a[Mesh.ARRAY_COLOR] = b.c; a[Mesh.ARRAY_INDEX] = b.i; var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var m := _smat("blob"); m.render_priority = -1; o.surface_set_material(0, m); return o
 static func drop() -> void: _items = null; _mats = {}; _asked = false
