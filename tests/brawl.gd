@@ -57,7 +57,8 @@ func _shove(o: Vector2, _a) -> void:
 	calm(); g.respawn(w[0] - w[1] * .8); calm(); await f(3); p = foe(w[1] * 1.2); await f(3); var hp: float = p.hp; W.shove(); await f(14); ok(p.reel.get("k", "") == "wall" and p.hp < hp - 12, "벽에 부딪힘 (%s, %.0f)" % [p.reel.get("k", ""), p.hp - hp]); await f(4); ok(not C.solid_at(p.x, p.z, p.y + 1), "벽 속으로 들어가지 않음"); await f(100); await hit(p, "kick"); ok(p.hp < hp - 40 or p.ko, "벽 앞에서 차면 더 아픔 %.0f" % (p.hp - hp))
 
 func _item(o: Vector2, _a) -> void:
-	for k in W.ITEMS:
+	for k in W.ITEMS: # 눈뭉치는 다치게 하지 않는다(tests/snow.gd가 본다)
+		if k == "snowball": continue
 		calm(); W.loose = []; W.put(k, Vector3(g.px + .5, g.me.y, g.pz + .4)); await f(2); ok(H._use_name().ends_with("집기"), H._use_name()); H._use(); await f(2); ok(F.weapon == k and W.loose.is_empty(), "%s 들었음" % k)
 		var n := 0; var p = foe(Vector2(0, 1.3), "brawler", 900.0)
 		while F.weapon == k and n < 30: n += 1; p.down = 0; p.rag = null; p.stag = 0; p.x = g.px; p.z = g.pz + 1.3; p.air = false; F.combo_t = 0; F.attack(); await f(58)

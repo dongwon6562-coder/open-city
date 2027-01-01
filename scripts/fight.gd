@@ -94,6 +94,7 @@ func attack() -> void: # 버튼을 누른 순간
 		return
 	if game.state != "play" or me.down > 0 or me.stag > 0 or guard: return
 	if game.brawl.slip > .12: queued = .3; return
+	if weapon == "snowball": game.brawl.shove(); return # 눈뭉치는 치지 않고 던진다
 	if is_gun(weapon):
 		if not game.cover.on.is_empty() and game.cover.peek < .75 and mag[weapon] > 0 and reload <= 0: queued = .3; return # 몸을 내민 다음에 쏜다
 		_fire(); return
