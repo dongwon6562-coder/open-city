@@ -19,7 +19,7 @@ func _go() -> void:
 	for k in ["estate", "bank", "blast", "tune", "touchmap", "book", "camp", "wayside", "dance", "horse", "beasts", "metro", "folk", "street", "crew", "hoops", "sights", "misc", "weather", "race", "seat"]:
 		if a.size() and k not in a: continue
 		print("== ", k); await call("t_" + k)
-	print("결과 ", "모두 통과" if bad == 0 else "실패 %d" % bad); quit(bad)
+	await f(120); print("결과 ", "모두 통과" if bad == 0 else "실패 %d" % bad); quit(bad)
 
 func t_estate() -> void:
 	var E = g.estate; var L: Array = g.rooms.list.filter(func(p): return E.has(p.id) and p.k != "home"); var p: Dictionary = L[0]; var id: String = p.id; var q: Dictionary = L.filter(func(o): return o.at.distance_to(p.at) > 200 and o.at.distance_to(p.at) < 1200)[0]

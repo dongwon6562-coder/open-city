@@ -44,7 +44,7 @@ func scene() -> float: ## 다른 곳에서 다른 일을. 머무는 시간을 �
 				1: E._supply(id)
 				2: if E.trade.KIND.has(p.k): g.hour = 21.0; E.trade.start(id, E.trade.KIND[p.k])
 				3: g.crew.deal = "war"; g.crew._places(); g.respawn(any(g.crew.spots))
-				4: g.shops.open(p)
+				4: g.shops.open(p) if p.k != "mart" else null
 			return 30.0
 		15: g.estate.drop(); g.jobs.stop(); g.story.begin(rng.randi() % g.story.list.size()); return rng.randf_range(20, 60)
 		16:
