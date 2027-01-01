@@ -66,6 +66,7 @@ func _grow(id: String, k: String) -> void:
 func _mend(id: String, n: int) -> void:
 	if game.shops.pay(n): mine[id].erase("mess"); game.shops.note = "새 유리창을 끼웠어요"; Sfx.play("win", .5); game.save()
 func _sell(id: String) -> void:
+	if id in [raid.get("id", ""), haul.get("id", ""), trade.cur.get("id", ""), plan]: game.shops.note = "이 가게 일을 먼저 끝내야 팔 수 있어요"; return
 	if game.shops.show.get("sell", "") != id: game.shops.show = {sell = id}; return
 	collect(id); var n := int(price(place(id)) * .7); mine.erase(id); game.cash += n; game.shops.show = {}; game.shops.note = "가게를 넘겼어요  +$%s" % game.hud.won(n); Sfx.play("coin"); game.save()
 func let_item(id: String) -> Dictionary:

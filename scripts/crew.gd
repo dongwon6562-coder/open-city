@@ -183,7 +183,7 @@ func act(p: People.Person, dt: float) -> void:
 ## 벽에 가렸으면 내가 지나온 자국 가운데 보이는 가장 새 것으로
 func _trace(o: Vector2) -> Vector2:
 	for i in range(_trail.size() - 1, -1, -2): if not City.blocked(o.x, o.y, _trail[i].x, _trail[i].y, 1.0): return _trail[i]
-	return _trail[-1]
+	return _trail[-1] if _trail.size() else o
 func _walk(p: People.Person, v: Vector2, sp: float, dt: float) -> void:
 	var d := (v - Vector2(p.x, p.z)); if d.length() < .05: return
 	d = d.normalized(); p.speed = sp; People.pace(p, sp, dt); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); var x0 := p.x; var z0 := p.z; game.people.move(p, d.x, d.y, sp, dt)
