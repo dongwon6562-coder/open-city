@@ -171,7 +171,8 @@ func left_(p: Dictionary, quick: bool) -> void:
 	_clear(p)
 func _clear(p: Dictionary) -> void:
 	if hid >= 0: _unhide()
-	folks = []; act = ""; act_p = 0
+	folks = []; act = ""; act_p = 0; wipe(p)
+static func wipe(p: Dictionary) -> void: ## 지어 둔 방과 그 벽을 치운다
 	if p.has("room"): p.room.queue_free(); p.erase("room")
 	for k in p.get("cols", []):
 		for a in range(floori(k.x0 / City.CELL), floori(k.x1 / City.CELL) + 1): for b in range(floori(k.z0 / City.CELL), floori(k.z1 / City.CELL) + 1): var v := Vector2i(a, b); if City.grid.has(v): City.grid[v].erase(k)

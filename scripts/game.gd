@@ -186,6 +186,12 @@ func _shades() -> Array:
 		var v := Vector3(c.x, c.y, c.z); var d := eye.distance_to(v); if d < 60 and (v - eye).dot(f) > -9: var s: Dictionary = c.spec; l.append([v, float(s.get("h", 1.4)) * .96, Vector3(sin(c.yaw), cos(c.yaw), float(s.get("W", 1.0)) / 2 - .04), 7.5, float(s.get("L", 2.2)) / 2 - .06, d * .7])
 	l.sort_custom(func(a, b): return a[5] < b[5]); return l.slice(0, 48)
 
+## 폰이 메모리가 모자란다고 알려 왔다. 그냥 두면 앱을 꺼 버리므로 먼저 저장하고, 안 보이는 것부터 치운다
+var _shed := -1e9
+func low_memory() -> void:
+	var t := Time.get_ticks_msec() / 1000.0; if t - _shed < 8 or ready_k < 1: return
+	_shed = t; if state == "play": save()
+	rooms.shed(); City.tighten(); if auto_quality and quality > 0: set_quality(quality - 1)
 func set_quality(q: int) -> void:
 	quality = q; var v := get_viewport()
 	RenderingServer.global_shader_parameter_set("detail_k", [.25, .6, 1.0][q])

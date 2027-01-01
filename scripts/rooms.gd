@@ -79,7 +79,7 @@ func _build(p: Dictionary) -> void:
 	if not lot: d.door()
 	if bank: Bank.fill(p, d)
 	else: Furnish.fill(p, d, r)
-	if lot or bank: p.cols = d.cols
+	p.cols = d.cols
 	if Furnish.has_back(p.k): p.safe = w(p, 4.6, 8.2); p.box = w(p, -5.0, 8.8); p.cam = w(p, 5.4, 6.9)
 	else: p.safe = Vector2(1e6, 0); p.box = Vector2(1e6, 0); p.cam = Vector2(1e6, 0)
 	if p.k == "home": p.till = Vector2(1e6, 0); p.clerk = Vector2(1e6, 0)
@@ -87,6 +87,12 @@ func _build(p: Dictionary) -> void:
 	if lot and p.k != "office" or bank: return
 	var s: Array = Flats.OFFICE if lot else Furnish.SIGN.get(p.k, [""]); var sg := Label3D.new(); sg.text = s[(p.lot if lot else int(p.id)) % s.size()]; sg.font = load("res://assets/font/BlackHanSans-Regular.ttf"); sg.font_size = 64; sg.pixel_size = .005 * minf(1.5, d.H / 3.0); sg.modulate = Color(Furnish.INK.get(p.k, "#fff6e0")); sg.outline_size = 0; sg.shaded = false
 	var at: Array = {cops = [-3.6, 2.7, d.D - 1.08], mart = [3.0, 2.62, 7.27], food = [-3.9, 2.55, 7.27], bar = [-3.9, 2.55, 7.27], gem = [3.0, 2.45, 7.27], wear = [3.0, 2.45, 7.27], gun = [-3.9, 2.4, 7.27], cafe = [-3.4, 2.7, d.D - 1.08], hotel = [-3.4, 3.1, d.D - 1.08], arcade = [2.0, 2.5, d.D - 1.08], museum = [0.0, 4.0, d.D - 1.08], gym = [-1.0, 3.2, d.D - 1.08], office = [-1.2, 2.1, 4.28]}.get(p.k, [0.0, d.H - .5, d.D - 1.08]); var sp := w(p, at[0], at[2]); sg.position = Vector3(sp.x, FLOOR + at[1], sp.y); sg.rotation.y = atan2(p.axis.x, p.axis.y); n.add_child(sg)
+
+## 폰 메모리가 모자랄 때: 들렀던 가게 안을 치운다. 다시 들어가면 새로 짓는다
+func shed() -> int:
+	var n := 0
+	for p in list: if p != cur and p.has("room"): Homes.wipe(p); n += 1
+	return n
 
 # ---------- 드나들기 ----------
 func near_door() -> Dictionary:

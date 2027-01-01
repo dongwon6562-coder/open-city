@@ -2,7 +2,7 @@ extends Node
 ## 도시: 조각 불러오기, 충돌, 바닥 높이, 신호, 재질. 땅과 길이 어디 있는지는 world.gd, 모양 만들기는 builder.gd와 sites.gd
 
 const CELL := 21.0
-const NEAR := 230.0; const KEEP := 330.0; const FAR := 1150.0 ## 자세한 모양을 부르는 거리, 지우는 거리, 간단한 모양을 부르는 거리
+const NEAR := 230.0; var KEEP := 330.0; var FAR := 1150.0 ## 자세한 모양을 부르는 거리, 지우는 거리, 간단한 모양을 부르는 거리
 const CH := World.CH
 
 class Col: ## 네모(돌아가 있을 수 있다)나 원
@@ -286,6 +286,8 @@ func probe() -> bool: ## 밀린 셰이더를 다 만들었나
 	if not WorkerThreadPool.is_task_completed(_probe): return false
 	WorkerThreadPool.wait_for_task_completion(_probe); _probe = -1; rush = false; return true
 
+## 폰 메모리가 모자라면 먼 조각을 덜 들고 있는다
+func tighten() -> void: KEEP = 250.0; FAR = maxf(700.0, FAR - 250)
 ## 가까운 조각은 자세히, 먼 조각은 간단히 불러오고 아주 먼 것은 지운다. now면 발밑 조각이 올 때까지 기다린다
 func stream(x: float, z: float, now := false) -> void:
 	var changed := false; var busy := 0; _slowly()

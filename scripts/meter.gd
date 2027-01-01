@@ -52,7 +52,7 @@ func place() -> String: return "실내" if game.me.inside else World.district_na
 func zone() -> String: return "물속" if game.moves.eye else ("실내" if game.me.inside else ("도심" if not World.out(game.px, game.pz) else "교외") + (" 밤" if game.hour < 6 or game.hour > 19 else " 낮") + (" 비" if wet() else ""))
 func _notification(w: int) -> void:
 	if not game or d.is_empty(): return
-	if w == NOTIFICATION_OS_MEMORY_WARNING: _low += 1; _save = 0; _mark(0)
+	if w == NOTIFICATION_OS_MEMORY_WARNING: _low += 1; _save = 0; _mark(0); game.low_memory()
 	if w in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]: _away = false
 	if w in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]: _away = true; d.open = false; _save = 0; store()
 
