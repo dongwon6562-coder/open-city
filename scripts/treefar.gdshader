@@ -3,7 +3,7 @@ render_mode cull_disabled;
 // COLOR: r 칸 높이(가까우면 숨김), g 나무 종류, b와 a 폭과 키의 배율
 // 먼 나무: 여덟 방향에서 찍은 사진 가운데 가까운 두 장을 섞어 늘 카메라를 보게 세운다
 #include "tree.gdshaderinc"
-uniform sampler2D tex : source_color, filter_linear_mipmap; uniform sampler2D tex_n : filter_linear_mipmap;
+uniform sampler2D tex : source_color, filter_linear_mipmap; uniform sampler2D bare : source_color, filter_linear_mipmap; uniform sampler2D tex_n : filter_linear_mipmap;
 varying flat vec4 cell; varying flat float mixk; varying flat vec3 rt; varying flat vec3 fw;
 void vertex() {
 	root_ = MODEL_MATRIX[3].xyz; tint_ = INSTANCE_CUSTOM; vec3 d = MAIN_CAM_INV_VIEW_MATRIX[3].xyz - root_; d.y = 0.0; d = normalize(d + vec3(1e-4, 0.0, 0.0)); fw = d; rt = vec3(d.z, 0.0, -d.x);
@@ -13,8 +13,8 @@ void vertex() {
 	float s = near ? 0.0 : length(MODEL_MATRIX[0].xyz); float h = length(MODEL_MATRIX[1].xyz); vec2 q = VERTEX.xy * COLOR.ba; wp = root_ + rt * q.x * s + vec3(0.0, q.y * h, 0.0); wp += blow(wp, root_, q.y, .07); VERTEX = near ? vec3(0.0) : (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 }
 void fragment() {
-	vec2 u = clamp(UV, vec2(.006), vec2(.994)) * vec2(.25, .125); vec4 a = texture(tex, cell.xy + u); vec4 b = texture(tex, cell.zw + u); vec4 t = mix(a, b, mixk); vec3 n = mix(texture(tex_n, cell.xy + u).rgb, texture(tex_n, cell.zw + u).rgb, mixk) * 2.0 - 1.0; float lod = textureQueryLod(tex, u).y;
+	vec2 u = clamp(UV, vec2(.006), vec2(.994)) * vec2(.25, .125); bool twig = cell.y < .499 && h21(floor(root_.xz * 3.0)) < winter_k; vec4 a, b; if (twig) { vec2 k2 = vec2(1.0, 2.0); a = texture(bare, (cell.xy + u) * k2); b = texture(bare, (cell.zw + u) * k2); } else { a = texture(tex, cell.xy + u); b = texture(tex, cell.zw + u); } vec4 t = mix(a, b, mixk); vec3 n = mix(texture(tex_n, cell.xy + u).rgb, texture(tex_n, cell.zw + u).rgb, mixk) * 2.0 - 1.0; float lod = textureQueryLod(tex, u).y;
 	t.rgb = (a.rgb * a.a * (1.0 - mixk) + b.rgb * b.a * mixk) / max(t.a, .01); vec3 c = dye(t.rgb, tint_) * mix(vec3(.80, .80, .76), vec3(.66, .66, .62), smoothstep(.03, .0, t.g - t.r * 1.32)); c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .82); float leaf = smoothstep(-.01, .02, t.g - t.r * .92); n = normalize(rt * n.x + vec3(0.0, n.y, 0.0) + fw * n.z);
-	float open = sky_vis(wp, vec3(0.0)); ALBEDO = c * 1.16; BACKLIGHT = c * vec3(1.0, 1.05, .5) * .85 * leaf; ROUGHNESS = .7; SPECULAR = .12; AO = mix(.3, 1.0, open) * mix(.6, .95, UV.y < .8 ? 1.0 - UV.y : .5); AO_LIGHT_AFFECT = .3;
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALPHA = t.a * (1.0 + clamp(lod, 0.0, 6.0) * .06); ALPHA_SCISSOR_THRESHOLD = .46;
+	float open = sky_vis(wp, vec3(0.0)); c = mix(c, vec3(.72, .76, .82), snow_k * smoothstep(-.2, .6, n.y + .15) * (cell.y < .5 ? .32 : .8)); if (twig) c *= 1.5; ALBEDO = c * 1.16; BACKLIGHT = c * vec3(1.0, 1.05, .5) * .85 * leaf; ROUGHNESS = .7; SPECULAR = .12; AO = mix(.3, 1.0, open) * mix(.6, .95, UV.y < .8 ? 1.0 - UV.y : .5); AO_LIGHT_AFFECT = .3;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALPHA = t.a * (twig ? 1.35 : 1.0) * (1.0 + clamp(lod, 0.0, 6.0) * .06); ALPHA_SCISSOR_THRESHOLD = .46;
 }

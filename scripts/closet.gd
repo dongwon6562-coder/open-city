@@ -9,6 +9,16 @@ const SUITS := ["#23272f", "#2f3a4d", "#4a4640", "#6a6d72", "#3a3230"]
 ## 동네마다 즐겨 입는 옷: [외투, 정장, 후드, 데님, 원피스나 치마, 운동복]의 몫. 나머지는 사람마다 정해진 평소 옷
 const TASTE := {tower = [.16, .24, .03, .03, .16, .02], mid = [.14, .10, .10, .07, .18, .06], old = [.12, .05, .12, .14, .18, .04], row = [.08, .03, .20, .14, .14, .06], beach = [.0, .0, .08, .08, .30, .16], fact = [.03, .0, .22, .24, .05, .03], sub = [.06, .02, .16, .12, .18, .14], town = [.05, .01, .12, .24, .16, .06], wild = [.06, .0, .14, .26, .06, .10]}
 
+static var cold := false ## 겨울이면 누구나 두껍게 입는다(weather.gd가 정한다)
+const DOWN := ["#23262c", "#2f3a4d", "#5a3030", "#3b4a3e", "#6a6460", "#8b3a2c", "#1f2b3f", "#7a6a52", "#45505c"]
+static func _winter(p, r: float, r2: float) -> void:
+	p.bare = false; p.cut.z = 0; p.cut.y = 0; p.shades = false
+	if p.hat in ["", "ball"] and randf() < (.55 if p.job != "suit" else .2): p.hat = "beanie"; p.hatc = _any(["#23262c", "#7a2f34", "#33466b", "#5a5a5c", "#c9c3b4", "#2d4438", "#8a6d4a"])
+	if p.job == "hard": return
+	if r < (.62 if p.job != "suit" else .9): _on(p, "coat", _pants(p), COAT + DOWN)
+	elif r < .86: _on(p, "hoodp", _pants(p), SWEAT + DOWN)
+	else: _on(p, "jacket" if p.long else "denim", _pants(p), DOWN)
+	if r2 < .4: p.legs = _any(["#1f242e", "#2b2f36", "#2b3850", "#3a332c"])
 static func _any(l: Array) -> Color: return Color(l[randi() % l.size()])
 
 static func dress(p, place: String, rain: float, hour: float) -> void:
@@ -16,6 +26,7 @@ static func dress(p, place: String, rain: float, hour: float) -> void:
 	var r := randf(); var r2 := randf(); var work: bool = p.job == "hard"; var night := hour < 6.5 or hour > 20.0; var f: bool = p.long
 	if night and p.shades: p.shades = false
 	if p.kind != "ped": return
+	if cold: _winter(p, r, r2); return
 	if rain > .15: # 비: 우비와 장화, 후드, 외투
 		if r < .34 and p.job != "suit": _on(p, "rain", "rboot" if r2 < .6 else _pants(p), SLICK)
 		elif r < .52 and not work and p.job != "suit": _on(p, "hoodp", _pants(p), SWEAT)

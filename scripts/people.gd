@@ -314,7 +314,7 @@ func tick(dt1: float) -> void:
 		elif p.air:
 			p.vy -= 14 * dt; p.y += p.vy * dt
 			if p.y <= g:
-				if p == game.me and p.down <= 0: Sfx.play("step" if p.inside or World.paved(p.x, p.z) else "grass", clampf(-p.vy * .13, .3, 1), .85); Sfx.play("cloth", .3); game.mv *= .7; if p.vy < -8: Sfx.buzz(40, .5)
+				if p == game.me and p.down <= 0: Sfx.play("snow" if not p.inside and game.weather.deep(p.x, p.z) else "step" if p.inside or World.paved(p.x, p.z) else "grass", clampf(-p.vy * .13, .3, 1), .85); Sfx.play("cloth", .3); game.mv *= .7; if p.vy < -8: Sfx.buzz(40, .5)
 				var v1 := -p.vy; p.y = g; p.air = false; p.vy = 0; if p.kind == "player" or p.roof: game.moves.land(p, v1)
 		else:
 			if p.y - g > .5: p.air = true; p.vy = 0

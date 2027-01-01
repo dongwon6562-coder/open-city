@@ -27,5 +27,6 @@ void fragment() {
 	c *= mix(vec3(1.0), vec3(.60, .55, .48), foot * .75) * (.80 + .34 * v); float w = wet_k * clamp(n.y, 0.0, 1.0);
 	ALBEDO = min(c, vec3(.85)) * mix(1.0, .62, w); ROUGHNESS = mix(clamp(rough + .08, .32, 1.0), .28, w); SPECULAR = metal ? mix(.5, .15, rust) : .2; AO = mix(.3, 1.0, sky_vis(wp, n)); AO_LIGHT_AFFECT = .18;
 	NORMAL_MAP = vec3(m.rg, 1.0); NORMAL_MAP_DEPTH = 1.3 * clamp(1.5 - dist / 50.0, 0.0, 1.0);
+	SNOWY(wp, n.y)
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

@@ -12,5 +12,6 @@ void fragment() {
 	float w = wet_k * clamp(n.y, 0.0, 1.0); ALBEDO = c.rgb * pow(COLOR.rgb, vec3(2.2)) * mix(1.0, .65, w); ROUGHNESS = mix(rough, .3, w); SPECULAR = mix(spec, .5, w); AO = mix(.3, 1.0, sky_vis(wp, n)); AO_LIGHT_AFFECT = .15;
 	if (cut > 0.0) { ALPHA = c.a * COLOR.a; ALPHA_SCISSOR_THRESHOLD = cut; }
 	if (!FRONT_FACING) NORMAL = -NORMAL;
-	EMISSION = lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
+	SNOWY(wp, n.y)
+	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

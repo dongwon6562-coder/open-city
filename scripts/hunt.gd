@@ -42,7 +42,7 @@ func _lair(i: int) -> Vector2i:
 		var w := Animals.wild_at(c + Vector2i(a, e)); if w.size() and w[0] != Animals.HORSE and c + Vector2i(a, e) not in legs: return c + Vector2i(a, e)
 	return c
 func leg_of(c: Vector2i) -> int: return legs.find(c)
-func leg_time(i: int) -> bool: var L: Array = LEG[i]; var h: float = game.hour; return (h >= L[2] and h < L[3] if L[2] < L[3] else h >= L[2] or h < L[3]) and (L[4].is_empty() or game.weather.kind in L[4])
+func leg_time(i: int) -> bool: var L: Array = LEG[i]; var h: float = game.hour; return (h >= L[2] and h < L[3] if L[2] < L[3] else h >= L[2] or h < L[3]) and (L[4].is_empty() or game.weather.like() in L[4] or game.weather.kind in L[4])
 func leg_ready(i: int) -> bool: return not rec().has("leg%d" % i) and int(rec().get("legc%d" % i, 0)) >= 3 and leg_time(i)
 func leg_at(i: int) -> Vector2: return Animals.wild_at(legs[i])[1]
 func leg_make(i: int, h: Dictionary, r: RandomNumberGenerator) -> void:
@@ -51,7 +51,7 @@ func leg_make(i: int, h: Dictionary, r: RandomNumberGenerator) -> void:
 
 # ---------- 바람과 눈치 ----------
 func _breeze() -> void:
-	var c: float = game.clock; var a := c * .31 + sin(c * .83) * .9 + sin(c * .27) * 1.4; wind = Vector2(cos(a), sin(a)); gust = clampf(.42 + .22 * sin(c * 1.9) + .3 * game.weather.rain + (.2 if game.weather.kind == "storm" else -.15 if game.weather.kind == "fog" else 0.0), .15, 1.0)
+	var c: float = game.clock; var a := c * .31 + sin(c * .83) * .9 + sin(c * .27) * 1.4; wind = Vector2(cos(a), sin(a)); gust = clampf(.42 + .22 * sin(c * 1.9) + .3 * game.weather.rain + (.2 if game.weather.like() == "storm" else -.15 if game.weather.kind == "fog" else 0.0), .15, 1.0)
 ## 내 냄새가 이 짐승에게 닿는 거리. 바람이 나에게서 짐승 쪽으로 불면 멀리 간다
 func smell(to: Vector2) -> float: return lerpf(5.0, 30.0 + 34.0 * gust, smoothstep(.35, .92, to.normalized().dot(wind))) * (.35 if game.clock < float(rec().get("scent", -1.0)) else 1.0)
 func reach(b: Animals.Beast, me: Vector2, v: float) -> Array: ## 알아채는 거리와 까닭

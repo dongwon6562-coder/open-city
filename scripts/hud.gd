@@ -179,6 +179,7 @@ func _use() -> void:
 	elif game.saddle.label() != "": game.saddle.use()
 	elif game.homes.label() != "": game.homes.use()
 	elif game.camp.spot() != "": game.camp.pitch()
+	elif game.brawl.snow_label() != "": game.brawl.snow_use()
 func _use_name() -> String:
 	if game.story.label() != "": return game.story.label()
 	if game.car: return game.outdoors.label() if game.outdoors.on() else game.shops.bay() if game.shops.bay() != "" else game.outdoors.shore()
@@ -203,7 +204,7 @@ func _use_name() -> String:
 	if game.saddle.near() != null and game.saddle.label() != "": return game.saddle.label()
 	if game.rooms.cur: return game.rooms.label()
 	if not game.rooms.near_door().is_empty(): return "들어가기"
-	var np: Dictionary = game.shops.near(); return (game.outdoors.shore() if game.outdoors.shore() != "" else game.saddle.label() if game.saddle.label() != "" else game.homes.label() if game.homes.label() != "" else game.camp.spot()) if np.is_empty() else "시작" if np.k == "job" else "들어가기"
+	var np: Dictionary = game.shops.near(); return (game.outdoors.shore() if game.outdoors.shore() != "" else game.saddle.label() if game.saddle.label() != "" else game.homes.label() if game.homes.label() != "" else game.camp.spot() if game.camp.spot() != "" else game.brawl.snow_label()) if np.is_empty() else "시작" if np.k == "job" else "들어가기"
 
 func _up(i: int) -> void:
 	if touches.has(i) and touches[i].role == "map" and menu and touches.size() == 1 and touches[i].far < 12: map_tap(touches[i].pos)
@@ -773,6 +774,7 @@ var tune := false
 ## 조작 설정: 누를 때마다 다음 값으로 바뀐다
 const CREDIT := "소리: Nicholas A. Judy, muted.io, USC Cinema, Still North Media, Piotrek Zyla, marc0, Peter Stets, dsithomson  ·  음악: Loyalty Freak Music, HoliznaCC0, John Bartmann  ·  목소리: Kokoro-82M (Apache 2.0)  ·  사람: MakeHuman  ·  재질, 나무, 가구: Poly Haven"
 func _tune(x: float, y: float, w: float, _m: float) -> void:
+	_button(Rect2(x + w - 190, y - 62, 190, 46), "계절: " + ["저절로", "겨울", "가을"][game.weather.season], func(): game.weather.pick((game.weather.season + 1) % 3))
 	var o: Dictionary = game.opt
 	var pct := func(v: float) -> String: return "%d%%" % roundi(v * 100)
 	var up := func(v: float) -> float: return .4 if v >= 1.95 else snappedf(v + .2, .2)

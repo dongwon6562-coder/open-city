@@ -89,7 +89,7 @@ static func water(v: Vector2) -> String:
 	for l in World.lakes: if absf(v.x - l[1][0]) < 1600 and Geometry2D.is_point_in_polygon(v, _poly(l)): return l[0]
 	return "북쪽 바다" if v.y < -4300 else "도시 앞바다" if v.y > -1700 else "바다"
 func bites(f: Array, at: String) -> bool:
-	var c: Dictionary = COND.get(f[0], {}); var h: float = game.hour; if f[6] and h > 5.5 and h < 20 or c.has("h") and (h < c.h[0] or h > c.h[1]) or c.has("w") and game.weather.kind not in c.w or c.has("at") and c.at != at: return false
+	var c: Dictionary = COND.get(f[0], {}); var h: float = game.hour; if f[6] and h > 5.5 and h < 20 or c.has("h") and (h < c.h[0] or h > c.h[1]) or c.has("w") and game.weather.like() not in c.w or c.has("at") and c.at != at: return false
 	return f[4] != 1.1 or not game.jobs.rec.has("fish_" + f[0])
 ## 도감에 적는 무는 때
 static func hint(f: Array) -> String:
@@ -99,7 +99,7 @@ static func hint(f: Array) -> String:
 	elif c.has("h"): o.append("새벽" if c.h[1] < 9.1 else "아침" if c.h[1] < 12 else "저녁" if c.h[0] > 12 else "낮")
 	if c.has("w"): var w: Array = c.w; o.append("맑은 날" if w == ["clear"] else "비 안 올 때" if "clear" in w and "cloud" in w else "안개나 맑음" if "clear" in w else "흐린 날" if "cloud" in w else "비, 안개" if "fog" in w else "비")
 	return " · ".join(o)
-func good() -> float: return (.7 if absf(game.hour - 6.5) < 1.8 or absf(game.hour - 19) < 1.6 else 1.0) * (.75 if game.weather.kind == "rain" else 1.0) ## 해 뜰 때와 질 때, 비 올 때 잘 문다
+func good() -> float: return (.7 if absf(game.hour - 6.5) < 1.8 or absf(game.hour - 19) < 1.6 else 1.0) * (.75 if game.weather.like() == "rain" else 1.0) ## 해 뜰 때와 질 때, 비 올 때 잘 문다
 func worth(e: Dictionary) -> int:
 	for f in FISH: if f[0] == e.k: return maxi(3, int(float(e.kg) * f[3] * 1.25))
 	return 3

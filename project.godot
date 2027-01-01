@@ -82,6 +82,22 @@ night_k={
 "type": "float",
 "value": 0.0
 }
+snow_k={
+"type": "float",
+"value": 0.0
+}
+winter_k={
+"type": "float",
+"value": 0.0
+}
+track_map={
+"type": "sampler2D",
+"value": ""
+}
+track_o={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 wet_k={
 "type": "float",
 "value": 0.0

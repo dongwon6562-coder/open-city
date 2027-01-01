@@ -11,5 +11,6 @@ void fragment() {
 	vec3 c = texture(tex, q).rgb * pow(COLOR.rgb, vec3(2.2)); float up = clamp(n.y, 0.0, 1.0); float w = wet_k * up * wetness;
 	if (a.y < .5) c *= .82 + .18 * texture(tex, vec2(wp.x + wp.z, wp.y * .12) * .35).r * 1.6; // 흘러내린 물 자국
 	ALBEDO = c * mix(1.0, .6, w); ROUGHNESS = mix(rough, .25, w); SPECULAR = mix(spec, .6, w); AO = mix(.25, 1.0, sky_vis(wp, n)); AO_LIGHT_AFFECT = .18;
+	SNOWY(wp, n.y)
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

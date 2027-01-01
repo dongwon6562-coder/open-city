@@ -51,5 +51,6 @@ void fragment() {
 	ALBEDO = c * (1.0 - met * .8); EMISSION = glow + (env * f * (1.0 - met) + c * env * met * .95) * mix(.35, 1.0, ao); ROUGHNESS = rg; SPECULAR = .25; METALLIC = met * .5; AO = ao * mix(.35, 1.0, open); AO_LIGHT_AFFECT = .4;
 	if (k == 13 || k == 14 || k == 15) BACKLIGHT = c * .55 * open;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
+	SNOWY(wp, n.y)
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

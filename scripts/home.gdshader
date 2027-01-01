@@ -16,5 +16,6 @@ void fragment() {
 	}
 	float dist = length(VERTEX); vec2 b = (m.rg * 2.0 - 1.0) * clamp(1.4 - dist / 45.0, 0.0, 1.0); float up = clamp(n.y, 0.0, 1.0); n = normalize(n + (u * b.x + v * b.y) * .9);
 	ALBEDO = min(c, vec3(.92)) * mix(1.0, .62, wet_k * up); ROUGHNESS = mix(clamp(m.b + .1, .3, 1.0), .3, wet_k * up); SPECULAR = k == 6 ? .5 : .22; AO = mix(.3, 1.0, sky_vis(wp, wn)); AO_LIGHT_AFFECT = .18; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	SNOWY(wp, wn.y)
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

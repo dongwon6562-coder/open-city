@@ -111,5 +111,6 @@ void fragment() {
 	ALBEDO = c * (1.0 - f) * (1.0 - met * .75) * (1.0 - flake * .5); EMISSION = glow + (env * f + c * soft * flake * 1.1 + c * mix(env, soft, k == 20 ? .6 : .15) * met * .85) * mix(.4, 1.0, ao);
 	ROUGHNESS = mix(rg, .7, br); SPECULAR = k == 0 ? (mods.x > 1.5 && mods.x < 2.5 ? .16 : .30) : k == 2 || k == 20 ? .5 : .22; METALLIC = met * .5; AO = ao * mix(.40, 1.0, open) * (k == 0 ? .75 : 1.0); AO_LIGHT_AFFECT = .35;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
+	if (snow_k > .01 && k == 0 && n.y > .5 && kind < 7.5) { float a_ = vn(op * 3.1) * .6 + vn(op * 11.0) * .4, s_ = smoothstep(.0, .22, snow_k * (.55 + .75 * fract(st.y * 7.3 + st.x * 3.1)) - a_ * .62 - (1.0 - n.y) * 1.3) * open; ALBEDO = mix(ALBEDO, snow_col(wp), s_); EMISSION *= 1.0 - s_; ROUGHNESS = mix(ROUGHNESS, .85, s_); METALLIC *= 1.0 - s_; }
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

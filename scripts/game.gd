@@ -67,7 +67,7 @@ func _ready() -> void:
 
 # ---------- 저장 ----------
 func save() -> void:
-	Keep.put(SAVE, JSON.stringify({v = 2, at = keep.at, cash = cash, clock = clock, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}), true)
+	Keep.put(SAVE, JSON.stringify({v = 2, sky = weather.pack(), at = keep.at, cash = cash, clock = clock, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}), true)
 
 func load_save() -> void:
 	var d := Keep.load_(SAVE)
@@ -77,6 +77,7 @@ func load_save() -> void:
 	for k in opt: if od.has(k): opt[k] = od[k]
 	quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
 	story.unpack(d.get("story", {})); health = shops.max_hp
+	weather.unpack(d.get("sky", {}))
 	if Weather.KINDS.has(d.get("weather", "")): weather.set_kind(d.weather, true)
 	if not fresh and meter.loop < 2: keep.unpack(d.get("at")) # 켜자마자 두 번 잇달아 꺼진 자리에서는 잇지 않는다
 	for i in d.get("found", []): if int(i) < City.pickups.size(): City.pickups[int(i)].got = true
@@ -148,7 +149,7 @@ func _lights(dt: float) -> void:
 	# 눈이 익듯이: 높은 건물 사이에서는 조금 밝게, 탁 트인 곳에서는 조금 어둡게
 	var o := 0.0
 	for v in [Vector2.ZERO, Vector2(18, 0), Vector2(-18, 0), Vector2(0, 18), Vector2(0, -18)]: o += World.sky_open(px + v.x, pz + v.y) * .2
-	var ex := lerpf(lerpf(1.60, .78, smoothstep(.3, .9, o)), 1.45, night); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); snap_eye = false
+	var ex := lerpf(lerpf(1.60, .78, smoothstep(.3, .9, o)), 1.45, night) * (1.0 - .30 * weather.cover * (1.0 - night) * smoothstep(.25, .8, o) * (1.0 - .45 * weather.cloud)); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); snap_eye = false
 	if weather.bolt > 0: env.background_energy_multiplier = 1 + weather.bolt * 3; env.ambient_light_energy = 1.6 * weather.bolt + .5
 	elif env.background_energy_multiplier > 1: env.background_energy_multiplier = 1; _set_env()
 	for p in _hid: City._set_prop(p)
@@ -535,7 +536,7 @@ func _walk(dt: float) -> void:
 	var x0 := me.x; var z0 := me.z; people.move(me, w.x, w.y, me.speed, dt)
 	var real := Vector2(me.x - x0, me.z - z0) / maxf(dt, .001); if real.length() < me.speed * .8: mv = real; me.speed = minf(me.speed, real.length() + .3) # 벽에 막히면 제자리 뛰기를 하지 않는다
 	var pv := me.phase; people.pace(me, me.speed, dt)
-	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step" if me.inside or me.y > World.land(me.x, me.z) + .4 or World.paved(me.x, me.z) else "grass", clampf(.08 + me.speed * .035, .1, .34), randf_range(.92, 1.08))
+	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step" if me.inside or me.y > World.land(me.x, me.z) + .4 else "snow" if weather.deep(me.x, me.z) else "step" if World.paved(me.x, me.z) else "grass", clampf(.08 + me.speed * .035, .1, .34), randf_range(.92, 1.08))
 
 func _drive(_dt: float) -> void:
 	car.st = clampf(hud.steer, -1, 1); car.thr = hud.gas if me.via.is_empty() else 0.0; car.brake = hud.brake; car.hand = hud.hand; var lv := int(car.mod.get("nos", 0))
@@ -742,8 +743,8 @@ func _audio() -> void:
 	if car: feel.sound(car)
 	else: for k in ["gravel", "turf", "rattle"]: Sfx.loop(k, 0.0)
 	var hard: float = clampf((absf(car.vx * -car.fwd().y + car.vz * car.fwd().x) - 2) / 9, .25, 1) if car else 0.0
-	Sfx.loop("skid", .5 * hard * (1.0 - weather.wet * .6) if car and car.skid else 0.0, .86 + hard * .2)
-	Sfx.loop("tyre", clampf(v / 34, 0, 1) * (.45 if car.on == 0 else .16) if car and car.grounded and not Rides.boat(car) else 0.0, .7 + v * .014); if sights.ride.is_empty(): Sfx.loop("wind", clampf((v - (18 if not car or not car.spec.has("cls") else 7)) / 40, 0, 1) * (.5 if not car or not car.spec.has("cls") else .8), .85 + v * .01)
+	Sfx.loop("skid", .5 * hard * (1.0 - weather.wet * .6) * (1.0 - .7 * weather.cover) if car and car.skid else 0.0, .86 + hard * .2)
+	Sfx.loop("tyre", clampf(v / 34, 0, 1) * (.45 if car.on == 0 else .16) if car and car.grounded and not Rides.boat(car) else 0.0, .7 + v * .014); if sights.ride.is_empty(): Sfx.loop("wind", maxf(weather.gust(), clampf((v - (18 if not car or not car.spec.has("cls") else 7)) / 40, 0, 1) * (.5 if not car or not car.spec.has("cls") else .8)), .85 + v * .01)
 	# 가까운 차 네 대와 경찰차 두 대: 다가오면 높고 멀어지면 낮다
 	var mine := Vector2(car.vx, car.vz) if car else Vector2.ZERO; var near := []; var cops := []
 	if not me.inside: for c in cars.list:
@@ -760,7 +761,7 @@ func _audio() -> void:
 		var c = cops[i][1]; Sfx.siren(i, Vector3(c.x, c.y + 1.6, c.z), 343.0 / clampf(343.0 + (Vector2(c.vx, c.vz) - mine).dot(cops[i][2]), 260, 450), true)
 	# 동네마다 다른 배경 소리
 	_far_t -= dt; var kind := World.district(px, pz); var night: float = 1.0 if hour > 21 or hour < 5.5 else 0.0; var shore := World.shore(px, pz); var tall: float = {tower = 1.0, mid = .75, old = .5, row = .4}.get(kind, .1); var up := clampf((me.y - World.land(px, pz)) / 60, 0, .7)
-	var busy: float = {tower = 1.0, mid = .85, old = .45, fact = .25, beach = .15, row = .2}.get(kind, .0) * (1 - night * .45); var calm: float = {row = .8, old = .5, sub = .45, fact = .7, mid = .25, beach = .3}.get(kind, 0.0) * (1 - night * .4); var green := (1.0 if kind == "sub" else .35 if kind in ["row", "beach"] else 0.0); var g := (1.0 - up) * (.32 if me.inside else .75 if car else 1.0); var dry: float = 1.0 - weather.rain * .7
+	var busy: float = {tower = 1.0, mid = .85, old = .45, fact = .25, beach = .15, row = .2}.get(kind, .0) * (1 - night * .45); var calm: float = {row = .8, old = .5, sub = .45, fact = .7, mid = .25, beach = .3}.get(kind, 0.0) * (1 - night * .4); var green := (1.0 if kind == "sub" else .35 if kind in ["row", "beach"] else 0.0); var g := (1.0 - up) * (.32 if me.inside else .75 if car else 1.0); var dry: float = (1.0 - weather.rain * .7) * (.2 if weather.winter else 1.0)
 	if shore < 0: busy *= .3; calm = 0.0; green = 0.0
 	_wet_t -= dt
 	if _wet_t <= 0 and shore < 140: # 둘레에 물이 넓으면 바다, 좁으면 강

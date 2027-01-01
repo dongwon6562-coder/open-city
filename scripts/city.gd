@@ -351,6 +351,10 @@ func set_night(k: float) -> void:
 	_bulb_mat2.albedo_color = Color.WHITE * (.6 + k * 1.3)
 	_bulb_mat.albedo_color = Color("#fff0c8") * (.45 + k * 1.6)
 
+## 쌓인 눈 0~1: 낙엽은 묻히고, 엔진 재질을 쓰는 바닥은 하얘진다
+func set_snow(k: float) -> void:
+	_mats.litter.set_shader_parameter("cut", .5 if k < .3 else 2.0)
+	for e in ["sand", "grass"]: if _mats.get(e) is StandardMaterial3D: var m: StandardMaterial3D = _mats[e]; m.emission_enabled = k > .02; m.emission = Color(.20, .21, .23) * k
 ## 젖은 정도 0~1: 길이 짙어지고 하늘빛이 비친다
 var _wet := -1.0
 func set_wet(w: float) -> void:

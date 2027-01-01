@@ -21,7 +21,9 @@ static func soil(c) -> Array: ## 네 바퀴 굴림과 큰 바퀴는 흙에서 �
 	var s: Array = SOIL[c.on]; if c.on == ROAD or kind(c)[0] != "a": return s
 	return [lerpf(s[0], 1, .38), s[1] * .5, lerpf(s[2], 1, .5), lerpf(s[3], 1, .3), s[4]]
 ## 물이 고인 길을 빨리 달리면 바퀴가 뜬다
-static func wet(c, w: float, v: float) -> float: return (1 - .3 * w) * (1 - .24 * clampf((w - .45) * 2.5, 0, 1) * clampf((v - 24) / 14, 0, 1) / float(c.spec.get("grip", 1.0)))
+static var snow := 0.0 ## 쌓인 눈(weather.gd가 정한다)
+static func icy(c) -> float: return 1 - snow * (.20 if kind(c)[0] == "a" else .31) * (.8 if c.on == ROAD else 1.0) ## 눈길: 네 바퀴 굴림은 덜 미끄러진다
+static func wet(c, w: float, v: float) -> float: return icy(c) * (1 - .3 * w) * (1 - .24 * clampf((w - .45) * 2.5, 0, 1) * clampf((v - 24) / 14, 0, 1) / float(c.spec.get("grip", 1.0)))
 
 # ---------- 부딪힌 자리에 따른 고장 ----------
 static func power(c) -> float: return (1 - .42 * smoothstep(.3, 1.0, c.dmg.r)) * (.45 if c.cough > 0 else 1.0) ## 앞이 부서지면 힘이 빠지고, 많이 다치면 엔진이 쿨럭인다
@@ -34,10 +36,11 @@ static func ail(c, dt: float, g) -> void:
 	c.cough -= dt
 	if c.hp < c.spec.hp * .4 and c.thr > .3 and c.cough < -.8 and randf() < dt * .7: c.cough = randf_range(.25, .7); if absf(c.x - g.px) + absf(c.z - g.pz) < 45: Sfx.at("pop", Vector3(c.x, c.y + .6, c.z), .5, randf_range(.7, .9)); g.puff(g.feel._tail(c), Vector3(0, .8, 0), .4, 1.2, .8, Color(.12, .12, .12, .5))
 	var v := absf(c.speed()); if v < 6 or not c.grounded or absf(c.x - g.px) + absf(c.z - g.pz) > 55: return
-	if c.on != ROAD: g.feel._dust(c, v, dt * .5)
+	if snow > .3: g.feel._powder(c, v, dt * .5)
+	elif c.on != ROAD: g.feel._dust(c, v, dt * .5)
 	elif g.weather.wet > .5 and v > 9 and randf() < dt * v * .3: g.feel._spray(c)
 ## 앞이 젖었거나 흙이면 조심해서 몬다. 1이면 평소대로
-static func care(c, w: float) -> float: return 1 - .16 * w - (.12 if c.on != ROAD else 0.0)
+static func care(c, w: float) -> float: return 1 - .16 * w - .12 * snow - (.12 if c.on != ROAD else 0.0)
 
 var game; var _said := {}; var _thr := 0.0; var _rough := 0.0; var _t := 0.0; var _bz := 0.0; var _was := 0; var _swap := 0.0
 func setup(g) -> void: game = g
@@ -56,12 +59,17 @@ func tick(dt: float) -> void:
 	if kind(c)[4] and _thr > .7 and c.thr < .2 and c.rpm > .62 and v > 14: # 발을 떼면 배기구가 튄다
 		for q in kind(c)[4]: get_tree().create_timer(.06 + q * .11).timeout.connect(func(): Sfx.play("pop", .4, randf_range(.9, 1.2)))
 	_thr = lerpf(_thr, c.thr, 1 - exp(-9 * dt)) if c.thr > _thr else maxf(c.thr, _thr - dt * 5)
-	if c.on != ROAD and c.grounded and v > 5: _dust(c, v, dt)
+	if snow > .3 and c.grounded and v > 6: _powder(c, v, dt)
+	elif c.on != ROAD and c.grounded and v > 5: _dust(c, v, dt)
 	elif game.weather.wet > .5 and c.on == ROAD and v > 12 and c.grounded and randf() < dt * v * .5: # 젖은 길에서는 바퀴가 물을 튀긴다
 		_spray(c)
 	_tell(c, v)
 func _spray(c) -> void: game.puff(_tail(c) + Vector3(randf() - .5, -.15, randf() - .5), Vector3(c.vx * .35, 1.1, c.vz * .35), .6, 3.2, .55, Color(.85, .9, .95, .2))
 func _tail(c) -> Vector3: var f: Vector2 = c.fwd(); return Vector3(c.x - f.x * c.spec.L * .5, c.y + .35, c.z - f.y * c.spec.L * .5)
+func _powder(c, v: float, dt: float) -> void: ## 바퀴가 걷어 올린 눈가루
+	if randf() > dt * (v * (.5 if c.on == ROAD else 1.6) + (16 if c.spun or c.skid else 0)): return
+	var f: Vector2 = c.fwd(); var sd := 1.0 if randf() < .5 else -1.0; var o := _tail(c) + Vector3(-f.y * sd * c.spec.W * .4, -.2, f.x * sd * c.spec.W * .4)
+	game.puff(o, Vector3(c.vx * .3 + randf() - .5, randf_range(.5, 1.5), c.vz * .3 + randf() - .5), .30, 2.6, .9, Color(.92, .95, 1.0, .34 if c.on == ROAD else .55))
 func _dust(c, v: float, dt: float) -> void:
 	if randf() > dt * (10 + v * 1.3 + (14 if c.spun else 0)): return
 	var damp: float = game.weather.wet; var k := {DIRT: Color("#c9b08a"), GRASS: Color("#a8a27a"), SAND: Color("#ecdcb8")}; var col: Color = k[c.on]; var f: Vector2 = c.fwd(); var sd := 1.0 if randf() < .5 else -1.0
@@ -74,6 +82,7 @@ func _dust(c, v: float, dt: float) -> void:
 func _tell(c, v: float) -> void:
 	if not game.opt.tips or game.hud._toast_t > 0: return
 	var k := ""
+	if snow > .35 and v > 9: k = "눈길이라 미끄러워요. 미리 천천히 도세요. SUV와 픽업은 덜 미끄러져요"
 	if absf(c.bent) > .22 and v > 8: k = "바퀴가 틀어져 %s으로 쏠려요. 정비소에서 고치세요" % ("오른쪽" if c.bent > 0 else "왼쪽")
 	elif c.dmg.r > .6 and v > 5: k = "앞이 부서져 힘이 빠졌어요. 정비소에서 고치세요"
 	if k and not _said.has(k.right(12)): _said[k.right(12)] = 1; game.hud.toast(k)

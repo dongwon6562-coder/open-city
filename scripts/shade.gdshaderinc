@@ -24,3 +24,4 @@ vec3 env_at(vec3 r, vec3 wp, float open, float blur) {
 	return mix(mix(vec3(.10, .10, .105) * mix(.3, 1.0, open), vec3(.02), night_k), mix(sky, wall, s.b * step(0.0, r.y)), smoothstep(-.06, .0, r.y));
 }
 float h21(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+#include "res://scripts/snow.gdshaderinc"

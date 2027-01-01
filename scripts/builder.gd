@@ -932,9 +932,9 @@ func _instances() -> void:
 static func make_shared() -> Dictionary:
 	var S := {}
 	# 나무: 실물 스캔을 줄인 그물(tools/trees.py). 0, 1 활엽수, 2, 3 침엽수
-	S.tree = []; S.low = []; S.kin = []; var fm := City._sm("tree", {tex = load("res://assets/trees/cards.webp")}); var lm := City._sm("treefar", {tex = load("res://assets/trees/far.webp"), tex_n = load("res://assets/trees/far_n.webp")})
+	S.tree = []; S.low = []; S.kin = []; var fm := City._sm("tree", {tex = load("res://assets/trees/cards.webp"), bare = load("res://assets/trees/cards_bare.webp")}); var em := City._sm("tree", {tex = load("res://assets/trees/cards.webp"), ever = 1.0}); var lm := City._sm("treefar", {tex = load("res://assets/trees/far.webp"), bare = load("res://assets/trees/far_bare.webp"), tex_n = load("res://assets/trees/far_n.webp")})
 	for t in 4:
-		var n: String = ["oak", "elm", "fira", "firb"][t]; var me: ArrayMesh = load("res://assets/trees/%s.res" % n).duplicate(); me.surface_set_material(0, City._sm("matte", {tex = City.tex("bark" if t < 2 else "bark_pine"), tex_n = City.tex("bark_n" if t < 2 else "bark_pine_n"), tri = .9, bump = 1.0})); me.surface_set_material(1, fm); S.tree.append(me)
+		var n: String = ["oak", "elm", "fira", "firb"][t]; var me: ArrayMesh = load("res://assets/trees/%s.res" % n).duplicate(); me.surface_set_material(0, City._sm("matte", {tex = City.tex("bark" if t < 2 else "bark_pine"), tex_n = City.tex("bark_n" if t < 2 else "bark_pine_n"), tri = .9, bump = 1.0})); me.surface_set_material(1, fm if t < 2 else em); S.tree.append(me)
 		var lo: ArrayMesh = load("res://assets/trees/%s_far.res" % n).duplicate(); lo.surface_set_material(0, lm); S.low.append(lo); var z: Vector3 = lo.get_aabb().size; var z0: Vector3 = S.low[0].get_aabb().size; S.kin.append(Vector2(z.x / z0.x, z.y / z0.y))
 	# 길가 물건: tools/cars/furnish.py가 구운 그물. 가까운 것과 먼 것
 	S.kit = {}; var km := City._sm("kit", {}); var kg := City._sm("carglass", {})

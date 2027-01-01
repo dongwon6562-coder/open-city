@@ -9,6 +9,7 @@ const ITEMS := {
 	lid = {n = "쓰레기통 뚜껑", use = 7, thr = 17.0, frag = "#8b9094", snd = "ping"},
 	plank = {n = "각목", use = 5, thr = 16.0, frag = "#9a7a52", snd = "bump"},
 	chair = {n = "의자", use = 2, thr = 30.0, frag = "#7a5232", snd = "crash"},
+	snowball = {n = "눈뭉치", use = 1, thr = 3.0, frag = "#f2f6fb", snd = "snowhit"},
 	club = {n = "떨어진 방망이", use = 10, thr = 18.0, frag = "#c08a4e", snd = "bump"},
 }
 ## 맞은 자리에 따른 휘청임의 길이
@@ -47,7 +48,8 @@ static func meshes(bat: Geo, m: Material) -> Array:
 		c.box(s * .19, -.70, .58, .035, .035, .44, W); c.box(s * .19, -.52, .62, .022, .36, .03, D)
 	for z in [-.08, .06, .20]: c.box(0, -.31, z, .36, .022, .07, D)
 	c.box(0, -.51, .36, .42, .42, .035, W.lightened(.08)); c.box(0, -.70, .62, .36, .022, .03, D)
-	return [["bottle", b, 1, m], ["lid", l, 1, m], ["plank", w, 1, m], ["chair", c, 1, m], ["club", bat, 1, m]]
+	var sb := Geo.new(); sb.ball(Vector3(0, -.315, .035), Vector3(.05, .047, .05), Color("#eef3f9"))
+	return [["bottle", b, 1, m], ["lid", l, 1, m], ["plank", w, 1, m], ["chair", c, 1, m], ["club", bat, 1, m], ["snowball", sb, 1, m]]
 
 # ---------- 자세 ----------
 static func _h(p, r: Vector3, l: Vector3) -> Dictionary: return {r = Street.h(p, r.x, r.y, r.z), l = Street.h(p, l.x, l.y, l.z), pr = Vector3(-.8, -.7, -.3), pl = Vector3(.8, -.7, -.3), fist = .9}
@@ -269,6 +271,27 @@ func near(): # 주울 수 있는 물건
 	if best and (game.rooms.cur != null and game.rooms.label() != "" or game.rooms.cur == null and (not game.rooms.near_door().is_empty() or not game.shops.near().is_empty())): return null # 문과 계산대가 먼저다
 	return best
 func label() -> String: var e = near(); return "" if e == null else ITEMS[e.k].n + " 집기"
+# ---------- 눈싸움 (1.5.9) ----------
+var _still := 0.0; var _back := [] ## 가만히 선 시간, 눈을 되던질 사람 [사람, 남은 시간, 던지는 중]
+const SNOWY_ := ["하하! 나도 간다!", "어디 한번 해 보자고!", "받아라!"]; const SNOWN := ["차가워! 뭐 하는 거예요?", "지금 장난해요?", "옷 다 젖었잖아요!"]
+func snow_label() -> String: ## 다른 할 일이 없을 때만 나온다
+	var me = game.me; return "눈 뭉치기" if _still > .5 and not game.car and not game.saddle.on and not holds() and me.down <= 0 and me.mo.is_empty() and not me.air and me.y < World.land(me.x, me.z) + .5 and World.land(me.x, me.z) > World.SEA + .8 and game.weather.deep(me.x, me.z) and game.state == "play" and game.stars == 0 else ""
+func snow_use() -> void:
+	var F: Fight = game.fight; old_w = F.weapon; F.weapon = "snowball"; F.reload = 0; F.combo = 0; left = 1; game.me.duck = .8; Sfx.play("snow", .8, .8); game.hud.toast("눈뭉치  ·  던지기를 누르세요")
+func _snowed(p, by) -> void: ## 눈뭉치에 맞았다: 웃으며 되던지는 사람과 화내는 사람
+	if p == game.me: game.shake = maxf(game.shake, .15); Sfx.buzz(25, .4); return
+	if p.kind == "foe": reel(p, "head", 1.0, .25); return
+	p.kx += (p.x - by.x) * .05; p.kz += (p.z - by.z) * .05
+	if by != game.me or p.kind in ["player", "clerk"]: return
+	if p.kind == "ped" and not p.old and p.flee <= 0 and hash(p.get_instance_id()) % 10 < 7 and not _back.any(func(e): return e[0] == p): game.law.say(p, SNOWY_.pick_random()); _back.append([p, randf_range(1.1, 1.9), false]); Sfx.voice("laugh", p.fem, Vector3(p.x, p.y + 1.5, p.z), .7)
+	else: game.law.say(p, SNOWN.pick_random())
+func _play(dt: float) -> void:
+	_still = _still + dt if game.me.speed < .15 else 0.0
+	for i in range(_back.size() - 1, -1, -1):
+		var e: Array = _back[i]; var p = e[0]; if not is_instance_valid(p) or p.gone or p.ko or p.flee > 0 or game.me.inside: _back.remove_at(i); continue
+		e[1] -= dt; p.stop = .3; p.speed = 0; var d := Vector2(game.me.x - p.x, game.me.z - p.z); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 8 * dt))
+		if not e[2] and e[1] <= 0: e[2] = true; p.weapon = "snowball"; game.fight.start_move(p, "throw")
+		elif e[2] and p.at <= 0: p.weapon = "fist"; _back.remove_at(i)
 func use() -> void:
 	var e = near(); if e == null: return
 	var F: Fight = game.fight; loose.erase(e); if e.key: _seen[e.key] = true
@@ -308,12 +331,13 @@ func _flying(dt: float) -> void:
 			if Vector2(p.x - n.x, p.z - n.z).length() < .46 and n.y > p.y + .1 and n.y < p.y + 1.95 * p.size:
 				if p == game.me and safe(): continue
 				gone = true; shatter(f.k, n)
+				if f.k == "snowball": _snowed(p, f.by); break
 				if p == game.me and holds() and game.fight.weapon == "lid" and game.fight.guard: Sfx.play("parry", .8); wear(); break
 				f.by.at = 0; var dm: float = f.dmg; game.fight.damage(p, dm, f.by, dm > 25); if p != game.me and not p.ko and p.down <= 0: reel(p, "side" if f.k != "chair" else "gut", 1.0, .9)
 				break
 		if not gone and (n.y < City.ground(n.x, n.z, f.p.y) + .04 or City.solid_at(n.x, n.z, n.y) or f.t > 3):
 			gone = true
-			if f.k == "bottle" or randf() < .3: shatter(f.k, f.p)
+			if f.k in ["bottle", "snowball"] or randf() < .3: shatter(f.k, f.p)
 			else: Sfx.at(ITEMS[f.k].snd, f.p, .5); put(f.k, Vector3(f.p.x, City.ground(f.p.x, f.p.z, f.p.y) if not game.me.inside else Rooms.FLOOR, f.p.z), 1)
 		f.p = n; if gone: fly.remove_at(i)
 
@@ -351,6 +375,7 @@ func _place() -> void:
 
 # ---------- 매 순간 ----------
 func tick(dt: float) -> void:
+	_play(dt)
 	var F: Fight = game.fight; var me = game.me; slip = maxf(0, slip - dt); _rest -= dt; open -= dt; me.dodge = maxf(0, me.dodge - dt)
 	if _seen.size() > 900: _seen.clear()
 	_scan -= dt; if _scan <= 0: _scan = .6; _place()

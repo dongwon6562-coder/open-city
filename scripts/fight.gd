@@ -8,7 +8,7 @@ const WEAPONS := {
 	pistol = {name = "권총", price = 600, dmg = 26.0, r = 42.0, cd = .3, mag = 12, load = 1.2, box = 36, box_price = 60, spread = .02},
 	smg = {name = "기관단총", price = 2600, dmg = 14.0, r = 30.0, cd = .085, mag = 30, load = 1.5, box = 90, box_price = 95, spread = .030},
 	rifle = {name = "소총", price = 3800, dmg = 62.0, r = 80.0, cd = .80, mag = 8, load = 2.0, box = 24, box_price = 110, spread = .007},
-	bottle = {name = "빈 병", price = 0}, lid = {name = "쓰레기통 뚜껑", price = 0}, plank = {name = "각목", price = 0}, chair = {name = "의자", price = 0}, club = {name = "떨어진 방망이", price = 0}, # 주워 쓰는 것(brawl.gd)
+	snowball = {name = "눈뭉치", price = 0}, bottle = {name = "빈 병", price = 0}, lid = {name = "쓰레기통 뚜껑", price = 0}, plank = {name = "각목", price = 0}, chair = {name = "의자", price = 0}, club = {name = "떨어진 방망이", price = 0}, # 주워 쓰는 것(brawl.gd)
 	shotgun = {name = "산탄총", price = 1400, dmg = 72.0, r = 20.0, cd = .9, mag = 6, load = 1.8, box = 18, box_price = 90, spread = .05},
 }
 const ORDER := ["fist", "bat", "pistol", "smg", "shotgun", "rifle"]

@@ -107,9 +107,22 @@ void fragment() {
 		float curb = (wild ? smoothstep(.2, .5, g.r) : 1.0) * smoothstep(aa, -aa, abs(d - .17) - .17) * step(d, 1.5); vec3 cc = texture(conc, p * .4).rgb * vec3(.74, .73, .70); c = mix(c, cc, curb * (1.0 - smoothstep(60.0, 160.0, dist)));
 		if (dist < 70.0 && !wild) { float e = 1.0 / 1501.0; vec2 gr = vec2(texture(sdf, us + vec2(e, 0.0)).r - d, texture(sdf, us + vec2(0.0, e)).r - d); float lip = smoothstep(.0, .05, d) * smoothstep(.16, .08, d); n = normalize(n - vec3(gr.x, 0.0, gr.y) * lip * .9); }
 	}
+	float cov = 0.0; vec2 sg = vec2(0.0); // 쌓인 눈: 차가 다닌 자리는 먼저 녹고, 길가에는 밀어낸 눈이 쌓이고, 보도는 사람이 다닌 데가 얇다
+	if (snow_k > .004 && wp.y > .05) {
+		float lim = road_lim(conc, p), k = snow_k * (wild ? 1.0 : mix(snow_bare(wp), 1.0, .0)), dirt = 0.0, tr = 0.0, hg = 0.0; float onw = clamp(walk, 0.0, 1.0) * (1.0 - road);
+		float rl = abs(fract((-d - .2) / 3.4) - .5) * 3.4, rut = (.52 + .48 * smoothstep(.95, .25, abs(rl - .82) + (lim - .5) * .5) * smoothstep(-13.0, -8.5, d)) * smoothstep(-.3, -1.3, d), bank = smoothstep(-1.15, -.45, d + (lim - .5) * .7) * smoothstep(1.25, .5, d + (lim - .5) * .5) * (k3.b > .3 ? 0.0 : 1.0) * (wild ? smoothstep(.2, .5, g.r) : 1.0);
+		float path = smoothstep(1.35, .55, abs(d - 2.9) + (nz(mid) - .5) * .9) * onw; k *= 1.0 - .46 * path;
+		if (road > .0) { float worn = k3.b > .3 ? .35 : .80; k = mix(k, k * mix(.98, 1.0 - worn * 1.08, rut) * mix(1.0, .55 + .9 * nz(big), .6), road); dirt = road * mix(.55, .8, rut); }
+		k = mix(k, snow_k, bank * .95 * step(.35, snow_k)); dirt = max(dirt * (1.0 - bank), bank * .45 * lim); dirt = max(dirt, path * .28);
+		if (track_o.z > .5 && dist < 30.0 && max(abs(p.x - track_o.x), abs(p.y - track_o.y)) < 25.0) { vec2 tu = p / 51.2; float e = 1.5 / 1024.0; tr = texture(track_map, tu).r; sg = (vec2(texture(track_map, tu + vec2(e, 0.0)).r, texture(track_map, tu + vec2(0.0, e)).r) - tr) * smoothstep(30.0, 18.0, dist); tr *= smoothstep(30.0, 22.0, dist); k *= 1.0 - tr * mix(.18, .72, max(road, path * .5)); }
+		cov = smoothstep(.0, .28, k * 1.25 - lim * .85) * smoothstep(.45, .75, n.y) * smoothstep(.05, .5, wp.y + (mid - .5));
+		float f1 = nz(texture(conc, p * .61).r), f2 = nz(texture(conc, p * .13 + .4).g); vec3 sc = vec3(.62, .66, .72) * (.92 + .10 * f2 + .05 * f1) * (1.0 - .22 * tr); sc = mix(sc, vec3(.30, .29, .28) * (.8 + .5 * f1), clamp(dirt * (1.15 - .5 * f2), 0.0, .85)); c = mix(c * mix(1.0, .62, smoothstep(.1, .5, snow_k)), sc, cov);
+		bump *= 1.0 - .88 * cov; sg = sg * 1.5 * cov + (vec2(nz(texture(conc, p * .33 + vec2(.02, 0.0)).r), nz(texture(conc, p * .33 + vec2(0.0, .02)).r)) - nz(texture(conc, p * .33).r)) * (.10 + .55 * bank) * cov * smoothstep(60.0, 15.0, dist);
+		rough = mix(rough, .82, cov); spec = mix(spec, .22, cov);
+	}
 	float damp = smoothstep(.12, -.22, wp.y + (mid - .5) * .25) * (1.0 - walk) * step(.6, n.y); c *= 1.0 - .42 * damp; rough = mix(rough, .38, damp); spec = mix(spec, .4, damp);
-	float w = wet_k * max(road, walk * .8); ROUGHNESS = mix(rough, .16, w * (.7 + .3 * (1.0 - v * .5))); SPECULAR = mix(spec, .12, w); c *= mix(1.0, .6, wet_k * mix(.5, 1.0, max(road, walk)));
-	vec2 b = (nm.rg * 2.0 - 1.0) * bump * clamp(1.4 - dist / 60.0, 0.0, 1.0); n = normalize(n + vec3(b.x, 0.0, -b.y) * .8);
+	float w = wet_k * max(road, walk * .8) * (1.0 - cov); ROUGHNESS = mix(rough, .16, w * (.7 + .3 * (1.0 - v * .5))); SPECULAR = mix(spec, .12, w); c *= mix(1.0, .6, (1.0 - cov) * wet_k * mix(.5, 1.0, max(road, walk)));
+	vec2 b = (nm.rg * 2.0 - 1.0) * bump * clamp(1.4 - dist / 60.0, 0.0, 1.0); n = normalize(n + vec3(b.x, 0.0, -b.y) * .8 + vec3(sg.x, 0.0, sg.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); float open = sky_vis(wp, vec3(0.0)); AO = mix(.48, 1.0, open); AO_LIGHT_AFFECT = .1;
 	if (w > .01 && !wild && dist < 220.0 * detail_k) { // 젖은 길에 하늘, 건물, 켜진 창이 비친다. 웅덩이는 거울에 가깝다
 		vec3 vd = normalize(CAMERA_POSITION_WORLD - wp); float pud = smoothstep(.52, .66, mid * .6 + big * .55) * road; vec3 fine = texture(asph_n, p / 2.6).rgb * 2.0 - 1.0; vec3 rn = normalize(mix(n + vec3(fine.x, 0.0, fine.y) * .35, vec3(0.0, 1.0, 0.0), .62 + .34 * pud)); if (rain_k > .05 && dist < mix(9.0, 15.0, pud)) rn = normalize(rn + ripple(p) * (.35 + .65 * pud) * rain_k * smoothstep(mix(9.0, 15.0, pud), 6.0, dist)); vec3 r = reflect(-vd, rn); r.y = abs(r.y);

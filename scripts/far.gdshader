@@ -21,5 +21,5 @@ void fragment() {
 		EMISSION = mix(vec3(1.0, .72, .4), vec3(.75, .88, 1.0), step(.9, h) * (1.0 - blur)) * win * lit * night * .75;
 		ROUGHNESS = mix(.9, .5, win); SPECULAR = mix(.2, .5, win);
 	} else { ROUGHNESS = .95; SPECULAR = .1; }
-	ALBEDO = a;
+	ALBEDO = a; SNOWY(wp, normalize(wn).y)
 }
