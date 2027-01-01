@@ -11,5 +11,7 @@ func _initialize() -> void:
 	var s: Script = load("res://tests/%s.gd" % OS.get_environment("TEST")); set_script(s); call("_initialize")
 G
 sed -i 's/^\[application\]$/[application]\nrun\/main_loop_type="RelRunner"\nrun\/flush_stdout_on_print=true\nrun\/flush_stdout_on_print.release=true/' project.godot
+# 첫 장면을 비운다: 그대로 두면 검사가 켠 게임과 본래 게임이 함께 돌아 느리고 결과가 섞인다
+printf '[gd_scene format=3]\n[node name="Empty" type="Node"]\n' > tests/empty.tscn; sed -i 's#^run/main_scene=.*#run/main_scene="res://tests/empty.tscn"#' project.godot; grep -q 'tests/empty' project.godot
 printf '[preset.0]\nname="L"\nplatform="Linux"\nrunnable=true\nexport_filter="all_resources"\ninclude_filter="*.bin,*.json"\nexclude_filter="tools/*, build/*"\nexport_path=""\nscript_export_mode=2\n[preset.0.options]\nbinary_format/architecture="x86_64"\n' > export_presets.cfg
 "${GODOT:-godot}" --headless --import >/dev/null 2>&1 || true; "${GODOT:-godot}" --headless --export-pack L "$O/rel.pck" 2>&1 | grep -E "^ERROR|SCRIPT ERROR" || true; git -C "$W" rev-parse HEAD; echo "$W"
