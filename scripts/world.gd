@@ -100,6 +100,7 @@ static func _load() -> bool:
 	_backroads(d)
 	_signs()
 	_roadside()
+	for e in edges: if e.way == null: for j in e.p.size(): e.h[j] = land(e.p[j].x, e.p[j].y) # 땅 위의 길은 다진 땅의 높이를 따른다 (차가 공중에서 떨어지지 않게)
 	return true
 
 static func _cell(t: Dictionary, sz: float, a: Vector2, b: Vector2, m: float, v) -> void:

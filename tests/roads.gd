@@ -76,7 +76,7 @@ func _run() -> void:
 				ok(tot > 0 and fell == 0 and off <= tot * .02 and still < tot * .45 and (peds > 5 or t[2] > 5) and road <= pn * .2, "%s: 차 %s, 멈춰 있던 비율 %d%%, 떨어진 차 %d, 길 밖 %d/%d, 사람 %d, 차도 위 %d%%, 부서진 차 %d, 내 높이 %.1f" % [t[0], mx, still * 100 / maxi(1, tot), fell, off, tot, peds, road * 100 / maxi(1, pn), g.cars.list.filter(func(c): return c.dead).size(), g.me.y])
 		"sights": # 볼거리, 놀이기구, 지도에서 목적지 찍기
 			for i in g.sights.list.size():
-				var e = g.sights.list[i]; g.respawn(e[1]); g.me.y = C.ground(e[1].x, e[1].y, e[3] + 3 if e[3] > -90 else -999.0); await frames(25)
+				var e = g.sights.list[i]; g.respawn(e[1]); g.me.x = e[1].x; g.me.z = e[1].y; g.px = e[1].x; g.pz = e[1].y; C.stream(g.px, g.pz, true); g.me.y = C.ground(e[1].x, e[1].y, e[3] + 3 if e[3] > -90 else -999.0); await frames(25) # respawn은 물과 다리를 피하므로 그 자리로 다시 옮긴다
 				ok(g.sights.seen(i) and Vector2(g.px, g.pz).distance_to(e[1]) < 9, "%s (%s) 밀려난 거리 %.1f 높이 %.1f" % [e[0], C.place_name(g.px, g.pz, g.me.y), Vector2(g.px, g.pz).distance_to(e[1]), g.me.y])
 			for k in g.sights.RIDES:
 				var d: Vector2 = g.sights.door(k); g.respawn(d); g.cash = 100; await frames(30); g.hud._use(); await frames(3); var top := 0.0; var was = g.cam.position; var mv := 0.0
