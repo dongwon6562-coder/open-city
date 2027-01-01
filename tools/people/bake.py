@@ -228,7 +228,7 @@ def hoodie(p,s,strap=True,pocket=True):
         def rib(i0,i1,w,th,u0,u1,v1,ups,ends=True): # 도톰한 띠: 그림의 u0..u1 칸을 쓴다
             q=np.arange(i0,i1); D=np.gradient(P,axis=0)[q]; D/=np.linalg.norm(D,axis=1,keepdims=True); M=Nn[q]; X=np.cross(D,M); X/=np.linalg.norm(X,axis=1,keepdims=True); M=np.cross(X,D); k=np.linspace(0,1,len(q)); wd=w(k); sec=[(-1,-.9),(-1,.45),(-.9,.86),(-.5,1),(0,1.03),(.5,1),(.9,.86),(1,.45),(1,-.9)]
             A=np.array([[P[q[i]]+X[i]*a*wd[i]+M[i]*(ups+h*th*(min(1,.3+min(i,len(q)-1-i)*.5) if ends else 1)) for a,h in sec] for i in range(len(q))]); T=np.array([(u0+(u1-u0)*(a*.5+.5),1-v1*k_) for k_ in k for a,_ in sec]); grid(p,A,W,ly,ASIS,(np.cross(A[1,4]-A[0,4],A[0,5]-A[0,4])@M[0])>0,T=T)
-        rib(0,c+1,lambda k:.0205+.004*np.sin(np.pi*k)-.006*ss(.90,1,k),.0062,.02,.48,.9,.0058); rib(c-2,n,lambda k:np.full(len(k),.0112),.0016,.52,.73,.9,.0046,False); rib(c-1,c+3,lambda k:np.full(len(k),.0165),.0040,.80,.95,.9,.0085)
+        rib(0,c+1,lambda k:.0205+.004*np.sin(np.pi*k)-.006*ss(.90,1,k),.0062,.02,.48,.9,.0078); rib(c-2,n,lambda k:np.full(len(k),.0112),.0016,.52,.73,.9,.0068,False); rib(c-1,c+3,lambda k:np.full(len(k),.0165),.0040,.80,.95,.9,.0105)
 def rimmed(v,f,L,p):
     """한 장으로 된 머리 덮개의 끝단: 층 번호에 (가장자리에 가까운 정도)*.4를 더해 둔다. hair.gdshader가 그 끝을 가닥으로 성기게 한다"""
     k=comps(len(v),f); big=np.bincount(k).argmax(); k=np.full(len(v),big) if len(v)<1000 else k; w=np.unique(v.round(4),axis=0,return_inverse=True)[1].ravel(); c={}
