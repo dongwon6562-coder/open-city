@@ -20,7 +20,7 @@ func setup(g) -> void:
 	game = g
 	var d := _many(2800)
 	_rm = ShaderMaterial.new(); _rm.shader = load("res://scripts/rain.gdshader"); _drops = MeshInstance3D.new(); _drops.mesh = d.mesh(_rm); _drops.custom_aabb = AABB(Vector3.ONE * -20000, Vector3.ONE * 40000); _drops.cast_shadow = 0; _drops.visible = false; add_child(_drops)
-	_fm = ShaderMaterial.new(); _fm.shader = load("res://scripts/snowfall.gdshader"); _flakes = MeshInstance3D.new(); _flakes.mesh = _many(5200).mesh(_fm); _flakes.custom_aabb = _drops.custom_aabb; _flakes.cast_shadow = 0; _flakes.visible = false; add_child(_flakes); prints = Prints.new(); add_child(prints); prints.setup(g); plow = Plow.new(); add_child(plow); plow.setup.call_deferred(g)
+	_fm = ShaderMaterial.new(); _fm.shader = load("res://scripts/snowfall.gdshader"); _flakes = MeshInstance3D.new(); _flakes.mesh = _many(9000).mesh(_fm); _flakes.custom_aabb = _drops.custom_aabb; _flakes.cast_shadow = 0; _flakes.visible = false; add_child(_flakes); prints = Prints.new(); add_child(prints); prints.setup(g); plow = Plow.new(); add_child(plow); plow.setup.call_deferred(g)
 	for i in 90: _seed.append(Vector3(randf(), randf(), randf()))
 	var s := Geo.new(); s.flat(0, 0, 0, 1, 1, Color.WHITE)
 	_splash = Geo.multi(self, s.mesh(Geo.mat({shading_mode = 0, transparency = 1, albedo_texture = City.tex("glow"), albedo_color = Color(.8, .88, .95, .4)})), 90, false, false); _splash.visible_instance_count = 0

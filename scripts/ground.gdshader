@@ -105,7 +105,7 @@ void fragment() {
 			nm = mix(nm, texture(land_n, vec3(p / 3.1, 8.0)).rgb, road); road *= smoothstep(.3, -1.2, d + (nz(mid) - .5) * 1.9); }
 		c = mix(c, a, road); if (k3.b <= .3) nm = mix(nm, texture(asph_n, p / 8.0).rgb, road); bump = mix(bump, .8, road); walk = mix(walk, 1.0, road);
 		float curb = (wild ? smoothstep(.2, .5, g.r) : 1.0) * smoothstep(aa, -aa, abs(d - .17) - .17) * step(d, 1.5); vec3 cc = texture(conc, p * .4).rgb * vec3(.74, .73, .70); c = mix(c, cc, curb * (1.0 - smoothstep(60.0, 160.0, dist)));
-		if (dist < 70.0 && !wild) { float e = 1.0 / 1501.0; vec2 gr = vec2(texture(sdf, us + vec2(e, 0.0)).r - d, texture(sdf, us + vec2(0.0, e)).r - d); float lip = smoothstep(.0, .05, d) * smoothstep(.16, .08, d); n = normalize(n - vec3(gr.x, 0.0, gr.y) * lip * .9); }
+		if (dist < 70.0 && !wild) { float e = 1.0 / 1501.0; vec2 gr = vec2(texture(sdf, us + vec2(e, 0.0)).r - d, texture(sdf, us + vec2(0.0, e)).r - d); float lip = smoothstep(.0, .05, d) * smoothstep(.16, .08, d); n = normalize(n - vec3(gr.x, 0.0, gr.y) * lip * (.9 - .78 * smoothstep(.25, .6, snow_k))); }
 	}
 	float cov = 0.0; vec2 sg = vec2(0.0); // 쌓인 눈: 차가 다닌 자리는 먼저 녹고, 길가에는 밀어낸 눈이 쌓이고, 보도는 사람이 다닌 데가 얇다
 	if (snow_k > .004 && wp.y > .05) {
@@ -116,8 +116,8 @@ void fragment() {
 		k = mix(k, snow_k, bank * .95 * step(.35, snow_k)); dirt = max(dirt * (1.0 - bank), bank * .45 * lim); dirt = max(dirt, path * .28);
 		if (track_o.z > .5 && dist < 30.0 && max(abs(p.x - track_o.x), abs(p.y - track_o.y)) < 25.0) { vec2 tu = p / 51.2; float e = 1.5 / 1024.0; tr = texture(track_map, tu).r; sg = (vec2(texture(track_map, tu + vec2(e, 0.0)).r, texture(track_map, tu + vec2(0.0, e)).r) - tr) * smoothstep(30.0, 18.0, dist); tr *= smoothstep(30.0, 22.0, dist); k *= 1.0 - tr * mix(.18, .72, max(road, path * .5)); }
 		cov = smoothstep(.0, .28, k * 1.25 - lim * .85) * smoothstep(.45, .75, n.y) * smoothstep(.05, .5, wp.y + (mid - .5));
-		float f1 = nz(texture(conc, p * .61).r), f2 = nz(texture(conc, p * .13 + .4).g); vec3 sc = vec3(.62, .66, .72) * (.92 + .10 * f2 + .05 * f1) * (1.0 - .22 * tr); sc = mix(sc, vec3(.30, .29, .28) * (.8 + .5 * f1), clamp(dirt * (1.15 - .5 * f2), 0.0, .85)); c = mix(c * mix(1.0, .62, smoothstep(.1, .5, snow_k)), sc, cov);
-		bump *= 1.0 - .88 * cov; sg = sg * 1.5 * cov + (vec2(nz(texture(conc, p * .33 + vec2(.02, 0.0)).r), nz(texture(conc, p * .33 + vec2(0.0, .02)).r)) - nz(texture(conc, p * .33).r)) * (.10 + .55 * bank) * cov * smoothstep(60.0, 15.0, dist);
+		float f1 = nz(texture(conc, p * .61).r), f2 = nz(texture(conc, p * .13 + .4).g); vec3 sc = vec3(.62, .66, .72) * (.92 + .10 * f2 + .05 * f1) * mix(vec3(1.0), vec3(.56, .62, .72), tr); sc = mix(sc, vec3(.30, .29, .28) * (.8 + .5 * f1), clamp(dirt * (1.15 - .5 * f2), 0.0, .85)); c = mix(c * mix(1.0, .62, smoothstep(.1, .5, snow_k)), sc, cov);
+		bump *= 1.0 - .88 * cov; sg = sg * 2.2 * cov + (vec2(nz(texture(conc, p * .33 + vec2(.02, 0.0)).r), nz(texture(conc, p * .33 + vec2(0.0, .02)).r)) - nz(texture(conc, p * .33).r)) * (.10 + .55 * bank) * cov * smoothstep(60.0, 15.0, dist);
 		rough = mix(rough, .82, cov); spec = mix(spec, .22, cov);
 	}
 	float damp = smoothstep(.12, -.22, wp.y + (mid - .5) * .25) * (1.0 - walk) * step(.6, n.y); c *= 1.0 - .42 * damp; rough = mix(rough, .38, damp); spec = mix(spec, .4, damp);

@@ -20,6 +20,6 @@ void fragment() {
 	ALBEDO = c * 1.28 * mix(.55, 1.0, sh); BACKLIGHT = c * vec3(1.0, 1.05, .5) * 1.15 * leaf * sh; ROUGHNESS = .6; SPECULAR = .2; AO = mix(.3, 1.0, open) * sh; AO_LIGHT_AFFECT = .35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize((INV_VIEW_MATRIX * vec4(FRONT_FACING ? NORMAL : -NORMAL, 0.0)).xyz), 0.0)).xyz);
 	ALPHA = a; ALPHA_SCISSOR_THRESHOLD = .46;
-	{ float s_ = snow_k * smoothstep(-.25, .55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y + n.y * .5 - .25) * (ever > .5 ? .85 : .42 * step(.35, h21(floor(UV * 420.0)))) * open; if (twig) { ALBEDO = t.rgb * 2.1; AO = 1.0; } ALBEDO = mix(ALBEDO, vec3(.72, .76, .82), s_); BACKLIGHT *= 1.0 - s_; }
+	{ float s_ = snow_k * smoothstep(-.25, .55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y + n.y * .5 - .25) * (ever > .5 ? .74 * mix(.5, 1.0, smoothstep(.02, .14, t.g)) : .42 * step(.35, h21(floor(UV * 420.0)))) * open; if (twig) { ALBEDO = t.rgb * 2.1; AO = 1.0; } ALBEDO = mix(ALBEDO, vec3(.72, .76, .82), s_); BACKLIGHT *= 1.0 - s_; }
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

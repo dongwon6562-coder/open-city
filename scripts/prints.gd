@@ -20,7 +20,7 @@ static func _m(a: float) -> float: return fposmod(a * K, N)
 func _rect(x0: float, x1: float, z0: float, z1: float) -> void: ## 세상 좌표의 네모를 지운다. 그림 끝에 걸치면 나눠서
 	var w := minf((x1 - x0) * K, N); var h := minf((z1 - z0) * K, N); var a := _m(x0) if w < N else 0.0; var b := _m(z0) if h < N else 0.0
 	for i in [0, -N]: for j in [0, -N]: if a + i + w > 0 and b + j + h > 0: _q.append(["r", Rect2(a + i, b + j, w, h), Color.BLACK])
-func foot(x: float, z: float, yaw: float, l := .30, w := .12, k := .9) -> void:
+func foot(x: float, z: float, yaw: float, l := .36, w := .17, k := 1.0) -> void:
 	var p := Vector2(_m(x), _m(z)); n += 1
 	for i in [0, N, -N]: for j in [0, N, -N]:
 		var q := p + Vector2(i, j); if q.x > -12 and q.x < N + 12 and q.y > -12 and q.y < N + 12: _q.append(["f", q, -yaw, Rect2(-w * K * .6, -l * K * .6, w * K * 1.2, l * K * 1.2), Color(1, 1, 1, k)])
