@@ -9,7 +9,7 @@ var game; var rec := {last = -1e6, n = 0, best = 0}; var tip := -1e6 ## 산 정�
 var c: Cars.Car = null; var st := "" ## "" 멀리, run 도는 중, load 은행 앞, flee 달아남, halt 멈춤
 var legs := []; var stops := []; var length := 0.0; var at := 0.0; var leg := 0; var done := -1
 var grit := 100.0; var men := []; var key := false; var open_ := 0.0; var want := 0.0; var left := STACKS; var paid := false
-var radio := -1.0; var _fell := {} ## 경찰이 오기까지 남은 시간, 쓰러진 경비의 자리
+var radio := -1.0; var _fell := {}; var _flats := 0 ## 경찰이 오기까지 남은 시간, 쓰러진 경비의 자리
 var act := ""; var act_p := 0.0; var fuse := -1.0
 var _t := 0.0; var _stay := 0.0; var _jam := 0.0; var _far := 0.0; var _shot := 3.0; var _gun: People.Person = null; var _told := {}; var _pals := {}; var _pal_t := 0.0
 var _bay: Node3D; var _leaf := []; var _cash := []
@@ -91,14 +91,14 @@ func put(L: Array, l: Array) -> void:
 func clear() -> void: # 차와 경비를 치우고 처음으로
 	if c and c != game.car: c.gone = true
 	for p in men: if is_instance_valid(p) and not p.ko: p.gone = true
-	c = null; st = ""; men = []; grit = 100.0; key = false; open_ = 0.0; want = 0.0; left = STACKS; paid = false; act = ""; fuse = -1.0; _jam = 0.0; _far = 0.0; _stay = 0.0; radio = -1.0; _fell = {}; _pals = {}; _bay.visible = false; game.cars.skin_of("armor").set_shader_parameter("bay", 0.0)
+	c = null; st = ""; men = []; grit = 100.0; key = false; open_ = 0.0; want = 0.0; left = STACKS; paid = false; act = ""; fuse = -1.0; _jam = 0.0; _far = 0.0; _stay = 0.0; radio = -1.0; _fell = {}; _flats = 0; _pals = {}; _bay.visible = false; game.cars.skin_of("armor").set_shader_parameter("bay", 0.0)
 	game.cars.list = game.cars.list.filter(func(o): return not o.gone)
 
 # ---------- 은행 앞: 경비 둘이 돈가방을 나른다 ----------
 func _guards(wait: bool) -> void:
 	for i in 2:
-		var s := 1.0 if i else -1.0; var v := _world(s * 1.95, .8); var p: People.Person = game.fight.spawn(v, 1, {w = [["shotgun", "pistol"][i]], hp = 62.0, skill = 1.0, r = .1, wait = wait})[0]; p.x = v.x; p.z = v.y; p.y = City.ground(v.x, v.y, c.y + .5)
-		game.homes._guardify(p); p.hp = 88.0; p.maxhp = p.hp; p.top = Color("#20362b"); p.legs = Color("#1b1e1c"); p.rank = 3; p.guardian = true; p.long = false; p.cool = 1.2 + i * .9; p.yaw = c.yaw + PI / 2 * s; men.append(p); game.cars.ride_in(p, c, s, true, i * .15)
+		var s := 1.0 if i else -1.0; var v := _world(s * 1.95, .8); var p: People.Person = game.fight.spawn(v, 1, {w = [["shotgun", "pistol"][i]], hp = 62.0, skill = 1.12, r = .1, wait = wait})[0]; p.x = v.x; p.z = v.y; p.y = City.ground(v.x, v.y, c.y + .5)
+		game.homes._guardify(p); p.hp = 115.0; p.maxhp = p.hp; p.top = Color("#20362b"); p.inner = Color("#2b3d33"); p.legs = Color("#1b1e1c"); p.rank = 3; p.guardian = true; p.long = false; p.cool = .7 + i * .6; p.yaw = c.yaw + PI / 2 * s; men.append(p); game.cars.ride_in(p, c, s, true, i * .15)
 func _park(s: Dictionary) -> void:
 	st = "load"; done = s.n; _stay = WAIT; want = 1.0; _guards(true); men[0].duty.stay = _world(1.5, -4.6); men[1].duty.go = s.door; Sfx.at("busair", Vector3(c.x, c.y + 1, c.z), .5, .9, 5)
 func _loading(dt: float) -> void:
@@ -147,7 +147,8 @@ func _halt() -> void:
 	st = "halt"; _freeze(); c.hp = maxf(c.hp, 520.0); _guards(false); for p in men: p.guardian = false
 	men[0].say = "강도다! 차에서 떨어져!"; men[0].say_t = 2.2; game.hud.toast("수송차가 멈췄어요. 경비를 조심하세요")
 func _fleeing(dt: float) -> void:
-	c.hp = maxf(c.hp, 260.0); var d := _dist(); var v := absf(c.speed()); var flats := Pursuit.count(c); c.cruise = 1.05 - .18 * flats
+	c.hp = maxf(c.hp, 260.0); var d := _dist(); var v := absf(c.speed()); var flats := Pursuit.count(c); if flats > _flats: grit -= 20.0 * (flats - _flats); _flats = flats
+	c.cruise = 1.05 - .18 * flats
 	_jam = _jam + dt if v < 1.5 else maxf(0, _jam - dt * .7); if grit <= 0 or flats >= 3 or _jam > 4.5: _halt(); return
 	if game.car and d < 7.5: # 붙어서 밀어붙이기
 		var q := _local(Vector2(game.px, game.pz)); if absf(q.x) < (c.spec.W + game.car.spec.W) / 2 + .55 and absf(q.y) < (c.spec.L + game.car.spec.L) / 2 + .7: grit -= dt * 3.5
@@ -216,10 +217,11 @@ func tick(dt: float) -> void:
 	if game.state == "title": return
 	if c == null:
 		if legs.size(): at = fposmod(at + VAVG * dt, length)
-		if fmod(_t, .4) < dt and game.hour >= HOURS[0] and game.hour < HOURS[1] and not resting(): (plan() if legs.is_empty() else _make())
+		if fmod(_t, .4) < dt and game.hour >= HOURS[0] and game.hour < HOURS[1] and not resting() and game.active < 0: (plan() if legs.is_empty() else _make())
 		return
 	if c not in game.cars.list: c.gone = true
 	if c.gone: _lost(); return
+	if st == "halt" and left > 0 and not c.dead and c != game.car: c.hp = maxf(c.hp, 320.0) # 두꺼운 철판: 세워 둔 동안 빗나간 총알과 경찰차에 타 버리지 않는다
 	if c.dead and left > 0 and st != "": left = 0; act = ""; fuse = -1.0; rec.last = game.clock; game.hud.toast("돈이 모두 타 버렸어요"); if st != "halt": st = "halt"; _freeze()
 	for i in men.size(): if not _fell.has(i) and is_instance_valid(men[i]) and men[i].ko: _fell[i] = Vector2(men[i].x, men[i].z)
 	if radio > 0: radio -= dt; if radio <= 0: _call()

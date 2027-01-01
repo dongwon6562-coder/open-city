@@ -54,7 +54,7 @@ func _go() -> void:
 				await physics_frame; if A.st == "halt": break
 				if i % 100 == 0: print("   ", A._local(o).round(), " v ", snappedf(c.speed(), .1), " ", A.st, " ", g.pursuit.strips.map(func(q): return [q.k, q.past, q.y, c.y, q.half, q.at.round()]))
 			ok(load("res://scripts/pursuit.gd").count(c) >= 2, "터진 바퀴 %d" % load("res://scripts/pursuit.gd").count(c)); ok(A.st in ["flee", "halt"], A.st); ok(H.kit.spike == 1, "하나 썼다"); for i in 900: await physics_frame; if A.st == "halt": break
-			ok(A.st == "halt", "멈췄다 %s" % A.st)
+			ok(A.st == "flee" and A.grit < 65, "앞바퀴 둘, 느려졌다 %s 힘 %.0f" % [A.st, A.grit])
 		"shot":
 			clean(); A.plan(); await put(mid(), 12); g.fight.give("rifle", 90); g.fight.weapon = "rifle"; var n := 0; var c = A.c
 			for i in 60: var d: Vector2 = Vector2(c.x, c.z) - at2(); g.fight.shoot(g.me, atan2(d.x, d.y), 60, 40.0); n += 1; at(Vector2(c.x, c.z) - c.fwd() * 10 + Vector2(c.fwd().y, -c.fwd().x) * 5); g.health = 100; await f(12); if A.st == "halt": break
@@ -91,6 +91,7 @@ func bot(s: int, kind: String) -> void:
 		await physics_frame; t += 1 / 60.0; low = minf(low, g.health); g.hud.stick = Vector2.ZERO; g.hud.fire = false; g.hud.guard = false; g.hud.gas = 0.0; g.hud.brake = 0.0; g.hud.steer = 0.0
 		if ph != "chase" and OS.has_environment("CARLOG") and mc.hp < ch - .5: print("   차- ", ph, " ", roundi(t), " ", snappedf(ch - mc.hp, .1), " hit_t ", mc.hit_t > .1, " v ", Vector2(mc.vx, mc.vz).length(), " 총 ", g.hud.fire, " 가까운 차 ", K.list.filter(func(o): return o != mc and Vector2(o.x - mc.x, o.z - mc.z).length() < 7).map(func(o): return [o.type, o.mode, roundi(o.speed())]))
 		ch = mc.hp
+		if ph in ["car", "escape"] and H.carry.is_empty(): print("   돈 사라짐 ", roundi(t), " ", ph, " 일 ", g.job, " ", g.state, " A ", A.st, " left ", A.left, " 알림 ", g.hud._toast, " 차 ", g.car.type if g.car else "-", " 별 ", g.stars); break
 		if A.grit < g0: hits += 1; g0 = A.grit
 		if g.state == "down": print("   쓰러짐 ", ph, " ", roundi(t), "초 ", g.down_why); break
 		if g.fight.mag.has(g.fight.weapon) and g.fight.mag[g.fight.weapon] <= 0 and g.fight.ammo[g.fight.weapon] <= 0: g.fight.give(g.fight.weapon, 24)
@@ -109,7 +110,7 @@ func bot(s: int, kind: String) -> void:
 				if kind == "spike" and g.car and H.kit.spike == 3 and t > 1: # 앞질러 놓고 내려 깐다
 					var o: Vector2 = T + A.c.fwd() * 55; var n = W.near(o.x, o.y, A.c.y, true); var p: Vector2 = n.e.at(n.s)[0]; g.toggle_car(); await f(3); g.me.via = {}; at(p); g.moves.stop(g.me); await f(1); g.hud._use(); mc.x = p.x + 12; mc.z = p.y + 6; at(p + Vector2(9, 5)); continue
 				if g.car == null:
-					if kind == "spike" and A.st == "flee" and absf(A.c.speed()) < 9 or t > 25: g._enter(mc)
+					if kind == "spike" and A.st == "flee" or t > 25: g._enter(mc)
 					continue
 				var d := T - at2(); var l := d.length(); pt -= 1 / 60.0; var to := T + Vector2(A.c.vx, A.c.vz) * clampf(l / 40, 0, .7)
 				if l > 26 and C.blocked(g.px, g.pz, T.x, T.y, 1.2, g.car.y, A.c.y):

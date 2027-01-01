@@ -107,7 +107,7 @@ func _strips(dt: float) -> void:
 					var w: Vector2 = wheel(c, q) - s.at; var a: float = w.dot(f); var b: float = a - Vector2(c.vx, c.vz).dot(f) * dt
 					if a * b > 0 and absf(a) > .12: continue
 					if (c == game.car or s.has("mine") and c.type == "armor") and s.past < 0: s.past = 0
-					if _on(s, w.dot(s.r)): (cars_bike(c) if c.spec.has("cls") else pop(c, q))
+					if _on(s, w.dot(s.r)) and (c.type != "armor" or q < 2): (cars_bike(c) if c.spec.has("cls") else pop(c, q))
 	for s in strips:
 		if s.k > .5 and randf() < dt * 40: # 양쪽 끝의 붉은 불꽃 신호: 멀리서도 못판 자리가 보인다
 			for q in [1.0, -1.0]: var e: Vector2 = s.at + s.r * (s.half + .15) * q; game.puff(Vector3(e.x, City.ground(e.x, e.y, s.y + .5) + .16, e.y), Vector3(randf() - .5, .8, randf() - .5) * .5, .5, .3, .16, Color(4, .5, .3)); if randf() < .3: game.puff(Vector3(e.x, s.y + .3, e.y), Vector3(.3, 1.5, 0), .25, .7, 1.2, Color(.8, .6, .6, .22))
