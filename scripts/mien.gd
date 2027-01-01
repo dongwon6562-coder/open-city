@@ -1,7 +1,7 @@
 class_name Mien
 ## 표정: 기분마다 얼굴의 여덟 움직임. 앞 넷 = 눈 감음, 입 벌림, 웃음, 눈썹 올림 / 뒤 넷 = 화남, 슬픔, 입술 오므림, 이를 드러냄
 const SET := {
-	calm = [Vector4(0, 0, .10, .06), Vector4.ZERO],
+	calm = [Vector4(0, -.05, .10, .06), Vector4.ZERO],
 	smile = [Vector4(.05, .10, .82, .10), Vector4(0, 0, 0, .22)],
 	laugh = [Vector4(.10, .42, 1.10, .05), Vector4(.22, 0, 0, .35)],
 	angry = [Vector4(-.06, 0, 0, -.30), Vector4(1.25, 0, .06, 0)],

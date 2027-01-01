@@ -41,6 +41,11 @@ void vertex() {
 	flesh_ = lay.y < .5 || lay.y > 5.5 ? 1.0 : 0.0;
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+vec3 pore(vec2 u) { // 가장 가까운 모공까지의 쪽(xy)과 거리(z)
+	vec2 i = floor(u), f = u - i; vec3 b = vec3(0.0, 0.0, 9.0); for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(float(x), float(y)); vec2 d = g + h22(i + g) * .9 - f; float l = dot(d, d); if (l < b.z) b = vec3(d, l); } b.z = sqrt(b.z); return b;
+}
 vec3 skin_at(vec2 u, float l, out float fine) {
 	vec2 f = (u - vec2(.6345, .18)) / vec2(.365, .6875); vec2 b = vec2(u.x / .76, u.y);
 	vec2 fx = dFdx(u), fy = dFdy(u); fine = clamp(1.5 - length(fwidth(u)) * 700.0, 0.0, 1.0);
@@ -94,16 +99,31 @@ void fragment() {
 	if (slot == 0) {
 		float fine; c = skin_at(UV, body.x, fine); if (fine < 0.0) { fine = 0.0; wet = .42; } float l = dot(c, vec3(.35, .5, .15));
 		if (fine > .02 && wet < .1) { float f1, f2; vec3 L_ = vec3(.35, .5, .15); float e = .00075; float gx = dot(skin_at(UV + vec2(e, 0.0), body.x, f1), L_) - l, gy = dot(skin_at(UV + vec2(0.0, e), body.x, f2), L_) - l; // 피부 그림의 밝고 어두움을 모공과 주름의 높낮이로
-			float near_ = clamp(1.4 - length(fwidth(UV)) * 1400.0, 0.0, 1.0); vec2 q = UV * 2600.0; vec2 po = vec2(cos(q.x + sin(q.y * .7) * 1.7), cos(q.y * 1.1 + sin(q.x * .8) * 1.6)) * .055 * near_; // 가까이서만 보이는 잔결
+			float near_ = clamp(1.4 - length(fwidth(UV)) * 1400.0, 0.0, 1.0); vec2 po = vec2(0.0); if (near_ > .01) { vec3 q = pore(UV * 620.0); float dip = smoothstep(.55, .08, q.z) * near_; po = q.xy * dip * .42; c *= 1.0 - .07 * dip; } // 가까이서만 보이는 모공
 			N = bend(N, VERTEX, UV, -clamp(vec2(gx, gy) / max(l, .12) * 1.7, vec2(-.35), vec2(.35)) * fine + po); }
 		rough = .56 - .1 * (l - .3); spec = .4;
 #ifdef FACE
 		float gr = hash(floor(UV * 1500.0)); float stub = look.x * smoothstep(.05, .75, at.y); vec3 hc = hairc.rgb * .7 + c * .08;
-		c = mix(c, hc, clamp(stub * (.55 + .7 * gr * fine), 0.0, .9)); c = mix(c, hairc.rgb * .8 + c * .06, clamp(at.x * look.z * (.86 + .2 * gr * fine), 0.0, .96)); rough = mix(rough, .8, max(at.x * look.z, stub));
+		c = mix(c, hc, clamp(stub * (.55 + .7 * gr * fine), 0.0, .9)); if (at.x * look.z > .01) { // 두피의 짧은 머리: 결을 따라 성기게 돋아 이마 선이 칼로 자른 듯하지 않게
+			vec2 q = vec2(UV.x * 760.0 + sin(UV.y * 90.0) * 2.0 + sin(UV.x * 210.0 + UV.y * 50.0) * 1.5, UV.y * 95.0); float s1 = vn(q), s2 = vn(q * vec2(2.3, 1.6) + 17.0), hd = clamp(1.5 - length(fwidth(q)) * .9, 0.0, 1.0); float st = mix(.5, s1 * .6 + s2 * .4, hd);
+			float cov = smoothstep(.06, .95, at.x), buzz = step(.9, look.z); float k = mix(smoothstep(.30, .80, cov), smoothstep(st - .18, st + .18, cov * 1.3 - .17), hd) * smoothstep(.02, .15, cov) * mix(.92, .86, buzz); c = mix(c * mix(1.0, .74, smoothstep(0.0, .5, cov)), hairc.rgb * (.42 + .95 * st) + c * mix(.04, .10, buzz), k); N = normalize(N + vec3((s1 - .5) * .5 * k * hd, 0.0, 0.0)); } rough = mix(rough, .8, max(at.x * look.z, stub));
 #endif
 	} else if (slot == 6) {
-		c = mix(texture(cloth_t, vec3(UV, lay.x)).rgb, texture(cloth_t, vec3(UV, lay.x + 1.0)).rgb, step(.5, look.y)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, look.y > .5 ? .5 : .55); c *= c * vec3(.93, .88, .84); c = mix(c, c * vec3(.75, 1.05, .95), step(look.y, .5)); rough = .08; spec = .5; // 눈
-	} else if (slot == 7) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c * vec3(.95, .86, .72); c = pow(c, vec3(.62)) * vec3(.92, .87, .78) * TOOTH; rough = mix(.8, .22, TOOTH); spec = .5 * TOOTH; }
+		// 눈: 흰자는 그림(핏줄)에서, 홍채는 결, 테두리, 안쪽 고리를 그려 넣고 각막 깊이만큼 어긋나 보이게
+		c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c; c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, .75) * vec3(.94, .86, .80);
+		vec2 e1 = UV - vec2(.703, .297), e2 = UV - vec2(.289, .706); vec2 e = (dot(e1, e1) < dot(e2, e2) ? e1 : e2) / .1146; float er = length(e), aa = fwidth(er) + .01, det = clamp(1.6 - aa * 9.0, 0.0, 1.0);
+		if (er < 1.2) {
+			vec3 px = dFdx(VERTEX), py = dFdy(VERTEX); vec2 ex = dFdx(e), ey = dFdy(e); vec3 tv = VIEW - N * dot(VIEW, N); vec2 sh = vec2(dot(tv, px) / max(dot(px, px), 1e-12), dot(tv, py) / max(dot(py, py), 1e-12)); vec2 ie = e - clamp((ex * sh.x + ey * sh.y) * .0011, vec2(-.3), vec2(.3)) * smoothstep(1.0, .6, er); float ir = length(ie);
+			float an = atan(ie.y, ie.x); float fib = sin(an * 41.0 + sin(an * 13.0 + ir * 3.0) * 2.2) * .5 + sin(an * 67.0 + ir * 5.0 + sin(an * 19.0) * 1.7) * .5; float cr = smoothstep(.24, .0, abs(ir - .50 - .035 * sin(an * 11.0 + sin(an * 5.0) * 2.0)));
+			vec3 dark = look.y > .5 ? vec3(.030, .075, .115) : vec3(.030, .0125, .0055), lit = look.y > .5 ? vec3(.20, .33, .40) : vec3(.120, .050, .019), ring = look.y > .5 ? vec3(.22, .17, .085) : vec3(.150, .066, .023);
+			vec3 k = mix(dark, lit, clamp(.50 + .42 * fib * det, 0.0, 1.0) * smoothstep(1.02, .62, ir)); k = mix(k, ring, cr * (.45 + .3 * fib * det)); k *= mix(1.0, .22, smoothstep(.76, .98, ir)); k *= smoothstep(.34 - aa, .40 + aa, ir) * .985 + .015;
+			c = mix(c * mix(.55, 1.0, smoothstep(.98, 1.16, er)), k, smoothstep(1.03 + aa, .97 - aa, er));
+		} rough = .06; spec = .55;
+	} else if (slot == 7) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c * vec3(.95, .86, .72); c = pow(c, vec3(.62)) * vec3(.92, .87, .78) * TOOTH; rough = mix(.8, .22, TOOTH); spec = .5 * TOOTH;
+#ifdef FACE
+		float gap = smoothstep(.05, .24, mood.y + mood2.w * .7 + max(mood.z - .45, 0.0) * .8); c = mix(vec3(.060, .016, .013), c, gap); spec *= gap; rough = mix(.7, rough, gap); // 다문 입술 사이로는 이가 아니라 그늘이 보인다
+#endif
+	}
 	else if (slot == 5) { c = texture(cloth_t, vec3(UV, lay.x)).rgb; c *= c; }
 	else {
 #ifdef FACE
@@ -134,7 +154,7 @@ void fragment() {
 	if (slot == 0) { o = max(o, mix(.95, .5, smoothstep(.0, .25, 1.25 - at.y))); float chest = smoothstep(1.22, 1.32, at.y) * smoothstep(.20, .12, abs(at.x)); c = mix(c, dot(c, vec3(.35, .5, .15)) * vec3(1.42, .86, .68), .45 * chest); } // 옷깃 사이로 보이는 가슴: 목과 살색을 맞춘다
 #endif
 	if (slot == 0) { c = pow(c, vec3(.96, 1.03, 1.06)) * mix(vec3(1.0), vec3(.80, .73, .67), smoothstep(.22, .55, dot(c, vec3(.35, .5, .15)))) * mix(vec3(1.0), vec3(.96, 1.36, 1.12), smoothstep(.20, .06, dot(c, vec3(.35, .5, .15)))); c *= pow(vec3(o), vec3(.80, .84, .86)); c.b = max(c.b, c.r * .20); } // 살: 그늘진 곳은 붉은 기가 남는다. 짙은 살은 자주색이 돌지 않게 갈색으로, 밝은 살은 하얗게 날아가지 않게
-	else if (slot == 6) { vec3 r = reflect(-VIEW, N); c = c * o * 1.15 + smoothstep(.95, .975, dot(r, normalize(vec3(.32, .5, .8)))) * .4 * smoothstep(.25, .5, occ); }
+	else if (slot == 6) { vec3 r = reflect(-VIEW, N); c = c * o * 1.15 + (smoothstep(.972, .990, dot(r, normalize(vec3(.32, .5, .8)))) * .34 + smoothstep(.80, .99, dot(r, normalize(vec3(.32, .5, .8)))) * .035) * smoothstep(.25, .5, occ); }
 	else c *= mix(.6, 1.0, o);
 	float soak = min(1.0, body.w * 1.3); if (soak > .0 && slot != 6 && slot != 7) { if (slot == 0) { rough = mix(rough, .26, soak); spec = mix(spec, .6, soak); } else { c *= mix(1.0, .50, soak); rough = mix(rough, .46, soak); spec = mix(spec, .42, soak); } } // 물에 젖으면 어둡고 매끈해진다
 	if (!FRONT_FACING) { N = -N; c *= .5; }
@@ -143,7 +163,7 @@ void fragment() {
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); vec3 a = vec3(ATTENUATION); vec3 d = vec3(clamp(nl, 0.0, 1.0));
-	if (flesh_ > .5) { vec3 w = vec3(.28, .13, .08); d = clamp((nl + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0); a.r = mix(a.r, sqrt(a.r), .25); } // 붉은 빛이 피부 속으로 더 번진다
+	if (flesh_ > .5) { vec3 w = vec3(.28, .13, .08); d = clamp((nl + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0); a.r = mix(a.r, sqrt(a.r), .10); } // 붉은 빛이 피부 속으로 더 번진다
 	DIFFUSE_LIGHT += d * a * LIGHT_COLOR / PI;
 	vec3 h = normalize(LIGHT + VIEW); float nh = max(dot(NORMAL, h), 0.0), nv = max(dot(NORMAL, VIEW), .05), lh = max(dot(LIGHT, h), 0.0); float r2 = max(ROUGHNESS * ROUGHNESS, .005); float a2 = r2 * r2;
 	float q = nh * nh * (a2 - 1.0) + 1.0; float s = a2 / (PI * q * q); if (flesh_ > .5) { float b2 = a2 * .13; q = nh * nh * (b2 - 1.0) + 1.0; s = s * .8 + .2 * b2 / (PI * q * q); }

@@ -229,6 +229,13 @@ def hoodie(p,s,strap=True,pocket=True):
             q=np.arange(i0,i1); D=np.gradient(P,axis=0)[q]; D/=np.linalg.norm(D,axis=1,keepdims=True); M=Nn[q]; X=np.cross(D,M); X/=np.linalg.norm(X,axis=1,keepdims=True); M=np.cross(X,D); k=np.linspace(0,1,len(q)); wd=w(k); sec=[(-1,-.9),(-1,.45),(-.9,.86),(-.5,1),(0,1.03),(.5,1),(.9,.86),(1,.45),(1,-.9)]
             A=np.array([[P[q[i]]+X[i]*a*wd[i]+M[i]*(ups+h*th*(min(1,.3+min(i,len(q)-1-i)*.5) if ends else 1)) for a,h in sec] for i in range(len(q))]); T=np.array([(u0+(u1-u0)*(a*.5+.5),1-v1*k_) for k_ in k for a,_ in sec]); grid(p,A,W,ly,ASIS,(np.cross(A[1,4]-A[0,4],A[0,5]-A[0,4])@M[0])>0,T=T)
         rib(0,c+1,lambda k:.0205+.004*np.sin(np.pi*k)-.006*ss(.90,1,k),.0062,.02,.48,.9,.0058); rib(c-2,n,lambda k:np.full(len(k),.0112),.0016,.52,.73,.9,.0046,False); rib(c-1,c+3,lambda k:np.full(len(k),.0165),.0040,.80,.95,.9,.0085)
+def rimmed(v,f,L,p):
+    """한 장으로 된 머리 덮개의 끝단: 층 번호에 (가장자리에 가까운 정도)*.4를 더해 둔다. hair.gdshader가 그 끝을 가닥으로 성기게 한다"""
+    k=comps(len(v),f); big=np.bincount(k).argmax(); k=np.full(len(v),big) if len(v)<1000 else k; w=np.unique(v.round(4),axis=0,return_inverse=True)[1].ravel(); c={}
+    for g in f:
+        if k[g[0][0]]==big:
+            for a,b in zip(g,[*g[1:],g[0]]): c.setdefault(tuple(sorted((w[a[0]],w[b[0]]))),[]).append((a[0],b[0]))
+    E=[q[0] for q in c.values() if len(q)==1]; Q=np.concatenate([v[[a for a,_ in E]]*(1-t)+v[[b for _,b in E]]*t for t in np.linspace(0,1,6)]); d,_=cKDTree(Q).query(p.P[0]+p.off); r=1-ss(.001,.020,d); r*=(cKDTree(v[k==big]).query(p.P[0]+p.off)[0]<1e-4); r*=1 if len(v)>=1000 else 1-ss(.125,.150,p.P[0][:,1]); L=L.astype(float).copy(); L[:,0]+=.4*r; return L
 def wisps(nm,v,n,f,skin=None):
     """잔머리: 머리 겉에 살짝 뜬 가는 가닥 조각"""
     r=np.random.default_rng(sum(map(ord,nm))); p=Part(); Q=[]
@@ -239,17 +246,17 @@ def wisps(nm,v,n,f,skin=None):
             c.append([q-sd*wd/2,q+sd*wd/2])
         Q.append((np.array(c),m))
     A=np.array([[v[c[0]] for c in (q if len(q)==4 else [*q,q[-1]])] for q in f]); M=np.array([n[[c[0] for c in q]].mean(0) for q in f]); M/=np.linalg.norm(M,axis=1,keepdims=True); mid=A.mean(1); ar=np.linalg.norm(np.cross(A[:,2]-A[:,0],A[:,3]-A[:,1]),axis=1)
-    op=shade(mid,M,[flat(v,f)],.06,32); w=ar*(op>.75)*(mid[:,1]>-.12)*~((mid[:,2]>.045)&(mid[:,1]<.175)); curl=nm=='afro'
+    op=shade(mid,M,[flat(v,f)],.06,32); w=ar*(op>.75)*(mid[:,1]>-.12)*~((mid[:,2]>.045)&(mid[:,1]<.175)); curl=nm=='afro'; short=nm[:5] in('short','side')
     for i in r.choice(len(f),260 if curl else 170,p=w/w.sum()):
-        u=r.random(2); o=(A[i,0]*(1-u[0])+A[i,1]*u[0])*(1-u[1])+(A[i,3]*(1-u[0])+A[i,2]*u[0])*u[1]; m=M[i]; g=np.array([0,-1.,0])+r.normal(0,.9 if curl else .28,3)+[0,0,-.5*(o[1]>.1)]; d=g-m*(g@m); d/=np.linalg.norm(d)+1e-9; card(o,d,m,r.uniform(.02,.035) if curl else r.uniform(.035,.07),r.uniform(.012,.02),r.uniform(.006,.014) if curl else r.uniform(.002,.007))
+        u=r.random(2); o=(A[i,0]*(1-u[0])+A[i,1]*u[0])*(1-u[1])+(A[i,3]*(1-u[0])+A[i,2]*u[0])*u[1]; m=M[i]; g=np.array([0,-1.,0])+r.normal(0,.9 if curl else .28,3)+[0,0,-.5*(o[1]>.1)]; d=g-m*(g@m); d/=np.linalg.norm(d)+1e-9; card(o,d,m,r.uniform(.02,.035) if curl else r.uniform(.018,.036) if short else r.uniform(.035,.07),r.uniform(.012,.02),r.uniform(.006,.014) if curl else r.uniform(.0005,.0025) if short else r.uniform(.002,.007))
     if skin is not None and not curl: # 이마와 관자놀이: 살에서 돋아 머리카락 쪽으로 눕는 짧은 가닥. 머리가 투구처럼 끊겨 보이지 않게
         sv,sf,sn=skin; hp=np.concatenate([(A[:,0]*(1-a_)+A[:,1]*a_)*(1-b_)+(A[:,3]*(1-a_)+A[:,2]*a_)*b_ for a_ in(.1,.5,.9) for b_ in(.1,.5,.9)]); tr=cKDTree(hp)
-        B=np.array([[sv[c[0]] for c in (q if len(q)==4 else [*q,q[-1]])] for q in sf]); K=np.array([sn[[c[0] for c in q]].mean(0) for q in sf]); br=np.linalg.norm(np.cross(B[:,2]-B[:,0],B[:,3]-B[:,1]),axis=1); mb=B.mean(1); br=br*(mb[:,2]>.0)*(mb[:,1]>.075); got=0
+        B=np.array([[sv[c[0]] for c in (q if len(q)==4 else [*q,q[-1]])] for q in sf]); K=np.array([sn[[c[0] for c in q]].mean(0) for q in sf]); br=np.linalg.norm(np.cross(B[:,2]-B[:,0],B[:,3]-B[:,1]),axis=1); mb=B.mean(1); br=br*(mb[:,2]>.0)*(mb[:,1]>(.095 if short else .075)); got=0
         for i in r.choice(len(sf),16000,p=br/br.sum()):
             u=r.random(2); o=(B[i,0]*(1-u[0])+B[i,1]*u[0])*(1-u[1])+(B[i,3]*(1-u[0])+B[i,2]*u[0])*u[1]; d,j=tr.query(o)
-            if not(.0015<d<.0085) or r.random()<d/.0095: continue
-            m=K[i]/np.linalg.norm(K[i]); g=(hp[j]-o)/d+np.array([0,.35,-.35])+r.normal(0,.22,3); g=g-m*(g@m); g/=np.linalg.norm(g)+1e-9; card(o,g,m,d+r.uniform(.008,.018),r.uniform(.006,.010),r.uniform(.003,.006),.0011); got+=1
-            if got>=420: break
+            if not(.0015<d<(.0048 if short else .0085)) or r.random()<d/.0095: continue
+            m=K[i]/np.linalg.norm(K[i]); g=(hp[j]-o)/d+np.array([0,.35,-.35])+r.normal(0,.22,3); g=g-m*(g@m); g/=np.linalg.norm(g)+1e-9; card(o,g,m,d+r.uniform(.008,.018),r.uniform(.0045,.0085),r.uniform(.001,.004),.0009); got+=1
+            if got>=(300 if short else 420): break
         print('잔머리',nm,got)
     vv=[];nn=[];tt=[];ff=[]
     for c,m in Q:
@@ -330,7 +337,7 @@ def main_mesh():
         for nm,(sex,path,k,_) in HAIRS.items():
             if s not in sex: continue
             v,t,f,src,_=fit(path,V*10); v=v*.1; N2=normals(v,f); ctr=ho+[0,.09,.0]; o=v-ctr; o/=np.linalg.norm(o,axis=1,keepdims=True); N2=np.where((N2*o).sum(1,keepdims=True)<0,-N2,N2); N2=N2*.45+o*.55; N2/=np.linalg.norm(N2,axis=1,keepdims=True)
-            p=Part(); W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta,[flat(V-ho,HF)],wisps(nm,v-ho,N2,f,(V-ho,HF,N)))
+            p=Part(); p.off=ho; W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.L[0]=rimmed(v,f,p.L[0],p) if nm in('side','short04') else p.L[0]; p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta,[flat(V-ho,HF)],wisps(nm,v-ho,N2,f,(V-ho,HF,N)))
         rigs[s]=dict(R={k:(float(v) if np.ndim(v)==0 else [float(x) for x in v]) for k,v in R.items()},B=B.round(6).tolist()); print(s,{k:np.round(v,3).tolist() for k,v in R.items()})
     json.dump(dict(meta=meta,rigs=rigs,layers={k:v[0] for k,v in LAY.items()},faces={k:dict(s=f['s'],skin=SKINS[f['skin']][0],tone=f['tone'],old=f.get('old',0),race=f['race']) for k,f in FACES.items()}),open(OUT+(f'meta_{PART}.json' if PARTS>1 else 'meta.json'),'w'))
     json.dump({k:[v[0],v[1],[list(map(float,b)) for b in v[2]],v[3]] for k,v in LAY.items()},open(OUT+'lay.json','w'))
