@@ -169,7 +169,7 @@ func _tabs() -> Array:
 		"boat": return [["buy", "배"], ["fish", "낚시"], ["mine", "내 배"]]
 		"gun": return [["buy", "총"], ["hunt", "사냥"], ["sell", "팔기"]] if hunter() else []
 		"mine": return []
-		"heist": return [["plan", "은행"], ["gear", "장비"]]
+		"heist": return [["plan", "은행"], ["truck", "수송차"], ["gear", "장비"]]
 		"bank": return [["in", "맡기기"], ["out", "찾기"]]
 		"tune":
 			if Rides.boat(tuned): return [["fix", "정비"], ["paint", "색"], ["perf", "성능"]]

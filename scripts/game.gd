@@ -454,6 +454,7 @@ func _door(c: Cars.Car) -> Vector2: ## 가까운 쪽 문 앞
 	var f := c.fwd(); var w: float = c.spec.W / 2 + .45; var a := Vector2(c.x + f.y * w, c.z - f.x * w); var b := Vector2(c.x - f.y * w, c.z + f.x * w); var o := Vector2(px, pz); return a if a.distance_to(o) < b.distance_to(o) else b
 
 func _enter(c: Cars.Car) -> void:
+	if c == heist.haul.c and heist.haul.st != "halt": board = null; hud.toast("문이 안에서 잠겨 있어요"); return
 	board = null; moves.stop(me); mv = Vector2.ZERO; var drag := 0.0
 	if c.driver and c.mode in ["traffic", "police"]: # 운전자를 내리게 함
 		var f := c.fwd(); var p := people.make("cop" if c.mode == "police" and stars > 0 else "ped", c.x + f.y * 1.9, c.z - f.x * 1.9)

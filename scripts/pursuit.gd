@@ -50,7 +50,8 @@ func shot(c, o: Vector2, f: Vector2, by) -> void:
 		for q in 4: # 쏜 사람 쪽에서 보이는 바퀴만
 			var d := wheel(c, q) - o; if d.dot(f) > Vector2(c.x - o.x, c.z - o.y).dot(f) + .5: continue
 			var off := absf(d.cross(f)); if off < bd: bd = off; best = q
-	if best >= 0 and (mine or c == game.car and game.stars >= 3) and randf() < (.34 if mine else .07): pop(c, best)
+	if best >= 0 and (mine or c == game.car and game.stars >= 3) and randf() < (.34 if c.type != "armor" else .15) * (1.0 if mine else .2): pop(c, best)
+	if mine and c.type == "armor": game.heist.haul.bullet(c)
 	if not mine or c.mission and c.mode != "goon" or not c.driver or c == game.car or c.spec.has("big"): return
 	if c.mode in ["traffic", "police", "goon"] and not c.spec.has("cls") and c.slump <= 0 and c.officer == null and randf() < .07: # 핸들 위로 쓰러진다
 		c.slump = 3.2; c.side = 1.0 if randf() < .5 else -1.0; Sfx.at("hornlong", Vector3(c.x, c.y + .8, c.z), .9); (game.crime(.6 if c.mode == "traffic" else 1.0, "shot") if c.mode != "goon" else null); return
@@ -91,17 +92,21 @@ func _strips(dt: float) -> void:
 		var s: Dictionary = strips[i]; s.t += dt; var f := Vector2(s.r.y, -s.r.x)
 		var near := Vector2(game.px, game.pz).distance_to(s.at)
 		if s.past >= 0: s.past += dt
-		if game.stars == 0 and s.past < 0 or s.t > 40: s.past = maxf(s.past, 0)
-		if s.past > .45: s.k -= dt * 2.6 # 경찰이 줄을 당겨 걷는다
+		if s.has("mine"): # 내가 깐 것은 차가 밟고 지나거나 오래되면 걷는다
+			s.k = minf(1, s.k + dt * 1.8) if s.past < 1.2 else s.k - dt * 2.0; if s.t > 240 and s.past < 0: s.past = 2.0
+			if s.past > 1.2 and s.k <= 0: strips.remove_at(i); continue
+		elif game.stars == 0 and s.past < 0 or s.t > 40: s.past = maxf(s.past, 0)
+		if s.has("mine"): pass
+		elif s.past > .45: s.k -= dt * 2.6 # 경찰이 줄을 당겨 걷는다
 		elif near < 75 or s.k > 0: s.k = minf(1, s.k + dt * 1.8) # 내가 다가올 때 던져 편다
-		if s.past > .45 and s.k <= 0: strips.remove_at(i); continue
+		if s.past > .45 and s.k <= 0 and not s.has("mine"): strips.remove_at(i); continue
 		if s.k > .15:
 			for c: Cars.Car in game.cars.list:
 				if absf(c.x - s.at.x) > 14 or absf(c.z - s.at.y) > 14 or absf(c.y - s.y) > 1.5 or not c.grounded: continue
 				for q in 4:
 					var w: Vector2 = wheel(c, q) - s.at; var a: float = w.dot(f); var b: float = a - Vector2(c.vx, c.vz).dot(f) * dt
 					if a * b > 0 and absf(a) > .12: continue
-					if c == game.car and s.past < 0: s.past = 0
+					if (c == game.car or s.has("mine") and c.type == "armor") and s.past < 0: s.past = 0
 					if _on(s, w.dot(s.r)): (cars_bike(c) if c.spec.has("cls") else pop(c, q))
 	for s in strips:
 		if s.k > .5 and randf() < dt * 40: # 양쪽 끝의 붉은 불꽃 신호: 멀리서도 못판 자리가 보인다

@@ -10,6 +10,7 @@ const TYPES := {
 	van = {name = "다나름 밴", L = 5.2, W = 2.05, max = 28.0, acc = 8.5, hp = 150.0, h = 2.15, m = 2.1, gp = 28.0, soft = 1.5, turn = .86, snd = "dsl"},
 	suv = {name = "레인저 SUV", L = 5.0, W = 2.02, max = 33.0, acc = 10.0, hp = 150.0, h = 1.84, wr = 1.14, m = 2.1, gp = 30.0, soft = 1.5, turn = .9, snd = "i4"},
 	truck = {name = "일꾼 픽업", L = 5.75, W = 2.08, max = 30.0, acc = 9.5, hp = 170.0, h = 1.98, wr = 1.22, m = 2.4, gp = 28.0, soft = 1.35, turn = .86, rwd = true, snd = "dsl"},
+	armor = {name = "현금 수송차", L = 6.35, W = 2.24, max = 25.0, acc = 5.6, hp = 600.0, h = 2.72, m = 6.5, gp = 26.0, soft = 1.1, turn = .72, rwd = true, snd = "dsl"},
 	bus = {big = true, name = "시내버스", L = 10.6, W = 2.5, max = 23.0, acc = 5.5, hp = 420.0, h = 3.0, m = 9.0, gp = 24.0, soft = 1.2, turn = .60, snd = "dsl"},
 	police = {name = "순찰차", L = 5.0, W = 1.96, max = 41.0, acc = 15.0, hp = 150.0, h = 1.45, m = 1.7, gp = 40.0, soft = .8, turn = 1.08, rwd = true, snd = "v8"},
 	moto = {cls = "bike", name = "제비 스포츠", L = 2.06, W = .56, max = 54.0, acc = 23.0, hp = 60.0, h = 1.12, m = .4, gp = 41.0, soft = .6, turn = 1.32, snd = "bike"},
@@ -52,7 +53,7 @@ const CAP := 48
 # ---------- 모양 ----------
 ## 차체, 실내, 바퀴, 운전자는 tools/cars가 구워 둔 그물(assets/cars). 여기서는 재질을 입히고 무리로 그린다
 static var info := {} ## 차종마다 바퀴 자리(zf, zr, track, r, wheel), 좌석, 핸들, 번호판 높이
-const KINDS := ["sedan", "sport", "hatch", "van", "suv", "truck", "taxi", "police"]
+const KINDS := ["sedan", "sport", "hatch", "van", "suv", "truck", "taxi", "police", "armor"]
 const DRIVERS := ["hero", "a", "b", "c", "d"]
 const SHIRT := ["#d8d8d4", "#33475f", "#6a2f2c", "#3c4a3a", "#8a8f96", "#1f2126", "#b59a6a", "#5b6f8c"]
 var _wh := {}; var _dr := {} ## 바퀴(세 단계), 운전자
@@ -63,7 +64,7 @@ func setup(g) -> void:
 	_glass = ShaderMaterial.new(); _glass.shader = load("res://scripts/carglass.gdshader"); var get_ := func(n: String) -> ArrayMesh: return load("res://assets/cars/%s.res" % n)
 	var skin := func(kind: float) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://scripts/car.gdshader"); m.set_shader_parameter("marks", marks); m.set_shader_parameter("kind", kind); return m
 	for t: String in KINDS:
-		var s: Dictionary = TYPES[t]; var m: ShaderMaterial = skin.call(float(KINDS.find(t))); _skin[t] = m; var pl: Array = info[t].plate; m.set_shader_parameter("plate", Vector2(pl[0], pl[1])); m.set_shader_parameter("scr", Vector2(info[t].sw[0], info[t].dash + .008)); m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, info[t].sw[1] + .10))
+		var s: Dictionary = TYPES[t]; var m: ShaderMaterial = skin.call(float(KINDS.find(t)) if t != "armor" else 3.2); _skin[t] = m; var pl: Array = info[t].plate; m.set_shader_parameter("plate", Vector2(pl[0], pl[1])); m.set_shader_parameter("scr", Vector2(info[t].sw[0], info[t].dash + .008)); m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, info[t].sw[1] + .10))
 		var near: ArrayMesh = get_.call(t + "_near"); var body := ArrayMesh.new(); var win := ArrayMesh.new(); body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Doors.mark(t, near.surface_get_arrays(0))); body.surface_set_material(0, m); win.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Doors.mark(t, near.surface_get_arrays(1))); win.surface_set_material(0, _glass)
 		var mid: ArrayMesh = get_.call(t + "_mid"); var mb := ArrayMesh.new(); var mw := ArrayMesh.new(); mb.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(0)); mb.surface_set_material(0, m); mw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(1)); mw.surface_set_material(0, _glass)
 		var far: ArrayMesh = get_.call(t + "_far"); far.surface_set_material(0, m); var tiny: ArrayMesh = get_.call(t + "_tiny"); tiny.surface_set_material(0, m); var sh: ArrayMesh = get_.call(t + "_shadow"); sh.surface_set_material(0, m)
@@ -79,6 +80,7 @@ func setup(g) -> void:
 	info.bus = {zf = 2.5, zr = -3.2, track = 1.09, r = .5, wheel = "steel", seat = [.68, .93, 4.02], sw = [.68, 1.20, 4.50], dash = 1.26}; _ground(); rides = Rides.new(); add_child(rides); rides.setup(g, skin, _glass)
 var rides: Rides
 
+func skin_of(t: String) -> ShaderMaterial: return _skin[t]
 func _many(m: Mesh, n := CAP, shadow := false) -> MultiMesh:
 	var mm := Geo.multi(self, m, n, true, shadow); if shadow: (get_child(-1) as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	mm.instance_count = 0; mm.use_custom_data = true; mm.instance_count = n; return mm # 찌그러진 정도를 차마다 넘긴다
@@ -94,14 +96,14 @@ func _ground() -> void:
 
 func make(type: String, x: float, z: float, yaw: float, mode := "park", col := "", y := -999.0) -> Car:
 	var c := Car.new(); c.type = type; c.spec = TYPES[type]; c.hp = c.spec.hp; c.x = x; c.z = z; c.yaw = yaw; c.y = City.ground(x, z, y); c.mode = mode; c.driver = mode != "park"
-	c.color = Color(col) if col else Color("#f2b61c") if type == "taxi" else Color("#eef0f0") if type in ["police", "patrol"] else Color(PAINT[randi() % PAINT.size()])
+	c.color = Color(col) if col else Color("#f2b61c") if type == "taxi" else Color("#eef0f0") if type in ["police", "patrol"] else Color("#c9cdc8") if type == "armor" else Color(PAINT[randi() % PAINT.size()])
 	if type == "sport" and not col: c.color = Color(["#c9302c", "#e5b32b", "#1f7a8c", "#efefef"][randi() % 4])
 	if c.spec.get("cls", "") == "boat":
 		c.y = World.SEA
 		if not col: c.color = Color(["#17406b", "#a5231f", "#0f5c55", "#f1f1ee", "#1f2226", "#c96a2c"].pick_random())
 	elif c.spec.has("cls"):
 		if not col: c.color = Color(["#a5231f", "#16181b", "#1f3f6b", "#c9d0d4", "#d08a1c", "#2c5f3c"].pick_random())
-	elif type not in ["police", "taxi"] and randf() < .28: c.mod = {rim = randi_range(1, 6), rimc = 1 if randf() < .3 else 0, tint = randi() % 3} # 거리의 차도 조금씩 다르다
+	elif type not in ["police", "taxi", "armor"] and randf() < .28: c.mod = {rim = randi_range(1, 6), rimc = 1 if randf() < .3 else 0, tint = randi() % 3} # 거리의 차도 조금씩 다르다
 	list.append(c); return c
 
 # ---------- 물리 ----------
@@ -236,6 +238,7 @@ func _impulse(c: Car, nx: float, nz: float, j: float, ox: float, oz: float) -> v
 func _dent(c: Car, v: float, by, nx := 0.0, nz := 0.0) -> void:
 	if v < 4 or c.hit_t > 0: return
 	c.hit_t = .15
+	if c.type == "armor" and by and by == game.car: game.heist.haul.ram(c, v)
 	if c.spec.has("cls"): # 오토바이와 보트는 찌그러지지 않는다. 오토바이는 세게 부딪히면 넘어진다
 		Sfx.at("bump" if v < 6 else "crash", Vector3(c.x, c.y + .6, c.z), clampf(v / 13, .2, 1), randf_range(1.0, 1.2), 11); game.sparks(c, v); hurt(c, (v - 3) * (.8 if c == game.car else 1.2)); if c == game.car: game.bump(v * .8)
 		if by: game.car_hit(c, by, v)
@@ -250,7 +253,7 @@ func _dent(c: Car, v: float, by, nx := 0.0, nz := 0.0) -> void:
 	Sfx.at("bump" if v < 5 else ("crash" if v < 14 else "crunch"), Vector3(c.x, c.y + .6, c.z), clampf(v / 13, .2, 1), randf_range(.9, 1.1), 11)
 	if before < .4 and maxf(c.dmg.r, c.dmg.g) >= .4: Sfx.at("glass", Vector3(c.x, c.y + .6, c.z), .8, randf_range(.9, 1.1)); game.shatter(c, 1.0 if c.dmg.r >= c.dmg.g else -1.0)
 	game.sparks(c, v)
-	hurt(c, (v - 3) * (.55 if c == game.car else 1.5))
+	hurt(c, (v - 3) * (.55 if c == game.car else 1.5) * (.6 if by and by.type == "armor" else 1.0))
 	if c == game.car: game.bump(v)
 	game.pursuit.debris(c, v, nx, nz); if c == game.car: game.pursuit.jolt(nx, nz, v)
 	if by: game.car_hit(c, by, v)
@@ -260,7 +263,7 @@ func hurt(c: Car, d: float) -> void:
 	c.hp -= d
 	if c.hp <= 0: c.hp = 0; c.dead = true; c.burn = 0; game.car_dead(c)
 
-const SPAN_AT := [1.35, 0.0, -1.35]; const SPAN_BIG := [4.2, 2.1, 0.0, -2.1, -4.2]; const SPAN_BIKE := [.55, -.55]; const SPAN_BOAT := [1.6, 0.0, -1.6]
+const SPAN_AT := [1.35, 0.0, -1.35]; const SPAN_BOX := [2.15, .72, -.72, -2.15]; const SPAN_BIG := [4.2, 2.1, 0.0, -2.1, -4.2]; const SPAN_BIKE := [.55, -.55]; const SPAN_BOAT := [1.6, 0.0, -1.6]
 func collide_pairs() -> void:
 	for a in list.size():
 		var A := list[a]; var idle := A.mode == "park" and A.vx == 0 and A.vz == 0
@@ -268,9 +271,9 @@ func collide_pairs() -> void:
 			var B := list[b]; var dx := B.x - A.x
 			if dx > 11.0 or dx < -11.0 or idle and B.mode == "park": continue
 			var dz := B.z - A.z
-			var big := 11.0 if A.spec.has("big") or B.spec.has("big") else 6.0; if absf(dx) > big or absf(dz) > big or absf(A.y - B.y) > 1.4: continue
-			var fa := A.fwd(); var fb := B.fwd(); var la := SPAN_BIG if A.spec.has("big") else SPAN_AT if not A.spec.has("cls") else SPAN_BIKE if A.spec.cls == "bike" else SPAN_BOAT; var lb := SPAN_BIG if B.spec.has("big") else SPAN_AT if not B.spec.has("cls") else SPAN_BIKE if B.spec.cls == "bike" else SPAN_BOAT
-			var R: float = (1.2 if A.spec.has("big") else .95 if not A.spec.has("cls") else .42 if A.spec.cls == "bike" else A.spec.W / 2) + (1.2 if B.spec.has("big") else .95 if not B.spec.has("cls") else .42 if B.spec.cls == "bike" else B.spec.W / 2)
+			var big := 11.0 if A.spec.has("big") or B.spec.has("big") else 7.0 if A.type == "armor" or B.type == "armor" else 6.0; if absf(dx) > big or absf(dz) > big or absf(A.y - B.y) > 1.4: continue
+			var fa := A.fwd(); var fb := B.fwd(); var la := SPAN_BIG if A.spec.has("big") else SPAN_BOX if A.type == "armor" else SPAN_AT if not A.spec.has("cls") else SPAN_BIKE if A.spec.cls == "bike" else SPAN_BOAT; var lb := SPAN_BIG if B.spec.has("big") else SPAN_BOX if B.type == "armor" else SPAN_AT if not B.spec.has("cls") else SPAN_BIKE if B.spec.cls == "bike" else SPAN_BOAT
+			var R: float = (1.2 if A.spec.has("big") else 1.08 if A.type == "armor" else .95 if not A.spec.has("cls") else .42 if A.spec.cls == "bike" else A.spec.W / 2) + (1.2 if B.spec.has("big") else 1.08 if B.type == "armor" else .95 if not B.spec.has("cls") else .42 if B.spec.cls == "bike" else B.spec.W / 2)
 			for p: float in la:
 				for q: float in lb:
 					var ax: float = fa.x * p; var az: float = fa.y * p; var bx: float = fb.x * q; var bz: float = fb.y * q
@@ -300,6 +303,7 @@ static func end_node(e: World.Edge, dr: float) -> int: return e.b if dr > 0 else
 ## 다음 길 고르기. 고속도로와 진출입로에서는 앞으로 이어지는 길만
 func _pick_next(c: Car) -> void:
 	if c.bus: game.street.transit.pick(c); return
+	if c.type == "armor" and game.heist.haul.pick(c): return
 	var n := end_node(c.e, c.dr); var o := []; var d0: Vector2 = lane_at(c.e, c.dr, c.e.len, 0)[1]; c.ne = null
 	var land: bool = c.e.k == "hw" and World.ends(n)
 	for i: int in World.adj[n]:
@@ -335,6 +339,7 @@ func drive_lane(c: Car, dt: float) -> void:
 	var wz: Dictionary = Works.by.get(e.i, {}) # 공사 구역: 반대 차로로 비켜 가고, 신호수가 세우면 선다
 	if wz: var g: Array = game.street.works.gate(c, wz, q, look, off); off = g[0]; if not flee: cruise = minf(cruise, g[1])
 	if c.bus: var bp: Array = game.street.transit.pace(c, q, look, off); off = bp[0]; cruise = minf(cruise, bp[1])
+	elif c.type == "armor" and c.mode == "traffic": var ap: Array = game.heist.haul.pace(c, q, look, off); off = ap[0]; cruise = minf(cruise, ap[1])
 	if not c.ne: # 지도 끝이나 막다른 곳
 		var edge := 12.0
 		if left < 45 + edge and Vector2(c.x - game.px, c.z - game.pz).length() > 40 and not game.on_screen(c.x, c.z): c.gone = true; return

@@ -7,7 +7,7 @@ const REST := 72.0 ## 털린 은행이 다시 문을 열기까지 (게임 시간
 const NIGHT := [20.0, 5.5]
 const SEE := {cam = "카메라", guard = "경비", vault = "금고문", back = "뒷문"}
 const KNOWN := {cam = "카메라가 어디를 비추는지 바닥에 보여요", guard = "벽 너머의 경비가 보여요", vault = "금고가 빨리 열리고, 염색 폭탄을 알아봐요", back = "밤에 뒷문을 딸 수 있어요"}
-const GEAR := [["steth", "청진기", 350, "밤에 소리 없이 금고 번호를 찾아요"], ["drill", "금고 드릴", 900, "번호 없이 금고를 뚫어요. 시끄럽고 가끔 걸려요"], ["boom", "폭약", 600, "금고문을 몇 초 만에 날려요. 돈이 조금 타고, 한 번 쓰면 없어져요"], ["bag", "큰 돈가방", 500, "돈다발을 6개 대신 10개 담아요"], ["mask", "변장 도구", 250, "가짜 수염과 안경. 털 때 저절로 쓰고, 벗으면 경찰이 못 알아봐요"], ["ride", "달아날 차", 400, "나오는 문 앞에 빠른 차를 세워 둬요. 한 번 쓰면 없어져요"]]
+const GEAR := [["steth", "청진기", 350, "밤에 소리 없이 금고 번호를 찾아요"], ["drill", "금고 드릴", 900, "번호 없이 금고를 뚫어요. 시끄럽고 가끔 걸려요"], ["boom", "폭약", 600, "금고문을 몇 초 만에 날려요. 돈이 조금 타고, 한 번 쓰면 없어져요"], ["bag", "큰 돈가방", 500, "돈다발을 6개 대신 10개 담아요"], ["spike", "못판", 200, "길에 깔면 밟은 차의 바퀴가 터져요. 수송차를 세울 때 써요"], ["mask", "변장 도구", 250, "가짜 수염과 안경. 털 때 저절로 쓰고, 벗으면 경찰이 못 알아봐요"], ["ride", "달아날 차", 400, "나오는 문 앞에 빠른 차를 세워 둬요. 한 번 쓰면 없어져요"]]
 const STACKS := 12; const HAND := 3 ## 금고의 돈다발 수, 부하 한 사람이 드는 수
 
 var game; var rec := {} ## 은행 -> {see 살핀 것, last 언제 털었나, n 몇 번, best}
@@ -24,8 +24,9 @@ var code := false; var lock := -1.0; var drill := {}; var fuse := -1.0; var dial
 var act := ""; var act_p := 0.0; var got := 0; var hand := {}; var dye := -1; var dyed := false; var sus := 0.0; var burned := 0; var spent := {}
 var _t := 0.0; var _way := {}; var _join := []; var _out := []; var _peek := 0.0; var _pick := -1.0; var _seen := {}; var _said := 0.0; var _dust := 0.0; var _nags := 0.0; var _cone_m: Mesh; var _take := {}
 
+var haul: Armored ## 현금 수송차
 func setup(g) -> void:
-	game = g
+	game = g; haul = Armored.new(); add_child(haul); haul.setup(g)
 	for q in list(): Bank.signs(q, self)
 func list() -> Array: return game.rooms.list.filter(func(q): return q.k == "bank")
 func note_(i: int) -> Dictionary:
@@ -128,6 +129,7 @@ func fence() -> bool: return not game.me.inside and not game.car and game.state 
 func label() -> String:
 	if p: return ""
 	if fence(): return "" if game.stars > 0 else "몫 나누기" if carry.size() else "은행 털 준비하기" if game.job.is_empty() else ""
+	if haul.label() != "": return haul.label()
 	var q := rear(); if q.is_empty() or _pick >= 0 or _peek > 0: return ""
 	if resting(q.n) or not note_(q.n).see.has("back"): return "" if resting(q.n) else "뒷문 살피기"
 	return "뒷문 따기" if night() else "잠긴 뒷문"
@@ -136,6 +138,7 @@ func use() -> void:
 		if carry.size(): split()
 		else: var c := Town.curb(Town.fence); var o := Vector2(sin(c[1]), cos(c[1])); game.shops.open({id = "fence", k = "heist", name = "장물 창고", at = me2(), out = Vector2(o.y, -o.x), node = game.law.node})
 		return
+	if haul.label() != "": haul.use(); return
 	var q := rear(); if q.is_empty(): return
 	match label():
 		"뒷문 살피기": _peek = 2.6; Sfx.play("cloth", .4)
@@ -175,12 +178,12 @@ func step() -> bool:
 	return true
 func drop() -> void: ## 쓰러지거나 잡히면 돈가방을 잃는다
 	if carry.size(): game.hud.toast("돈가방을 잃었어요")
-	_free_car(); carry = {}; masked = false; _out = []; game.shops.wear()
+	haul.drop(); _free_car(); carry = {}; masked = false; _out = []; game.shops.wear()
 func _free_car() -> void: var c = carry.get("car"); if c != null and is_instance_valid(c): c.mission = false
 func split() -> void:
-	var r := note_(carry.n); var n := int(carry.sum); if carry.ghost: n = int(n * 1.2)
+	var tr: bool = carry.n == 3; var r: Dictionary = haul.rec if tr else note_(carry.n); var n := int(carry.sum); if carry.ghost: n = int(n * 1.2)
 	var who: Array = carry.who.filter(func(k): return game.crew.men.has(k)); var each := int(n * .1); var mine: int = n - each * who.size(); game.cash += mine; r.n += 1; var first: bool = mine > int(r.best); r.best = maxi(r.best, mine); for k in who: game.crew.men[k].xp += 4; game.crew.men[k].owe = 0
-	var name_: String = Bank.LIST[carry.n][0]; var g: bool = carry.ghost; _free_car(); carry = {}; game.estate._clear(); game.hud.passed(name_, mine); game.hud._title = "흔적 없이 털었어요" if g else "은행을 털었어요"
+	var name_: String = "현금 수송차" if tr else Bank.LIST[carry.n][0]; var g: bool = carry.ghost; _free_car(); carry = {}; game.estate._clear(); game.hud.passed(name_, mine); game.hud._title = "흔적 없이 털었어요" if g else "수송차를 털었어요" if tr else "은행을 털었어요"
 	game.hud._sub = "+$%s%s%s" % [game.hud.won(mine), "  ·  부하 몫 $%s씩" % game.hud.won(each) if who.size() else "", "  ·  가장 큰 몫" if first and r.n > 1 else ""]; Sfx.play("win"); game.save()
 	for k in who: if game.crew.body.has(k): game.crew._say(k, "won"); break
 
@@ -319,6 +322,7 @@ func _kill(e: Dictionary) -> void:
 
 # ---------- 매 프레임 ----------
 func tick(dt: float) -> void: # 방 밖에서도 돈다
+	haul.tick(dt)
 	_said -= dt
 	if saved > 0 and game.clock - saved_t >= 24.0: var d := floorf((game.clock - saved_t) / 24.0); saved_t += d * 24.0; saved += minf(saved * .004 * d, 400.0 * d)
 	if p == null: _outside(dt)
@@ -500,14 +504,14 @@ func _go(q: People.Person, k: String, to: Vector2, sp: float, dt: float) -> void
 
 # ---------- 가게 화면: 장물 창고와 은행 창구 ----------
 func shop(S: Shops) -> Array:
-	var o := []
+	var o := []; if S.tab == "truck": return haul.shop(S)
 	if S.cur.k == "bank":
 		if S.tab == "in": for n: int in [500, 5000, -1]: var v: int = game.cash if n < 0 else n; o.append({n = "모두 맡기기" if n < 0 else "$%s 맡기기" % game.hud.won(n), d = "쓰러지거나 잡혀도 맡긴 돈은 그대로예요", p = -1, f = _put.bind(v, S)})
 		else: for n: int in [500, 5000, -1]: var v: int = int(saved) if n < 0 else n; o.append({n = "모두 찾기" if n < 0 else "$%s 찾기" % game.hud.won(n), d = "하루에 0.4%씩 이자가 붙어요", p = -1, f = _put.bind(-v, S)})
 		o.push_front({n = "맡긴 돈  $%s" % game.hud.won(int(saved)), d = "이자는 하루에 많아야 $400", p = -1, f = func(): pass}); return o
 	if S.tab == "gear":
 		for g in GEAR:
-			var one: bool = g[0] in ["boom", "ride"]; var n: int = kit.get(g[0], 0); o.append({n = g[1] + (" ×%d" % n if n > 1 else ""), d = g[3], p = -1 if n and (not one or g[0] == "ride") else g[2], on = n > 0, f = func(): if (not n or g[0] == "boom") and n < 3 and S.pay(g[2]): kit[g[0]] = n + 1})
+			var one: bool = g[0] in ["boom", "ride", "spike"]; var n: int = kit.get(g[0], 0); o.append({n = g[1] + (" ×%d" % n if n > 1 else ""), d = g[3], p = -1 if n and (not one or g[0] == "ride" or n > 2) else g[2], on = n > 0, f = func(): if (not n or g[0] in ["boom", "spike"]) and n < 3 and S.pay(g[2]): kit[g[0]] = n + 1})
 		return o
 	for q in list():
 		var r := note_(q.n); var L: Array = Bank.LIST[q.n]; var left := SEE.keys().filter(func(k): return not r.see.has(k)).map(func(k): return SEE[k]); var d := "%d시간 뒤에 다시 열어요" % ceili(r.last + REST - game.clock) if resting(q.n) else "살필 것: " + ", ".join(left) if left.size() else "모두 살폈어요. 밤에 뒷문, 낮에 정문"
@@ -523,7 +527,7 @@ func _put(v: int, S: Shops) -> void:
 func bar() -> Array: ## [글, 정도, 빨강인가]
 	if _pick >= 0: return ["뒷문 따는 중", _pick]
 	if _peek > 0: return ["뒷문 살피는 중", 1 - _peek / 2.6]
-	if not p: return []
+	if not p: return haul.bar()
 	if act != "": return [{gate = "넘는 중", staff = "문 여는 중", fix = "드릴 푸는 중", cams = "카메라 끄는 중", boss = "번호 묻는 중", desk = "뒤지는 중", plant = "폭약 붙이는 중", s_cam = "카메라 살피는 중", s_vault = "금고문 살피는 중", s_guard = "경비 살피는 중"}.get(act, "담는 중"), act_p]
 	if fuse > 0: return ["폭발 %d" % ceili(fuse), fuse / 4]
 	if drill.size() and not opened("vault"): return ["드릴이 걸렸어요" if drill.jam else "금고 뚫는 중 %d%%" % int(drill.k * 100), drill.k, drill.jam]
@@ -549,8 +553,9 @@ func draw(h: Hud) -> void:
 		h._t(h.txt, Vector2(s.x / 2, y - 18), "금고 번호 %d/%d" % [dial.i, dial.n], 21, h.PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, false)
 
 # ---------- 저장 ----------
-func pack() -> Dictionary: var c := carry.duplicate(); c.erase("car"); return {rec = rec, kit = kit, carry = c, saved = saved, saved_t = saved_t}
+func pack() -> Dictionary: var c := carry.duplicate(); c.erase("car"); return {rec = rec, kit = kit, carry = c, saved = saved, saved_t = saved_t, truck = haul.pack()}
 func unpack(d: Dictionary) -> void:
 	rec = {}; kit = {}; carry = {}; masked = false; saved = maxf(0, float(d.get("saved", 0))); saved_t = float(d.get("saved_t", game.clock)); var r: Dictionary = d.get("rec", {}); for id in r: rec[str(id)] = {see = r[id].get("see", {}), last = float(r[id].get("last", -1e6)), n = int(r[id].get("n", 0)), best = int(r[id].get("best", 0))}
+	haul.unpack(d.get("truck", {}))
 	var k: Dictionary = d.get("kit", {}); for g in k: kit[str(g)] = int(k[g])
-	var c: Dictionary = d.get("carry", {}); if c.has("sum") and int(c.get("n", -1)) in [0, 1, 2]: carry = {n = int(c.n), sum = int(c.sum), ghost = bool(c.get("ghost", false)), who = c.get("who", []), own = int(c.get("own", 0))}
+	var c: Dictionary = d.get("carry", {}); if c.has("sum") and int(c.get("n", -1)) in [0, 1, 2, 3]: carry = {n = int(c.n), sum = int(c.sum), ghost = bool(c.get("ghost", false)), who = c.get("who", []), own = int(c.get("own", 0))}

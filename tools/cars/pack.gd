@@ -1,5 +1,5 @@
 extends SceneTree
-## bake.py가 구운 차를 assets/cars/*.res 그물로: CARS=/tmp/cars godot --headless --path . -s tools/cars/pack.gd
+## bake.py가 구운 차를 assets/cars/*.res 그물로: CARS=/tmp/cars godot --headless --path . -s tools/cars/pack.gd (차종 하나만 더하려면 ADD=1)
 func _init() -> void:
 	var src := (OS.get_environment("CARS") if OS.has_environment("CARS") else "/tmp/cars") + "/"; var info := {}; var plates := {}; DirAccess.make_dir_recursive_absolute("res://assets/cars")
 	for f in DirAccess.get_files_at(src):
@@ -23,7 +23,8 @@ func _init() -> void:
 		print(say)
 	for k in info: if plates.has(k): info[k].plate = plates[k]
 	if info.is_empty(): quit(); return
-	_mounts(info, src)
+	if OS.has_environment("ADD"): info.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/cars/cars.json"))) # 한 차종만 새로 구워 더할 때
+	else: _mounts(info, src)
 	var w := FileAccess.open("res://assets/cars/cars.json", FileAccess.WRITE); w.store_string(JSON.stringify(info)); w.close(); quit()
 
 ## 오토바이, 보트, 부속: 거리별 네 단계(차체 그물 0, 유리 1)와 그림자

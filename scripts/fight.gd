@@ -149,7 +149,7 @@ func _fire() -> void:
 func _toward() -> float: ## 겨누는 방향
 	var me: People.Person = game.me; var bs: Dictionary = game.hunt.aimed() if not lock and not carlock else {}; if bs.size(): return atan2(bs.p.x - me.x, bs.p.y - me.z)
 	return atan2(lock.x - me.x, lock.z - me.z) if lock else atan2(carlock.x - me.x, carlock.z - me.z) if carlock else game.cam_yaw
-func _lawful() -> bool: return game.active >= 0 and game.story.hot() or in_fight() and (game.active >= 0 or not game.job.is_empty()) or game.crew.gang.size() > 0 or game.hunt.fair() or (lock != null and lock.kind == "thief")
+func _lawful() -> bool: return game.heist.haul.st in ["halt", "flee"] and game.heist.haul._dist() < 60 or game.active >= 0 and game.story.hot() or in_fight() and (game.active >= 0 or not game.job.is_empty()) or game.crew.gang.size() > 0 or game.hunt.fair() or (lock != null and lock.kind == "thief")
 ## 차창: 앞이나 왼쪽은 운전석 창, 오른쪽은 조수석 창으로 팔을 내민다
 func _window(c: Cars.Car, yaw: float) -> Vector3:
 	var q: Array = Cars.info[c.type].seat; var s := 1.0 if angle_difference(c.yaw, yaw) > -.35 else -1.0
@@ -182,6 +182,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 		if a > .3 and a < best and not q.dead and absf(d.cross(f)) < Animals.SPEC[q.k][1] * .4: best = a; who = q
 	for c in (game.cars.list if not p.inside else []):
 		if c == skip or c == mine_ or aim and not aim.hid and not aim.cov.is_empty() and aim.cov.car == c: continue # 낮은 차 위로 내민 사람은 맞는다
+		if p == game.me and aim and c.mode == "park" and c.spec.h < 1.9 and absf(c.x - o.x) < 3.4 and absf(c.z - o.y) < 3.4: continue # 코앞에 선 차 너머로 겨눠 쏜다
 		var d := Vector2(c.x, c.z) - o; var a := d.dot(f); var side := absf(f.cross(c.fwd())); var w := lerpf(c.spec.W, c.spec.L, side) / 2
 		if a > 1 and a - 1 < best and absf(d.cross(f)) < w: best = a - 1; who = c
 	if not p.inside: game.animals.spook(p.x, p.z, 90)
@@ -196,7 +197,7 @@ func shoot(p: People.Person, yaw: float, r: float, dmg: float, aim: People.Perso
 		zone = game.guns.zone(p, who, best); damage(who, dmg * (clampf(1.35 - best / r, .25, 1.0) if r < 25 else 1.0) * (game.guns.scale(who, zone) if who != game.me else 1.0), p, p.weapon == "shotgun" and best < 8 or p.weapon == "rifle" and zone != "arm" and randf() < .35, true); zone = ""
 	elif who is Animals.Beast: (game.hunt.shot(who, dmg, bs.z if bs.size() else "") if p == game.me else game.animals.hit(who, dmg, p.x, p.z))
 	elif who is Cars.Car:
-		game.cars.hurt(who, dmg * .45); game.pursuit.shot(who, o, f, p); for q in 4: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 5, .1, 0, .25, Color(3, 2, .8))
+		game.cars.hurt(who, dmg * (.45 if p == game.me or who.mode != "park" else .14)); game.pursuit.shot(who, o, f, p); for q in 4: game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 5, .1, 0, .25, Color(3, 2, .8))
 		Sfx.at("ping", Vector3(who.x, who.y + .8, who.z), .7, randf_range(.9, 1.2))
 		if who == game.car: game.harm(dmg * (.3 if not who.spec.has("cls") else .6))
 	elif best < r: for q in (3 if dmg < 40 else 6): game.puff(h, Vector3(randf() - .5, randf(), randf() - .5) * 2, .2, .8, .5, Color(.8, .78, .72, .5))

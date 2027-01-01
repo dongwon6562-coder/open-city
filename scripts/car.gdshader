@@ -11,6 +11,7 @@ uniform float mine = -1.0;
 uniform vec4 swing = vec4(0.0); uniform float door_car = -1.0; // 앞문이 열린 각도(왼쪽, 오른쪽), 경첩의 z와 x
 uniform vec2 dial = vec2(0.0); // 속도계와 회전계 바늘 0~1
 uniform vec2 plate = vec2(.4, .65); uniform vec2 psize = vec2(.305, .155);
+uniform float bay = 0.0; // 수송차의 뒷문이 열렸나
 uniform sampler2D marks : filter_linear_mipmap_anisotropic, repeat_disable;
 #include "crush.gdshaderinc"
 #include "shade.gdshaderinc"
@@ -29,8 +30,9 @@ const float RGH[25] = {.13, .52, .10, .85, .08, .25, .05, .9, .45, .6, .22, .2, 
 const float RFL[25] = {.055, .035, .0, .012, .0, .05, .07, .0, .04, .02, .05, .05, .0, .010, .05, .05, .06, .05, .05, .06, .0, .0, .035, .025, .02};
 float needle(vec2 g, float v, float w) { float a = mix(-2.1, 2.1, clamp(v, 0.0, 1.0)); vec2 d = vec2(sin(a), cos(a)); return smoothstep(w, .0, abs(g.x * d.y - g.y * d.x) - .0008) * step(0.0, dot(g, d)); }
 const vec3 INK[8] = {vec3(.80), vec3(.006), vec3(.50, .012, .010), vec3(.62, .33, .035), vec3(.012, .07, .38), vec3(.75, .16, .008), vec3(.015, .20, .05), vec3(.38, .39, .40)}; // 줄무늬 색
-float word(vec2 u, vec4 r) { vec2 a = step(vec2(0.0), u) * step(u, vec2(1.0)); return textureGrad(marks, (r.xy + clamp(u, 0.0, 1.0) * r.zw) / vec2(1024.0, 256.0), dFdx(u) * r.zw / vec2(1024.0, 256.0), dFdy(u) * r.zw / vec2(1024.0, 256.0)).r * a.x * a.y; }
+float word(vec2 u, vec4 r) { vec2 a = step(vec2(0.0), u) * step(u, vec2(1.0)); return textureGrad(marks, (r.xy + clamp(u, 0.0, 1.0) * r.zw) / vec2(1024.0, 384.0), dFdx(u) * r.zw / vec2(1024.0, 384.0), dFdy(u) * r.zw / vec2(1024.0, 384.0)).r * a.x * a.y; }
 void fragment() {
+	if (bay > .5 && op.z < -2.98 && abs(op.x) < .875 && op.y > .80 && op.y < 2.505) discard;
 	int k = int(mid + .5); vec3 paint = pow(COLOR.rgb, vec3(2.2)), c = COL[k], glow = vec3(0.0), n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), v = normalize(CAMERA_POSITION_WORLD - wp);
 	float rg = RGH[k], rf = RFL[k], met = (k == 2 || k == 4 || k == 20) ? 1.0 : 0.0, ao = UV.y, lit = st.x > .5 && st.x < 2.5 && dm < .45 ? 1.0 : 0.0, brk = st.x > 1.5 && st.x < 2.5 && dm < .45 ? 1.0 : 0.0, flake = 0.0; float open = sky_vis(wp, vec3(0.0)); bool burnt = st.x > 2.5 && st.x < 3.5;
 	float y = op.y, z = op.z;
@@ -40,6 +42,12 @@ void fragment() {
 		if (kind > 11.5) { // 남색 바탕에 비스듬한 흰 띠
 			float s = y - 1.02 - max(0.0, -z - .9) * .17, w = fwidth(s) + .001; c = mix(vec3(.010, .016, .045), vec3(.78), smoothstep(-w, w, s) * smoothstep(w, -w, s - .20) * step(z, 2.3)); if (z < -1.4) c = mix(c, vec3(.78), step(.0, -z - 6.2) * .0);
 			if (abs(on.x) > .4 && z < -1.6) c = mix(c, vec3(.80), word(vec2(sign(op.x) * -(z + 3.0) / 1.5 + .5, .5 - (y - 1.70) / .25), vec4(0.0, 128.0, 640.0, 128.0)));
+		}
+		if (abs(kind - 3.2) < .05) { // 수송차: 밝은 은회색 철판에 짙은 초록 띠와 회사 이름
+			float w = fwidth(y) + .001, b = smoothstep(1.00 - w, 1.00 + w, y) * smoothstep(1.34 + w, 1.34 - w, y) * step(z, 1.5); c = mix(c, vec3(.006, .045, .030), b); float g = smoothstep(.016 + w, .016, abs(y - 1.385)) * step(z, 1.5); c = mix(c, vec3(.42, .27, .05), g);
+			if (abs(on.x) > .6) { float s = -sign(op.x), za = s < 0.0 ? .68 : 1.95, zb = s < 0.0 ? 2.00 : .62; c = mix(c, vec3(.86), word(vec2(s * (z + za) / 1.15 + .5, .5 - (y - 1.17) / .25), vec4(0.0, 256.0, 512.0, 128.0))); c = mix(c, vec3(.86), word(vec2(s * (z + zb) / 1.15 + .5, .5 - (y - 1.17) / .19), vec4(512.0, 256.0, 512.0, 128.0))); }
+			if (on.z < -.6) c = mix(c, vec3(.006, .045, .030), word(vec2(-op.x / .62 - .32, .5 - (y - 2.33) / .15), vec4(0.0, 256.0, 512.0, 128.0)));
+			if (y > 2.55) c = mix(c, vec3(.40), .5);
 		}
 		if (kind > 6.5 && kind < 7.5) { float door = step(abs(z + .16), 1.04) * step(.25, y); c = mix(vec3(.003, .003, .004), vec3(.80), max(door, step(1.30, y)) ); if (abs(on.x) > .6) c = mix(c, vec3(.012, .02, .06), word(vec2(sign(op.x) * -(z - .30) / .86 * 1.0 + .5, .5 - (y - .66) / .19), vec4(0.0, 128.0, 640.0, 128.0))); }
 		else if (kind > 5.5 && kind < 6.5 && abs(on.x) > .55) {
