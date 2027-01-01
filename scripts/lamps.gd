@@ -49,13 +49,13 @@ static func mark(cell: PackedByteArray, near: PackedFloat32Array, at: Vector2, i
 static func _bake(at: Vector2, ls: PackedVector3Array, yaws: PackedFloat32Array, scr: Array, segs: Array) -> void:
 	var t0 := Time.get_ticks_msec(); var cell := PackedByteArray(); cell.resize(G * G * 4); var near := PackedFloat32Array(); near.resize(G * G * 4); var lost := 0
 	for i in ls.size(): lost += mark(cell, near, at, 1 + i, ls[i].x + sin(yaws[i]) * 1.6, ls[i].z + cos(yaws[i]) * 1.6, LAMP * .92, 0)
-	for i in scr.size(): var e: Array = scr[i]; var c: Vector3 = e[0] + e[1] * e[2] * .45; lost += mark(cell, near, at, 1 + ls.size() + i, c.x, c.z, e[2] * .62, 0)
+	for i in scr.size(): var e: Array = scr[i]; var c: Vector3 = (e[0] as Vector3) + (e[1] as Vector3) * float(e[2]) * .45; lost += mark(cell, near, at, 1 + ls.size() + i, c.x, c.z, float(e[2]) * .62, 0)
 	var f := PackedFloat32Array(); f.resize(GN * GN * 8); var half := GN * GN * 4
 	for z in range(0, GN, 4): for x in range(0, GN, 4): # 땅 높이는 8m마다 재고 사이를 채운다
 		var h0 := World.land(at.x + x * 2, at.y + z * 2); var h1_ := World.land(at.x + x * 2 + 8, at.y + z * 2); var h2 := World.land(at.x + x * 2, at.y + z * 2 + 8); var h3 := World.land(at.x + x * 2 + 8, at.y + z * 2 + 8)
 		for b in 4: for a in 4: f[((z + b) * GN + x + a) * 4 + 3] = lerpf(lerpf(h0, h1_, a * .25 + .125), lerpf(h2, h3, a * .25 + .125), b * .25 + .125)
 	for s in segs: # [한쪽 끝, 다른 끝, 바깥쪽, 색]
-		var a: Vector2 = s[0] - at; var b: Vector2 = s[1] - at; var n: Vector2 = s[2]; var col: Vector3 = s[3]; var L := a.distance_to(b); if L < .1: continue
+		var a: Vector2 = (s[0] as Vector2) - at; var b: Vector2 = (s[1] as Vector2) - at; var n: Vector2 = s[2]; var col: Vector3 = s[3]; var L := a.distance_to(b); if L < .1: continue
 		var t := (b - a) / L; var r := Rect2(a, Vector2.ZERO).expand(b).expand(a + n * 10).expand(b + n * 10).grow(3)
 		for y in range(maxi(0, int(r.position.y / 2)), mini(GN - 1, int(r.end.y / 2)) + 1):
 			for x in range(maxi(0, int(r.position.x / 2)), mini(GN - 1, int(r.end.x / 2)) + 1):

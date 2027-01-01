@@ -16,7 +16,7 @@ func quad(o: Vector3, a: Vector3, b: Vector3, nor: Vector3, col: Color, uv := Ve
 	var ta := a.normalized()
 	for _q in 4:
 		n.append(nor); c.append(col); t.append_array([ta.x, ta.y, ta.z, 1.0])
-	for q in [0, 2, 1, 0, 3, 2]: i.append(k + q)
+	for q: int in [0, 2, 1, 0, 3, 2]: i.append(k + q)
 
 ## 바닥이 y인 상자. tw, th: 텍스처 한 장이 덮는 미터
 func box(x: float, y: float, z: float, w: float, h: float, d: float, col: Color, tw := 0.0, th := 0.0, uo := 0.0, vo := 0.0, top := true) -> void:
@@ -51,28 +51,28 @@ func loft(rings: Array, col: Color, cap := true) -> void:
 	var out := 0.0
 	for r in rings.size() - 1:
 		var ctr := Vector3.ZERO
-		for v in rings[r]: ctr += v / m
-		for q in m: out += (rings[r][(q + 1) % m] - rings[r][q]).cross(rings[r + 1][q] - rings[r][q]).dot(rings[r][q] - ctr)
+		for v: Vector3 in rings[r]: ctr += v / m
+		for q in m: out += ((rings[r][posmod(q + 1, m)] as Vector3) - (rings[r][q] as Vector3)).cross((rings[r + 1][q] as Vector3) - (rings[r][q] as Vector3)).dot((rings[r][q] as Vector3) - ctr)
 	if out < 0: rings = rings.duplicate(); rings.reverse()
 	var k0 := p.size()
 	var nn := PackedVector3Array(); nn.resize(rings.size() * m)
 	for r in rings.size() - 1:
 		for q in m:
-			var q2 := (q + 1) % m
-			var f: Vector3 = (rings[r][q2] - rings[r][q]).cross(rings[r + 1][q] - rings[r][q]) + (rings[r + 1][q] - rings[r + 1][q2]).cross(rings[r][q2] - rings[r + 1][q2])
+			var q2 := posmod(q + 1, m)
+			var f: Vector3 = ((rings[r][q2] as Vector3) - (rings[r][q] as Vector3)).cross((rings[r + 1][q] as Vector3) - (rings[r][q] as Vector3)) + ((rings[r + 1][q] as Vector3) - (rings[r + 1][q2] as Vector3)).cross((rings[r][q2] as Vector3) - (rings[r + 1][q2] as Vector3))
 			for e in [r * m + q, r * m + q2, (r + 1) * m + q, (r + 1) * m + q2]: nn[e] += f
 			i.append_array([k0 + r * m + q, k0 + (r + 1) * m + q, k0 + r * m + q2, k0 + r * m + q2, k0 + (r + 1) * m + q, k0 + (r + 1) * m + q2])
 	for r in rings.size():
 		for q in m:
 			p.append(rings[r][q]); n.append(nn[r * m + q].normalized()); u.append(Vector2.ZERO); c.append(col); t.append_array([1.0, 0.0, 0.0, 1.0])
 	if cap:
-		for e in [0, rings.size() - 1]:
+		for e: int in [0, rings.size() - 1]:
 			var ctr := Vector3.ZERO
-			for v in rings[e]: ctr += v
+			for v: Vector3 in rings[e]: ctr += v
 			ctr /= m
 			for q in m:
 				var a: Vector3 = rings[e][q]
-				var b: Vector3 = rings[e][(q + 1) % m]
+				var b: Vector3 = rings[e][posmod(q + 1, m)]
 				if e == 0: tri(ctr, b, a, col)
 				else: tri(ctr, a, b, col)
 
@@ -80,12 +80,12 @@ func loft(rings: Array, col: Color, cap := true) -> void:
 func body(prof: Array, col: Color, power := 2.6, seg := 12, smooth := 1) -> void:
 	if smooth > 1: prof = spline(prof, smooth)
 	var rings := []
-	for r in prof:
+	for r: Array in prof:
 		var ring := PackedVector3Array()
 		for q in seg:
 			var a := TAU * q / seg
 			var cx := cos(a); var sz := sin(a)
-			ring.append(Vector3((r[3] if r.size() > 3 else 0.0) + signf(cx) * pow(absf(cx), 2 / power) * r[1], r[0], (r[4] if r.size() > 4 else 0.0) - signf(sz) * pow(absf(sz), 2 / power) * r[2]))
+			ring.append(Vector3((float(r[3]) if r.size() > 3 else 0.0) + signf(cx) * pow(absf(cx), 2 / power) * float(r[1]), r[0], (float(r[4]) if r.size() > 4 else 0.0) - signf(sz) * pow(absf(sz), 2 / power) * float(r[2])))
 		rings.append(ring)
 	loft(rings, col)
 
@@ -169,5 +169,5 @@ static func multi(parent: Node, me: Mesh, count: int, colors := false, shadow :=
 	ins.multimesh = mm
 	ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ins)
-	if OS.get_thread_caller_id() == OS.get_main_thread_id() and made != null: made.append([me, colors, shadow])
+	if OS.get_thread_caller_id() == OS.get_main_thread_id() and made is Array: made.append([me, colors, shadow])
 	return mm

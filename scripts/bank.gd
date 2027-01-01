@@ -11,7 +11,7 @@ const DEEP := 3.4 ## 기둥 뒤로 물러난 깊이
 const VAULT := Vector2(5.0, 10.7); const HOLE := 1.02 ## 금고문의 가운데와 구멍 반지름
 
 static func near(o: Vector2) -> bool: ## 은행 정문 앞인가
-	for j in LOT: var l: Array = World.lots[j]; if o.distance_to(Vector2(l[0], l[1]) + Vector2(sin(l[2]), cos(l[2])) * (l[4] / 2 + 4)) < l[3] / 2 + 1: return true
+	for j in LOT: var l: Array = World.lots[j]; if o.distance_to(Vector2(l[0], l[1]) + Vector2(sin(l[2]), cos(l[2])) * (float(l[4]) / 2 + 4)) < float(l[3]) / 2 + 1: return true
 	return false
 static func all() -> Array:
 	var o := []
@@ -31,27 +31,27 @@ static func house(b: Builder, i: int, w: float, d: float) -> void:
 	g.box(0, .15, front + DEEP / 2, w - .1, .12, DEEP, dk); g.box(0, .15 + y, front + DEEP / 2 - .1, span + 2.0, 1.25, DEEP - .1, st); g.box(0, .15 + y + 1.25, front + DEEP / 2 - .05, span + 2.7, .3, DEEP + .5, st.lightened(.08)); g.box(0, .15 + y - .12, front + DEEP / 2 - .1, span + 2.2, .14, DEEP, dk)
 	var y1 := .15 + y + 1.55; var z1 := front + DEEP + .05; var hw := span / 2 + 1.3; var up := 2.3 # 박공
 	for e in [[z1, 1.0], [front, -1.0]]:
-		if e[1] > 0: g.tri(Vector3(-hw, y1, e[0]), Vector3(hw, y1, e[0]), Vector3(0, y1 + up, e[0]), st)
+		if float(e[1]) > 0: g.tri(Vector3(-hw, y1, e[0]), Vector3(hw, y1, e[0]), Vector3(0, y1 + up, e[0]), st)
 	var N := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 	g.face(Vector3(hw + .2, y1, z1 + .15), Vector3(hw + .2, y1, front), Vector3(0, y1 + up + .2, front), Vector3(0, y1 + up + .2, z1 + .15), dk, N); g.face(Vector3(-hw - .2, y1, front), Vector3(-hw - .2, y1, z1 + .15), Vector3(0, y1 + up + .2, z1 + .15), Vector3(0, y1 + up + .2, front), dk, N)
 	if b.lite: return
-	for s in [-1.0, 1.0]: g.face(Vector3(s * (hw + .2), y1, z1 + .15), Vector3(0, y1 + up + .2, z1 + .15), Vector3(0, y1 + up - .1, z1 + .15), Vector3(s * (hw + .2), y1 - .25, z1 + .15), st.lightened(.1), N) if s < 0 else g.face(Vector3(0, y1 + up + .2, z1 + .15), Vector3(s * (hw + .2), y1, z1 + .15), Vector3(s * (hw + .2), y1 - .25, z1 + .15), Vector3(0, y1 + up - .1, z1 + .15), st.lightened(.1), N)
+	for s: float in [-1.0, 1.0]: g.face(Vector3(s * (hw + .2), y1, z1 + .15), Vector3(0, y1 + up + .2, z1 + .15), Vector3(0, y1 + up - .1, z1 + .15), Vector3(s * (hw + .2), y1 - .25, z1 + .15), st.lightened(.1), N) if s < 0 else g.face(Vector3(0, y1 + up + .2, z1 + .15), Vector3(s * (hw + .2), y1, z1 + .15), Vector3(s * (hw + .2), y1 - .25, z1 + .15), Vector3(0, y1 + up - .1, z1 + .15), st.lightened(.1), N)
 	for q in n:
 		var x := -span / 2 + span * q / (n - 1); g.box(x, .15, z, 1.18, .28, 1.18, st)
-		var prof := []; for e in [[.43, .56], [.5, .56], [.62, .47], [2.2, .465], [4.2, .42], [5.4, .39], [5.5, .47], [5.6, .47], [5.72, .56]]: prof.append([.15 + e[0] - .15, e[1], e[1], x, z])
+		var prof := []; for e in [[.43, .56], [.5, .56], [.62, .47], [2.2, .465], [4.2, .42], [5.4, .39], [5.5, .47], [5.6, .47], [5.72, .56]]: prof.append([.15 + float(e[0]) - .15, e[1], e[1], x, z])
 		g.body(prof, st.lightened(.04), 2, 18); g.box(x, .15 + 5.6, z, 1.2, .3, 1.2, st)
 		b.box_col(x, z, .95, .95, 6.0)
 	for q in 24: g.box(-span / 2 - .8 + (span + 1.6) * q / 23.0, .15 + y + 1.05, front + DEEP + .02, .26, .2, .22, st.darkened(.05)) # 이빨 무늬
 	# 정문: 청동 문틀, 유리 두 짝, 위에 둥근 시계
 	var br := Color("#5a4630"); var m := b._b("metal", 0, 0); g.box(0, .15, front + .2, 3.3, 3.9, .16, st.lightened(.1)); m.box(0, .15, front + .26, 2.5, 3.3, .14, br)
 	g.box(0, .4, front + .3, 2.1, 2.7, .1, Color("#1a2226"))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		m.box(s * .55, .27, front + .37, .06, 2.85, .06, br); m.box(s * .14, 1.15, front + .4, .05, .7, .09, Color("#c9a45a")); m.box(s * 1.05, .27, front + .37, .07, 2.85, .06, br)
 	m.box(0, .27, front + .37, .1, 2.85, .07, br); m.box(0, 2.35, front + .37, 2.1, .07, .06, br); m.box(0, .27, front + .37, 2.1, .3, .05, br)
-	for s in [-1.0, 1.0]: # 깃대와 벽등
+	for s: float in [-1.0, 1.0]: # 깃대와 벽등
 		m.box(s * 2.5, 2.3, front + .3, .16, .5, .2, br); b._b("plain", 0, 0).box(s * 2.5, 2.42, front + .42, .2, .34, .14, Color("#fff0c8"))
 	b._front(0, front - .5, 9.0, 1.0, 0); b._front(0, cz, w - .3, dp, 2)
-	for s in [-1.0, 1.0]: # 화단
+	for s: float in [-1.0, 1.0]: # 화단
 		g.box(s * (w / 2 - 1.4), .15, front + DEEP - 1.0, 1.5, .6, 1.2, dk); b.box_col(s * (w / 2 - 1.4), front + DEEP - 1.0, 1.5, 1.2, .8)
 	# 뒷문: 철문, 차양, 등, 환풍구
 	var bz := cz - dp / 2 - .02; g.box(0, .15, bz + .1, w * .5, 3.8, .3, dk); m.box(0, .15, bz - .08, 1.5, 2.5, .12, Color("#33393c")); m.box(0, .2, bz - .15, 1.2, 2.3, .06, Color("#5b6568")); m.box(.42, 1.1, bz - .2, .06, .22, .08, Color("#c4c8ca")); m.box(0, 2.85, bz - .55, 1.9, .08, 1.0, Color("#40484b")); g.box(0, 2.66, bz - .3, .34, .16, .2, Color("#ffe0a0"))

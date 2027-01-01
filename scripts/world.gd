@@ -17,10 +17,10 @@ class Edge:
 	func other(n: int) -> int: return b if n == a else a
 	func at(q: float) -> Array: ## [위치, a에서 b로 가는 방향]
 		var j := clampi(s.bsearch(q) - 1, 0, p.size() - 2); var t := clampf((q - s[j]) / maxf(s[j + 1] - s[j], .001), 0, 1); return [p[j].lerp(p[j + 1], t), (p[j + 1] - p[j]).normalized()]
-	func dir(q: float) -> Vector2: return (at(minf(q + 3, len))[0] - at(maxf(q - 3, 0))[0]).normalized() ## 꺾인 곳에서도 부드러운 방향
+	func dir(q: float) -> Vector2: return ((at(minf(q + 3, len))[0] as Vector2) - (at(maxf(q - 3, 0))[0] as Vector2)).normalized() ## 꺾인 곳에서도 부드러운 방향
 	func y_at(q: float) -> float: var j := clampi(s.bsearch(q) - 1, 0, p.size() - 2); return lerpf(h[j], h[j + 1], clampf((q - s[j]) / maxf(s[j + 1] - s[j], .001), 0, 1)) + (.0 if up() else .1)
 	func lane() -> float: return {main = 3.6, bridge = 3.6, hw = 6.0, ramp = 0.0}.get(k, w * .43)
-	func up() -> bool: return way != null
+	func up() -> bool: return is_instance_valid(way)
 	func pace() -> float: return {hw = 27.0, ramp = 15.0, main = 13.0, bridge = 15.0}.get(k, 9.0) ## 차들의 빠르기 m/s
 
 class Way:
@@ -45,7 +45,7 @@ static func _court(q: Array) -> void:
 	for j in range(roundi((q[2] - HZ) / HS) - 6, roundi((q[2] - HZ) / HS) + 7): for i in range(roundi((q[1] - HX) / HS) - 6, roundi((q[1] - HX) / HS) + 7):
 		var v := on_court(c, HX + i * HS, HZ + j * HS); if absf(v.x) < 21 and absf(v.y) < 15: l.append(j * HN + i); c.y += hgt[l[-1]]
 	c.y /= l.size(); for k in l: hgt[k] = c.y
-static func on_court(c: Dictionary, x: float, z: float) -> Vector2: var d := Vector2(x - c.at.x, z - c.at.y); return Vector2(d.x * cos(c.yaw) - d.y * sin(c.yaw), d.x * sin(c.yaw) + d.y * cos(c.yaw)) ## 코트에서 본 자리 (길이, 폭)
+static func on_court(c: Dictionary, x: float, z: float) -> Vector2: var d := Vector2(x - (c.at as Vector2).x, z - (c.at as Vector2).y); return Vector2(d.x * cos(c.yaw) - d.y * sin(c.yaw), d.x * sin(c.yaw) + d.y * cos(c.yaw)) ## 코트에서 본 자리 (길이, 폭)
 static var shades := PackedByteArray()
 static var trails := [] ## 산길 [점들]. _load()가 채우므로 그보다 위에 있어야 한다
 static var cuts := []; static var rings := [] ## 흙길 지름길과 흙길 경주장 (tools/mend.py): {p 점들, hop 뛰어넘는 둔덕}
@@ -113,7 +113,7 @@ static func _cell(t: Dictionary, sz: float, a: Vector2, b: Vector2, m: float, v)
 ## 고속도로가 땅으로 내려와 끝나는 교차로인가
 static func ends(n: int) -> bool: return adj[n].filter(func(i): return edges[i].k == "hw").size() == 1
 ## 교차로에서 밖으로 나가는 방향
-static func out_dir(e: Edge, n: int) -> Vector2: return (e.at(minf(14, e.len))[0] - e.p[0]).normalized() if n == e.a else (e.at(maxf(e.len - 14, 0))[0] - e.p[-1]).normalized()
+static func out_dir(e: Edge, n: int) -> Vector2: return ((e.at(minf(14, e.len))[0] as Vector2) - (e.p[0] as Vector2)).normalized() if n == e.a else ((e.at(maxf(e.len - 14, 0))[0] as Vector2) - (e.p[-1] as Vector2)).normalized()
 
 ## 교차로의 길을 각도 순서로 놓고, 신호를 두 차례로 나눈다
 static func _phase(n: int) -> void:
@@ -212,12 +212,12 @@ const ROOM := {"블랙손 전망대": 13, "캠핑장": 26, "낚시터": 14, "제
 static func lay(i: int) -> Array:
 	if not _lay.has(i):
 		var o := Vector2(spots[i][1], spots[i][2]); var need: float = ROOM[spots[i][0]]; var best := o; var bk := 1e9
-		for q in (260 if spots[i][0] != "댐" else 0): # 댐은 물길 한가운데 그대로
+		for q in (260 if String(spots[i][0]) != "댐" else 0): # 댐은 물길 한가운데 그대로
 			var v := o + Vector2.from_angle(q * 2.4) * sqrt(q) * 7.5; var h := land(v.x, v.y); if h < 2.2 or sdf(v.x, v.y) < need or soil(v.x, v.y, 3) > 200 and q < 200 and need > 30: continue
 			var k := v.distance_to(o) * .02
 			for a in 8: var u := v + Vector2.from_angle(a * TAU / 8) * need * .8; var g := land(u.x, u.y); k += absf(g - h) + (40.0 if g < 1.2 else 0.0)
 			if k < bk: bk = k; best = v
-		var e := near(best.x, best.y); _lay[i] = [best, atan2(e.x - best.x, e.z - best.y)]
+		var e := near(best.x, best.y); _lay[i] = [best, atan2(float(e.x) - best.x, float(e.z) - best.y)]
 	return _lay[i]
 
 ## 시골길을 따라 200미터쯤마다 하나씩: 농가, 헛간, 쉼터, 광고판, 급수탑, 폐차, 과일 가판대
@@ -480,7 +480,7 @@ static func spot(x: float, z: float, mn: float, mx: float, kinds := ["st", "main
 ## 이 자리의 떠 있는 길 가운데 발밑에 있는 가장 높은 것 {w, i, y, lat, t}
 static func on_way(x: float, z: float, y: float, up := 1.2) -> Dictionary:
 	var l = cells.get(Vector2i(floori(x / 21), floori(z / 21)))
-	if l == null: return {}
+	if l is not Array: return {}
 	var best := {}; var by := -1e9
 	for e in l:
 		var w: Way = e[0]; var i: int = e[1]; var a := w.p[i]; var ab := w.p[i + 1] - a; var len := ab.length(); var d := ab / len; var ax := x - a.x; var az := z - a.y; var t := ax * d.x + az * d.y

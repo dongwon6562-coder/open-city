@@ -28,16 +28,16 @@ static func house(b: Builder, j: int, w: float, d: float) -> void:
 	if not lt: _top(g, 0, 3.74, zc, W + .5, D + .5, Color("#cfcabb"))
 	b.base(w, d, Color("#a8a49a")); g.box(0, .16, zc - D * .32, W, 3.6, D * .36, brick); g.box(0, 3.76, zc, W + .5, .34, D + .5, gn); g.box(0, 4.1, zc, W * .72, .5, D * .6, gn.darkened(.15)); b.box_col(0, zc - D * .32, W, D * .36, 4.0)
 	if lt: return
-	for sx in [-1, 1]: # 기둥과 옆 유리
+	for sx: int in [-1, 1]: # 기둥과 옆 유리
 		for q in 2: g.box(sx * W * .5 - sx * .12, .16, zc + D * (.46 - q * .5), .2, 3.6, .2, gn)
 		g.box(sx * (W * .5 - .12), .16, zc + D * .2, .06, 1.1, D * .5, gn.lightened(.08))
 		b.box_col(sx * (W * .5 - .12), zc + D * .2, .2, D * .52, 3.6)
 	g.box(0, .165, zc + D * .1, W * .5, .02, D * .44, Color("#0b0c0d")); for q in 7: g.box(0, .19, zc + D * .3 - q * D * .062, W * .48, .012, D * .03, Color("#a9a59b").darkened(q * .13)) # 내려가는 계단
-	for sx in [-1, 1]: g.box(sx * W * .26, .16, zc + D * .1, .1, 1.0, D * .44, gn)
+	for sx: int in [-1, 1]: g.box(sx * W * .26, .16, zc + D * .1, .1, 1.0, D * .44, gn)
 	g.box(0, 3.0, z0 + .02, W, .72, .12, Color("#121416")); var n: int = s.lines.size()
 	for i in n: g.box(-W * .5 + .5 + i * .62, 3.14, z0 + .1, .46, .46, .03, Color(LINES[s.lines[i]].col))
 	b._b("sign", 0, zc).box(0, 3.62, zc + D * .3, W * .7, .06, .3, Color(1.3, 1.25, 1.1)); b._b("sign", 0, zc).box(0, 2.6, zc - D * .13, W * .5, .5, .05, Color("#f4efe2")) # 처마 밑 등과 안내판
-	for sx in [-1, 1]: b._b("sign", sx * W * .5, z0).ball(Vector3(sx * W * .5 - sx * .1, 2.72, z0 + .24), Vector3(.2, .2, .2), Color("#8fe0a8"), 10)
+	for sx: int in [-1, 1]: b._b("sign", sx * W * .5, z0).ball(Vector3(sx * W * .5 - sx * .1, 2.72, z0 + .24), Vector3(.2, .2, .2), Color("#8fe0a8"), 10)
 
 # ---------- 승강장과 열차 ----------
 var game; var cur := {}; var _plat: Node3D; var _train: Node3D; var _tube: Node3D; var _doors: Array[Node3D] = []; var _names: Array[Label3D] = []; var _sign: Label3D; var _in_sign: Label3D; var _stripe: StandardMaterial3D; var _light: Array[OmniLight3D] = []

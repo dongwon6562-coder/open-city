@@ -234,7 +234,7 @@ func _join(b: Builder) -> void:
 func _exit_tree() -> void: # 만들던 조각이 끝나기를 잠깐 기다린다
 	Builder.stop = true; Lamps.close()
 	for _q in 300:
-		if live.values().all(func(e): return e.job < 0 or WorkerThreadPool.is_task_completed(e.job)): break
+		if live.values().all(func(e: Dictionary) -> bool: return int(e.job) < 0 or WorkerThreadPool.is_task_completed(e.job)): break
 		RenderingServer.force_sync(); OS.delay_msec(5)
 
 func _part(b: Builder) -> void:
@@ -263,7 +263,7 @@ func _slowly() -> void:
 	for _i in mini(maxi(12, _old.size() / 40), _old.size()): var c = _old.pop_back(); if is_instance_valid(c): c.queue_free()
 func _place(e: Dictionary, b: Builder, now := false) -> void:
 	root.add_child(b.root)
-	if b.lite: e.lite = b; b.root.visible = e.full == null or _soon.any(func(q): return q[0] == e)
+	if b.lite: e.lite = b; b.root.visible = e.full == null or _soon.any(func(q: Array) -> bool: return is_same(q[0], e))
 	else:
 		e.full = b; _join(b)
 		if now: _swap(e)
@@ -324,8 +324,8 @@ func stream(x: float, z: float, now := false) -> void:
 		if d > FAR or (e and e.job >= 0): continue
 		if d < NEAR and (e == null or e.full == null): todo.append([d - 400, k, false])
 		elif e == null or (e.lite == null and e.full == null): todo.append([d, k, true])
-	todo.sort_custom(func(a, b): return a[0] < b[0])
-	if rush: busy = live.values().reduce(func(n: int, e: Dictionary) -> int: return n + int(e.job >= 0), 0) + 1; if _probe >= 0: probe()
+	todo.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	if rush: busy = live.values().reduce(func(n: int, e: Dictionary) -> int: return n + int(int(e.job) >= 0), 0) + 1; if _probe >= 0: probe()
 	for t in todo:
 		if busy >= 3: break
 		var k: Vector2i = t[1]; var lite: bool = t[2]
@@ -393,7 +393,7 @@ func update_steam(cam: Vector3, t: float) -> void:
 	if not _steam:
 		var g := Geo.new(); g.quad(Vector3.ZERO, Vector3(.5, 0, 0), Vector3(0, .5, 0), Vector3.BACK, Color.WHITE)
 		_steam = Geo.multi(root, g.mesh(_sm("steam", {noise = tex("cloud")})), 30, true, false)
-	var near := vents.filter(func(v): return Vector2(v.x - cam.x, v.z - cam.z).length_squared() < 6400); near.sort_custom(func(a, b): return a.distance_squared_to(cam) < b.distance_squared_to(cam)); var n := mini(3, near.size()); _steam.visible_instance_count = n * 10
+	var near := vents.filter(func(v: Vector3) -> bool: return Vector2(v.x - cam.x, v.z - cam.z).length_squared() < 6400); near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(cam) < b.distance_squared_to(cam)); var n := mini(3, near.size()); _steam.visible_instance_count = n * 10
 	for m in n:
 		var q := n - 1 - m; var h := fposmod(near[q].x * .37 + near[q].z * .61, 1.0); var gust := .75 + .45 * sin(t * .31 + h * 9) + .2 * sin(t * .83 + h * 5)
 		for e in 10:

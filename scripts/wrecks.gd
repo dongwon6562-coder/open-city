@@ -3,7 +3,7 @@ class_name Wrecks
 enum {IRON, WOOD, ROCK, SHELL, BRASS, GLASS}
 static var _made := {}; static var _mat: ShaderMaterial; static var _new: ShaderMaterial
 static func mat(fresh := false) -> ShaderMaterial:
-	if _mat == null: _mat = ShaderMaterial.new(); _mat.shader = load("res://scripts/wreck.gdshader"); _new = _mat.duplicate(); _new.set_shader_parameter("age", .35)
+	if not is_instance_valid(_mat): _mat = ShaderMaterial.new(); _mat.shader = load("res://scripts/wreck.gdshader"); _new = _mat.duplicate(); _new.set_shader_parameter("age", .35)
 	return _new if fresh else _mat
 static func mesh(k: String) -> Mesh:
 	if not _made.has(k):
@@ -79,21 +79,21 @@ static func _galleon(g: Geo, L: float, B: float, sd: int) -> void:
 		var w := B / 2 * (1.0 - pow(maxf(0, (u - .55) / .45), 2.6)) * lerpf(.70, 1.0, smoothstep(0, .35, u)); var keel := H * .75 * pow(maxf(0, (u - .78) / .22), 2.2); var top := H * (1.0 + .75 * pow(maxf(0, (.32 - u) / .32), .7) * float(u < .32) + .40 * smoothstep(.78, .84, u)); var bulge := sin(pow(t, .7) * PI * .62) / sin(PI * .5)
 		return Vector3(s * w * minf(1.0, bulge * 1.02) * (1.0 - .16 * maxf(0, t - .7) / .3), lerpf(keel, top, t), (u - .5) * L + t * maxf(0, u - .8) * L * .22)
 	var hole := func(u: float, t: float, s: float) -> bool: return Vector2((u - .52) * (4.6 if s > 0 else 8.5), (t - .72) * 1.5).length() < .72 + .5 * _rnd(floorf(u * 40), 1, sd) and t > .18 + .2 * _rnd(floorf(u * 46), s, sd) or t > .55 and _rnd(floorf(u * 23), floorf(t * 10), sd) > .80 or _rnd(floorf(u * 30), floorf(t * 7), sd + int(s)) > .94
-	_hull(g, L, at, hole, func(t: float) -> Color: return Color("#5a452e").darkened(.12 * float(int(t * 10) % 2)) if t < .78 else Color("#6b4a26"), WOOD, 50, 12)
+	_hull(g, L, at, hole, func(t: float) -> Color: return Color("#5a452e").darkened(.12 * float(posmod(int(t * 10), 2))) if t < .78 else Color("#6b4a26"), WOOD, 50, 12)
 	var n := int(L / .5); for q in n: # 갑판: 가운데는 무너졌다
 		var u := (q + .5) / n; if u > .92 or absf(u - .52) < .15 or _rnd(q, 7, sd) > .82: continue
 		for e: float in ([.72] if u > .32 and u < .8 else [.62, .93]): var v: Vector3 = at.call(u, e, 1.0); _box(g, Vector3(0, v.y, v.z), Vector3(v.x * 1.94, .08, .44), Color("#65513a"), WOOD, Basis(Vector3.BACK, (_rnd(q, e, sd) - .5) * .07))
 	_rod(g, Vector3(0, .1, -L * .47), Vector3(0, .1, L * .30), .16, Color("#3f3122"), WOOD, 6); _rod(g, Vector3(0, H * .8, L * .52), Vector3(0, H * 1.75, L * .82), .22, Color("#5a452e"), WOOD, 9, .10)
-	for m in [[-.24, 1.9, .24], [.05, 1.3, .30], [.29, 2.3, .25]]: _rod(g, Vector3(0, .2, m[0] * L), Vector3(_rnd(m[0], 1, sd) - .5, H * m[1], m[0] * L - .4), m[2] * L / 30, Color("#5e4a32"), WOOD, 11, m[2] * .85 * L / 30)
+	for m: PackedFloat64Array in [PackedFloat64Array([-.24, 1.9, .24]), PackedFloat64Array([.05, 1.3, .30]), PackedFloat64Array([.29, 2.3, .25])]: _rod(g, Vector3(0, .2, m[0] * L), Vector3(_rnd(m[0], 1, sd) - .5, H * m[1], m[0] * L - .4), m[2] * L / 30, Color("#5e4a32"), WOOD, 11, m[2] * .85 * L / 30)
 	_rod(g, Vector3(B * .30, H * .95, L * .02), Vector3(B * 1.35, .25, -L * .28), .27 * L / 30, Color("#5e4a32"), WOOD, 10, .15 * L / 30); _rod(g, Vector3(B * .52, .5, -L * .20), Vector3(B * 1.25, 1.5, -L * .07), .11, Color("#5e4a32"), WOOD) # 부러져 누운 돛대와 활대
 	for q in int(L / 5): # 대포
 		for s: float in [-1.0, 1.0]:
 			if _rnd(q, s, sd + 2) > .7: continue
-			var c := Vector3(s * B * (.30 if q % 2 else .72), H * .62 if q % 2 else .22, -L * .24 + q * L * .11); var d := Vector3(s, .02 if q % 2 else -.05, (_rnd(q, s, 3) - .5) * (.1 if q % 2 else 2.4)).normalized(); _rod(g, c - d * .75, c + d * .95, .17, Color("#3d3d38"), IRON, 11, .11); _rod(g, c - d * .82, c - d * .70, .20, Color("#3d3d38"), IRON, 11)
+			var c := Vector3(s * B * (.30 if posmod(q, 2) else .72), H * .62 if posmod(q, 2) else .22, -L * .24 + q * L * .11); var d := Vector3(s, .02 if posmod(q, 2) else -.05, (_rnd(q, s, 3) - .5) * (.1 if posmod(q, 2) else 2.4)).normalized(); _rod(g, c - d * .75, c + d * .95, .17, Color("#3d3d38"), IRON, 11, .11); _rod(g, c - d * .82, c - d * .70, .20, Color("#3d3d38"), IRON, 11)
 			_box(g, c - Vector3(0, .24, 0), Vector3(.9, .22, .5), Color("#4d3a26"), WOOD, Basis(Vector3.UP, atan2(-d.z, d.x)))
 	for q in 3: var y := H * (1.12 + .0 * q); _box(g, Vector3((q - 1) * B * .19, y, -L * .505), Vector3(B * .11, H * .28, .08), Color("#2a2a20"), GLASS); _box(g, Vector3((q - 1) * B * .19, y + H * .17, -L * .51), Vector3(B * .16, .10, .16), Color("#7a5a26"), WOOD)
 	for q in 9: var v := Vector3(B * (.55 + _rnd(q, 1, sd) * .9), .08, L * (_rnd(q, 2, sd) - .55) * .7); _box(g, v, Vector3(.28, .08, 1.2 + _rnd(q, 3, sd) * 1.8), Color("#5a452e"), WOOD, Basis(Vector3.UP, _rnd(q, 4, sd) * 6) * Basis(Vector3.RIGHT, .12))
-	for q in 4: var v := Vector3(-B * (.6 + _rnd(q, 5, sd) * .4), .36, L * (.02 + q * .07)); _barrel(g, v, .34, .9, Basis(Vector3.UP, q * 1.9) * Basis(Vector3.RIGHT, PI / 2 if q % 2 else .1))
+	for q in 4: var v := Vector3(-B * (.6 + _rnd(q, 5, sd) * .4), .36, L * (.02 + q * .07)); _barrel(g, v, .34, .9, Basis(Vector3.UP, q * 1.9) * Basis(Vector3.RIGHT, PI / 2 if posmod(q, 2) else .1))
 static func _barrel(g: Geo, o: Vector3, r: float, h: float, b: Basis) -> void:
 	var k0 := g.p.size(); g.body([[-h / 2, r * .78, r * .78], [-h * .2, r * .97, r * .97], [h * .2, r * .97, r * .97], [h / 2, r * .78, r * .78]], Color("#5e4326"), 2, 14); _k(g, k0, WOOD); var k1 := g.p.size(); for y: float in [-.32, .32]: g.body([[y * h - .03, r * .93, r * .93], [y * h + .03, r * .93, r * .93]], Color("#3a3630"), 2, 14)
 	_k(g, k1, IRON); for i in range(k0, g.p.size()): g.p[i] = o + b * g.p[i]; g.n[i] = b * g.n[i]
@@ -101,21 +101,21 @@ static func _barrel(g: Geo, o: Vector3, r: float, h: float, b: Basis) -> void:
 static func _plane(g: Geo) -> void: # 물 위에 내리려다 가라앉은 작은 수상 비행기
 	var w := Color("#dcdad0"); var r := Color("#b23a26"); var k0 := g.p.size(); var rings := []
 	for e in [[-4.6, .10, .14, 1.55], [-3.4, .22, .28, 1.45], [-1.6, .50, .62, 1.30], [-.2, .62, .82, 1.32], [1.3, .60, .74, 1.22], [2.4, .52, .56, 1.12], [3.1, .40, .42, 1.12]]:
-		var ring := PackedVector3Array(); for q in 16: var a := q * TAU / 16; ring.append(Vector3(signf(cos(a)) * pow(absf(cos(a)), .75) * e[1], e[3] + signf(sin(a)) * pow(absf(sin(a)), .75) * e[2], e[0]))
+		var ring := PackedVector3Array(); for q in 16: var a := q * TAU / 16; ring.append(Vector3(signf(cos(a)) * pow(absf(cos(a)), .75) * float(e[1]), float(e[3]) + signf(sin(a)) * pow(absf(sin(a)), .75) * float(e[2]), e[0]))
 		rings.append(ring)
 	g.loft(rings, w); for i in range(k0, g.p.size()): if absf(g.p[i].y - 1.3) < .16: g.c[i] = r
 	_k(g, k0, SHELL)
 	_wing(g, Vector3(.45, 2.12, .5), Vector3(6.2, 2.42, .3), 1.55, 1.15, w, r); _wing(g, Vector3(-.45, 2.12, .5), Vector3(-2.9, 2.18, .45), 1.55, 1.35, w, r); _wing(g, Vector3(-5.2, .20, -1.6), Vector3(-7.6, .75, -2.9), 1.3, 1.1, w, r) # 한쪽 날개는 부러져 옆에 떨어졌다
 	_wing(g, Vector3(.1, 1.6, -4.2), Vector3(2.0, 1.65, -4.3), .95, .7, w, r); _wing(g, Vector3(-.1, 1.6, -4.2), Vector3(-2.0, 1.65, -4.3), .95, .7, w, r); _box(g, Vector3(0, 2.35, -4.35), Vector3(.08, 1.5, .95), r, SHELL, Basis(Vector3.RIGHT, -.18))
 	for s: float in [-1.0, 1.0]:
-		var k1 := g.p.size(); var fl := []; for e in [[-2.6, .06, .10], [-1.8, .26, .22], [.4, .32, .30], [2.0, .28, .26], [2.8, .08, .10]]: var ring := PackedVector3Array(); for q in 10: ring.append(Vector3(s * 1.25 + cos(q * TAU / 10) * e[1], .32 + sin(q * TAU / 10) * e[2], e[0] + .3)); fl.append(ring)
+		var k1 := g.p.size(); var fl := []; for e in [[-2.6, .06, .10], [-1.8, .26, .22], [.4, .32, .30], [2.0, .28, .26], [2.8, .08, .10]]: var ring := PackedVector3Array(); for q in 10: ring.append(Vector3(s * 1.25 + cos(q * TAU / 10) * float(e[1]), .32 + sin(q * TAU / 10) * float(e[2]), float(e[0]) + .3)); fl.append(ring)
 		g.loft(fl, w); _k(g, k1, SHELL); for z: float in [-.7, 1.4]: _rod(g, Vector3(s * 1.2, .5, z), Vector3(s * .45, .95, z), .045, Color("#8a8a84"), IRON, 6)
 		_box(g, Vector3(s * .605, 1.62, .55), Vector3(.03, .42, .9), Color("#15201f"), GLASS); _rod(g, Vector3(s * .55, .9, .5), Vector3(s * 2.6, 2.1, .5), .04, w, SHELL, 6)
 	_box(g, Vector3(0, 1.72, 1.62), Vector3(.95, .5, .04), Color("#15201f"), GLASS, Basis(Vector3.RIGHT, -.75)); _rod(g, Vector3(0, 1.12, 3.05), Vector3(0, 1.12, 3.5), .20, r, SHELL, 12, .04)
 	for s: float in [-1.0, 1.0]: _box(g, Vector3(s * .52, 1.12 + s * .28, 3.25), Vector3(1.05, .16, .04), Color("#3a3a38"), IRON, Basis(Vector3.BACK, .5) * Basis(Vector3.RIGHT, .3 * s))
 static func _wing(g: Geo, a: Vector3, b: Vector3, ca: float, cb: float, w: Color, r: Color) -> void:
 	var k0 := g.p.size(); var R := []; for q in 7:
-		var t := q / 6.0; var o := a.lerp(b, t); var c := lerpf(ca, cb, t); var ring := PackedVector3Array(); for e in [[.5, 0.0], [.36, .055], [.1, .085], [-.2, .06], [-.5, .008], [-.2, -.025], [.2, -.045], [.42, -.03]]: ring.append(o + Vector3(0, e[1] * c, e[0] * c))
+		var t := q / 6.0; var o := a.lerp(b, t); var c := lerpf(ca, cb, t); var ring := PackedVector3Array(); for e in [[.5, 0.0], [.36, .055], [.1, .085], [-.2, .06], [-.5, .008], [-.2, -.025], [.2, -.045], [.42, -.03]]: ring.append(o + Vector3(0, float(e[1]) * c, float(e[0]) * c))
 		R.append(ring)
 	g.loft(R, w); for i in range(k0, g.p.size()): if g.p[i].distance_to(b) < 1.0: g.c[i] = r
 	_k(g, k0, SHELL)
@@ -128,7 +128,7 @@ static func _barge(g: Geo) -> void: # 짐배와 쏟아진 컨테이너
 static func _container(g: Geo, o: Vector3, b: Basis, c: Color) -> void:
 	var k0 := g.p.size(); var w := 1.22; var h := 1.29; var l := 3.05
 	for s: float in [-1.0, 1.0]:
-		for q in 44: var z0 := -l + q * l / 22; var z1 := z0 + l / 22; var x0 := w - (.045 if (q / 2) % 2 else 0.0); var x1 := w - (.045 if ((q + 1) / 2) % 2 else 0.0); g.quad(Vector3(s * (x0 + x1) / 2, 0, (z0 + z1) / 2), Vector3(s * (x1 - x0) / 2, 0, (z1 - z0) / 2), Vector3(0, h, 0), Vector3(s, 0, (x0 - x1) * 8).normalized(), c)
+		for q in 44: var z0 := -l + q * l / 22; var z1 := z0 + l / 22; var x0 := w - (.045 if (q >> 1) & 1 else 0.0); var x1 := w - (.045 if ((q + 1) >> 1) & 1 else 0.0); g.quad(Vector3(s * (x0 + x1) / 2, 0, (z0 + z1) / 2), Vector3(s * (x1 - x0) / 2, 0, (z1 - z0) / 2), Vector3(0, h, 0), Vector3(s, 0, (x0 - x1) * 8).normalized(), c)
 		g.quad(Vector3(0, s * h, 0), Vector3(w, 0, 0), Vector3(0, 0, l), Vector3(0, s, 0), c); for e: float in [-1.0, 1.0]: g.box(s * w, -h, e * l, .14, h * 2, .14, c.darkened(.2)); g.box(0, e * h - .07, s * l, w * 2, .14, .14, c.darkened(.2)); g.box(s * w, e * h - .07, 0, .14, .14, l * 2, c.darkened(.2))
 	g.quad(Vector3(0, 0, -l), Vector3(w, 0, 0), Vector3(0, h, 0), Vector3.FORWARD, c); g.quad(Vector3(-w - .5, 0, l + .95), Vector3(.45, 0, .95), Vector3(0, h, 0), Vector3(.9, 0, -.4), c); g.quad(Vector3(w * .5, 0, l), Vector3(w * .5, 0, 0), Vector3(0, h, 0), Vector3.BACK, c) # 한쪽 문이 열려 있다
 	for i in range(k0, g.p.size()): g.p[i] = o + b * g.p[i]; g.n[i] = b * g.n[i]
@@ -139,11 +139,11 @@ static func _cars(g: Geo) -> void:
 	for e in [[Vector3(-1.2, .28, -1.5), Basis(Vector3.UP, .3), "#6f8f9a"], [Vector3(3.4, .15, 2.6), Basis(Vector3.UP, -.9) * Basis(Vector3.BACK, .22), "#a33c2c"], [Vector3(-4.6, 1.55, 3.6), Basis(Vector3.UP, 2.0) * Basis(Vector3.BACK, 2.9), "#c8b98a"]]: _car(g, e[0], e[1], Color(e[2]))
 static func _car(g: Geo, o: Vector3, b: Basis, c: Color) -> void:
 	var k0 := g.p.size(); var R := []; for e in [[-2.45, .34, .70, .78], [-2.35, .24, .84, .90], [-1.3, .20, .92, .93], [0.0, .20, .93, .93], [1.2, .20, .90, .92], [2.2, .24, .82, .88], [2.4, .36, .70, .80]]:
-		var ring := PackedVector3Array(); for q in 16: var a := q * TAU / 16; ring.append(Vector3(signf(cos(a)) * pow(absf(cos(a)), .35) * e[3], (e[1] + e[2]) / 2 + signf(sin(a)) * pow(absf(sin(a)), .45) * (e[2] - e[1]) / 2, e[0]))
+		var ring := PackedVector3Array(); for q in 16: var a := q * TAU / 16; ring.append(Vector3(signf(cos(a)) * pow(absf(cos(a)), .35) * float(e[3]), (float(e[1]) + float(e[2])) / 2 + signf(sin(a)) * pow(absf(sin(a)), .45) * (float(e[2]) - float(e[1])) / 2, e[0]))
 		R.append(ring)
 	g.loft(R, c); _k(g, k0, IRON)
 	for s: float in [-1.0, 1.0]: # 기둥만 남은 지붕
-		for q in [[Vector3(.86, .88, .95), Vector3(.62, 1.40, .30)], [Vector3(.88, .90, -.25), Vector3(.64, 1.42, -.30)], [Vector3(.86, .88, -1.55), Vector3(.62, 1.38, -1.05)]]: _rod(g, q[0] * Vector3(s, 1, 1), q[1] * Vector3(s, 1, 1), .045, c, IRON, 6)
+		for q in [[Vector3(.86, .88, .95), Vector3(.62, 1.40, .30)], [Vector3(.88, .90, -.25), Vector3(.64, 1.42, -.30)], [Vector3(.86, .88, -1.55), Vector3(.62, 1.38, -1.05)]]: _rod(g, (q[0] as Vector3) * Vector3(s, 1, 1), (q[1] as Vector3) * Vector3(s, 1, 1), .045, c, IRON, 6)
 		for z: float in [-1.45, 1.42]: var w := Vector3(s * .80, .30, z); _rod(g, w - Vector3(.11, 0, 0), w + Vector3(.11, 0, 0), .33, Color("#191a19"), IRON, 18); _rod(g, w - Vector3(.12, 0, 0), w + Vector3(.12, 0, 0), .17, Color("#8a8a84"), IRON, 14)
 		_box(g, Vector3(s * .42, .98, -.45), Vector3(.5, .5, .16), Color("#4a3a2c"), WOOD, Basis(Vector3.RIGHT, -.15)); _rod(g, Vector3(s * .62, .62, 2.36), Vector3(s * .62, .62, 2.44), .10, Color("#a8a89a"), GLASS, 12)
 	_box(g, Vector3(0, 1.41, -.38), Vector3(1.30, .05, 1.42), c, IRON); for z: float in [-2.46, 2.46]: _box(g, Vector3(0, .42, z), Vector3(1.7, .12, .08), Color("#9a9a92"), IRON)
@@ -164,7 +164,7 @@ static func _item(g: Geo, k: String) -> void:
 			for e: Vector3 in [Vector3(0, 0, 1), Vector3(.94, .05, .2), Vector3(-.94, .05, .2)]: var o := Vector3(0, .31, 0) + e * .16; _rod(g, o, o + e * .035, .075, Color("#d0a860"), BRASS, 16); _rod(g, o + e * .02, o + e * .037, .055, Color("#16211f"), GLASS, 16)
 			for q in 8: var a := q * TAU / 8; _rod(g, Vector3(cos(a) * .19, .03, sin(a) * .16), Vector3(cos(a) * .19, .055, sin(a) * .16), .014, Color("#e0c080"), BRASS, 6)
 		"compass": g.body([[0, .075, .075], [.035, .08, .08], [.04, .075, .075]], Color("#c8a455"), 2, 20); _k(g, 0, BRASS); _rod(g, Vector3(0, .038, 0), Vector3(0, .043, 0), .065, Color("#e8e4d4"), GLASS, 18); _box(g, Vector3(0, .046, 0), Vector3(.012, .004, .10), Color("#b02a20"), IRON, Basis(Vector3.UP, .6)); _rod(g, Vector3(0, .01, -.08), Vector3(0, .09, -.14), .076, Color("#c8a455"), BRASS, 18, .076)
-		"coins": for q in 26: var a := q * 2.4; var r := .11 * sqrt(q / 26.0); var o := Vector3(cos(a) * r, .006 + .05 * (1 - q / 26.0), sin(a) * r); _rod(g, o, o + Vector3(.3 * sin(q * 3.1), 1, .3 * cos(q * 1.7)).normalized() * .005, .022, Color("#cfae52") if q % 3 else Color("#c8c6bc"), BRASS, 12)
+		"coins": for q in 26: var a := q * 2.4; var r := .11 * sqrt(q / 26.0); var o := Vector3(cos(a) * r, .006 + .05 * (1 - q / 26.0), sin(a) * r); _rod(g, o, o + Vector3(.3 * sin(q * 3.1), 1, .3 * cos(q * 1.7)).normalized() * .005, .022, Color("#cfae52") if posmod(q, 3) else Color("#c8c6bc"), BRASS, 12)
 		"plate": g.body([[0, .05, .05], [.006, .06, .06], [.022, .115, .115], [.026, .13, .13]], Color("#e4e6e4"), 2, 22); _k(g, 0, GLASS); for q in 12: var a := q * TAU / 12; _rod(g, Vector3(cos(a) * .10, .0215, sin(a) * .10), Vector3(cos(a) * .10, .0235, sin(a) * .10), .011, Color("#2a4a8a"), GLASS, 7)
 		"watch": _rod(g, Vector3(0, .01, 0), Vector3(0, .022, 0), .024, Color("#c8a24a"), BRASS, 16); _rod(g, Vector3(0, .02, 0), Vector3(0, .0235, 0), .019, Color("#10161c"), GLASS, 16); for s: float in [-1.0, 1.0]: _box(g, Vector3(0, .012, s * .055), Vector3(.02, .004, .07), Color("#4a2f1c"), WOOD, Basis(Vector3.RIGHT, s * .12))
 		"anchor": _rod(g, Vector3(0, .06, -.4), Vector3(0, .10, .42), .035, Color("#3a3630"), IRON, 8); _rod(g, Vector3(-.26, .10, .30), Vector3(.26, .10, .30), .028, Color("#3a3630"), IRON, 8); for s: float in [-1.0, 1.0]: _rod(g, Vector3(0, .06, -.42), Vector3(s * .22, .07, -.32), .035, Color("#3a3630"), IRON, 8); _rod(g, Vector3(s * .22, .07, -.32), Vector3(s * .31, .08, -.14), .032, Color("#3a3630"), IRON, 8, .055)
@@ -183,7 +183,7 @@ static var _solid := {}
 static func solid(k: String) -> Dictionary:
 	if _solid.has(k): return _solid[k]
 	var a := (mesh(k) as ArrayMesh).surface_get_arrays(0); var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var D := {}
-	for t in I.size() / 3:
+	for t in int(I.size() / 3.0):
 		var o := P[I[t * 3]]; var u := P[I[t * 3 + 1]] - o; var v := P[I[t * 3 + 2]] - o; var n := maxi(1, ceili(maxf(maxf(u.length(), v.length()), (u - v).length()) / .5))
 		for x in n + 1: for y in n + 1 - x: var w := o + u * (float(x) / n) + v * (float(y) / n); D[Vector3i((w / VOX).floor())] = w
 	_solid[k] = D; return D
@@ -191,6 +191,6 @@ static func solid(k: String) -> Dictionary:
 static func push(D: Dictionary, at: Vector3, r: float) -> Vector3:
 	var c := Vector3i((at / VOX).floor()); var o := at
 	for x in range(-1, 2): for y in range(-1, 2): for z in range(-1, 2):
-		var q = D.get(c + Vector3i(x, y, z)); if q == null: continue
-		var d: Vector3 = o - q; var l := d.length(); if l < r and l > .001: o += d / l * (r - l)
+		var q = D.get(c + Vector3i(x, y, z)); if q is not Vector3: continue
+		var d: Vector3 = o - (q as Vector3); var l := d.length(); if l < r and l > .001: o += d / l * (r - l)
 	return o

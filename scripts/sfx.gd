@@ -28,8 +28,9 @@ var haptic := true; var _buzz := 0.0
 func _rec(id: String, looped := false) -> AudioStream:
 	var r: AudioStreamOggVorbis = load(DIR + id + ".ogg"); r.loop = looped; return r
 
+## 엔진의 add_bus와 set_bus_send는 소리 내는 스레드를 기다리지 않는다(Godot 4.8). 그 순간 소리를 섞고 있으면 지워진 메모리를 읽으므로 직접 잠근다
 func _bus(name: String, to := "Master") -> int:
-	var i := AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, name); AudioServer.set_bus_send(i, to); return i
+	AudioServer.lock(); var i := AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, name); AudioServer.set_bus_send(i, to); AudioServer.unlock(); return i
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS

@@ -17,24 +17,24 @@ static func plan() -> void:
 		if e.dir(s - 26).angle_to(e.dir(s + 26)) > .10 or e.dir(s - 26).angle_to(e.dir(s + 26)) < -.10 or not World.on_way(v.x, v.y, 90.0).is_empty(): continue
 		var lo := World.land(v.x, v.y); var d := e.dir(s) * 24; if absf(World.land(v.x + d.x, v.y + d.y) - lo) > 1.2 or absf(World.land(v.x - d.x, v.y - d.y) - lo) > 1.2: continue
 		o.append([v.length() * .6 + rg.randf() * 900, e, s, v])
-	o.sort_custom(func(a, b): return a[0] < b[0])
+	o.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	for q in o:
-		if zones.any(func(z): return z.v.distance_to(q[3]) < 420): continue
+		if zones.any(func(z: Dictionary) -> bool: return (z.v as Vector2).distance_to(q[3]) < 420): continue
 		var e: World.Edge = q[1]; var f := e.dir(q[2]); var n := Vector2(-f.y, f.x); by[e.i] = {i = zones.size(), e = e, s = q[2], w = float(e.w), v = q[3], yaw = atan2(n.x, n.y)}; zones.append(by[e.i])
 		if zones.size() >= 12: break
-static func inside(v: Vector2, r := 27.0) -> bool: return zones.any(func(z): return z.v.distance_squared_to(v) < r * r)
+static func inside(v: Vector2, r := 27.0) -> bool: return zones.any(func(z: Dictionary) -> bool: return (z.v as Vector2).distance_squared_to(v) < r * r)
 
 ## 부딪히는 것과 넘어지는 원뿔들 (Builder가 부른다)
 static func build(b: Builder, z: Dictionary) -> void:
 	var w: float = z.w; b.begin(z.v.x, z.v.y, z.yaw, World.land(z.v.x, z.v.y)); var P := []
 	var cone := func(k: String, x: float, zz: float, r: float, h: float, yaw := 0.0) -> void:
-		var q := City.Prop.new(); var o := b.w2(x, zz); q.pos = Vector3(o.x, World.land(o.x, o.y) + .02, o.y); q.yaw = z.yaw + yaw; P.append([k, q]); b.circle_col(x, zz, r, h, q)
+		var q := City.Prop.new(); var o := b.w2(x, zz); q.pos = Vector3(o.x, World.land(o.x, o.y) + .02, o.y); q.yaw = float(z.yaw) + yaw; P.append([k, q]); b.circle_col(x, zz, r, h, q)
 	for i in 7: cone.call("cone", -16.0 + i * 1.6, lerpf(w - .5, .4, i / 6.0), .2, .7)
 	for i in 7: cone.call("drum", -5.6 + i * 2.7, .35, .3, 1.0)
 	for i in 5: cone.call("cone", 12.6 + i * 1.5, lerpf(.4, w - .5, i / 4.0), .2, .7)
 	cone.call("barrier", -12.2, w * .62, .55, 1.1, PI / 2); cone.call("barrier", 13.0, w * .66, .55, 1.1, PI / 2)
 	b.box_col(-9.0, w * .62, 1.2, 1.9, 3.0); b.box_col(-4.9, w * .74, 2.6, 1.5, 1.4); b.box_col(2.8, w * .5, 2.4, 1.7, 2.0); b.box_col(10.6, w * .56, 1.0, 3.0, .6); b.circle_col(3.0, w - 1.0, 1.0, .7)
-	for e in [[-50.0, 1.0], [-31.0, 1.0], [50.0, -1.0], [31.0, -1.0]]: b._b("prop", e[0], e[1] * (w + .55)).box(e[0] + e[1] * .03, .1, e[1] * (w + .55), .045, 2.1, .045, Color("#8c9296")); b.circle_col(e[0], e[1] * (w + .55), .1, 2)
+	for e: Vector2 in [Vector2(-50, 1), Vector2(-31, 1), Vector2(50, -1), Vector2(31, -1)]: b._b("prop", e.x, e.y * (w + .55)).box(e.x + e.y * .03, .1, e.y * (w + .55), .045, 2.1, .045, Color("#8c9296")); b.circle_col(e.x, e.y * (w + .55), .1, 2)
 	b.posts.append({k = "work", x = 0.0, z = 0.0, yaw = 0.0, zone = z.i, props = P}); b.end()
 
 func setup() -> void: plan()

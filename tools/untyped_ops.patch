@@ -1,0 +1,52 @@
+--- godot-4.8-stable/modules/gdscript/gdscript_byte_codegen.cpp	2026-12-10 10:22:37.000000000 +0000
++++ plain/modules/gdscript/gdscript_byte_codegen.cpp	2027-01-01 15:48:34.157181028 +0000
+@@ -29,6 +29,7 @@
+ /**************************************************************************/
+ 
+ #include "gdscript_byte_codegen.h"
++#include "core/os/os.h"
+ 
+ #include "core/object/class_db.h"
+ 
+@@ -571,6 +572,7 @@
+ 	}
+ 
+ 	// No specific types, perform variant evaluation.
++	{ static bool lz = OS::get_singleton()->has_environment("LZ"); if (lz) { fprintf(stderr, "ST|%s|%s|%d|%s\n", String(function->source).utf8().get_data(), String(function->name).utf8().get_data(), current_line, Variant::get_operator_name(p_operator).utf8().get_data()); } }
+ 	append_opcode(GDScriptFunction::OPCODE_OPERATOR);
+ 	append(p_left_operand);
+ 	append(Address());
+@@ -628,6 +630,7 @@
+ 	}
+ 
+ 	// No specific types, perform variant evaluation.
++	{ static bool lz = OS::get_singleton()->has_environment("LZ"); if (lz) { fprintf(stderr, "ST|%s|%s|%d|%s\n", String(function->source).utf8().get_data(), String(function->name).utf8().get_data(), current_line, Variant::get_operator_name(p_operator).utf8().get_data()); } }
+ 	append_opcode(GDScriptFunction::OPCODE_OPERATOR);
+ 	append(p_left_operand);
+ 	append(p_right_operand);
+--- godot-4.8-stable/modules/gdscript/gdscript_vm.cpp	2026-12-10 10:22:37.000000000 +0000
++++ plain/modules/gdscript/gdscript_vm.cpp	2027-01-01 15:48:34.158103880 +0000
+@@ -35,6 +35,7 @@
+ 
+ #include "core/object/class_db.h"
+ #include "core/os/os.h"
++#include "core/os/thread.h"
+ #include "core/profiling/profiling.h"
+ 
+ #ifdef DEBUG_ENABLED
+@@ -713,6 +714,7 @@
+ 	bool awaited = false;
+ 	Variant *variant_addresses[ADDR_TYPE_MAX] = { stack, _constants_ptr, p_instance ? p_instance->members.ptr() : nullptr };
+ 
++	{ static bool lz = OS::get_singleton()->has_environment("LZ"); if (lz && !Thread::is_main_thread()) { static thread_local HashSet<const void *> seen; if (!seen.has(this)) { seen.insert(this); fprintf(stderr, "FN|%s|%s|%d\n", String(source).utf8().get_data(), String(name).utf8().get_data(), _initial_line); } } }
+ #ifdef DEBUG_ENABLED
+ 	OPCODE_WHILE(ip < _code_size) {
+ 		int last_opcode = _code_ptr[ip];
+@@ -748,6 +750,7 @@
+ 				if (unlikely(op_signature == 0)) {
+ 					static Mutex initializer_mutex;
+ 					initializer_mutex.lock();
++					{ static bool lz = OS::get_singleton()->has_environment("LZ"); if (lz) { fprintf(stderr, "LZ|%d|%s|%s|%d|%d|%s|%s|%s\n", (int)Thread::is_main_thread(), String(source).utf8().get_data(), String(name).utf8().get_data(), line, ip, Variant::get_type_name(a->get_type()).utf8().get_data(), Variant::get_type_name(b->get_type()).utf8().get_data(), Variant::get_operator_name(op).utf8().get_data()); } }
+ 					Variant::Type a_type = (Variant::Type)((actual_signature >> 8) & 0xFF);
+ 					Variant::Type b_type = (Variant::Type)(actual_signature & 0xFF);
+ 

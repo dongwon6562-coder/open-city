@@ -187,7 +187,7 @@ static func _den() -> Mesh:
 	g.box(0, 0, .15, .46, .30, .30, Color("#c2392e")); g.box(0, .30, .15, .48, .05, .32, Color("#ece9e0")); g.box(.05, .35, .17, .065, .12, .065, Color("#cfd4d2"))
 	for e in [[-1.7, -.3, .8], [-1.75, .35, .6], [1.7, -.1, .95]]: # 화분
 		var k0 := g.p.size(); g.body([[0, .13, .13], [.24, .19, .19], [.27, .20, .20]], Color("#9a5434"), 2, 12); for i in range(k0, g.p.size()): g.p[i] += Vector3(e[0], 0, e[1])
-		for q in 14: var a := q * 2.4; var h: float = .27 + e[2] * (.3 + .7 * fposmod(q * .37, 1)); var o := Vector3(e[0], .24, e[1]); var d := Vector3(cos(a), 0, sin(a)); g.tri(o - d.cross(Vector3.UP) * .03, o + d.cross(Vector3.UP) * .03, o + d * (.10 + .16 * fposmod(q * .61, 1)) + Vector3.UP * (h - .24), Color("#4d7a35").lerp(Color("#8aa24a"), fposmod(q * .29, 1))); g.tri(o + d.cross(Vector3.UP) * .03, o - d.cross(Vector3.UP) * .03, o + d * (.10 + .16 * fposmod(q * .61, 1)) + Vector3.UP * (h - .24), Color("#4d7a35"))
+		for q in 14: var a := q * 2.4; var h: float = .27 + float(e[2]) * (.3 + .7 * fposmod(q * .37, 1)); var o := Vector3(e[0], .24, e[1]); var d := Vector3(cos(a), 0, sin(a)); g.tri(o - d.cross(Vector3.UP) * .03, o + d.cross(Vector3.UP) * .03, o + d * (.10 + .16 * fposmod(q * .61, 1)) + Vector3.UP * (h - .24), Color("#4d7a35").lerp(Color("#8aa24a"), fposmod(q * .29, 1))); g.tri(o + d.cross(Vector3.UP) * .03, o - d.cross(Vector3.UP) * .03, o + d * (.10 + .16 * fposmod(q * .61, 1)) + Vector3.UP * (h - .24), Color("#4d7a35"))
 	_den_ = g.mesh(Geo.mat()); return _den_
 
 ## 옥상에 앉은 사람(street.gd drive에서). false면 보통 사람처럼 움직인다

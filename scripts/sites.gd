@@ -21,7 +21,7 @@ func build() -> void:
 		var L: Array = World.lay(i); var v: Vector2 = L[0]; if World.chunk_of(v.x, v.y) != b.ck: continue
 		b.begin(v.x, v.y, L[1], World.land(v.x, v.y) + .15, hash(World.spots[i][0]) & 0xffff); Rural.build(self, World.spots[i][0]); b.end()
 	for q in World.side.get(b.ck, []): b.begin(q[0].x, q[0].y, q[1], World.land(q[0].x, q[0].y) + .15, hash(q[0]) & 0xffff); Rural.side(self, q[2]); b.end()
-	if not b.lite: for p in World.piers: if World.chunk_of(p.a.x, p.a.y) == b.ck: b.begin(p.a.x, p.a.y, atan2(p.d.x, p.d.y), p.y + .15, 77); Rural.pier(self, p); b.end()
+	if not b.lite: for p: Dictionary in World.piers: if World.chunk_of(p.a.x, p.a.y) == b.ck: b.begin(p.a.x, p.a.y, atan2(p.d.x, p.d.y), float(p.y) + .15, 77); Rural.pier(self, p); b.end()
 
 # ---------- 도구 ----------
 func big(px: float, pz: float) -> Geo: return b._b("far" if b.lite else "plain", px, pz)
@@ -34,11 +34,11 @@ func bench(px: float, pz: float, o: Vector2) -> void:
 	var g := b._b("prop", px, pz); var ax := absf(o.x) > .5; var w := Color("#9a6f48")
 	for q in 3: g.box(px + o.x * q * .17, .6, pz + o.y * q * .17, .13 if ax else 1.8, .05, 1.8 if ax else .13, w)
 	for q in 2: g.box(px - o.x * .14, .78 + q * .17, pz - o.y * .14, .05 if ax else 1.8, .11, 1.8 if ax else .05, w)
-	for e in [-.7, .7]: g.box(px + o.x * .17 + (0.0 if ax else e), .15, pz + o.y * .17 + (e if ax else 0.0), .4 if ax else .07, .45, .07 if ax else .4, Color("#434b50"))
+	for e: float in [-.7, .7]: g.box(px + o.x * .17 + (0.0 if ax else e), .15, pz + o.y * .17 + (e if ax else 0.0), .4 if ax else .07, .45, .07 if ax else .4, Color("#434b50"))
 
 func parasol(px: float, pz: float) -> void:
-	var g := b._b("prop", px, pz); var c := Color(["#d9543c", "#e0a43a", "#2f7d8c", "#f0ece0", "#355a8c"][b._dr.randi() % 5]); g.box(px, .1, pz, .07, 2.2, .07, Color("#e6e2d8"))
-	for q in 8: var a := q * TAU / 8; var e := a + TAU / 8; var A := Vector3(px + cos(a) * 1.5, 1.95, pz + sin(a) * 1.5); var B := Vector3(px + cos(e) * 1.5, 1.95, pz + sin(e) * 1.5); var t := Vector3(px, 2.45, pz); g.tri(t, B, A, c if q % 2 else Color("#f4f0e4")); g.tri(t - Vector3(0, .02, 0), A, B, c.darkened(.4))
+	var g := b._b("prop", px, pz); var c := Color(["#d9543c", "#e0a43a", "#2f7d8c", "#f0ece0", "#355a8c"][posmod(b._dr.randi(), 5)]); g.box(px, .1, pz, .07, 2.2, .07, Color("#e6e2d8"))
+	for q in 8: var a := q * TAU / 8; var e := a + TAU / 8; var A := Vector3(px + cos(a) * 1.5, 1.95, pz + sin(a) * 1.5); var B := Vector3(px + cos(e) * 1.5, 1.95, pz + sin(e) * 1.5); var t := Vector3(px, 2.45, pz); g.tri(t, B, A, c if posmod(q, 2) else Color("#f4f0e4")); g.tri(t - Vector3(0, .02, 0), A, B, c.darkened(.4))
 	g.box(px + 1.1, .3, pz + .4, .65, .08, 1.9, Color("#f0ece0")); g.box(px + 1.1, .14, pz + .4, .5, .18, 1.5, Color("#8a6a48"))
 
 ## 집 재질 번호(home.gdshader): 흰 판자벽, 나무 너와, 지붕 너와, 벽돌, 돌담, 세로 판자, 골함석, 마루
@@ -99,7 +99,7 @@ func cottage(px: float, y0: float, pz: float, w: float, d: float, h: float, wc: 
 		else:
 			var n := maxi(1, int(w / 5.2)); for q in n: for e: float in [-1, 1]: window(px + e * (1.9 + q * 2.3), y, fz, Vector3.BACK, 1.05, 1.4, shut)
 			if f: window(px, y, fz, Vector3.BACK, 1.05, 1.4, shut)
-		for e: float in [-1, 1]: for q: float in [-d * .24, d * .2]: if e != o.get("gar", 0.0) or f: window(px + e * w / 2, y, pz + q, Vector3(e, 0, 0), 1.0, 1.35)
+		for e: float in [-1, 1]: for q: float in [-d * .24, d * .2]: if e != float(o.get("gar", 0.0)) or f: window(px + e * w / 2, y, pz + q, Vector3(e, 0, 0), 1.0, 1.35)
 		for e: float in [-.32, .02, .32]: if f or e != .02: window(px + e * w, y, pz - d / 2, Vector3.FORWARD, 1.1, 1.35)
 	if ax == false: window(px, y0 + h + rise * .36, fz + .02, Vector3.BACK, .8, .9)
 	door(dx, y0, fz, o.get("door", Color("#6e2a24")))
@@ -110,20 +110,20 @@ func cottage(px: float, y0: float, pz: float, w: float, d: float, h: float, wc: 
 		g.box(bx, y0 + .78, fz + pd / 2, .07, .07, pd - .2, post); for q in 7: g.box(bx, y0, fz + .2 + q * .26, .035, .8, .035, post)
 		var rw := pw / 2 - .85; if rw > .3: var rx := dx + e * (pw / 2 - rw / 2 - .1); g.box(rx, y0 + .78, fz + pd - .14, rw, .07, .07, post); for q in int(rw / .2): g.box(rx - rw / 2 + .1 + q * .2, y0, fz + pd - .14, .035, .8, .035, post)
 	var st: int = o.get("steps", 2); for q in st: hbox(dx, y0 - 1.6, fz + pd + .16 + q * .3, 1.5, 1.6 - .06 - (q + 1) * .17, .32, Color("#b4aa9a"), DECK)
-	if o.get("chim", 1.0) != 0.0: var cx: float = px + o.get("chim", 1.0) * (w / 2 - 1.6); var ch := y0 + h + rise + .75; hbox(cx, y0 + h - .2, pz - d * .2, .95, ch - y0 - h, .75, Color.WHITE, BRICK); g.box(cx, ch, pz - d * .2, 1.1, .12, .9, Color("#a8a196")); g.box(cx, ch + .1, pz - d * .2, .3, .28, .3, Color("#7a4a38"))
+	if float(o.get("chim", 1.0)) != 0.0: var cx: float = px + float(o.get("chim", 1.0)) * (w / 2 - 1.6); var ch := y0 + h + rise + .75; hbox(cx, y0 + h - .2, pz - d * .2, .95, ch - y0 - h, .75, Color.WHITE, BRICK); g.box(cx, ch, pz - d * .2, 1.1, .12, .9, Color("#a8a196")); g.box(cx, ch + .1, pz - d * .2, .3, .28, .3, Color("#7a4a38"))
 	for e: float in [-1, 1]: g.box(px + e * (w / 2 + .1), y0, fz + .12 if wing != e else pz - d / 2 - .1, .08, h, .08, tr) # 홈통
 
 # ---------- 주택 ----------
 func house(j: int, _lw: float, ld: float) -> void:
-	var gar := 1.0 if j % 2 else -1.0; var hx := -gar * 1.6; var hz := 0.0; var s := 1.0; var two := b.R() < .55; var h := 5.7 if two else 3.0; var w := 10.6; var d := minf(ld, 9.6 + b.R() * 1.4); var wc := Color(b.pick(["#ece8de", "#d6dad9", "#ddd4bf", "#c2c9ba", "#e6dcd2", "#b9c1c7", "#f0ede6", "#a9acad", "#b08478"])); var rc := Color(b.pick(["#8a7f78", "#7d8488", "#8f6f62", "#74807c"])); var ax := b.R() < .6; var road := ld / 2 + 8.0; var y0 := .62
-	var wk: int = [SIDING, SIDING, SHAKE, SIDING, BRICK][hash(j * 7 + 3) % 5]; var wing := 0.0 if j % 5 == 0 else -gar; if j % 3 == 1 and b.R() < .4: wing = 0.0
+	var gar := 1.0 if posmod(j, 2) else -1.0; var hx := -gar * 1.6; var hz := 0.0; var s := 1.0; var two := b.R() < .55; var h := 5.7 if two else 3.0; var w := 10.6; var d := minf(ld, 9.6 + b.R() * 1.4); var wc := Color(b.pick(["#ece8de", "#d6dad9", "#ddd4bf", "#c2c9ba", "#e6dcd2", "#b9c1c7", "#f0ede6", "#a9acad", "#b08478"])); var rc := Color(b.pick(["#8a7f78", "#7d8488", "#8f6f62", "#74807c"])); var ax := b.R() < .6; var road := ld / 2 + 8.0; var y0 := .62
+	var wk: int = [SIDING, SIDING, SHAKE, SIDING, BRICK][posmod(hash(j * 7 + 3), 5)]; var wing := 0.0 if posmod(j, 5) == 0 else -gar; if posmod(j, 3) == 1 and b.R() < .4: wing = 0.0
 	if wing != 0.0: ax = true
-	var trim: Color = [NOGLASS, Color("#2f4a5c"), Color("#34483c"), Color("#4a2f2c"), Color("#2c2f33")][j % 5]
-	cottage(hx, y0, hz, w, d, h, wc, wk, rc, 2.7 if ax else 3.3, ax, {wing = wing, gar = gar, gk = SHAKE if wk == SIDING and j % 2 else wk, shut = trim if two or j % 2 else NOGLASS, door = Color(["#7a2c24", "#24405a", "#2f5a44", "#3a2c22", "#c08a2e"][j * 3 % 5]), chim = -gar, pw = 5.0 if wing == 0.0 else 3.8})
+	var trim: Color = [NOGLASS, Color("#2f4a5c"), Color("#34483c"), Color("#4a2f2c"), Color("#2c2f33")][posmod(j, 5)]
+	cottage(hx, y0, hz, w, d, h, wc, wk, rc, 2.7 if ax else 3.3, ax, {wing = wing, gar = gar, gk = SHAKE if wk == SIDING and posmod(j, 2) else wk, shut = trim if two or posmod(j, 2) else NOGLASS, door = Color(["#7a2c24", "#24405a", "#2f5a44", "#3a2c22", "#c08a2e"][posmod(j * 3, 5)]), chim = -gar, pw = 5.0 if wing == 0.0 else 3.8})
 	var gx := hx + gar * 7.35; var gz := hz - .6; hbox(gx, -5.6, gz, 4.3, 6.0, 6.5, Color.WHITE, STONE); hbox(gx, .2, gz, 4.2, 2.75, 6.4, wc, wk); gable(gx, 2.95, gz, 4.9, 7.2, 1.35, false, rc, wc, wk)
-	b._trees.append([hx - gar * 6.9, ld / 2 + 2.5 + b._dr.randf() * 2, 0]); if b._dr.randf() < .7: b._trees.append([hx + b._dr.randf_range(-6, 6), -ld / 2 - 4 - b._dr.randf() * 5, b._dr.randi() % 2])
+	b._trees.append([hx - gar * 6.9, ld / 2 + 2.5 + b._dr.randf() * 2, 0]); if b._dr.randf() < .7: b._trees.append([hx + b._dr.randf_range(-6, 6), -ld / 2 - 4 - b._dr.randf() * 5, posmod(b._dr.randi(), 2)])
 	if b.lite: return
-	var g := b._b("plain", hx, hz); var fz := hz + s * d / 2; b.box_col(gx, gz, 4.2, 6.4, 3.2); var gf := gz + 3.2; var dc := Color("#ece9e0") if j % 4 else Color("#7a6250")
+	var g := b._b("plain", hx, hz); var fz := hz + s * d / 2; b.box_col(gx, gz, 4.2, 6.4, 3.2); var gf := gz + 3.2; var dc := Color("#ece9e0") if posmod(j, 4) else Color("#7a6250")
 	g.box(gx, .2, gf + .03, 3.1, 2.25, .06, dc); for q in 4: for e in 4: g.box(gx - 1.14 + e * .76, .28 + q * .56, gf + .07, .62, .42, .03, dc.darkened(.05)) # 차고 문
 	for e in 4: b._b("pane", gx, gf).quad(Vector3(gx - 1.14 + e * .76, 2.17, gf + .1), Vector3(.26, 0, 0), Vector3(0, .13, 0), Vector3.BACK, Color(b._dr.randf(), .13, .07, 0), Vector4(0, 0, 1, 1))
 	for e: float in [-1, 1]: g.box(gx + e * 1.65, .2, gf + .06, .2, 2.35, .12, Color("#f0ede4")); g.box(gx + e * 2.06, .2, gf - .02, .18, 2.75, .18, Color("#f0ede4"))
@@ -133,13 +133,13 @@ func house(j: int, _lw: float, ld: float) -> void:
 	var dx := hx - wing * 1.4 if wing != 0.0 else hx; for e in 3: b.clear_grass(dx, fz + 2.6 + (road - fz - 2.6) * (e + .5) / 3, 1.2, (road - fz - 2.6) / 3); b._b("mark", 0, 0).flat(dx, .19, fz + 2.6 + (road - fz - 2.6) * (e + .5) / 3, 1.2, (road - fz - 2.6) / 3, Color("#b7b2a6"))
 	for e in 9: # 집 둘레 화단
 		var ex := hx - w / 2 + .5 + e * (w - 1.0) / 8.0; if absf(ex - dx) < (2.7 if wing == 0.0 else 2.1): continue
-		var r := .36 + b._dr.randf() * .22; b.bush(Vector3(ex, .15 + r * .8 + b.gy(ex, fz + 1.9), fz + (2.0 if wing != 0.0 and absf(ex - hx - wing * 2.95) < 2.5 else .65)), r * 1.15, Color(["#4f6b45", "#5c7549", "#435f42", "#9a6468", "#8a7aa8"][b._dr.randi() % 5]))
+		var r := .36 + b._dr.randf() * .22; b.bush(Vector3(ex, .15 + r * .8 + b.gy(ex, fz + 1.9), fz + (2.0 if wing != 0.0 and absf(ex - hx - wing * 2.95) < 2.5 else .65)), r * 1.15, Color(["#4f6b45", "#5c7549", "#435f42", "#9a6468", "#8a7aa8"][posmod(b._dr.randi(), 5)]))
 	var by := -ld / 2 - 3.2; var ty := b.gy(hx, by) # 뒷마당: 탁자와 불판, 그네 또는 창고
-	if j % 3 == 1: var pg := b._b("prop", hx, by); pg.box(hx + 1.0, ty + .82, by, 1.8, .06, .9, Color("#8a6a4c")); for e: float in [-.7, .7]: pg.box(hx + 1.0, ty + .5, by + e, 1.8, .05, .28, Color("#8a6a4c")); pg.box(hx + 1.0 + e, ty + .15, by, .08, .68, .8, Color("#6b523c"))
-	elif j % 3 == 2: var sy := b.gy(hx + gar * 4, by - 1.5); hbox(hx + gar * 4, sy - .8, by - 1.5, 2.4, 3.0, 2.0, Color("#a9886a"), BOARD); gable(hx + gar * 4, sy + 2.2, by - 1.5, 2.9, 2.5, .7, true, rc, Color("#a9886a"), BOARD); g.box(hx + gar * 4, sy + .2, by - .48, .9, 1.8, .06, Color("#e6e0d2")); b.box_col(hx + gar * 4, by - 1.5, 2.4, 2.0, sy + 2.5)
-	var my := road - 1.4; var gm := b.gy(dx + gar * 1.4, my); b._b("prop", hx, z).box(dx + gar * 1.4, .15 + gm, my, .08, 1.0, .08, Color("#6b5a44")); b._b("prop", hx, z).box(dx + gar * 1.4, 1.1 + gm, my, .22, .24, .46, Color("#c23a2e") if j % 3 else Color("#3d4a58")) # 우편함
+	if posmod(j, 3) == 1: var pg := b._b("prop", hx, by); pg.box(hx + 1.0, ty + .82, by, 1.8, .06, .9, Color("#8a6a4c")); for e: float in [-.7, .7]: pg.box(hx + 1.0, ty + .5, by + e, 1.8, .05, .28, Color("#8a6a4c")); pg.box(hx + 1.0 + e, ty + .15, by, .08, .68, .8, Color("#6b523c"))
+	elif posmod(j, 3) == 2: var sy := b.gy(hx + gar * 4, by - 1.5); hbox(hx + gar * 4, sy - .8, by - 1.5, 2.4, 3.0, 2.0, Color("#a9886a"), BOARD); gable(hx + gar * 4, sy + 2.2, by - 1.5, 2.9, 2.5, .7, true, rc, Color("#a9886a"), BOARD); g.box(hx + gar * 4, sy + .2, by - .48, .9, 1.8, .06, Color("#e6e0d2")); b.box_col(hx + gar * 4, by - 1.5, 2.4, 2.0, sy + 2.5)
+	var my := road - 1.4; var gm := b.gy(dx + gar * 1.4, my); b._b("prop", hx, z).box(dx + gar * 1.4, .15 + gm, my, .08, 1.0, .08, Color("#6b5a44")); b._b("prop", hx, z).box(dx + gar * 1.4, 1.1 + gm, my, .22, .24, .46, Color("#c23a2e") if posmod(j, 3) else Color("#3d4a58")) # 우편함
 	if b._dr.randf() < .55: b.park_spots.append({x = hx + gar * 7.35, z = ld / 2 + 2.6, yaw = 0.0})
-	if j % 3 == 0: # 뒷마당 판자 울타리
+	if posmod(j, 3) == 0: # 뒷마당 판자 울타리
 		var fv := b.w2(0, -ld / 2 - 7)
 		if World.sdf(fv.x, fv.y) > 9: for q in 11: var fx := -7.6 + q * 1.52; b._b("prop", 0, 0).box(fx, .15 + b.gy(fx, -ld / 2 - 7), -ld / 2 - 7, 1.4, 1.5, .06, Color("#a98a62").darkened(b._dr.randf() * .12))
 
@@ -150,7 +150,7 @@ func _gas(w: float, d: float) -> void: Yard.gas(self, w, d)
 ## 전광판 광장 둘레의 건물에 다는 큰 화면
 func screens(w: float, d: float, h: float) -> void:
 	for s: int in b._sides if not b.lite else [0]:
-		var n: Vector3 = b.NN[s]; var L := (d if s % 2 else w); var hh := 5 + b._dr.randf() * minf(8, h * .2); var y := 7.5 + hh; var a := L / 2 - 1.2; var o := n * ((w if s % 2 else d) / 2 + .75) + Vector3.UP * y; var r := Vector3.UP.cross(n)
+		var n: Vector3 = b.NN[s]; var L := (d if posmod(s, 2) else w); var hh := 5 + b._dr.randf() * minf(8, h * .2); var y := 7.5 + hh; var a := L / 2 - 1.2; var o := n * ((w if posmod(s, 2) else d) / 2 + .75) + Vector3.UP * y; var r := Vector3.UP.cross(n)
 		b._b("screen", 0, 0).quad(o, r * a, Vector3(0, hh, 0), n, Color(b.screen(o, n, a * 2, b._dr.randf()), .5, a / hh / 8, 1))
 		if not b.lite: b._b("plain", 0, 0).box(o.x - n.x * .3, y - hh - .3, o.z - n.z * .3, absf(r.x) * (a * 2 + .8) + absf(n.x) * .5, hh * 2 + .6, absf(r.z) * (a * 2 + .8) + absf(n.z) * .5, Color("#1a1d20"))
 
@@ -167,7 +167,7 @@ func _college() -> void:
 	for q in 8: column(x - 15 + q * 4.29, 2.35, cz + 13.2, 12, .75, st.lightened(.12))
 	big(x, cz).body([[16, 9, 9, x, cz - 3], [21, 9, 9, x, cz - 3], [21.4, 9.6, 9.6, x, cz - 3], [22, 8.8, 8.8, x, cz - 3], [26, 7.6, 7.6, x, cz - 3], [29.4, 4.8, 4.8, x, cz - 3], [31, 1.6, 1.6, x, cz - 3], [34, 1.2, 1.2, x, cz - 3], [36, .1, .1, x, cz - 3]], Color("#7fa595"), 2, 20)
 	b.box_col(x, cz, 40, 28, 15); if b.lite: return
-	for q in 12: b._b("plain", x, cz).box(x, .15, cz + 17 + .35 * (11.5 - q), 24, .18 * (12 - q), .35, st.darkened(.05 + .05 * (q % 2)))
+	for q in 12: b._b("plain", x, cz).box(x, .15, cz + 17 + .35 * (11.5 - q), 24, .18 * (12 - q), .35, st.darkened(.05 + .05 * (posmod(q, 2))))
 	b._b("mark", 0, 0).flat(0, .2, 30, 5, 44, Color("#cdb98f"))
 
 # ---------- 경기장 ----------
@@ -176,29 +176,29 @@ func _stad() -> void:
 	var g := big(cx, cz); var n := 40; var ring := func(a: float, r: float) -> Vector2: return Vector2(cx + signf(cos(a)) * pow(absf(cos(a)), .8) * r * 1.12, cz + signf(sin(a)) * pow(absf(sin(a)), .8) * r)
 	var seat := [Color("#2f5f8c"), Color("#d8d4c8"), Color("#c9542f")]
 	for q in n:
-		var a0 := q * TAU / n; var a1 := (q + 1) * TAU / n; var gate := q % 10 == 0 or q % 10 == 9 # 네 방향의 입구
+		var a0 := q * TAU / n; var a1 := (q + 1) * TAU / n; var gate := posmod(q, 10) == 0 or posmod(q, 10) == 9 # 네 방향의 입구
 		for t in 7: # 계단식 관중석
-			var r0 := 37 + t * 3.6; var r1 := r0 + 3.6; var y0 := 1.0 + t * 2.6; var A: Vector2 = ring.call(a0, r0); var B: Vector2 = ring.call(a1, r0); var C: Vector2 = ring.call(a1, r1); var D: Vector2 = ring.call(a0, r1); var y1 := y0 + 2.6; var c: Color = seat[(q / 5 + t / 3) % 3].darkened(.06 * (q % 2))
+			var r0 := 37 + t * 3.6; var r1 := r0 + 3.6; var y0 := 1.0 + t * 2.6; var A: Vector2 = ring.call(a0, r0); var B: Vector2 = ring.call(a1, r0); var C: Vector2 = ring.call(a1, r1); var D: Vector2 = ring.call(a0, r1); var y1 := y0 + 2.6; var c: Color = seat[posmod(int(q / 5.0) + int(t / 3.0), 3)].darkened(.06 * (posmod(q, 2)))
 			if gate and t < 2: continue
 			if b.lite: g.tri(Vector3(A.x, y0, A.y), Vector3(C.x, y1, C.y), Vector3(D.x, y1, D.y), c); g.tri(Vector3(A.x, y0, A.y), Vector3(B.x, y0, B.y), Vector3(C.x, y1, C.y), c); continue
-			var aisle := q % 4 == 0; Yard.face(self, Vector3(A.x, y0, A.y), Vector3(B.x, y0, B.y), Vector3(C.x, y1, C.y), Vector3(D.x, y1, D.y), Color("#8f8b80") if aisle else c.lerp(Color("#4c5458"), .38), Yard.CONC if aisle else Yard.ROLL, .04)
+			var aisle := posmod(q, 4) == 0; Yard.face(self, Vector3(A.x, y0, A.y), Vector3(B.x, y0, B.y), Vector3(C.x, y1, C.y), Vector3(D.x, y1, D.y), Color("#8f8b80") if aisle else c.lerp(Color("#4c5458"), .38), Yard.CONC if aisle else Yard.ROLL, .04)
 		var A: Vector2 = ring.call(a0, 62.2); var B: Vector2 = ring.call(a1, 62.2); var v := (A + B) / 2; var nn := (v - Vector2(cx, cz)).normalized(); var hv := (B - A) / 2; var y := 5.5 if gate else .15
 		var h3 := Vector3(hv.x, 0, hv.y); var N3 := Vector3(-hv.y, 0, hv.x).normalized(); if N3.dot(Vector3(nn.x, 0, nn.y)) < 0: N3 = -N3
 		if Vector3.UP.cross(N3).dot(h3) < 0: h3 = -h3
 		var yg := Yard.g(self, v.x, v.y); var wl := hv.length() * 2; var Q := func(o: Vector3, hw: Vector3, up: Vector3, nn3: Vector3, cc: Color, k: int, ag: float) -> void: var l := hw.length(); yg.quad(o, hw, up, nn3, Yard.c(self, cc, k, ag), Vector4(q * wl - l, o.y - up.y, q * wl + l, o.y + up.y))
 		var V := func(h: float, off: float) -> Vector3: return Vector3(v.x, h, v.y) + N3 * off
-		Q.call(V.call((y + 23) / 2, 0), h3, Vector3(0, (23 - y) / 2, 0), N3, Color("#b4afa2") if q % 2 else Color("#a8a396"), Yard.CONC, .35); Q.call(V.call(21.6, .15), h3, Vector3(0, .9, 0), N3, Color("#2a527a"), Yard.STEEL, .15)
+		Q.call(V.call((y + 23) / 2, 0), h3, Vector3(0, (23 - y) / 2, 0), N3, Color("#b4afa2") if posmod(q, 2) else Color("#a8a396"), Yard.CONC, .35); Q.call(V.call(21.6, .15), h3, Vector3(0, .9, 0), N3, Color("#2a527a"), Yard.STEEL, .15)
 		g.quad(Vector3(v.x, 25.5, v.y) - N3 * 5, h3 * .95, Vector3(0, -.8, 0) - N3 * -6, (Vector3.UP * 6 + N3 * .8).normalized(), Color("#a9aaa4")); g.quad(Vector3(v.x, 25.4, v.y) - N3 * 5, -h3 * .95, Vector3(0, -.8, 0) - N3 * -6, -(Vector3.UP * 6 + N3 * .8).normalized(), Color("#6f6f6a")) # 차양
 		if not b.lite: # 바깥벽: 튀어나온 기둥, 층마다 난 긴 구멍, 일 층의 문과 매표소
 			var pil := Vector3(A.x, 0, A.y); var hp := h3.normalized() * .45; Q.call(pil + N3 * .7 + Vector3(0, 11.5, 0), hp, Vector3(0, 11.5, 0), N3, Color("#c4bfb2"), Yard.CONC, .3)
 			for f: float in [-1, 1]: var sn := hp.normalized() * f; Q.call(pil + hp * f + N3 * .2 + Vector3(0, 11.5, 0), N3 * -.5 * f, Vector3(0, 11.5, 0), sn, Color("#b4afa2"), Yard.CONC, .3)
 			for t in 2: Q.call(V.call(10.2 + t * 5.0, .02), h3 * .86, Vector3(0, 1.1, 0), N3, Color("#14181b"), Yard.STEEL, .03); Q.call(V.call(8.85 + t * 5.0, .22), h3, Vector3(0, .28, 0), N3, Color("#c4bfb2"), Yard.CONC, .5); Q.call(V.call(9.9 + t * 5.0, .06), h3 * .86, Vector3(0, .05, 0), N3, Color("#8d9698"), Yard.STEEL, .3)
-			if not gate: Q.call(V.call(2.1, .05), h3 * .66, Vector3(0, 1.75, 0), N3, Color(["#2a527a", "#6c7274", "#6c7274"][q % 3]), Yard.ROLL, .4); Q.call(V.call(4.1, .12), h3 * .72, Vector3(0, .24, 0), N3, Color("#3f4649"), Yard.STEEL, .5)
+			if not gate: Q.call(V.call(2.1, .05), h3 * .66, Vector3(0, 1.75, 0), N3, Color(["#2a527a", "#6c7274", "#6c7274"][posmod(q, 3)]), Yard.ROLL, .4); Q.call(V.call(4.1, .12), h3 * .72, Vector3(0, .24, 0), N3, Color("#3f4649"), Yard.STEEL, .5)
 		if not gate:
 			for t in 4: var w: Vector2 = ring.call((a0 + a1) / 2, 42 + t * 6.3); b.circle_col(w.x, w.y, 4.6, 23)
 	for a in 4: # 조명탑
 		var an := a * PI / 2 + PI / 4; var p: Vector2 = ring.call(an, 66); Yard.box(self, p.x, .15, p.y, 1.2, 38, 1.2, Color("#8a9094"), Yard.STEEL, .5); Yard.box(self, p.x, 36, p.y, 8, 5, .8, Color("#5d6568"), Yard.STEEL, .3)
-		for q in (0 if b.lite else 24): var lx := p.x - 3.4 + q % 6 * 1.36; for f: float in [-1, 1]: g.box(lx, 36.4 + q / 6 * 1.15, p.y + f * .45, 1.0, .8, .2, Color("#f4f1e4")); b.box_col(p.x, p.y, 1.4, 1.4, 38)
+		for q in (0 if b.lite else 24): var lx := p.x - 3.4 + posmod(q, 6) * 1.36; for f: float in [-1, 1]: g.box(lx, 36.4 + int(q / 6.0) * 1.15, p.y + f * .45, 1.0, .8, .2, Color("#f4f1e4")); b.box_col(p.x, p.y, 1.4, 1.4, 38)
 	if b.lite: big(cx, cz).flat(cx, .3, cz, 78, 70, Color("#5f8f45")); return
 	b._b("grass", cx, cz).flat(cx, .2, cz, 82, 74, Color("#5f9445"), 7); var m := b._b("plain", cx, cz); var wh := Color("#f0efe6")
 	for q in 13: m.flat(cx - 30 + q * 5, 0.26, cz, .16, 40, wh)
@@ -210,7 +210,7 @@ const COLS := [Color("#d9543c"), Color("#e0a43a"), Color("#2f7d8c"), Color("#f0e
 func _wheel() -> void:
 	var fx := 0.0; var fz := 0.0; var cols := COLS
 	var g := big(fx, fz); for s: float in [-1, 1]: for e: float in [-1, 1]: g.quad(Vector3(fx + e * 7, 16, fz + s * 4), Vector3(.7, 0, 0), Vector3(-e * 7, 16, -s * 1.6), Vector3(0, 0, s), Color("#e9e6dc")); g.quad(Vector3(fx + e * 7, 16, fz + s * 4), Vector3(-.7, 0, 0), Vector3(-e * 7, 16, -s * 1.6), Vector3(0, 0, -s), Color("#e9e6dc")); b.box_col(fx + e * 13, fz + s * 5.4, 2, 2, 8)
-	if b.lite: for q in 24: var a := q * TAU / 24; g.quad(Vector3(fx + cos(a) * 27, 32 + sin(a) * 27, fz), Vector3(-sin(a), cos(a), 0) * 3.6, Vector3(cos(a), sin(a), 0) * .6, Vector3.BACK, cols[q % 5]); g.quad(Vector3(fx + cos(a) * 27, 32 + sin(a) * 27, fz), Vector3(sin(a), -cos(a), 0) * 3.6, Vector3(cos(a), sin(a), 0) * .6, Vector3.FORWARD, cols[q % 5])
+	if b.lite: for q in 24: var a := q * TAU / 24; g.quad(Vector3(fx + cos(a) * 27, 32 + sin(a) * 27, fz), Vector3(-sin(a), cos(a), 0) * 3.6, Vector3(cos(a), sin(a), 0) * .6, Vector3.BACK, cols[posmod(q, 5)]); g.quad(Vector3(fx + cos(a) * 27, 32 + sin(a) * 27, fz), Vector3(sin(a), -cos(a), 0) * 3.6, Vector3(cos(a), sin(a), 0) * .6, Vector3.FORWARD, cols[posmod(q, 5)])
 	else: var n := Node3D.new(); n.transform = b.F * Transform3D(Basis(), Vector3(fx, 32, fz)); b.root.add_child(n); var mi := MeshInstance3D.new(); mi.mesh = City.shared.wheel; n.add_child(mi); var lm := MeshInstance3D.new(); lm.mesh = City.shared.wheel_lights; n.add_child(lm); b.spins.append([n, "wheel", 0.0, n.basis]); g.box(fx, .15, fz, 18, .9, 12, Color("#8f8a80"))
 func _carousel() -> void:
 	var kx := 0.0; var kz := 0.0; var cols := COLS
@@ -225,14 +225,14 @@ func _coaster() -> void:
 		for s: float in [-.7, .7]: g.quad(m + r * s, h * 1.05, u * .14, r, Color("#d9543c")); g.quad(m + r * s, -h * 1.05, u * .14, -r, Color("#d9543c")); g.quad(m + r * s + u * .14, h * 1.05, -r * .1 if d.cross(-r).dot(u) > 0 else r * .1, u, Color("#e8745c"))
 		if b.lite: continue
 		b._b("prop", p.x, p.z).quad(m, r * .75, d * .12, u if r.cross(d).dot(u) > 0 else -u, Color("#5a6064"))
-		if q % 4 == 0 and p.y - gy > 2: for s: float in [-1, 1]: g.box(p.x + r.x * s * 1.1, gy - 1, p.z + r.z * s * 1.1, .24, p.y - gy + .8, .24, Color("#ece8de")); b.circle_col(p.x, p.z, .9, p.y)
+		if posmod(q, 4) == 0 and p.y - gy > 2: for s: float in [-1, 1]: g.box(p.x + r.x * s * 1.1, gy - 1, p.z + r.z * s * 1.1, .24, p.y - gy + .8, .24, Color("#ece8de")); b.circle_col(p.x, p.z, .9, p.y)
 	if not b.lite: var n := Node3D.new(); b.root.add_child(n); for q in 5: var mi := MeshInstance3D.new(); mi.mesh = City.shared.coach; n.add_child(mi)
 	if not b.lite: b.spins.append([b.root.get_child(-1), "train", 0.0])
 	var c := Vector2(World.sites.coaster[0], World.sites.coaster[1])
 	for q in 9: # 매점과 게임 천막, 알전구
-		var a := q * TAU / 9 + .3; var v := c + Vector2(cos(a) * 30, sin(a) * 14); if q % 3 == 2: v = c + Vector2(-72 - q * 3, -30 + q * 7)
+		var a := q * TAU / 9 + .3; var v := c + Vector2(cos(a) * 30, sin(a) * 14); if posmod(q, 3) == 2: v = c + Vector2(-72 - q * 3, -30 + q * 7)
 		if World.sdf(v.x, v.y) < 8 or not World.dry(v.x, v.y): continue
-		b.begin(v.x, v.y, 0 if q % 2 else PI, World.land(v.x, v.y), q + 900); _stall(COLS[q % 5]); b.end()
+		b.begin(v.x, v.y, 0 if posmod(q, 2) else PI, World.land(v.x, v.y), q + 900); _stall(COLS[posmod(q, 5)]); b.end()
 	b.begin(c.x, c.y, 0, gy)
 
 func _stall(c: Color) -> void:
@@ -318,7 +318,7 @@ func _hangar() -> void:
 		for q in 10: var a0 := PI * q / 10; var a1 := PI * (q + 1) / 10; var p := Vector3(x + cos(a0) * 26, 4 + sin(a0) * 13, z + 4); var e := Vector3(x + cos(a1) * 26, 4 + sin(a1) * 13, z + 4); var m := (a0 + a1) / 2; Yard.g(self, x, z).quad((p + e) / 2, Vector3(0, 0, -22) , (e - p) / 2, Vector3(cos(m), sin(m), 0), Yard.c(self, c, Yard.SHEET, .4), Vector4(0, 5 + q * 5, 44, 10 + q * 5))
 		for q in 10: var a0 := PI * q / 10; var a1 := PI * (q + 1) / 10; _arch(x, z, -18.0, a1, a0, c); _arch(x, z, 26.0, a0, a1, c)
 		Yard.box(self, x, .15, z + 4, 52, 3.85, 44, c, Yard.SHEET, .45); Yard.box(self, x, -3, z + 4, 52.3, 3.9, 44.3, Color("#8f8b80"), Yard.CONC, .5)
-		for q in 6: Yard.box(self, x - 15.9 + q * 6.36, .15, z - 18.2 - (q % 2) * .12, 6.3, 11, .3, Color("#6a7a84"), Yard.SHEET, .3, q * 7.0)
+		for q in 6: Yard.box(self, x - 15.9 + q * 6.36, .15, z - 18.2 - (posmod(q, 2)) * .12, 6.3, 11, .3, Color("#6a7a84"), Yard.SHEET, .3, q * 7.0)
 		if not b.lite: Yard.box(self, x, 11.1, z - 18.3, 40, .7, .8, Color("#4a5458"), Yard.STEEL, .4); Yard.box(self, x, .1, z - 18.4, 39, .14, .7, Color("#4a5458"), Yard.STEEL, .6)
 	plane(8, -48, .6)
 
@@ -335,7 +335,7 @@ func _pond() -> void:
 
 func _light() -> void: # 등대
 	bigbox(0, -3, 0, 12, 5, 12, Color("#b8b2a4")); b.box_col(0, 0, 12, 12, 30)
-	if b.lite: for q in 6: big(0, 0).body([[2 + q * 4, 3.4 - q * .22, 3.4 - q * .22], [6 + q * 4, 3.18 - q * .22, 3.18 - q * .22]], Color("#c9402f") if q % 2 else Color("#f0ece0"), 2, 12)
+	if b.lite: for q in 6: big(0, 0).body([[2 + q * 4, 3.4 - q * .22, 3.4 - q * .22], [6 + q * 4, 3.18 - q * .22, 3.18 - q * .22]], Color("#c9402f") if posmod(q, 2) else Color("#f0ece0"), 2, 12)
 	else: var cy := CylinderMesh.new(); cy.top_radius = 2.1; cy.bottom_radius = 3.4; cy.height = 24; cy.radial_segments = 16; b._add(cy, Vector3(0, 14, 0), Geo.mat({albedo_texture = City.tex("stripe"), uv1_scale = Vector3(1, 2, 1)}), true)
 	var lt := CylinderMesh.new(); lt.top_radius = 1.7; lt.bottom_radius = 1.7; lt.height = 2.6; b._add(lt, Vector3(0, 27.3, 0), Geo.mat({albedo_color = Color("#fff0b8"), shading_mode = 0}))
 	var lc := CylinderMesh.new(); lc.top_radius = 0; lc.bottom_radius = 2.6; lc.height = 2.2; b._add(lc, Vector3(0, 29.7, 0), Geo.mat({albedo_color = Color("#cf4a34")}))
