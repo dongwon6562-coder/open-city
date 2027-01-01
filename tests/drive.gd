@@ -16,7 +16,7 @@ func _run() -> void:
 		c.x = X; c.z = Z # 넓은 부두에서 돌기
 		for q in 70: c.thr = .6; c.st = 1; K.step(c, dt); var f: Vector2 = c.fwd(); slip = maxf(slip, absf(c.vx * -f.y + c.vz * f.x)); roll = maxf(roll, absf(c.roll))
 		res[t] = [tm, stop, slip, roll]; print("%-7s 0-90km/h %.1f초  제동 %.0fm  옆으로 %.1fm/s  기울기 %.3f  기어 %d개" % [t, tm, stop, slip, roll, gears.size()])
-		ok(tm < (14 if t == "bus" else 9) and stop < 28 and gears.size() >= 3, t + " 달리고 멈추기")
+		ok(tm < ({bus = 14, armor = 17}.get(t, 9)) and stop < 28 and gears.size() >= 3, t + " 달리고 멈추기")
 	ok(res.sport[0] < res.van[0] and res.van[3] > res.sport[3] * 1.4, "스포츠카는 빠르고 밴은 더 출렁인다")
 	var a = K.make("van", X, Z, 0, "player"); var b = K.make("hatch", X, Z + 5.2, 0, "player"); K.list.assign([a, b]); a.vz = 18
 	for q in 20: for c in [a, b]: K.step(c, 1 / 60.0)
