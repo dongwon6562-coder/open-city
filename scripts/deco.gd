@@ -43,7 +43,9 @@ static func warm() -> Array:
 	# 시작하는 거리에 없는 재질(집, 마당, 창, 전광판, 가라앉은 물건 따위)도 미리 그린다. 빠져 있어서 그 거리에 처음 들어설 때 1초 넘게 멈췄다
 	var had := {}
 	for e in Geo.made: for i in e[0].get_surface_count(): var m = e[0].surface_get_material(i); if m is ShaderMaterial: had[m.shader] = 1
-	for m in City._mats.values() + [Wrecks.mat(false)]: if m is ShaderMaterial and not had.has(m.shader): had[m.shader] = 1; o.append([g.mesh(m), null, true]); o.append([g.mesh(m), true, true])
+	for m in City._mats.values() + [Wrecks.mat(false)]:
+		var k = m.shader if m is ShaderMaterial else str([m.transparency, m.shading_mode, m.cull_mode, m.blend_mode, m.billboard_mode, m.albedo_texture != null, m.emission_enabled, m.emission_texture != null, m.normal_enabled, m.texture_filter, m.specular_mode]) if m is StandardMaterial3D else null
+		if k != null and not had.has(k): had[k] = 1; o.append([g.mesh(m), null, true]); o.append([g.mesh(m), true, true])
 	o.append([g.mesh(_smat("rock")), true, true])
 	for c in [0, 2]: for k in [0, 1]: o.append([g.mesh(Geo.mat({cull_mode = c, shading_mode = k})), null, true])
 	for k in [0, 1]: var bm := BoxMesh.new(); bm.material = Geo.mat({shading_mode = k}); o.append([bm, null, true])
