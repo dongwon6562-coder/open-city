@@ -78,6 +78,10 @@ def grow(nm,v,f,N,skin,t=None,al=None):
                 if off==1: st=min(st,(.012 if short else .008)/max(1,sg-j))
             p=e
         if c.get('thin') and unit(way[1][0]-way[0][0])@unit(way[-1][0]-way[-2][0])<.25: continue
+        if short: # 이마로 눕는 옆머리, 귓바퀴를 파고드는 다발은 버린다
+            e=way[-1][0]
+            if c['flow']=='up' and off and e[2]>.03 and e[1]>.06: continue
+            if abs(e[0])>.064 and e[1]<.05 and -.045<e[2]<.016: continue
         if (c.get('thin') or rim or c['flow']=='back' and p[1]>.05) and off and p[1]>P[:,1].min()+(.10 if c['flow']=='down' else -9): continue # 이마나 관자놀이 밖으로 삐져나간 다발은 버린다
         G.append((np.array([w_[0] for w_ in way]),np.array([w_[1] for w_ in way]),np.array([w_[2] for w_ in way]),r.uniform(*c['wd'])*(.7 if rim else 1),int(r.integers(8 if not(c.get('thin') or rim) else 4))+4*bool(c.get('thin') or rim),.35+.35*r.random() if c.get('thin') else r.random()))
     return G
