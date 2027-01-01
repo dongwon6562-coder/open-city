@@ -18,6 +18,7 @@ void fragment() { vec4 t = texture(hair_t, vec3(UV, layer));
 		float px = length(fwidth(g)), e = textureLod(hair_t, vec3(UV, layer), 5.0).a * (1.0 - .62 * edge), fr = smoothstep(-.02, .03, hp.z), det = clamp(1.6 - px * 1.1, 0.0, 1.0), det2 = clamp(1.6 - px * 3.0, 0.0, 1.0); float s = .5 + (vn(g) - .5) * .55 * det + (vn(g * vec2(2.9, 1.9) + 31.0) - .5) * .6 * det2, rim = smoothstep(1.0, .80, e) * fr;
 		t.r = mix(t.r, .5 * (.25 + 1.5 * s), rim * .8); float cut = .36 + .40 * (1.0 - s); if (layer < 3.5) cut = .34 + .55 * smoothstep(.25, .85, vn(vec2(an * 30.0 + r * 3.0, 2.0)) * .6 + (1.0 - s) * .5); // 앞머리를 내린 머리: 굵은 다발로 갈라진다
 		t.a *= 1.0 - fr * det * (layer < 3.5 ? smoothstep(.106, .095, hp.y) : 1.0) * smoothstep(.10, -.02, e - cut); }
-	 sa = vec2(t.r * 2.0, occ); strand(t, hairc.rgb, occ, UV, FRONT_FACING, FRAGCOORD.xy, ALBEDO, ALPHA); ALPHA_SCISSOR_THRESHOLD = .5; ROUGHNESS = .9; SPECULAR = .1; AO = occ; if (!FRONT_FACING) NORMAL = -NORMAL;
+	if (layer > 17.5) { float h = smoothstep(.0, .35, UV.y); t.r *= (.66 + .62 * edge) * mix(.62, 1.0, h); } // 다발: 저마다 밝기가 다르고 뿌리는 그늘진다
+	sa = vec2(t.r * 2.0, occ); strand(t, hairc.rgb, occ, UV, FRONT_FACING, FRAGCOORD.xy, ALBEDO, ALPHA); ALPHA_SCISSOR_THRESHOLD = .5; ROUGHNESS = .9; SPECULAR = .1; AO = occ; if (!FRONT_FACING) NORMAL = -NORMAL;
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

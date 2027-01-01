@@ -72,6 +72,7 @@ func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 	elif w in ["full", "jobs", "props", "props2", "wm", "wm2", "wf", "wf2"] or (w as String).begins_with("st_"): C.position = Vector3(0, y0 + 1.2, 4.6); C.fov = 28; C.look_at(Vector3(0, y0 + .9, 0))
 	else: C.position = Vector3(0, y0 + 1.3, 9); C.fov = 25; C.look_at(Vector3(0, y0 + .95, 0))
 	if w in ["hero", "herow"]: C.position = Vector3(0, y0 + 1.5, 3.4); C.fov = 27; C.look_at(Vector3(0, y0 + 1.15, 0))
+	if OS.has_environment("TURN"): for p in pp.list: p.yaw += deg_to_rad(float(OS.get_environment("TURN")))
 	if OS.has_environment("ZOOM"): var zq := OS.get_environment("ZOOM").split_floats(","); C.position = Vector3(zq[0], y0 + zq[1], 1.3); C.fov = zq[2]; C.look_at(Vector3(zq[0], y0 + zq[1], 0)) # 자리 하나를 크게
 	for q in 25:
 		for p in pp.list: p.blink = 3; p.yaw0 = p.yaw

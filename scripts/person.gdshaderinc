@@ -106,7 +106,7 @@ void fragment() {
 		float gr = hash(floor(UV * 1500.0)); float stub = look.x * smoothstep(.05, .75, at.y); vec3 hc = hairc.rgb * .7 + c * .08;
 		c = mix(c, hc, clamp(stub * (.55 + .7 * gr * fine), 0.0, .9)); if (at.x * look.z > .01) { // 두피의 짧은 머리: 결을 따라 성기게 돋아 이마 선이 칼로 자른 듯하지 않게
 			vec2 q = vec2(UV.x * 760.0 + sin(UV.y * 90.0) * 2.0 + sin(UV.x * 210.0 + UV.y * 50.0) * 1.5, UV.y * 95.0); float s1 = vn(q), s2 = vn(q * vec2(2.3, 1.6) + 17.0), hd = clamp(1.5 - length(fwidth(q)) * .9, 0.0, 1.0); float st = mix(.5, s1 * .6 + s2 * .4, hd);
-			float cov = smoothstep(.06, .95, at.x), buzz = step(.9, look.z); float k = mix(smoothstep(.30, .80, cov), smoothstep(st - .18, st + .18, cov * 1.3 - .17), hd) * smoothstep(.02, .15, cov) * mix(.92, .86, buzz); c = mix(c * mix(1.0, .74, smoothstep(0.0, .5, cov)), hairc.rgb * (.42 + .95 * st) + c * mix(.04, .10, buzz), k); N = normalize(N + vec3((s1 - .5) * .5 * k * hd, 0.0, 0.0)); } rough = mix(rough, .8, max(at.x * look.z, stub));
+			float cov = smoothstep(.06, .95, at.x), buzz = step(.9, look.z); float k = mix(smoothstep(.30, .80, cov), smoothstep(st - .18, st + .18, cov * 1.3 - .17), hd) * smoothstep(.02, .15, cov) * mix(.92, .86, buzz); c = mix(c * mix(1.0, .74, smoothstep(0.0, .5, cov)), hairc.rgb * (.42 + .95 * st) * mix(.34 + .4 * smoothstep(.05, .5, dot(hairc.rgb, vec3(.3, .59, .11))), 1.0, buzz) + c * mix(.04, .10, buzz), k); N = normalize(N + vec3((s1 - .5) * .5 * k * hd, 0.0, 0.0)); } rough = mix(rough, .8, max(at.x * look.z, stub));
 #endif
 	} else if (slot == 6) {
 		// 눈: 흰자는 그림(핏줄)에서, 홍채는 결, 테두리, 안쪽 고리를 그려 넣고 각막 깊이만큼 어긋나 보이게

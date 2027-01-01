@@ -1,7 +1,7 @@
 """실사 사람 굽기: MakeHuman(CC0) 몸과 옷 → 게임 뼈대에 맞춘 부품(머리, 윗옷, 아래옷, 머리카락)과 텍스처 묶음.
 python3 tools/people/bake.py [mesh] [cloth] [skin] [hair]  → 그다음 godot -s tools/people/pack.gd"""
 import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import rucksack
+import rucksack,hairgrow
 from mh import *
 from PIL import Image, ImageFilter
 from scipy.spatial import cKDTree
@@ -158,6 +158,7 @@ class Part:
             T=I[:ni].reshape(-1,3).astype(int); e=np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]); e=np.concatenate([e,e[:,::-1]]); g=np.maximum(ao,.5)
             for _ in range(3): g=.4*g+.6*np.bincount(e[:,0],g[e[:,1]],len(P))/np.maximum(np.bincount(e[:,0],minlength=len(P)),1)
             ao=np.where(q,g,ao)
+        if re.search('hair_(long01|waves)',name): ao=np.maximum(ao,.7) # 겹친 긴 머리는 그늘이 네모나게 얼룩진다
         ao[nb:]=np.maximum(ao[nb:],.72) if extra else ao[nb:]; L=np.c_[L,ao]
         o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); w/=w.sum(1,keepdims=True)
         for k,(ratio,err) in enumerate(lods):
@@ -236,6 +237,26 @@ def rimmed(v,f,L,p):
         if k[g[0][0]]==big:
             for a,b in zip(g,[*g[1:],g[0]]): c.setdefault(tuple(sorted((w[a[0]],w[b[0]]))),[]).append((a[0],b[0]))
     E=[q[0] for q in c.values() if len(q)==1]; Q=np.concatenate([v[[a for a,_ in E]]*(1-t)+v[[b for _,b in E]]*t for t in np.linspace(0,1,6)]); d,_=cKDTree(Q).query(p.P[0]+p.off); r=1-ss(.001,.020,d); r*=(cKDTree(v[k==big]).query(p.P[0]+p.off)[0]<1e-4); r*=1 if len(v)>=1000 else 1-ss(.125,.150,p.P[0][:,1]); L=L.astype(float).copy(); L[:,0]+=.4*r; return L
+def pic(p):
+    if os.path.isfile(p): return p
+    q=[x for x in glob.glob(p+'/*.png')+glob.glob(p+'/*.jpg') if not re.search('(?i)norm|nrm|_ao|bump|spec|rough|height|alpha',os.path.basename(x))]; return (q+[None])[0]
+def locks(nm,v,f,N,skin,t,path):
+    """hairgrow.py가 심은 다발을 그물로. 층 번호의 소수(*.4)는 다발마다 다른 밝기"""
+    p=Part(); vv=[];nn=[];tt=[];ff=[];ll=[]
+    for C,B,M,w,k,l in hairgrow.grow(nm,v,f,N,skin,t,np.asarray(Image.open(pic(path)).convert('RGBA').resize((1024,1024)),'f4')/255):
+        b=len(vv); n=len(C)-1; x=(k+np.array([.03,.97]))/8
+        for j in range(n+1):
+            h=w/2*(1-.25*(j/n)**2)
+            for e in(0,1): vv.append(C[j]+B[j]*h*(2*e-1)); nn.append(M[j]); tt.append((x[e],1-(.01+.97*j/n))); ll.append(l)
+        ff+=[[(i,i) for i in (b+j*2,b+j*2+1,b+j*2+3,b+j*2+2)] for j in range(n)]
+    W=np.zeros((len(vv),NB)); W[:,2]=1; p.add(np.array(vv),np.array(nn),np.array(tt),ff,W,np.zeros((len(vv),1)),HL('lock'),HAIR); ord_={}
+    for q in ff:
+        for a,_ in q: ord_.setdefault(a,len(ord_))
+    L=p.L[0].astype(float); L[:,0]+=.4*np.array(ll)[list(ord_)]; p.L[0]=L; print('다발',nm,len(vv),len(ff)*2); return p
+def joined(a,b):
+    nb=a.n
+    for x,y in zip((a.P,a.N,a.U,a.L,a.W,a.C),(b.P,b.N,b.U,b.L,b.W,b.C)): x+=y
+    a.I+=[i+nb for i in b.I]; a.n+=b.n; return a
 def wisps(nm,v,n,f,skin=None):
     """잔머리: 머리 겉에 살짝 뜬 가는 가닥 조각"""
     r=np.random.default_rng(sum(map(ord,nm))); p=Part(); Q=[]
@@ -289,6 +310,7 @@ def main_mesh():
             if nm in('hood','hoodp'): p.L[0]=p.L[0]+[0,.5] # 도톰한 천(골지 단)이라는 표시
             if nm in('hood','hoodp','rain'): hoodie(p,s,nm=='hood',nm!='rain')
             de|=set(np.where(hide(V,WT,S[s]))[0]) if hide else set()
+            if nm=='polo': ny=jt(V,'neck_01')[1]; de-=set(np.where((V[:,1]>ny-.045)|(V[:,1]>ny-.16)*(V[:,2]>0)*(abs(V[:,0])<.045))[0]) # 벌어진 깃 안쪽의 뒷목 살은 남긴다
             p.add(V,N,BT,[q for q in TF if not all(c[0] in de for c in q)],WT,cus,0,SKIN); p.done(f'{s}_top_{nm}','a',((1,0),(.3,.02),(.07,.08)),meta,[BO])
         for nm,(sex,parts,cut,hide) in BOTTOMS.items():
             if s not in sex: continue
@@ -303,7 +325,7 @@ def main_mesh():
         scalp=np.maximum(scalp,ss(ho[1]+.165,ho[1]+.18,V[:,1]))
         scalp=np.maximum(scalp,ss(ho[1]+.015,ho[1]+.045,V[:,1])*(1-ss(-.035,-.01,V[:,2]-ho[2]))) # 뒤통수는 머리카락 사이로 살이 비치지 않게
         if 1: # 짧게 깎은 머리의 이마 선: 구레나룻에서 관자놀이를 지나 이마 위까지 매끈하게 (머리카락 그물과의 거리로 정하면 관자놀이가 얼룩진다)
-            h=V[:,1]-ho[1]; zf=np.interp(h,[.02,.05,.075,.095,.11,.125,.14],[.028,.036,.054,.060,.068,.086,.115]); zf=zf-(.010 if s=='f' else 0); sc=up*(1-ss(zf-.012,zf+.008,V[:,2]-ho[2]))*(1-ss(.020,.034,d)*(h<.10)); sc=np.maximum(sc,ss(.135,.148,h)); scalp=sc if s=='m' else np.maximum(scalp,sc) # 여자는 묶은 머리의 관자놀이가 비지 않게 더하기만 한다
+            h=V[:,1]-ho[1]; zf=np.interp(h,[.02,.05,.075,.095,.11,.125,.14],[.028,.036,.054,.060,.068,.086,.115]); zf=zf-(.010 if s=='f' else 0); sc=up*(1-ss(zf-.012,zf+.008,V[:,2]-ho[2]))*(1-ss(.020,.034,d)*(h<.10)); sc=np.maximum(sc,ss(.135,.148,h)); sc=np.maximum(sc,ss(-.040,-.012,h)*(1-ss(-.060,-.030,V[:,2]-ho[2]))); scalp=sc if s=='m' else np.maximum(scalp,sc)*(1-ss(.0,.0055,cKDTree(fit(HAIRS['pony'][1],V*10)[0]*.1).query(V)[0]))*(1-(1-ss(.0,.02,h))*ss(-.085,-.06,V[:,2]-ho[2])) # 여자는 묶은 머리의 관자놀이가 비지 않게 더하기만 한다
         bt=cKDTree(fit(X+'bodyparts05/'+[os.path.relpath(p,X+'bodyparts05') for p in glob.glob(X+'bodyparts05/**/*sigmund*.mhclo',recursive=True)][0],V*10)[0]*.1); beard=1-ss(.002,.034,bt.query(V)[0])
         for nm,(sex,path,_a,_b) in HAIRS.items(): # 어느 머리를 얹어도 이마 선이 뜨거나 묻히지 않게
             if s in sex and nm not in('bangs','braid'): d=np.minimum(d,cKDTree(fit(path,V*10)[0]*.1).query(V)[0]+.004)
@@ -337,13 +359,18 @@ def main_mesh():
         for nm,(sex,path,k,_) in HAIRS.items():
             if s not in sex: continue
             v,t,f,src,_=fit(path,V*10); v=v*.1; N2=normals(v,f); ctr=ho+[0,.09,.0]; o=v-ctr; o/=np.linalg.norm(o,axis=1,keepdims=True); N2=np.where((N2*o).sum(1,keepdims=True)<0,-N2,N2); N2=N2*.45+o*.55; N2/=np.linalg.norm(N2,axis=1,keepdims=True)
-            p=Part(); p.off=ho; W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.L[0]=rimmed(v,f,p.L[0],p) if nm in('side','short04') else p.L[0]; p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta,[flat(V-ho,HF)],wisps(nm,v-ho,N2,f,(V-ho,HF,N)))
+            p=Part(); p.off=ho; W=np.zeros((len(v),NB)); W[:,2]=1; p.add(v-ho,N2,t,f,W,np.zeros((len(v),1)),HL(nm),HAIR); p.L[0]=rimmed(v,f,p.L[0],p) if nm in('side','short04') else p.L[0]; ex=wisps(nm,v-ho,N2,f,None if hairgrow.STYLE.get(nm,{}).get('rim') else (V-ho,HF,N))
+            if nm in hairgrow.STYLE and re.search(ONLY,f'{s}_hair_{nm}'):
+                ex=joined(ex,locks(nm,v-ho,f,N2,(V[hv]-ho,N[hv]),t,path))
+                if hairgrow.STYLE[nm]['keep']=='big': kk=comps(len(v),f); gb=np.bincount(kk).argmax(); p=Part(); p.off=ho; p.add(v-ho,N2,t,[q for q in f if kk[q[0][0]]==gb],W,np.zeros((len(v),1)),HL(nm),HAIR)
+            p.done(f'{s}_hair_{nm}','h',((1,0),(.3,.03)),meta,[flat(V-ho,HF)],ex)
         rigs[s]=dict(R={k:(float(v) if np.ndim(v)==0 else [float(x) for x in v]) for k,v in R.items()},B=B.round(6).tolist()); print(s,{k:np.round(v,3).tolist() for k,v in R.items()})
     json.dump(dict(meta=meta,rigs=rigs,layers={k:v[0] for k,v in LAY.items()},faces={k:dict(s=f['s'],skin=SKINS[f['skin']][0],tone=f['tone'],old=f.get('old',0),race=f['race']) for k,f in FACES.items()}),open(OUT+(f'meta_{PART}.json' if PARTS>1 else 'meta.json'),'w'))
     json.dump({k:[v[0],v[1],[list(map(float,b)) for b in v[2]],v[3]] for k,v in LAY.items()},open(OUT+'lay.json','w'))
     for m in meta: print(m['f'],m['n'],m['tris'])
 HK=[]
 def HL(k):
+    if k=='lock': return 18 # 머리카락 다발(hairgrow.py)은 늘 마지막 층
     if k not in HK: HK.append(k); json.dump(HK,open(OUT+'hk.json','w'))
     return HK.index(k)
 def join():
@@ -353,9 +380,6 @@ if __name__=='__main__':
     if len(sys.argv)<2 or 'mesh' in sys.argv: main_mesh()
     if 'join' in sys.argv: join()
 # ---------- 그림 묶음 ----------
-def pic(p):
-    if os.path.isfile(p): return p
-    q=[x for x in glob.glob(p+'/*.png')+glob.glob(p+'/*.jpg') if not re.search('(?i)norm|nrm|_ao|bump|spec|rough|height|alpha',os.path.basename(x))]; return (q+[None])[0]
 def crop(im,b,size):
     w,h=im.size; W,H=size; x0,y0,x1,y1=b[0][0]*w,b[0][1]*h,b[1][0]*w,b[1][1]*h; n=max(1,round((x1-x0)/W),round((y1-y0)/H))
     return im.transform((W*n,H*n),Image.AFFINE,((x1-x0)/(W*n),0,x0,0,(y1-y0)/(H*n),y0),Image.BICUBIC).resize(size,Image.BOX) if n>1 else im.transform(size,Image.AFFINE,((x1-x0)/W,0,x0,0,(y1-y0)/H,y0),Image.BICUBIC)
@@ -411,8 +435,19 @@ def skins():
         bd.paste(Image.fromarray((a*(1-k)+flat*k).clip(0,255).astype('u1')),(bw*i,0)); q=a[int(.16*bh):int(.2*bh),int(.42*bw):int(.55*bw)].reshape(-1,3).mean(0); mean.append([round(float(c)/255,3) for c in q])
     f.save(DST+'face.webp',quality=90,method=2); bd.save(DST+'skin.webp',quality=88,method=2); json.dump(mean,open(OUT+'skin.json','w')); print('피부',n,mean)
 def hair():
-    HK=json.load(open(OUT+'hk.json')); Z=1024; NC=5; sh=Image.new('RGBA',(Z*NC,Z*-(-len(HK)//NC)))
+    HK=json.load(open(OUT+'hk.json')); assert len(HK)==18; HK.append('lock'); Z=1024; NC=5; sh=Image.new('RGBA',(Z*NC,Z*-(-len(HK)//NC)))
     for i,k in enumerate(HK):
+        if k=='lock': # 다발 여덟 가지: 뿌리는 촘촘하고 끝으로 갈수록 갈라지고 가늘어진다
+            from PIL import ImageDraw
+            r=np.random.default_rng(11); a=Image.new('L',(Z*2,Z*2)); g=Image.new('L',(Z*2,Z*2),110); da,dg=ImageDraw.Draw(a),ImageDraw.Draw(g)
+            for q in range(8):
+                tuft=r.uniform(.2,.8,4)
+                for _ in range(64 if q<4 else 26):
+                    x=r.uniform(.10,.90); t=tuft[np.argmin(abs(tuft-x))]; e=x+(t-x)*r.uniform(.25,.75)+r.normal(0,.035); b=r.normal(0,.035); ln=1-.42*r.random()**1.6; l=int(np.clip(r.normal(128,34),48,225)); y=np.linspace(0,ln,40); y0=(.16 if q<4 else .34)*r.random()**1.5; X=(q+np.clip(x+(e-x)*y**1.3+b*np.sin(y*3.1),.03,.97))/8*Z*2; w0=r.uniform(4.5,9)
+                    for j in range(39):
+                        if y[j]<y0: continue
+                        wd=max(2,round(w0*(1-(j/39)**2*.8)*min(1,.3+(y[j]-y0)*9))); s_=[(X[j],y[j]*Z*2),(X[j+1],y[j+1]*Z*2)]; da.line(s_,fill=255,width=wd); dg.line(s_,fill=l,width=wd+2)
+            g=g.resize((Z,Z),Image.BOX); a=a.resize((Z,Z),Image.BOX); sh.paste(Image.merge('RGBA',(g,g,g,a)),(Z*(i%NC),Z*(i//NC))); continue
         if k=='wisp': # 잔머리 조각 여덟 가지: 뿌리(위)에서 끝(아래)으로 가늘어지는 가닥
             from PIL import ImageDraw
             r=np.random.default_rng(5); a=Image.new('L',(Z*2,Z*2)); g=Image.new('L',(Z*2,Z*2),110); da,dg=ImageDraw.Draw(a),ImageDraw.Draw(g)
@@ -421,9 +456,15 @@ def hair():
                     x=r.uniform(.2,.8); e=x+r.normal(0,.16); b=r.normal(0,.1); ln=r.uniform(.5,1); l=int(r.uniform(105,175)); y=np.linspace(0,ln,28); X=((q+np.clip(x+(e-x)*y+b*np.sin(y*3.1),.05,.95))/8*Z*2)
                     for j in range(27): wd=max(2,round(6.5*(1-j/27)*min(1,.35+j/7))); s_=[(X[j],y[j]*Z*2),(X[j+1],y[j+1]*Z*2)]; da.line(s_,fill=255,width=wd); dg.line(s_,fill=l,width=wd+6)
             g=g.resize((Z,Z),Image.BOX); a=a.resize((Z,Z),Image.BOX); sh.paste(Image.merge('RGBA',(g,g,g,a)),(Z*(i%NC),Z*(i//NC))); continue
-        p=HAIRS[k][1] if k in HAIRS else (A+'eyelashes/'+k if 'lash' in k else BR+k); im=Image.open(pic(p)).convert('RGBA').resize((Z,Z),Image.BOX if 1 else 0); a=np.asarray(im).astype('f4')/255; L=lum(a); al=a[...,3]; m=np.average(L,weights=al+1e-6)
+        p=HAIRS[k][1] if k in HAIRS else (A+'eyelashes/'+k if 'lash' in k else BR+k); im=Image.open(pic(p)).convert('RGBA').resize((Z,Z),Image.BOX if 1 else 0); a=np.asarray(im).astype('f4')/255; Q={'short02':(.82,.96),'long01':(.82,.96),'short01':(0,.96),'afro':(0,0),'braid':(0,0),'pony':(.82,0)}.get(k)
+        if Q: x,y=int(Q[0]*Z),int(Q[1]*Z); a=a.copy(); a[y:y+int(.04*Z),x:x+int(.18*Z)]=0 # 쓰이지 않는 구석의 글자
+        L=lum(a)
+        if k=='long01': # 양쪽 머리 사이의 새까만 바탕이 세로 틈으로 비친다: 옆의 가닥을 옮겨 메운다
+            for d in(.17,-.17,.34,.5): q=L<.10; L=np.where(q,np.roll(L,int(d*Z),1),L)
+        al=a[...,3]; m=np.average(L,weights=al+1e-6)
         blur=lambda q:np.asarray(Image.fromarray((np.clip(q,0,1)*255).astype('u1')).filter(ImageFilter.GaussianBlur(6))).astype('f4')/255
-        big=lambda q:np.asarray(Image.fromarray((np.clip(q,0,1)*255).astype('u1')).resize((128,128),Image.BOX).filter(ImageFilter.GaussianBlur(9)).resize((Z,Z),Image.BILINEAR)).astype('f4')/255; lo=big(L*al)/np.maximum(big(al),.03); L=np.where(al>.05,L*(m/np.maximum(lo,.02))**.75,L); m=np.average(L,weights=al+1e-6) # 넓은 얼룩은 고르게
+        sm=4 if k in('long01','pony','bun','waves') else 9 # 그림에 미리 그려진 윤기 띠는 지운다 (윤기는 셰이더가 낸다)
+        big=lambda q:np.asarray(Image.fromarray((np.clip(q,0,1)*255).astype('u1')).resize((128,128),Image.BOX).filter(ImageFilter.GaussianBlur(sm)).resize((Z,Z),Image.BILINEAR)).astype('f4')/255; lo=big(L*al)/np.maximum(big(al),.03); L=np.where(al>.05,L*(m/np.maximum(lo,.02))**(.92 if sm<9 else .75),L); m=np.average(L,weights=al+1e-6) # 넓은 얼룩은 고르게
         L=np.where(al>.05,np.clip(L/max(m,.02)*.5,0,1),np.clip(blur(L/max(m,.02)*.5*al)/np.maximum(blur(al),.02),0,1)); sh.paste(Image.fromarray((np.stack([L,L,L,al],-1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC)))
     sh.save(DST+'hair.webp',quality=88,method=2,exact=True); print('머리',HK)
 if __name__=='__main__':
