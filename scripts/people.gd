@@ -63,9 +63,6 @@ func setup(g) -> void:
 	var w := Color.WHITE; var d1 := w.darkened(.16)
 	var cloth := Geo.mat({roughness = .88, metallic_specular = .25, rim_enabled = true, rim = .25, rim_tint = .6}); var skin := Geo.mat({roughness = .55, metallic_specular = .35, rim_enabled = true, rim = .2, rim_tint = .7}); var hm := Geo.mat({roughness = .5, metallic_specular = .45})
 	var cap := Geo.new(); cap.body([[.165, .094, .114], [.2, .094, .113], [.215, .108, .124], [.262, .104, .12, 0, .006], [.285, .06, .07]], w, 2.2, 16); cap.body([[.163, .078, .06, 0, .108], [.176, .08, .062, 0, .1]], Color("#15181c"), 2.2, 14); cap.ball(Vector3(0, .235, .124), Vector3(.018, .02, .008), Color(1.0, 3.6, 2.6), 8)
-	# 주인공의 후드와 배낭
-	var kit := Geo.new(); var bag := Color("#2c3b45"); var strap := Color("#1c262d")
-	kit.body([[.02, .115, .05, 0, -.17], [.06, .13, .066, 0, -.175], [.3, .125, .066, 0, -.172], [.4, .1, .045, 0, -.15]], bag, 3, 14, 2); kit.body([[.06, .095, .03, 0, -.235], [.21, .09, .028, 0, -.235]], bag.lightened(.1), 3.4, 12); kit.box(0, .2, -.262, .16, .01, .012, Color("#e8b04a"))
 	var ball := Geo.new(); ball.body([[.17, .092, .112], [.21, .093, .114], [.255, .08, .098], [.285, .04, .05]], w, 2.1, 16, 2); ball.body([[.17, .075, .065, 0, .125], [.182, .076, .066, 0, .118]], d1, 2.2, 14)
 	var beanie := Geo.new(); beanie.body([[.172, .094, .114], [.214, .095, .115]], d1, 2.1, 16); beanie.body([[.214, .091, .111], [.26, .085, .102], [.302, .05, .06], [.316, .015, .02]], w, 2.1, 16, 2)
 	var hard := Geo.new(); hard.body([[.168, .118, .138, 0, .006], [.176, .117, .137, 0, .006], [.18, .104, .124], [.225, .101, .121], [.262, .084, .102], [.288, .05, .062], [.296, .012, .015]], w, 2.1, 18, 2); hard.body([[.165, .085, .075, 0, .105], [.176, .085, .075, 0, .1]], w, 2.2, 14) # 안전모
@@ -91,10 +88,11 @@ func setup(g) -> void:
 	var paper := Geo.new(); paper.box(0, -.42, 0, .14, .3, .26, w); paper.box(0, -.119, 0, .13, .002, .25, w.darkened(.6)); for s in [-1, 1]: paper.box(s * .06, -.12, -.05, .006, .1, .006, d1); paper.box(s * .06, -.12, .05, .006, .1, .006, d1); paper.box(s * .06, -.024, 0, .006, .006, .1, d1); paper.box(s * .0705, -.33, 0, .001, .1, .12, w.darkened(.35))
 
 	var tel := Geo.new(); tel.box(0, -.355, .02, .072, .15, .009, Color("#15171b")); tel.box(0, -.355, .0255, .066, .138, .002, Color("#9fb6c9"))
-	for e in [["tel", tel, 1, hold], ["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["helm", helm, 1, hold], ["kit", kit, 1, cloth], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["hard", hard, 1, hold], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["umb", umb, 1, uc]] + Gunplay.meshes(steel) + Brawl.meshes(bat, hold):
+	for e in [["tel", tel, 1, hold], ["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["helm", helm, 1, hold], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["hard", hard, 1, hold], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["umb", umb, 1, uc]] + Gunplay.meshes(steel) + Brawl.meshes(bat, hold):
 		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["shades", "pistol", "tel"])
 	for e in [["cloche", cloth], ["fedora", cloth], ["specs", hm]]: # 구워 둔 모자와 안경
 		var gm: ArrayMesh = load("res://assets/people/gear_%s.res" % e[0]).duplicate(); gm.surface_set_material(0, e[1]); _m[e[0]] = Geo.multi(self, gm, CAP, true, e[0] != "specs")
+	var bagm := ShaderMaterial.new(); bagm.shader = load("res://scripts/rucksack.gdshader"); var bagg: ArrayMesh = load("res://assets/people/gear_kit.res").duplicate(); bagg.surface_set_material(0, bagm); _m.kit = Geo.multi(self, bagg, CAP, true) # 배낭(tools/people/rucksack.py)
 	Figure.boot()
 	for i in CAP:
 		var sk2 := RenderingServer.skeleton_create(); RenderingServer.skeleton_allocate_data(sk2, Figure.N); var mis: Array[MeshInstance3D] = []

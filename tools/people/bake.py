@@ -1,6 +1,7 @@
 """실사 사람 굽기: MakeHuman(CC0) 몸과 옷 → 게임 뼈대에 맞춘 부품(머리, 윗옷, 아래옷, 머리카락)과 텍스처 묶음.
 python3 tools/people/bake.py [mesh] [cloth] [skin] [hair]  → 그다음 godot -s tools/people/pack.gd"""
 import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import rucksack
 from mh import *
 from PIL import Image, ImageFilter
 from scipy.spatial import cKDTree
@@ -199,9 +200,9 @@ def garment(part,s,spec,off=0,cut=None):
         u=np.array([t[c[1]] for q in F for c in q]); u=np.c_[u[:,0],1-u[:,1]]; bx=(u.min(0)-.004,u.max(0)+.004); L=lay(key,path if os.path.isdir(path) else os.path.dirname(path),bx,mode)
         part.add(v-N*.008 if key.startswith('sock') else v,N,t,F,W,cus,L[0],slot,lambda U,b=L[2]:(U-b[0])/(b[1]-b[0]))
     return set(dele)
-def grid(p,P,W,layer,slot,flip=False,closed=False):
+def grid(p,P,W,layer,slot,flip=False,closed=False,T=None):
     """점 격자 P[a][b]를 천 조각으로 넣기"""
-    A_,B_=P.shape[:2]; V=P.reshape(-1,3); T=np.array([(b/(B_-1)*.5+.2,a/(A_-1)*.5+.2) for a in range(A_) for b in range(B_)]); F=[]
+    A_,B_=P.shape[:2]; V=P.reshape(-1,3); T=np.array([(b/(B_-1)*.5+.2,a/(A_-1)*.5+.2) for a in range(A_) for b in range(B_)]) if T is None else T; F=[]
     for a in range(A_-1):
         for b in range(B_-1): q=[a*B_+b,a*B_+b+1,(a+1)*B_+b+1,(a+1)*B_+b]; F.append([(i,i) for i in (q[::-1] if flip else q)])
     N=normals(V,F)
@@ -223,8 +224,11 @@ def hoodie(p,s,strap=True,pocket=True):
     for sd in(-1,1):
         L=np.array([[(sd*(.022+.007*b+.0045*np.sin(b*5+sd*1.2)*b)+x*(.0024 if b<.86 else .0034),nk[1]-.045-(.125+.012*sd)*b,0) for x in(-1,0,1)] for b in np.linspace(0,1,22)]); L[...,2]=np.nan_to_num(Z(L[...,0],L[...,1]),nan=.1)+np.array([.004,.0085,.004]); grid(p,L[::-1],W,pl,INNER)
         if not strap: continue
-        x0=sd*.105; m=np.abs(G[:,0]-x0)<.022; cy=nk[1]-.16; yz=G[m][:,1:]-[cy,0]; an=np.arctan2(yz[:,0],yz[:,1]); r=np.hypot(*yz.T); aa=np.linspace(-.95,np.pi+.5,34); rr=np.array([np.max(r[np.abs(an-a)<.16]) if (np.abs(an-a)<.16).any() else np.nan for a in np.where(aa>np.pi,aa-2*np.pi,aa)]); ok=~np.isnan(rr); rr=np.interp(aa,aa[ok],rr[ok]); rr=np.convolve(np.pad(rr,2,'edge'),np.ones(5)/5,'valid')
-        St=np.array([[(x0+x*.019,cy+np.sin(a)*(q+.012-.01*(abs(x)==1)),np.cos(a)*(q+.012-.01*(abs(x)==1))) for x in(-1,-.85,.85,1)] for a,q in zip(aa,rr)]); grid(p,St,W,lay('strap','strap',(np.zeros(2),np.ones(2)),'rgb')[0],ASIS)
+        ly=lay('strap','strap',(np.zeros(2),np.ones(2)),'rgb')[0]; ar=GW[:,7:11].sum(1); np.savez('/tmp/mh/strap.npz',G=G,GN=GN,ar=ar,nk=nk) if os.environ.get('DUMP') else 0; P,Nn,t=rucksack.strap(G,GN,ar,sd,nk); c=int(np.argmax((P[:,2]>.05)&(P[:,1]<1.262))); n=len(P) # c: 패드가 끝나고 웨빙이 시작되는 자리
+        def rib(i0,i1,w,th,u0,u1,v1,ups,ends=True): # 도톰한 띠: 그림의 u0..u1 칸을 쓴다
+            q=np.arange(i0,i1); D=np.gradient(P,axis=0)[q]; D/=np.linalg.norm(D,axis=1,keepdims=True); M=Nn[q]; X=np.cross(D,M); X/=np.linalg.norm(X,axis=1,keepdims=True); M=np.cross(X,D); k=np.linspace(0,1,len(q)); wd=w(k); sec=[(-1,-.9),(-1,.45),(-.9,.86),(-.5,1),(0,1.03),(.5,1),(.9,.86),(1,.45),(1,-.9)]
+            A=np.array([[P[q[i]]+X[i]*a*wd[i]+M[i]*(ups+h*th*(min(1,.3+min(i,len(q)-1-i)*.5) if ends else 1)) for a,h in sec] for i in range(len(q))]); T=np.array([(u0+(u1-u0)*(a*.5+.5),1-v1*k_) for k_ in k for a,_ in sec]); grid(p,A,W,ly,ASIS,(np.cross(A[1,4]-A[0,4],A[0,5]-A[0,4])@M[0])>0,T=T)
+        rib(0,c+1,lambda k:.0205+.004*np.sin(np.pi*k)-.006*ss(.90,1,k),.0062,.02,.48,.9,.0058); rib(c-2,n,lambda k:np.full(len(k),.0112),.0016,.52,.73,.9,.0046,False); rib(c-1,c+3,lambda k:np.full(len(k),.0165),.0040,.80,.95,.9,.0085)
 def wisps(nm,v,n,f,skin=None):
     """잔머리: 머리 겉에 살짝 뜬 가는 가닥 조각"""
     r=np.random.default_rng(sum(map(ord,nm))); p=Part(); Q=[]
@@ -349,10 +353,16 @@ def crop(im,b,size):
     w,h=im.size; W,H=size; x0,y0,x1,y1=b[0][0]*w,b[0][1]*h,b[1][0]*w,b[1][1]*h; n=max(1,round((x1-x0)/W),round((y1-y0)/H))
     return im.transform((W*n,H*n),Image.AFFINE,((x1-x0)/(W*n),0,x0,0,(y1-y0)/(H*n),y0),Image.BICUBIC).resize(size,Image.BOX) if n>1 else im.transform(size,Image.AFFINE,((x1-x0)/W,0,x0,0,(y1-y0)/H,y0),Image.BICUBIC)
 def lum(a): return a[...,:3]@np.array([.3,.59,.11])
+def straps(Z):
+    """어깨끈 그림: 왼쪽 절반 = 누빈 패드(그물 천, 테두리 띠, 실땀), .52~.73 = 짠 웨빙, .8~ = 플라스틱 버클. 제곱근 색"""
+    y,x=np.mgrid[0:Z,0:Z]; u=x/Z; v=y/Z; r=np.random.default_rng(3); g=np.asarray(Image.fromarray((r.random((Z,Z))*255).astype('u1')).filter(ImageFilter.GaussianBlur(7))).astype('f4')/255; g=(g-g.mean())/g.std(); a=np.zeros((Z,Z,3)); q=(u-.02)/.46; e=np.minimum(q,1-q); base=np.array([.20,.235,.265])
+    m=.90+.16*np.sin(x*2*np.pi/6)*np.sin(y*2*np.pi/6+np.pi*((x//6)%2))+.05*g; p=base*m[...,None]; bd=ss(.155,.145,e); tw=.80+.10*np.sin((x+y)*2*np.pi/5); p=p*(1-bd[...,None])+np.array([.135,.15,.165])*tw[...,None]*bd[...,None]; p*=(1-.45*np.exp(-((e-.150)/.012)**2))[...,None]; st=np.exp(-((e-.085)/.011)**2)*(((v*64)%1)<.62); p=p*(1-st[...,None])+np.array([.40,.43,.45])*st[...,None]
+    qb=abs(((v*3.2)%1)-.5); p*=(1-.30*np.exp(-(qb/.018)**2)*(e>.15))[...,None]; w=(.155+.05*np.sin(y*2*np.pi/5+np.where((x//5)%2,np.pi,0))+.012*g)*(1-.35*np.exp(-((np.minimum((u-.52)/.21,1-(u-.52)/.21)-.12)/.03)**2)); a[:]=w[...,None]*np.array([1,1.06,1.12]); a=np.where((u<.5)[...,None],p,a); bk=np.array([.11,.115,.12])*(1+.05*g[...,None]); return np.where((u>.77)[...,None],bk,a)
 def cloth():
     LY=json.load(open(OUT+'lay.json')); n=len(LY); Z=768; NC=6; sheet=Image.new('RGB',(Z*NC,Z*-(-n//NC)))
     for k,(i,p,b,mode) in LY.items():
-        if mode=='plain' or k=='strap':
+        if k=='strap': sheet.paste(Image.fromarray((straps(Z)*255).clip(0,255).astype('u1')),(Z*(i%NC),Z*(i//NC))); continue
+        if mode=='plain':
             r=np.random.default_rng(3); h=np.asarray(Image.fromarray((r.random((Z,Z))*255).astype('u1')).filter(ImageFilter.GaussianBlur(1.0 if mode=='plain' else 1.6))).astype('f4')/255; h=(h-h.mean())/h.std(); g_=.05 if mode=='plain' else .16; nx=.5+np.gradient(h,axis=1)*g_; ny=.5+np.gradient(h,axis=0)*g_; a=np.stack([nx,ny,.5+h*.012],-1) if mode=='plain' else np.stack([.17+h*.015,.2+h*.015,.23+h*.015],-1)
             sheet.paste(Image.fromarray((a.clip(0,1)*255).astype('u1')),(Z*(i%NC),Z*(i//NC))); continue
         d=pic(p); im=Image.open(d).convert('RGB') if d else Image.new('RGB',(Z,Z),(128,)*3); a=np.asarray(crop(im,b,(Z,Z))).astype('f4')/255
@@ -375,6 +385,7 @@ def gear():
         if mode=='lum' and d:
             a=lum(np.asarray(Image.open(d).convert('RGB')).astype('f4')/255); h,w=a.shape; k={c[0]:c[1] for q in f for c in q}; L=np.array([a[int((1-t[k[i]][1])%1*(h-1)),int(t[k[i]][0]%1*(w-1))] if i in k else 0 for i in range(len(v))]); L=np.clip(L/max(np.median(L),.02),.25,1.3)
         tri=[(q[0][0],q[j][0],q[j+1][0]) for q in f for j in range(1,len(q)-1)]; o[nm]=[v.round(5).ravel().tolist(),N.round(4).ravel().tolist(),L.round(3).tolist(),np.array(tri).ravel().tolist()]; print(nm,len(v),len(tri))
+    V,N,C,U,F=rucksack.bag(); X=S['m']['V']; body=[q for q,g in zip(BF,BG) if g=='body']; C[:,0]=shade(V,N,[(V,F),flat(X+S['m']['N']*.02,body)]); q=F.ravel(); print('배낭',len(V),len(F)); o['kit']=[(V-rucksack.O).round(5).ravel().tolist(),N.round(4).ravel().tolist(),C.round(4).ravel().tolist(),F.ravel().tolist(),U.round(4).ravel().tolist()]
     json.dump(o,open(OUT+'gear.json','w'))
 HX=(.6345,.18,.9995,.8675) # 피부 그림에서 머리 자리
 def skins():

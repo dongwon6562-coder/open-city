@@ -7,7 +7,8 @@ static func three(f: PackedFloat32Array, i: int, span: float) -> float:
 	return v
 func _init() -> void:
 	var src := OS.get_environment("MHOUT") if OS.has_environment("MHOUT") else "/tmp/mh/bake"; src += "/"; var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src + "meta.json")); var by := {}; var tot := 0
-	for q in m.meta: by.get_or_add([q.name, int(q.lod)], []).append(q)
+	var only := OS.get_environment("ONLY"); var rx := RegEx.create_from_string(only) # ONLY=이름: 그 그물(과 소품)만 담고 people.json은 그대로 둔다
+	for q in m.meta: if only == "" or rx.search(q.name): by.get_or_add([q.name, int(q.lod)], []).append(q)
 	var size := {}
 	for k in by:
 		var me := ArrayMesh.new()
@@ -39,8 +40,13 @@ func _init() -> void:
 	var gj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src + "gear.json"))
 	for k: String in gj:
 		var a := []; a.resize(Mesh.ARRAY_MAX); var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var g: Array = gj[k]
-		for i in g[2].size(): P.append(Vector3(g[0][i * 3], g[0][i * 3 + 1], g[0][i * 3 + 2])); N.append(Vector3(g[1][i * 3], g[1][i * 3 + 1], g[1][i * 3 + 2])); C.append(Color(g[2][i], g[2][i], g[2][i]))
+		var full := g.size() > 4; for i in g[0].size() / 3: P.append(Vector3(g[0][i * 3], g[0][i * 3 + 1], g[0][i * 3 + 2])); N.append(Vector3(g[1][i * 3], g[1][i * 3 + 1], g[1][i * 3 + 2])); C.append(Color(g[2][i * 3], g[2][i * 3 + 1], g[2][i * 3 + 2]) if full else Color(g[2][i], g[2][i], g[2][i]))
 		var ix := PackedInt32Array(); for i in range(0, g[3].size(), 3): ix.append_array([int(g[3][i]), int(g[3][i + 2]), int(g[3][i + 1])])
-		a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_INDEX] = ix; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); ResourceSaver.save(me, "res://assets/people/gear_%s.res" % k, ResourceSaver.FLAG_COMPRESS)
+		a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_INDEX] = ix
+		if full: # 배낭: 색 대신 UV2 = (재질 번호 + 그늘 * .9, 바느질 골)
+			var U := PackedVector2Array(); var U2 := PackedVector2Array(); for i in P.size(): U.append(Vector2(g[4][i * 2], g[4][i * 2 + 1])); U2.append(Vector2(roundf(C[i].g * 16) + clampf(C[i].r, 0, 1) * .9, C[i].b))
+			C.fill(Color.WHITE); a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_TEX_UV2] = U2
+		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); ResourceSaver.save(me, "res://assets/people/gear_%s.res" % k, ResourceSaver.FLAG_COMPRESS)
+	if only != "": print("그물 ", by.size(), "개만"); quit(); return
 	var out := {rigs = m.rigs, faces = m.faces, layers = m.layers, tone = JSON.parse_string(FileAccess.get_file_as_string(src + "skin.json"))}; var w := FileAccess.open("res://assets/people/people.json", FileAccess.WRITE); w.store_string(JSON.stringify(out)); w.close()
 	print("그물 ", by.size(), "개 ", tot / 1048576.0, "MB ", size); quit()
