@@ -192,4 +192,4 @@ func _fence() -> void:
 	_fence_t = 4
 	if c.own >= 0: game.hud.toast("내 차는 팔 수 없어요"); return
 	if c.mission or c.dead: return
-	var n := int(PRICE[c.type] * (.3 + .7 * c.hp / c.spec.hp) / (1 + fence_n)); fence_n += .6; game.toggle_car(); c.gone = true; game.cars.list.erase(c); game.cash += n; Sfx.play("win", .7); game.hud.toast("차를 넘겼어요  +$%s" % game.hud.won(n)); known.erase("car"); game.save()
+	var n := int(PRICE.get(c.type, 150) * (.3 + .7 * c.hp / c.spec.hp) / (1 + fence_n)); fence_n += .6; game.toggle_car(); c.gone = true; game.cars.list.erase(c); game.cash += n; Sfx.play("win", .7); game.hud.toast("차를 넘겼어요  +$%s" % game.hud.won(n)); known.erase("car"); game.save()

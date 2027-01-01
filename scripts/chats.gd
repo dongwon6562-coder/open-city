@@ -135,7 +135,7 @@ func _tell(p: People.Person, s: String, feel: String, sec := 2.2) -> void: game.
 func _stare(T: Talk, dt: float) -> void:
 	var d := Vector2(game.px, game.pz).distance_to(T.c); T.stare = T.stare + dt if d < 1.9 and game.me.speed < .3 and not game.car and game.me.act.is_empty() else maxf(0, T.stare - dt)
 	if T.stare > 5: T.stare = -14; T.sore = 2.4; for p in T.who: p.say_t = 0; p.say = ""; Mien.show(p, "doubt", 2.6)
-	if T.stare == -14: _tell(T.who[T.turn], STARE.pick_random(), "doubt")
+	if T.stare == -14: _tell(T.who[T.turn % T.who.size()], STARE.pick_random(), "doubt")
 ## 걸어가다 사람을 밀치면 밀리고 화낸다
 func _brush(dt: float) -> void:
 	var me: People.Person = game.me; if game.car or me.inside or me.down > 0 or me.hidden or not me.ride.is_empty() or not me.duty.is_empty(): return

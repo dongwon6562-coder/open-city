@@ -18,7 +18,7 @@ static func tick(game, dt: float) -> void:
 		var talk: bool = (p.say_t > 0 or p.call > 0) and p.down <= 0 and not p.ko and (p.flee <= 0 or p.say != "" and p.say_t > 0) and not p.safe; p.vox_t -= dt
 		if p.vox and talk and p.say_t > 0 and p.say != p.vox_s and p.say != "" and p.vox_k != "groan": p.vox.stop(); p.vox = null; p.vox_t = 0 # 새 말을 시작한다
 		if p.vox: # 말이 끊기면 소리도 끊는다
-			if p.vox_t <= 0 or p.vox.get_meta("who", null) != p: p.vox = null
+			if p.vox_t <= 0 or not p.vox.has_meta("who") or p.vox.get_meta("who") != p: p.vox = null
 			elif not talk and not p.vox_k in ["groan"]:
 				p.vox.volume_db -= 90 * dt
 				if p.vox.volume_db < -40: p.vox.stop(); p.vox = null; p.vox_t = 0
