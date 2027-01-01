@@ -53,7 +53,7 @@ func _ready() -> void:
 	for i in 2: loops["cop%d" % i] = _loop3(26.0, 320.0); loops["cop%d" % i].stream = _rec("siren", true)
 	loops.heli = _loop3(34.0, 420.0); loops.heli.stream = _rec("heli", true); loops.campfire = _loop3(3.2, 45.0); loops.campfire.stream = _rec("campfire", true)
 	for k in TONE: _traffic[k] = _rec(TONE[k][0] + "0", true)
-	_traffic.pass = _rec("pass", true)
+	_traffic.pass = _rec("pass", true); var tr: AudioStreamOggVorbis = _traffic.pass.duplicate(); tr.loop = false; one.pass = [tr] # 지하철 열차가 들어오는 소리
 
 var _traffic := {}
 func _loop3(unit: float, far: float) -> AudioStreamPlayer3D:
@@ -153,7 +153,8 @@ func _loop(s: AudioStream, bus := "World") -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -80; p.bus = bus; add_child(p); return p
 
 func _pick(id: String) -> AudioStream:
-	var a: Array = one[id]; var i := randi() % a.size()
+	var a: Array = one.get(id, []); if a.is_empty(): push_error("없는 소리 " + id); return null # 정식판은 없는 이름을 꺼내면 앱이 꺼진다
+	var i := randi() % a.size()
 	if a.size() > 1 and i == _last.get(id, -1): i = (i + 1) % a.size()
 	_last[id] = i; return a[i]
 
@@ -161,7 +162,7 @@ func _pick(id: String) -> AudioStream:
 func play(id: String, vol := 1.0, pitch := 1.0) -> void:
 	if not enabled or vol < .02: return
 	var p := players[next]; next = (next + 1) % players.size()
-	p.stream = _pick(id); p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; p.play()
+	p.stream = _pick(id); p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; if p.stream: p.play()
 
 ## 세상 어딘가에서 나는 소리. unit = 제 크기로 들리는 거리(m)
 func at(id: String, pos: Vector3, vol := 1.0, pitch := 1.0, unit := 9.0, clip: AudioStream = null) -> AudioStreamPlayer3D:
@@ -173,7 +174,8 @@ func at(id: String, pos: Vector3, vol := 1.0, pitch := 1.0, unit := 9.0, clip: A
 		if not p.playing: break
 		p = spots[next3]; next3 = (next3 + 1) % spots.size()
 	p.set_meta("who", null)
-	p.stream = clip if clip else _pick(id); p.position = pos; p.unit_size = unit; p.max_distance = unit * 22; p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; p.play(); return p
+	p.stream = clip if clip else _pick(id); p.position = pos; p.unit_size = unit; p.max_distance = unit * 22; p.volume_db = linear_to_db(vol); p.pitch_scale = pitch; if not p.stream: return null
+	p.play(); return p
 
 ## 이야기의 대사. tel이면 전화기 너머의 소리
 var _say: AudioStreamPlayer

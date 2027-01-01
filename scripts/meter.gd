@@ -3,7 +3,7 @@ extends Node
 ## 아이폰에서 속도, 끊긴 곳, 꺼진 곳을 스스로 적어 둔다. 조작 설정의 "속도 기록"에서 한 화면으로 본다.
 ## 기기 안의 파일(user://meter.json)에만 남고 어디로도 보내지 않는다
 
-const VER := "1.5.9"; const PATH := "user://meter.json"; const HITCH := .12; const KEEP := 24
+const VER := "1.5.10"; const PATH := "user://meter.json"; const HITCH := .12; const KEEP := 24
 var game; var d := {} ## {v, sec, zone {이름: [초, 화면 수, 느린 화면 수]}, hitch [[ms, 곳, 시각, 비, x, z, 하던 일]], hn 끊긴 횟수, crash [[곳, 시각, 비, 분, MB, 하던 일, x, z, 화질, 켠 지 몇 초, fps, 메모리 경고, 버전]], loop 켜자마자 잇달아 꺼진 횟수, open, now}
 var _up := false ## 이번에 켜는 데 걸린 시간을 적었나
 var died := false; var loop := 0; var _away := false; var _low := 0; var _t0 := 0 ## 지난번에 꺼졌나, 켜자마자 잇달아 꺼진 횟수, 앱이 뒤로 갔나, 메모리 경고 횟수, 켠 때

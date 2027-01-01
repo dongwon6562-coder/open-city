@@ -47,7 +47,7 @@ func leg_ready(i: int) -> bool: return not rec().has("leg%d" % i) and int(rec().
 func leg_at(i: int) -> Vector2: return Animals.wild_at(legs[i])[1]
 func leg_make(i: int, h: Dictionary, r: RandomNumberGenerator) -> void:
 	var L: Array = LEG[i]; var v: Vector2 = h.c; var b: Animals.Beast = game.animals.make(L[1], v.x, v.y, r); b.leg = i; b.size = L[5]; b.hp = L[6]; b.col = [Color(.62, .60, .56, .4), Color(.035, .026, .020, .4), Color(.016, .016, .018, .4), Color(.115, .045, .018, .4)][i]; b.herd = h; h.l.append(b)
-	game.hud.toast("%s의 기척이 느껴져요. 바람을 등지지 말고 천천히 다가가세요" % LEG[i][0]); Sfx.play("bugle" if i == 0 else "howl0" if i == 2 else "growl0", .35, .8)
+	game.hud.toast("%s의 기척이 느껴져요. 바람을 등지지 말고 천천히 다가가세요" % LEG[i][0]); Sfx.play("bugle" if i == 0 else "howl" if i == 2 else "growl", .35, .8)
 
 # ---------- 바람과 눈치 ----------
 func _breeze() -> void:
