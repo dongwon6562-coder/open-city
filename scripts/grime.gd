@@ -33,7 +33,7 @@ func under(p) -> Array:
 func touch(p, r: Ragdoll) -> void:
 	var g := under(p); if g.is_empty(): return
 	var up := (r.mid(Ragdoll.SL) - r.mid(Ragdoll.HL)).normalized(); var x := (r.at[Ragdoll.HR] - r.at[Ragdoll.HL]).normalized(); var z := x.cross(up); var v := (r.at[0].distance_to(r.was[0])) * 60.0
-	var m: float = g[1] * clampf(.55 + v * .14, .55, 1.0); add(p, Vector4(smoothstep(.15, .60, -z.y), smoothstep(.15, .60, z.y), smoothstep(.15, .60, x.y), smoothstep(.15, .60, -x.y)) * m, g[0], g[2])
+	var m: float = g[1] * clampf(.68 + v * .14, .68, 1.0); add(p, Vector4(smoothstep(.15, .60, -z.y), smoothstep(.15, .60, z.y), smoothstep(.15, .60, x.y), smoothstep(.15, .60, -x.y)) * m, g[0], g[2])
 	if g[0] in [MUD, SAND] and g[2] < .4: p.stain.y = maxf(p.stain.y, .35)
 ## 피가 밴다. z 맞은 자리, d 힘의 방향, gun 총알
 func wound(p, z: String, d: Vector2, k: float) -> void:

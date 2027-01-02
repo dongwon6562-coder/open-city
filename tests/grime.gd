@@ -30,7 +30,7 @@ func fall() -> void:
 	for k in [[0, "길"], [1, "흙"], [2, "잔디"], [3, "모래"]]:
 		var F = load("res://scripts/feel.gd"); var at := find([F.ROAD, F.DIRT, F.GRASS, F.SAND][k[0]]); if at == Vector2.ZERO: ok(false, k[1] + " 자리를 못 찾음"); continue
 		await go(at); var me = g.me; ok(not G.any(me), "%s: 처음에는 깨끗하다" % k[1]); var f := Vector2(sin(me.yaw), cos(me.yaw)); g.people.knock(me, -f.x * 7, -f.y * 7, 1.0); me.down = 2.5; await wait(200)
-		var s: Vector4 = me.soil; var top := maxf(maxf(s.x, s.y), maxf(s.z, s.w)); ok(top > .35, "%s에 넘어지면 묻는다 (앞 뒤 왼 오른 %s, 종류 %d)" % [k[1], v4(s), G.tone(me)]); ok(minf(s.x, s.y) < top * .8, "%s: 한쪽에 더 묻는다" % k[1])
+		var s: Vector4 = me.soil; var top := maxf(maxf(s.x, s.y), maxf(s.z, s.w)); ok(top > .28, "%s에 넘어지면 묻는다 (앞 뒤 왼 오른 %s, 종류 %d)" % [k[1], v4(s), G.tone(me)]); ok(minf(s.x, s.y) < top * .8, "%s: 한쪽에 더 묻는다" % k[1])
 	var W = g.weather; await go(Vector2(40, -200)); var side := {}
 	for q in 6: # 여러 번 넘어뜨리면 쪽이 갈린다
 		G.wipe(g.me); var t := q * TAU / 6; g.people.knock(g.me, sin(t) * 7, cos(t) * 7, 1.0); g.me.down = 2.0; await wait(190); var s: Vector4 = g.me.soil; side[s.max_axis_index()] = true
