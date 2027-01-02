@@ -14,7 +14,7 @@ void fragment() {
 	#ifndef LEAF
 	if (z < far_m) {
 		vec2 px = 1.0 / VIEWPORT_SIZE; vec3 l = p - at(uv - vec2(px.x, 0.0), pr), r = at(uv + vec2(px.x, 0.0), pr) - p, d = p - at(uv - vec2(0.0, px.y), pr), u = at(uv + vec2(0.0, px.y), pr) - p;
-		vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(u.z) ? d : u)); if (dot(n, p) > 0.0) n = -n;
+		vec3 n = cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(u.z) ? d : u); n *= inversesqrt(max(dot(n, n), 1e-20)); if (dot(n, p) > 0.0) n = -n;
 		float ph = cell * .6, // 네 점이 서로 다른 데를 보고 아래에서 한데 섞는다(얼룩 없이 네 배로 보는 셈)
 			 k = PROJECTION_MATRIX[1][1] * .5 / z, asp = VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, a = 0.0, b = 0.0, n2 = float(taps) * .5;
 		float ra = min(.42, .16 / k), rb = min(2.2, .30 / k); // 가까운 물건에서 화면을 너무 넓게 뒤지지 않는다
@@ -28,14 +28,14 @@ void fragment() {
 	#endif
 	vec3 add = vec3(0.0);
 	if (haze > .00001 && sun_rgb.r > .01 && steps > 0) {
-		vec3 e = CAMERA_POSITION_WORLD, q = (INV_VIEW_MATRIX * vec4(p, 1.0)).xyz - e; float L = length(q); q /= L; L = min(L, 480.0); float m = 0.0, c = dot(q, sun_dir), g = .72;
+		vec3 e = CAMERA_POSITION_WORLD, q = (INV_VIEW_MATRIX * vec4(p, 1.0)).xyz - e; float L = length(q); q /= max(L, .001); L = min(L, 480.0); float m = 0.0, c = dot(q, sun_dir), g = .72;
 		for (int i = 0; i < steps; i++) {
 			float f = (float(i) + (cell + .5) * .25) / float(steps), t = f * f * L, dt = 2.0 * f * L / float(steps); vec3 w = e + q * t; float lit = 1.0;
 			if (max(abs(w.x), abs(w.z)) < 1490.0) lit = smoothstep(3.0, -3.0, textureLod(cut_map, w.xz / 3002.5 + .5, 0.0).r * 255.0 - w.y);
 			m += lit * exp(-max(w.y, 0.0) / 45.0) * dt;
 		}
 		m -= dFdxFine(m) * h.x; m -= dFdyFine(m) * h.y;
-		add = sun_rgb / max(sun_dir.y, .15) * (1.0 - exp(-m * haze)) * (.10 + .32 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * .5);
+		add = sun_rgb / max(sun_dir.y, .15) * (1.0 - exp(-m * haze)) * (.10 + .32 * (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * c, .05), 1.5) * .5);
 	}
-	ALBEDO = add; ALPHA = 1.0 - ao;
+	ALBEDO = clamp(add, vec3(0.0), vec3(6.0)); ALPHA = clamp(1.0 - ao, 0.0, 1.0); // 한 점이라도 셈이 깨지면 번짐이 화면 전체를 까맣게 한다
 }
