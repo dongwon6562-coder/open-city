@@ -8,12 +8,12 @@ func _run() -> void:
 	var g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await process_frame; g.start(); g.set_physics_process(false); g.hour = 12.0; g.weather.set_kind("clear", true); await process_frame
 	g.process_mode = Node.PROCESS_MODE_DISABLED; var c := Camera3D.new(); root.add_child(c); c.far = 6000; c.fov = 60; c.current = true; var v := root.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(v, true)
 	var ar := OS.get_cmdline_user_args(); var modes := ar[1].split(",") if ar.size() > 1 else PackedStringArray([""]); if ar.size() > 2: root.scaling_3d_scale = minf(2.0, float(ar[2]) / root.size.y); print("달리기 숲 크기 ", root.size, " x", snappedf(root.scaling_3d_scale, .01), " ", RenderingServer.get_current_rendering_method())
-	for p in AT if ar.size() < 2 else AT.filter(func(q): return q[0] in ["공원", "솔숲", "도심"]):
+	for p in AT if ar.size() < 2 else AT.filter(func(q): return q[0] in ["공원", "도심"]):
 		C.stream(p[1], p[2], true); c.global_position = Vector3(p[1], W.land(p[1], p[2]) + 2.2, p[2]); c.rotation = Vector3(-.06, deg_to_rad(p[3] + 180.0), 0)
 		root.disable_3d = true; for i in 60: C.stream(p[1], p[2]); await process_frame
 		root.disable_3d = false
 		for mo in modes:
-			if mo != "": load("res://scripts/lumen.gd").put(g.env, root, mo)
+			if mo != "": load("res://scripts/lumen.gd").put(g.env, root, mo); C.set_wet(1.0 if "gloss" in mo or "비" in mo else 0.0)
 			for i in mini(N, 30): await process_frame
 			var t0 := Time.get_ticks_usec(); var gp := 0.0; var cp := 0.0; var n := 0
 			while n < N and Time.get_ticks_usec() - t0 < 9000000: await process_frame; n += 1; gp += RenderingServer.viewport_get_measured_render_time_gpu(v); cp += RenderingServer.viewport_get_measured_render_time_cpu(v)

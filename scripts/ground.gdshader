@@ -130,6 +130,10 @@ void fragment() {
 		vec3 vd = normalize(CAMERA_POSITION_WORLD - wp); float pud = smoothstep(.52, .66, mid * .6 + big * .55) * road; vec3 fine = texture(asph_n, p / 2.6).rgb * 2.0 - 1.0; vec3 rn = normalize(mix(n + vec3(fine.x, 0.0, fine.y) * .35, vec3(0.0, 1.0, 0.0), .62 + .34 * pud)); if (rain_k > .05 && dist < mix(9.0, 15.0, pud)) rn = normalize(rn + ripple(p) * (.35 + .65 * pud) * rain_k * smoothstep(mix(9.0, 15.0, pud), 6.0, dist)); vec3 r = reflect(-vd, rn); r.y = abs(r.y);
 		float f = mix(.04, .62, pow(1.0 - clamp(dot(rn, vd), 0.0, 1.0), 4.0)) * mix(.42, 1.0, pud) * mix(1.0, .75, texture(asph, p / 5.0).r) * w * smoothstep(220.0, 120.0, dist / max(detail_k, .01)); float sq = smoothstep(.3, 2.2, d); vec3 rl = vec3(0.0); if (sq < .99) rl = street_at(wp, r) * (1.0 - sq); if (sq > .01) rl += env_at(r, wp, open, 5.5) * sq; if (lamp_o.w > .5) rl += lamp_streak(wp, r); EMISSION = rl * f; c *= 1.0 - f * .7; ROUGHNESS = mix(ROUGHNESS, .06, pud * w);
 	}
+	if (w < .5 && road + walk > .05 && !wild && dist > 3.0 && dist < 400.0 && night_k < .99) { // 마른 길도 눕혀 보면 하늘이 희미하게 비친다
+		vec3 vd = normalize(CAMERA_POSITION_WORLD - wp); float gz = pow(1.0 - clamp(dot(n, vd), 0.0, 1.0), 5.0) * (1.0 - cov) * (1.0 - 2.0 * w); vec3 r = reflect(-vd, n); r.y = abs(r.y) + .12;
+		EMISSION += env_at(r, wp, open, 6.0) * gz * mix(.16, .30, road) * (.7 + .6 * v);
+	}
 	if (wp.y < -.55) c *= 1.0 + 1.9 * sunnet(wp, n.y, night_k); ALBEDO = c * far_sun(wp, n, dist);
 	if (night_k > .01 && dist > 180.0) { // 하늘에서 본 밤길: 가로등이 죽 이어져 길이 불빛 띠로 보인다
 		float kl = smoothstep(180.0, 340.0, dist) * (wild ? smoothstep(.1, .5, g.r) * (1.0 - step(.3, k3.b)) : 1.0) * night_k; float sp = clamp(d, -40.0, 60.0);
