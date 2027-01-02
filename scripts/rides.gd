@@ -96,9 +96,9 @@ func draw(c: Cars.Car, cnt: Array, ns: Dictionary, wn: Dictionary, away: float, 
 	if not seen: return
 	var lv := 0 if mine or away < 9 else 1 if away < 24 else 2 if away < 60 else 3; if boat(c) and lv == 3 and away < 160: lv = 2
 	var k: int = cnt[lv]; if k >= 12: return
-	cnt[lv] = k + 1; var id := absi(c.get_instance_id() % 60); var on_: bool = (c.driver or mine) and not c.down; var col := c.color; col.a = ((3.0 if c.dead else 0.0 if not on_ else 2.0 if c.brake > .1 else 1.0) + (id + .5) / 64.0) / 4.0
+	cnt[lv] = k + 1; var id := absi(c.get_instance_id() % 60); var on_: bool = (c.driver or mine) and not c.down; var col := c.color; col.a = ((3.0 if c.dead else 0.0 if not on_ else 2.0 if c.brake > .1 else 1.0) + Carlife.id(c)) / 4.0
 	var m: MultiMesh = K._mm[t][lv][0]; m.set_instance_transform(k, T); m.set_instance_custom_data(k, pk); m.set_instance_color(k, col); var fl := maxi(0, lv - 1)
-	if mine: K._skin[t].set_shader_parameter("mine", (id + .5) / 64.0 if q.has("hx") or q.has("up") else -1.0); K._skin[t].set_shader_parameter("helm", Vector4(q.seat[0] if q.has("hx") else 0.0, .54 if q.has("hx") else 1.20, .20 if q.has("hx") else 1.32, c.steer * 1.6))
+	if mine: K._skin[t].set_shader_parameter("mine", Carlife.id(c) if q.has("hx") or q.has("up") else -1.0); K._skin[t].set_shader_parameter("helm", Vector4(q.seat[0] if q.has("hx") else 0.0, .54 if q.has("hx") else 1.20, .20 if q.has("hx") else 1.32, c.steer * 1.6))
 	if _fk.has(t): var i: int = _kn[t][fl]; if i < 12: var fm: MultiMesh = _fk[t][fl]; fm.set_instance_transform(i, F); fm.set_instance_custom_data(i, pk); fm.set_instance_color(i, col); _kn[t][fl] = i + 1
 	if q.has("wheels"):
 		var rc := Color(RIMC[int(c.mod.get("rimc", 0))])

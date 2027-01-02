@@ -7,16 +7,16 @@ const STAND := ["photo", "selfie", "window", "lace", "watch", "pick", "shout", "
 const PHONE := ["text", "call", "photo", "selfie"]
 const CALL := ["나 지금 가는 중이야. 십 분이면 돼.", "아니, 그 얘기는 만나서 하자.", "잠깐, 여기 시끄러워서 안 들려.", "저녁에 뭐 먹을래?", "응, 주문 번호 불러 줄게.", "그래서 사장님이 뭐래?"]
 const SAY := {
-	sport = ["와, 차 진짜 멋지다!", "저 차 얼마나 할까?", "부릉 한번 해 줘요!"], wreck = ["저 차 굴러가긴 하는 거야?", "정비소부터 가 봐요!"], smoke = ["차에서 연기 나요!"],
+	sport = ["와, 차 진짜 멋지다!", "저 차 얼마나 할까?", "부릉 한번 해 줘요!"], wreck = ["저 차 굴러가긴 하는 거야?", "정비소부터 가 봐요!"], smoke = ["차에서 연기 나요!"], dirty = ["세차 좀 하세요!", "저 차, 원래 무슨 색이야?", "진흙밭에서 경주라도 했어요?"],
 	fly = ["저 헬기 왜 이렇게 낮게 날아?", "머리 위로 날아간다!"], horse = ["저거 진짜 말이야?", "시내 한복판에 말이라니!"],
 	wet = ["수영하고 왔어요?", "옷이 다 젖었네요."], hurt = ["괜찮아요? 피 나요!", "병원부터 가 봐요."], armed = ["저 사람 손 좀 봐…", "눈 마주치지 말자."], run = ["어디 불났어요?", "천천히 좀 가요!"],
 	suit = ["정장 멋있네요.", "면접 보러 가요?"], coat = ["그 옷 어디서 샀어요?", "옷 잘 입으시네요."], cold = ["그렇게 입고 안 추워요?"], near = ["운전 똑바로 해!", "사람 칠 뻔했잖아!", "면허는 있어?"],
 	crash = ["방금 봤어? 완전히 박았어!", "세상에, 차 좀 봐!"], body = ["누가 구급차 좀 불러요!", "숨은 쉬는 거야?"], fire = ["불이야! 물러서요!"], chase = ["경찰이 쫓아간다!", "이건 찍어야 해."], drop = ["아, 내 폰!", "화면 깨졌잖아!"], spill = ["내 커피!"], stare = ["왜 그렇게 봐요?"],
 	blood = ["그거 피예요? 세상에.", "저 사람 피투성이야!", "그 피, 당신 거예요?", "신고해야 하는 거 아니야?"], mud = ["진흙탕에서 굴렀어요?", "옷 다 버렸네요.", "어디서 넘어졌어요?", "세탁기에 통째로 들어가야겠는데요."], soot = ["온몸이 그을음투성이예요!", "어디 불 끄다 왔어요?"],
 	inmud = ["바닥 방금 닦았는데…", "신발 좀 털고 들어오세요."], inblood = ["저기, 구급차 불러 드릴까요?", "피가 나잖아요! 무슨 일이에요?"], copblood = ["거기, 그 피는 뭡니까?", "다친 겁니까, 누굴 다치게 한 겁니까?"]}
-const FEEL := {sport = "smile", wreck = "laugh", smoke = "shock", fly = "shock", horse = "smile", wet = "laugh", hurt = "doubt", armed = "fear", run = "doubt", suit = "smile", coat = "smile", cold = "doubt", near = "yell", crash = "shock", body = "fear", fire = "shock", chase = "shock", drop = "angry", spill = "angry", stare = "doubt", blood = "fear", mud = "laugh", soot = "shock"}
-const FILM := {sport = .35, horse = .45, fly = .4, crash = .45, body = .2, fire = .55, chase = .6, wreck = .15} ## 찍는 사람의 몫
-const FAR := {sport = 13.0, wreck = 11.0, smoke = 13.0, fly = 55.0, horse = 15.0, wet = 5.5, hurt = 6.5, armed = 8.0, run = 4.5, suit = 3.4, coat = 3.4, cold = 4.5, blood = 8.0, mud = 6.0, soot = 7.0, crash = 30.0, body = 20.0, fire = 34.0, chase = 32.0} ## 알아보는 거리
+const FEEL := {sport = "smile", dirty = "laugh", wreck = "laugh", smoke = "shock", fly = "shock", horse = "smile", wet = "laugh", hurt = "doubt", armed = "fear", run = "doubt", suit = "smile", coat = "smile", cold = "doubt", near = "yell", crash = "shock", body = "fear", fire = "shock", chase = "shock", drop = "angry", spill = "angry", stare = "doubt", blood = "fear", mud = "laugh", soot = "shock"}
+const FILM := {sport = .35, dirty = .06, horse = .45, fly = .4, crash = .45, body = .2, fire = .55, chase = .6, wreck = .15} ## 찍는 사람의 몫
+const FAR := {sport = 13.0, dirty = 8.0, wreck = 11.0, smoke = 13.0, fly = 55.0, horse = 15.0, wet = 5.5, hurt = 6.5, armed = 8.0, run = 4.5, suit = 3.4, coat = 3.4, cold = 4.5, blood = 8.0, mud = 6.0, soot = 7.0, crash = 30.0, body = 20.0, fire = 34.0, chase = 32.0} ## 알아보는 거리
 
 var st; var game; var drops := [] ## 떨어진 것 {k, at, v, t, yaw, on}
 var _t := 0.0; var _quiet := 4.0; var _told := {}; var _scene := {}; var _r := RandomNumberGenerator.new(); var _clock := 0.0; var _last := ""
@@ -210,6 +210,7 @@ func marks() -> Array:
 			var hp: float = c.hp / c.spec.hp; var v: float = absf(c.speed())
 			if hp < .3: o.append("smoke")
 			elif maxf(c.dmg.r, c.dmg.g) > .5 or c.flat > 0: o.append("wreck")
+			elif Carlife.level(c) > .62 and v < 9: o.append("dirty")
 			elif c.type == "sport" and v < 11: o.append("sport")
 		return o
 	if game.saddle.on: o.append("horse"); return o

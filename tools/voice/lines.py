@@ -88,6 +88,9 @@ ella|월트가 가게 문 앞에서 울었대. 고마워, 라이언.|Walt was cr
 """
 # 거리: 자막|영어. 남자 셋, 여자 셋의 목소리로 하나씩 만든다
 STREET = """
+세차 좀 하세요!|Wash your car, man!
+저 차, 원래 무슨 색이야?|What color is that car supposed to be?
+진흙밭에서 경주라도 했어요?|Were you racing in a mud pit or something?
 오랜만이다! 잘 지냈어?|Hey, long time! How've you been?
 응, 요즘 일이 좀 많았어.|Yeah, just been busy with work.
 그래도 얼굴은 좋아 보이네.|Well, you look great.

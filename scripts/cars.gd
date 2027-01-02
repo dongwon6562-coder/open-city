@@ -36,7 +36,8 @@ class Car:
 	var hp := 100.0; var air := 0.0; var grounded := true; var dead := false; var burn := 0.0; var skid := false
 	var mode := "park" # park, traffic, police, flee, player
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
-	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0; var flat := 0; var slip := 0.0; var panic := 0.0; var nerve := 0; var slump := 0.0; var slot := ""; var pit := 0.0; var hush := false; var on := 0; var held := false; var bent := 0.0; var cough := 0.0; var soilt := 0.0; var lift := 0.0; var spun := false ## 터진 바퀴, 뒤가 흐르는 시간, 겁먹음, 쓰러진 운전자, 작전 자리(pursuit.gd), 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
+	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0; var flat := 0; var slip := 0.0; var panic := 0.0; var nerve := 0; var slump := 0.0; var slot := ""; var pit := 0.0; var hush := false; var on := 0; var held := false; var bent := 0.0; var cough := 0.0; var soilt := 0.0; var lift := 0.0; var spun := false; var li: Carlife.Life = null; var turn := 0; var shift_to := 0 ## li 더러움, 와이퍼, 깜빡이(carlife.gd), turn 꺾을 쪽(1 오른쪽, -1 왼쪽)
+	## 터진 바퀴, 뒤가 흐르는 시간, 겁먹음, 쓰러진 운전자, 작전 자리(pursuit.gd), 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
 	var rot := 0.0; var push := 0.0; var agl := 0.0; var aspd := 0.0 ## 하늘을 나는 것(wings.gd): 날개가 도는 정도, 앞뒤로 민 만큼, 땅에서의 높이, 비행기의 빠르기
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
 	func fix() -> void: hp = spec.hp; flat = 0; bent = 0; cough = 0; dmg = Color(0, 0, 0, 0)
@@ -60,7 +61,7 @@ const KINDS := ["sedan", "sport", "hatch", "van", "suv", "truck", "taxi", "polic
 const DRIVERS := ["hero", "a", "b", "c", "d"]
 const SHIRT := ["#d8d8d4", "#33475f", "#6a2f2c", "#3c4a3a", "#8a8f96", "#1f2126", "#b59a6a", "#5b6f8c"]
 var _wh := {}; var _dr := {} ## 바퀴(세 단계), 운전자
-var _glass: ShaderMaterial; var _skin := {}
+var _glass: ShaderMaterial; var _skin := {}; var _pane := {}; var life: Carlife ## 유리(차종마다), 살아 움직이는 것
 
 func setup(g) -> void:
 	game = g; info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cars/cars.json")); var marks: Texture2D = load("res://assets/cars/marks.png")
@@ -68,8 +69,9 @@ func setup(g) -> void:
 	var skin := func(kind: float) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://scripts/car.gdshader"); m.set_shader_parameter("marks", marks); m.set_shader_parameter("kind", kind); return m
 	for t: String in KINDS:
 		var s: Dictionary = TYPES[t]; var m: ShaderMaterial = skin.call(float(KINDS.find(t)) if t != "armor" else 3.2); _skin[t] = m; var pl: Array = info[t].plate; m.set_shader_parameter("plate", Vector2(pl[0], pl[1])); m.set_shader_parameter("scr", Vector2(info[t].sw[0], info[t].dash + .008)); m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, info[t].sw[1] + .10))
-		var near: ArrayMesh = get_.call(t + "_near"); var body := ArrayMesh.new(); var win := ArrayMesh.new(); body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Doors.mark(t, near.surface_get_arrays(0))); body.surface_set_material(0, m); win.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Doors.mark(t, near.surface_get_arrays(1))); win.surface_set_material(0, _glass)
-		var mid: ArrayMesh = get_.call(t + "_mid"); var mb := ArrayMesh.new(); var mw := ArrayMesh.new(); mb.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(0)); mb.surface_set_material(0, m); mw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(1)); mw.surface_set_material(0, _glass)
+		var gm: ShaderMaterial = _glass.duplicate(); gm.set_shader_parameter("marks", marks); _pane[t] = gm; Carlife.shape(m, info[t], t); Carlife.shape(gm, info[t], t)
+		var near: ArrayMesh = get_.call(t + "_near"); var body := ArrayMesh.new(); var win := ArrayMesh.new(); body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Doors.mark(t, near.surface_get_arrays(0))); body.surface_set_material(0, m); win.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Doors.mark(t, near.surface_get_arrays(1))); win.surface_set_material(0, gm)
+		var mid: ArrayMesh = get_.call(t + "_mid"); var mb := ArrayMesh.new(); var mw := ArrayMesh.new(); mb.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(0)); mb.surface_set_material(0, m); mw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mid.surface_get_arrays(1)); mw.surface_set_material(0, gm)
 		var far: ArrayMesh = get_.call(t + "_far"); far.surface_set_material(0, m); var tiny: ArrayMesh = get_.call(t + "_tiny"); tiny.surface_set_material(0, m); var sh: ArrayMesh = get_.call(t + "_shadow"); sh.surface_set_material(0, m)
 		# 거리에 따라 네 단계: 바로 앞, 가까이(차체와 유리), 멀리, 아주 멀리(한 장). 그림자는 거친 차체가 던진다
 		_mm[t] = [[_many(body, 12), _many(win, 12)], [_many(mb), _many(mw)], [_many(far)], [_many(tiny)]]; _ms[t] = _many(sh, CAP, true)
@@ -80,7 +82,7 @@ func setup(g) -> void:
 	var dm := ShaderMaterial.new(); dm.shader = load("res://scripts/driver.gdshader")
 	for k in DRIVERS: var a: ArrayMesh = get_.call("driver_" + k); a.surface_set_material(0, dm); _dr[k] = Geo.multi(self, a, 24, false, false); var d: MultiMesh = _dr[k]; d.instance_count = 0; d.use_custom_data = true; d.instance_count = 24
 	_mm.bus = [[], [], [], []]; _ms.bus = Geo.multi(self, BoxMesh.new(), 1, false, false); _ms.bus.visible_instance_count = 0 # 그림은 transit.gd
-	info.bus = {zf = 2.5, zr = -3.2, track = 1.09, r = .5, wheel = "steel", seat = [.68, .93, 4.02], sw = [.68, 1.20, 4.50], dash = 1.26}; _ground(); rides = Rides.new(); add_child(rides); rides.setup(g, skin, _glass)
+	info.bus = {zf = 2.5, zr = -3.2, track = 1.09, r = .5, wheel = "steel", seat = [.68, .93, 4.02], sw = [.68, 1.20, 4.50], dash = 1.26}; _ground(); rides = Rides.new(); add_child(rides); rides.setup(g, skin, _glass); life = Carlife.new(); add_child(life); life.setup(g, _skin.values() + _pane.values() + [wm])
 var rides: Rides
 
 func skin_of(t: String) -> ShaderMaterial: return _skin[t]
@@ -341,7 +343,7 @@ func drive_lane(c: Car, dt: float) -> void:
 	var pn: Vector2 = game.pursuit.nerves(c, dt) if c.mode == "traffic" else Vector2(0, 1); var flee := c.mode == "flee" or c.panic > 0 and c.nerve == 0; var pos := Vector2(c.x, c.z); var v := c.speed(); var look := 5 + absf(v) * .55; var e := c.e
 	for _q in 2: var a := e.at(c.s); c.s = clampf(c.s + (pos - a[0]).dot(a[1]), 0, e.len)
 	var q := c.s if c.dr > 0 else e.len - c.s; var stop_at := e.len - cut_of(e, 1 if c.dr > 0 else 0); var cruise := e.pace() * c.cruise * (1.65 if c.mode == "flee" and e.k != "hw" else 1.0) * pn.y; var t: Vector2; var left := stop_at - q; var off := _off(c, e) + pn.x; var n := end_node(e, c.dr)
-	var turn := 0.0
+	var turn := 0.0; c.turn = 0
 	var wz: Dictionary = Works.by.get(e.i, {}) # 공사 구역: 반대 차로로 비켜 가고, 신호수가 세우면 선다
 	if wz: var g: Array = game.street.works.gate(c, wz, q, look, off); off = g[0]; if not flee: cruise = minf(cruise, g[1])
 	if c.bus: var bp: Array = game.street.transit.pace(c, q, look, off); off = bp[0]; cruise = minf(cruise, bp[1])
@@ -355,6 +357,8 @@ func drive_lane(c: Car, dt: float) -> void:
 		t = lane_at(e, c.dr, q + look, off)[0]
 	else:
 		var P1: Vector2 = lane_at(e, c.dr, stop_at, off)[0]; var c2 := cut_of(c.ne, 0 if c.nd > 0 else 1); var l2 := lane_at(c.ne, c.nd, c2, _off(c, c.ne)); var P2: Vector2 = l2[0]; var gap := maxf(P1.distance_to(P2), .5); var d1: Vector2 = lane_at(e, c.dr, stop_at, 0)[1]; turn = absf(d1.angle_to(l2[1]))
+		if turn > .45 and (left < 42 or c.leg == 1) or c.ne.k != e.k and (c.ne.k == "ramp" or e.k == "ramp") and left < 75: var sd := d1.angle_to(l2[1]) if turn > .2 else d1.cross(P2 - P1); c.turn = 1 if sd > 0 else -1 # 꺾기 전에 깜빡이
+		elif c.slowt > 2.2 and e.k == "hw": c.turn = c.shift_to
 		if c.leg == 0 and left < .5: c.leg = 1
 		var over := look - left if c.leg == 0 else clampf((pos - P1).dot((P2 - P1) / gap), 0, gap) + look
 		if over <= 0: t = lane_at(e, c.dr, q + look, off)[0]
@@ -384,7 +388,7 @@ func drive_lane(c: Car, dt: float) -> void:
 				if a > 1 + mine and a < reach and absf(-dx * f.y + dz * f.x) < 1.5 and not (c.bus and _on_walk(e, c.s, p)): stop = true; break
 		if stop:
 			cruise = minf(cruise, maxf(0, Vector2(hit.vx, hit.vz).dot(f) - 1)) if hit and hw and Vector2(hit.x - c.x, hit.z - c.z).length() > 8 else 0.0; c.wait += dt; c.honk -= dt
-			if hw and c.wait > .8 and c.slowt <= 0: c.slowt = 4; c.lane = 6.1 if c.lane < 4 else 2.7 # 옆 차로로 비킨다
+			if hw and c.wait > .8 and c.slowt <= 0: c.slowt = 4; c.lane = 6.1 if c.lane < 4 else 2.7; c.shift_to = 1 if c.lane > 4 else -1 # 옆 차로로 비킨다
 			if c.wait > 2.5 and c.honk <= 0 and _near(c) > .4: c.honk = 3 + randf() * 4; Sfx.at("horn" if randf() < .7 else "hornlong", Vector3(c.x, c.y + .6, c.z), .7, randf_range(.82, 1.12), 8)
 			if c.wait > 7: c.ignore = 2.5; c.wait = 0
 		else: c.wait = 0
@@ -535,6 +539,7 @@ func _roadblock() -> void:
 ## 멀거나 안 보이는 차는 두 번에 한 번씩 두 배의 시간으로 움직인다
 var _beat := 0
 func tick(dt0: float) -> void:
+	life.tick(dt0)
 	manage(dt0); _beat += 1; var i := 0
 	for c in list:
 		i += 1; var dt := dt0
@@ -570,9 +575,10 @@ func _swing() -> void:
 	var c = door.c; var v: Dictionary = door.v
 	if not is_instance_valid(c) or c not in list or v.t >= v.end: # 닫힌 채로 되돌린다
 		if is_instance_valid(c) and _skin.has(c.type): _skin[c.type].set_shader_parameter("door_car", -1.0)
-		_glass.set_shader_parameter("door_car", -1.0); door = {}; return
-	var d: Array = Doors.P[c.type]; var a: float = Doors.at(v)[1] * 1.05; var q := Vector4(a if v.side > 0 else 0.0, a if v.side < 0 else 0.0, d[0], d[4]); var id := (absi(c.get_instance_id() % 60) + .5) / 64.0
-	for m in [_skin[c.type], _glass]: m.set_shader_parameter("swing", q); m.set_shader_parameter("door_car", id)
+		for m in _pane.values(): m.set_shader_parameter("door_car", -1.0)
+		door = {}; return
+	var d: Array = Doors.P[c.type]; var a: float = Doors.at(v)[1] * 1.05; var q := Vector4(a if v.side > 0 else 0.0, a if v.side < 0 else 0.0, d[0], d[4]); life.of(c); var id := Carlife.id(c)
+	for m in [_skin[c.type], _pane.get(c.type, _glass)]: m.set_shader_parameter("swing", q); m.set_shader_parameter("door_car", id)
 ## 사람 p가 차 c의 side쪽(1 왼쪽, -1 오른쪽) 문으로 타거나 내린다. wait초 뒤에 시작
 func ride_in(p, c: Car, side: float, out: bool, wait := 0.0) -> void:
 	if not Doors.P.has(c.type): return
@@ -581,13 +587,14 @@ func ride_in(p, c: Car, side: float, out: bool, wait := 0.0) -> void:
 
 func draw(night: float) -> void:
 	var n := {}; var ns := {}; var wn := {}; var dn := {}; var bi := 0; var fi := 0; var eye: Vector3 = game.cam.global_position; var zoom: float = game.cam.fov / 65.0; var planes: Array[Plane] = game.cam.get_frustum()
-	_beam_mat.albedo_color = Color("#ffeccb") * (night * .42); rides.begin(); game.me.ride = {}
+	_beam_mat.albedo_color = Color("#ffeccb") * (night * .42); rides.begin(); life.begin(); game.me.ride = {}
 	for t in TYPES: n[t] = [0, 0, 0, 0]; ns[t] = 0
 	for k in _wh: wn[k] = [0, 0, 0]
 	for k in DRIVERS: dn[k] = 0
 	var tm := Time.get_ticks_msec(); var si := 0; _swing()
 	for c in list:
 		if ns[c.type] >= CAP: continue
+		if not c.li: life.of(c)
 		var o := Vector3(c.x, c.y, c.z); var away := eye.distance_to(o) * zoom; var seen := true; var mid := o + Vector3.UP
 		for pl in planes: if pl.distance_to(mid) > 3.4: seen = false; break
 		if not seen and away > 75: continue
@@ -610,11 +617,12 @@ func draw(night: float) -> void:
 		var k: int = cnt[lv]; if k >= CAP: continue
 		cnt[lv] = k + 1; var mm: Array = _mm[c.type][lv]; var far := lv > 1
 		for m in mm: m.set_instance_transform(k, T); m.set_instance_custom_data(k, pk)
-		var id := absi(c.get_instance_id() % 60); var on_: bool = c.driver or c == game.car; var col := c.color.darkened((1 - c.hp / c.spec.hp) * .2); col.a = ((3.0 if c.dead else 0.0 if not on_ else 0.0 if c.hush else 2.0 if c.brake > .1 or c.hand else 1.0) + (id + .5) / 64.0) / 4.0
+		var id := absi(c.get_instance_id() % 60); var on_: bool = c.driver or c == game.car; var col := c.color.darkened((1 - c.hp / c.spec.hp) * .2); col.a = ((3.0 if c.dead else 0.0 if not on_ else 0.0 if c.hush else 2.0 if c.brake > .1 or c.hand else 1.0) + Carlife.id(c)) / 4.0
 		for m in mm: m.set_instance_color(k, col)
-		if c == game.car: var sw: Array = info[c.type].sw; _skin[c.type].set_shader_parameter("mine", (id + .5) / 64.0); _skin[c.type].set_shader_parameter("helm", Vector4(sw[0], sw[1], sw[2], c.steer * 1.6)); _skin[c.type].set_shader_parameter("dial", Vector2(absf(c.speed()) / 55.0, c.rpm))
+		if lv < 2: life.whip(c, T, away)
+		if c == game.car: var sw: Array = info[c.type].sw; _skin[c.type].set_shader_parameter("mine", Carlife.id(c)); _skin[c.type].set_shader_parameter("helm", Vector4(sw[0], sw[1], sw[2], c.steer * 1.6)); _skin[c.type].set_shader_parameter("dial", Vector2(absf(c.speed()) / 55.0, c.rpm))
 		var q0: Dictionary = info[c.type]; var base := Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.bank); var wl := maxi(0, lv - 1); var wk: String = Rides.RIMS[int(c.mod.get("rim", 0))]; if wk == "": wk = q0.wheel
-		var ws: MultiMesh = _wh[wk][wl]; var wc: Array = wn[wk]; var wi: int = wc[wl]; var rc := Color(Rides.RIMC[int(c.mod.get("rimc", 0))]); if not c.mod.is_empty(): rides.extras(c, T, col, away, night)
+		var ws: MultiMesh = _wh[wk][wl]; var wc: Array = wn[wk]; var wi: int = wc[wl]; var rc := Color(Rides.RIMC[int(c.mod.get("rimc", 0))]); rc.a = Carlife.id(c) / 4.0; if not c.mod.is_empty(): rides.extras(c, T, col, away, night)
 		if wi + 4 <= ws.instance_count:
 			for q in 4: # 바깥이 +x인 바퀴 하나를 왼쪽은 그대로, 오른쪽은 돌려서 쓴다
 				var left := q % 2 == 1; var wb := base * Basis(Vector3.UP, (-c.steer * .45 if q < 2 else 0.0) + (0.0 if left else PI)) * Basis(Vector3.RIGHT, c.spin if left else -c.spin)
@@ -641,7 +649,7 @@ func draw(night: float) -> void:
 		_ms[t].visible_instance_count = ns[t]
 	for k in _wh: for q in 3: _wh[k][q].visible_instance_count = wn[k][q]
 	for k in DRIVERS: _dr[k].visible_instance_count = dn[k]
-	rides.finish(night); _blob.visible_instance_count = si; _beam.visible_instance_count = bi; _flash.visible_instance_count = fi
+	rides.finish(night); life.finish(); _blob.visible_instance_count = si; _beam.visible_instance_count = bi; _flash.visible_instance_count = fi
 
 ## 달리는 차들의 전조등, 미등(멈출 때 더 밝게), 경광등
 func lights(l: Array, night: float) -> void:

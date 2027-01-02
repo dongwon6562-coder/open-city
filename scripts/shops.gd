@@ -352,6 +352,7 @@ func _tune_items() -> Array:
 			if c.own < 0:
 				if c.type != "police" and not c.mission: o.append({n = "내 차로 등록하기" if not c.spec.has("cls") else "내 것으로 등록하기", d = "꾸민 모습까지 저장되고 언제든 부를 수 있어요", p = int(value(c.type) * .4), f = _register})
 			else: o.append({n = "내 %s" % c.spec.name, d = "등록되어 있어요. 꾸민 모습이 저장돼요", p = -1, on = true, f = func(): pass})
+			if not Rides.boat(c) and not Wings.air(c): var dl: float = game.cars.life.of(c).dust + c.li.mud + c.li.grime; o.append({n = "손세차", d = "흙과 먼지를 깨끗이 닦아요" if dl > .08 else "반짝반짝해요", p = 20 if dl > .08 else -1, on = dl <= .08, f = _scrub})
 			if not Rides.boat(c): o += _opts("horn")
 		"paint":
 			for q in PAINTS: o.append({sw = q, p = 150, on = _was["#"].is_equal_approx(Color(q)), sel = show.get("col", "") == q, f = _pick_col.bind(q)})
@@ -385,10 +386,12 @@ func _pick(k: String, i: int, p: int) -> void:
 		if p == 0 or pay(p): _was[k] = i; tuned.mod[k] = i; show = {}; note = "달았어요"; Sfx.play("reload", .8); _commit()
 	else: _undo(); show = {k: i}; tuned.mod[k] = i; note = ""
 	preview()
+func _scrub() -> void:
+	if pay(20): Carlife.clean(tuned); _was.erase("dirt"); game.hud.fade = 1.2; Sfx.play("splash", .5, 1.3); note = "깨끗해졌어요"; game.save()
 func _pick_col(q: String) -> void:
 	if _was["#"].is_equal_approx(Color(q)): _undo(); show = {}
 	elif show.get("col", "") == q:
-		if pay(150): _was["#"] = Color(q); tuned.color = Color(q); tuned.mod.col = q; _was.col = q; show = {}; note = "칠했어요"; Sfx.play("reload", .8); _commit()
+		if pay(150): _was["#"] = Color(q); tuned.color = Color(q); tuned.mod.col = q; _was.col = q; Carlife.clean(tuned); show = {}; note = "칠했어요"; Sfx.play("reload", .8); _commit()
 	else: _undo(); show = {col = q}; tuned.color = Color(q); note = "한 번 더 누르면 칠해요  $150"
 	preview()
 func _up(k: String) -> void:

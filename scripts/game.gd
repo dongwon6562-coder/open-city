@@ -445,6 +445,7 @@ func toggle_car() -> void:
 		if cy: Sfx.play("cloth", .9)
 		elif me.down <= 0 and not car.dead: me.via = {}; cars.ride_in(me, car, 1.0 if (me.x - car.x) * f.y - (me.z - car.z) * f.x > 0 else -1.0, true); enter_t = .45
 		else: Sfx.play("door_out", .9)
+		if car.own >= 0 and not car.dead: cars.life.blink(car) # 내 차는 내리면 잠기며 두 번 깜빡인다
 		car = null; return
 	var c := nearest_car()
 	if not c or me.down > 0: return
@@ -476,7 +477,7 @@ func _enter(c: Cars.Car) -> void:
 		if not brk: brk = c; brk_t = 1.9 if pick else .8; me.yaw = atan2(c.x - me.x, c.z - me.z); if not pick: fight.start_move(me, "cross")
 		return
 	if c.officer: c.officer.car = c
-	c.mode = "player"; c.driver = true; c.rev = 0; c.down = false; car = c; me.hidden = true; enter_t = .35; cam_free = .3
+	c.mode = "player"; c.driver = true; c.rev = 0; c.down = false; car = c; me.hidden = true; enter_t = .35; cam_free = .3; if c.own >= 0: cars.life.blink(c)
 	if c.spec.has("cls"): Sfx.play("cloth", .7); Sfx.play("start", .5)
 	else: var f := c.fwd(); cars.ride_in(me, c, 1.0 if (me.x - c.x) * f.y - (me.z - c.z) * f.x > 0 else -1.0, false, drag); enter_t = Doors.IN + drag; Sfx.play("belt", .4) if c.type != "taxi" else null
 	Sfx.buzz(25, .4); hud.name_t = 3.0

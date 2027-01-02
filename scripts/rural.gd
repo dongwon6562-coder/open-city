@@ -331,7 +331,14 @@ static func _gas(S: Sites, i: int) -> void:
 	G.box(0, g + 5.0, 2, 15, .9, 8.4, wh); G.box(0, g + 5.2, 2, 15.12, .45, 8.52, c); for x: float in [-5.2, 5.2]: G.box(x, g - 1, 2, .45, 6.1, .45, Color("#c9c6bc")); S.b.box_col(x, 2, .5, .5, g + 5)
 	# 높은 간판
 	G.box(13.2, g - 1.5, 10.5, .4, 11.5, .4, DARK); G.box(13.2, g + 7.6, 10.5, 5.4, 2.6, .5, c); G.box(13.2, g + 5.2, 10.5, 4.2, 2.1, .5, wh); S.b.box_col(13.2, 10.5, .5, .5, g + 10)
+	# 기계 세차장(carlife.gd의 BAY 자리): 지붕, 기둥, 뒤쪽 기계 상자, 바닥의 레일과 배수구
+	var bx: float = Carlife.BAY.x; var bz: float = Carlife.BAY.y; var wb := S.b.gy(bx, bz)
+	G.box(bx, wb + 3.75, bz, 5.2, .5, 7.4, wh); G.box(bx, wb + 3.85, bz, 5.32, .24, 7.52, c)
+	for x: float in [-2.35, 2.35]: for z: float in [-3.4, 3.4]: G.box(bx + x, wb - 1, bz + z, .26, 4.8, .26, Color("#c9c6bc")); S.b.box_col(bx + x, bz + z, .3, .3, wb + 4)
 	if S.b.lite: return
+	S.b._b("plain", bx, bz).box(bx, wb - .2, bz, 4.5, .225, 7.0, Color("#85857f")); for x: float in [-1.75, 1.75]: put(S, bx + x, .0, bz, .12, .07, 6.4, Color("#5b6064"))
+	put(S, bx, .0, bz, .34, .035, 5.6, Color("#1d2022")); put(S, bx - 2.5, .0, bz - 2.0, .5, 1.5, 1.1, Color("#2f6f8f"), true); put(S, bx + 2.42, .0, bz + 2.7, .3, 1.35, .42, Color("#e6e2d6"), true); put(S, bx + 2.42, .95, bz + 2.92, .2, .22, .02, Color("#20262a"))
+	_glow(S, Vector3(bx, wb + 3.73, bz), 1.6, 2.6, Vector3.DOWN); _text(S, "CAR WASH", 74, wh, Vector3(bx, wb + 3.98, bz + 3.80)); _text(S, "$12", 64, c, Vector3(bx + 2.42, wb + 1.55, bz + 2.95))
 	for x: float in [-5.2, 5.2]:
 		put(S, x, .0, 2, 1.5, .22, 6.0, Color("#b9b6ac"))
 		for z: float in [.2, 3.8]: put(S, x, .2, z, .7, 1.75, .95, wh, true); put(S, x, 1.95, z, .8, .3, 1.05, c); for s: float in [-1, 1]: put(S, x + s * .36, 1.25, z, .03, .45, .6, Color("#20262a")); put(S, x + s * .42, .7, z + .3, .1, .4, .12, DARK)

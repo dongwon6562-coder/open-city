@@ -170,6 +170,7 @@ func _use() -> void:
 	if game.moves.swims(game.me): return
 	if game.brawl.label() != "": game.brawl.use(); return
 	if game.heist.label() != "": game.heist.use(); return
+	if game.cars.life.label() != "": game.cars.life.use(); return
 	if game.wayside.label() != "": game.wayside.use(); return
 	if game.animals.label() != "": game.animals.use(); return
 	if game.street.label() != "": game.street.use(); return
@@ -199,6 +200,7 @@ func _use_name() -> String:
 	if not game.me.mo.is_empty(): return ""
 	if game.brawl.label() != "": return game.brawl.label()
 	if game.heist.label() != "": return game.heist.label()
+	if game.cars.life.label() != "": return game.cars.life.label()
 	if game.wayside.label() != "": return game.wayside.label()
 	if game.saddle.on: return ""
 	if game.animals.label() != "": return game.animals.label()
