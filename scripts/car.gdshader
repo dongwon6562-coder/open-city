@@ -132,9 +132,9 @@ void fragment() {
 		float up = smoothstep(.55, .95, on.y), nz = n1 * .42 + n2 * .36 + n3 * .22;
 		mudk = smoothstep(.02, .17, soil.x * (low * .74 + sp * .62 + tail * .30 + .10) - nz * .80 + .04) * (.86 + .14 * n3); mudk = max(mudk, step(.90 - .30 * soil.x * (low + sp + tail * .6), vn(op * 74.0 + 11.0)) * smoothstep(.1, .5, soil.x) * clamp(.006 / max(fwidth(op.x) + fwidth(y) + fwidth(z), .0001), 0.0, 1.0) * .85);
 		float run = kind < 7.5 ? vn(vec3(op.x * 13.0, y * 1.1, z * 13.0)) : .5; dirt = soil.y * clamp(.34 + .40 * low + .34 * tail + .30 * up + .25 * sp, 0.0, 1.0) * (.62 + .5 * n1) * (.72 + .5 * run * (1.0 - up)) * .92; dirt = min(dirt, .84) * (k == 1 || k == 9 ? .8 : 1.0);
-		float bb = vn(op * 21.0) * .5 + vn(op * 55.0) * .3 + n1 * .5; foam = soil.w > .01 ? smoothstep(.0, .3, soil.w * 1.5 - bb) : 0.0;
+		float bb = vn(op * 21.0) * .5 + vn(op * 55.0) * .3 + n1 * .5; foam = soil.w > .01 ? smoothstep(.0, .34, soil.w * (1.08 + .25 * run) - bb) * .96 : 0.0;
 		if (k == 8) { mudk *= .75; dirt *= .55; }
-		vec3 mc = soil_col(soil.z) * (.8 + .5 * n2), dc = mix(vec3(.245, .222, .190), soil_col(soil.z) * 1.6 + .02, soil.z > .6 ? .5 : .15); c = mix(mix(c, dc, dirt), mc, mudk); c = mix(c, vec3(.80, .83, .86) * (.72 + .28 * vn(op * 90.0)), foam); glow *= (1.0 - .75 * mudk) * (1.0 - .4 * dirt);
+		vec3 mc = soil_col(soil.z) * (.8 + .5 * n2), dc = mix(vec3(.245, .222, .190), soil_col(soil.z) * 1.6 + .02, soil.z > .6 ? .5 : .15); c = mix(mix(c, dc, dirt), mc, mudk); c = mix(c, vec3(.74, .78, .82) * (.58 + .42 * vn(op * 70.0)) * (.80 + .35 * n2), foam); glow *= (1.0 - .75 * mudk) * (1.0 - .4 * dirt);
 		dirt = max(max(dirt, mudk), foam); flake *= 1.0 - dirt; met *= 1.0 - dirt;
 	}
 	float nv = clamp(dot(n, v), 0.0, 1.0), f = (rf + (1.0 - rf) * pow(1.0 - nv, 5.0) * .9 * smoothstep(.0, .02, rf)) * (1.0 - dirt) * mix(.35, 1.0, smoothstep(.2, .7, ao)); vec3 r = reflect(-v, n);

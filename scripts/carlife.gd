@@ -150,12 +150,12 @@ var wash := {} ## c, t, at, yaw
 var _gate: Node3D; var _side := []; var _top: MeshInstance3D; var _stop := {}; var _look := 0.0; var _gz := -2.6
 static func bay_at(s: Dictionary) -> Vector2: var f := Vector2(sin(s.a), cos(s.a)); return s.c + Vector2(f.y, -f.x) * BAY.x + f * BAY.y
 func _build() -> void:
-	_gate = Node3D.new(); add_child(_gate); _gate.visible = false; var m := Geo.mat(); var st := Color("#c9ced2"); var bl := Color("#1f5f9a")
+	_gate = Node3D.new(); add_child(_gate); _gate.visible = false; var m := Geo.mat(); var st := Color("#c9ced2"); var bl := Color("#2f5878")
 	var G := Geo.new(); for x: float in [-1.75, 1.75]: G.box(x, .08, 0, .34, 3.05, .62, bl); G.box(x, .0, 0, .40, .14, .9, Color("#2a2e31")); G.box(x * .90, .5, .33, .05, 2.2, .05, st)
 	G.box(0, 3.0, 0, 3.86, .46, .66, st); G.box(0, 3.09, .335, 2.3, .28, .02, bl); var b := MeshInstance3D.new(); b.mesh = G.mesh(m); _gate.add_child(b)
 	var brush := func(h: float, r: float) -> ArrayMesh:
 		var g := Geo.new(); g.body([[0.0, .05, .05, 0, 0], [h, .05, .05, 0, 0]], Color("#8a9094"), 2.0, 8)
-		for q in 26: var a := q * TAU / 26; var d := Vector3(cos(a), 0, sin(a)); var n := Vector3(-d.z, 0, d.x); g.quad(d * (r + .05) * .5 + Vector3(0, h * .5, 0), d * (r - .05) * .5, Vector3(0, h * .47, 0), n, Color("#2b6fb3") if q % 3 else Color("#d9dde0")); g.quad(d * (r + .05) * .5 + Vector3(0, h * .5, 0), d * (r - .05) * .5, Vector3(0, -h * .47, 0), -n, Color("#2b6fb3") if q % 3 else Color("#d9dde0"))
+		for q in 26: var a := q * TAU / 26; var d := Vector3(cos(a), 0, sin(a)); var n := Vector3(-d.z, 0, d.x); g.quad(d * (r + .05) * .5 + Vector3(0, h * .5, 0), d * (r - .05) * .5, Vector3(0, h * .47, 0), n, Color("#41698c") if q % 3 else Color("#d9dde0")); g.quad(d * (r + .05) * .5 + Vector3(0, h * .5, 0), d * (r - .05) * .5, Vector3(0, -h * .47, 0), -n, Color("#41698c") if q % 3 else Color("#d9dde0"))
 		return g.mesh(Geo.mat({cull_mode = 2}))
 	for s in 2: var e := MeshInstance3D.new(); e.mesh = brush.call(1.9, .40); _gate.add_child(e); _side.append(e)
 	_top = MeshInstance3D.new(); _top.mesh = brush.call(2.3, .36); _gate.add_child(_top)

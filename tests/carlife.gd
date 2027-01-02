@@ -81,7 +81,7 @@ func cost() -> void:
 ## 사진: 폴더 장면
 func look() -> void:
 	var a := OS.get_cmdline_user_args(); var k: String = a[2]; var r := road("main"); var t: String = a[3] if a.size() > 3 else "sedan"; var at: Vector2 = r[0]; var yaw := atan2(r[1].x, r[1].y); var s := {}
-	if k.begins_with("wash"): RenderingServer.render_loop_enabled = a.size() > 4; s = stop_(); at = L.bay_at(s); yaw = s.a; g.respawn(at + Vector2(0, 14)); for q in 10: await wait(20)
+	if k.begins_with("wash"): root.disable_3d = true; s = stop_(); at = L.bay_at(s); yaw = s.a; g.respawn(at + Vector2(0, 14)); for q in 10: await wait(20)
 	else: g.respawn(at + Vector2(3, 0)); await wait(200)
 	var c = await own(t, at, yaw, "#8a1c18" if k != "dust" else "#16181b"); var l = g.cars.life.of(c); var eye := Vector3(2.9, 1.5, 4.3); var aim := Vector3(0, .7, 0); g.cash = 500
 	match k:
@@ -104,6 +104,6 @@ func look() -> void:
 	var T := Transform3D(Basis(Vector3.UP, c.yaw), Vector3(c.x, c.y, c.z)); var cam: Camera3D = g.cam
 	for i in 6:
 		await process_frame; if k != "cabin": cam.global_position = T * eye; cam.look_at(T * aim); cam.fov = 48
-		if i == 2: RenderingServer.render_loop_enabled = true
+		if i == 2: RenderingServer.render_loop_enabled = true; root.disable_3d = false
 		await RenderingServer.frame_post_draw if i >= 2 else process_frame
 	root.get_texture().get_image().save_png("%s/%s_%s.png" % [a[1], k, t]); print("찍음 ", k, " ", l.mud, " ", l.ph, " ", l.l, " ", l.fan)
