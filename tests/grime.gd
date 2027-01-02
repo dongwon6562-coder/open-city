@@ -91,7 +91,7 @@ func look() -> void:
 		"mud": # 비 온 뒤 잔디에서 정말로 두 번 넘어진 뒤
 			g.weather.wet = 1.0; await go(find(F.GRASS)); face_open()
 			for q in 2: me.yaw = g.cam_yaw; g.people.knock(me, sin(me.yaw) * 7, cos(me.yaw) * 7, 1.0); me.down = 1.6; g.weather.wet = 1.0; await wait(190)
-		"back": await go(find(F.DIRT)); face_open(); me.yaw = g.cam_yaw; g.people.knock(me, -sin(me.yaw) * 7, -cos(me.yaw) * 7, 1.0); me.down = 1.6; await wait(200); turn = PI - .5
+		"back": await go(find(F.GRASS)); face_open(); me.yaw = g.cam_yaw; g.people.knock(me, -sin(me.yaw) * 7, -cos(me.yaw) * 7, 1.0); me.down = 1.6; await wait(200); turn = PI - .5
 		"blood": await go(Vector2(36.6, 13.6)); face_open(); me.stain.w = .75; me.gash = Vector4(.10, 1.28, 1, .6); me.blot = Vector4(.5, .6, .15, 0); me.gv += 1; for i in 3: L.append(put(4.0 + i * .5, i * 1.1 - 1.1))
 		"soot": await go(Vector2(36.6, 13.6)); face_open(); g.grime.blast(Vector3(g.px + 1.5, me.y, g.pz), 9.0)
 	me.yaw = g.cam_yaw; for q in 40: me.yaw = g.cam_yaw; await physics_frame

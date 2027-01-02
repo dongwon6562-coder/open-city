@@ -33,7 +33,7 @@ class Person:
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
 	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var wear := ["", ""]; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
 	var hab := {}; var hab_t := 0.0; var aware := 0.0; var miss := 0.0 ## 잔버릇(habits.gd), 다음 잔버릇 때, 다시 알아볼 때, 차가 스친 뒤
-	var soil := Vector4.ZERO; var stain := Vector4.ZERO; var gash := Vector4.ZERO; var gash2 := Vector4.ZERO; var blot := Vector4.ZERO; var gv := -1; var gt := 0.0 ## 몸과 옷에 남은 흔적 (grime.gd), 바뀐 횟수, 다음에 묻을 때까지
+	var soil := Vector4.ZERO; var stain := Vector4.ZERO; var gash := Vector4.ZERO; var gash2 := Vector4.ZERO; var blot := Vector4.ZERO; var gv := -1 ## 몸과 옷에 남은 흔적 (grime.gd), 바뀐 횟수
 	var ln := 0.0; var lnv := 0.0; var sv0 := 0.0; var puff := 0.0 ## 빨라지고 느려질 때 몸이 쏠린 만큼(용수철), 지난 빠르기, 숨이 찬 정도
 	var safe := false; var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
@@ -230,12 +230,13 @@ func _fallen(p: Person, dt: float) -> void:
 			if r.age < 3.5 and (not r.hit or r.at[0].distance_to(r.was[0]) > .02): p.down = maxf(p.down, RISE); return _follow(p, dt) # 아직 구르는 중이면 멈춘 뒤에 일어난다
 			var d := r.mid(Ragdoll.HL) - r.mid(Ragdoll.SL); if not r.face_up(): d = -d
 			if Vector2(d.x, d.z).length() > .1: p.yaw = atan2(d.x, d.z); p.yaw0 = p.yaw
+			game.grime.touch(p, r) # 누웠다 일어나는 쪽
 		p.rise = clampf(p.down / RISE, .001, 1); p.air = false; return
 	_follow(p, dt)
 func _follow(p: Person, dt: float) -> void:
 	var r := p.rag; r.step(func(x: float, z: float) -> float: return p.base if p.inside else City.ground(x, z, p.y), func(x: float, z: float, rr: float, y: float) -> Array: return City.hits(x, z, rr, y), dt)
 	if r.calm(): p.air = false; return
-	if r.hit: game.grime.touch(p, r, dt)
+	if r.hit: game.grime.touch(p, r)
 	var c := r.mid(Ragdoll.HL)
 	if Vector2(c.x - p.x, c.z - p.z).length() > 2.5: p.rag = null; return # 다른 곳으로 옮겨졌다
 	var q := Vector2(c.x, c.z) if p.inside or p == game.me else City.keep(c.x, c.z, p.y); var off := Vector3(q.x - c.x, 0, q.y - c.z)
