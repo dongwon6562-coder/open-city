@@ -127,7 +127,7 @@ func _set_env() -> void:
 	sun.look_at_from_position(dir * 100, Vector3.ZERO); sun.light_color = c.call(3); sun.light_energy = lerpf(a[4], b[4], t)
 	env.ambient_light_color = c.call(5); env.ambient_light_energy = lerpf(a[6], b[6], t)
 	var lit := 1 - night; sun.light_energy *= 1 + .85 * lit; env.ambient_light_energy *= 1 - .22 * lit; env.ambient_light_color = env.ambient_light_color.lerp(Color(.55, .72, 1.0), .32 * lit) # 낮: 햇빛은 세고 그늘은 하늘빛으로 푸르고 어둡게
-	env.tonemap_agx_contrast = lerpf(1.42, 1.43, lit); env.adjustment_saturation = lerpf(1.14, 1.2, lit)
+	env.tonemap_agx_contrast = lerpf(1.42, 1.47, lit); env.adjustment_saturation = lerpf(1.14, 1.2, lit)
 	var hz: Color = c.call(2)
 	env.fog_light_color = hz
 	sky.set_shader_parameter("top", c.call(1)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("sun_col", c.call(3) if day else Color("#cfd9ff")); sky.set_shader_parameter("sun_dir", dir); sky.set_shader_parameter("stars", night); sky.set_shader_parameter("drift", hour * .4)

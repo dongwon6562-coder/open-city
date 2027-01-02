@@ -28,7 +28,8 @@ func _run() -> void:
 		c.global_position = at; c.look_at(to); C.root.visible = true
 		if g.hour > 19.6 or g.hour < 5.6: # 서 있는 불빛은 뒤에서 계산이 끝나야 켜진다
 			for i in 60: load("res://scripts/lamps.gd").tick(.1, 1.0, at, -c.global_basis.z, true, [], g.weather.wet); await process_frame
-		g.px = at.x; g.pz = at.z; g.snap_eye = true; g._set_env(); g._lights(.05); C.set_wet(g.weather.wet); g.lumen.wetness(g.weather.wet, false); RenderingServer.global_shader_parameter_set("rain_k", g.weather.rain) # 놀 때와 같은 밝기와 젖은 길
+		g.px = at.x; g.pz = at.z; g.snap_eye = true; g._set_env(); g._lights(.05); C.set_wet(g.weather.wet); if "lumen" in g: g.lumen.wetness(g.weather.wet, false)
+		 RenderingServer.global_shader_parameter_set("rain_k", g.weather.rain) # 놀 때와 같은 밝기와 젖은 길
 		root.disable_3d = false; var sets := OS.get_environment("SETS").split("|") # SETS="mo=smaa|ex=1.1 ct=1.3 hz=.002": 한 자리를 설정만 바꿔 가며 여러 장
 		for si in sets.size():
 			g.snap_eye = true; g._set_env(); g._lights(.05)
