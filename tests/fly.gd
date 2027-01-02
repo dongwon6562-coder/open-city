@@ -13,6 +13,7 @@ func live(sec: float, stick := Vector2.ZERO, gas := false, brake := false) -> vo
 	for i in int(sec * 60): g.hud.stick = stick; g.hud.gas = gas; g.hud.brake = brake; g.health = maxf(g.health, 50); await physics_frame
 func _run() -> void:
 	DirAccess.remove_absolute("user://save.json"); g = load("res://main.tscn").instantiate(); root.add_child(g); C = root.get_node("City"); g.hud.set_process(false); g.auto_quality = false; g.start(); g.weather.set_kind("clear", true); g.health = 1e6
+	while DisplayServer.get_name() != "headless" and g.ready_k < 1 and Time.get_ticks_msec() < 120000: await process_frame # 준비 화면을 다 기다린다
 	for i in 5: await process_frame
 	var a := OS.get_cmdline_user_args(); var all: Array = Array(a) if a.size() else ["heli", "plane", "jump", "shop", "chase", "keep", "hoops"]
 	for k: String in all: print("== ", k); await call("_" + k)
@@ -78,3 +79,14 @@ func _cross() -> void:
 	for i in 60 * 60: g.hud.stick = Vector2(0, clampf((c.y - 180 - maxf(0, World.land(c.x, c.z))) * -.02, -.5, .5)); g.hud.gas = true; await physics_frame; var n := Time.get_ticks_usec(); T.append((n - was) / 1000.0); was = n
 	for k in C.live: if C.live[k].full == null and C.live[k].lite == null and C._gap(k, c.x, c.z) < 800: miss += 1
 	T.sort(); print("  자리 %.0f,%.0f,%.0f 프레임 가운데 %.1f, 99%% %.1f, 99.9%% %.1f, 최대 %.1fms, 빈 조각 %d" % [c.x, c.y, c.z, T[T.size() / 2], T[int(T.size() * .99)], T[int(T.size() * .999)], T[-1], miss]); ok(not c.gone and miss < 12, "섬을 가로질러 낢")
+## 진짜로 그리며 날 때 몇 장이나 그리는지(Mac에서): 도심 위 헬기, 섬을 가로지르는 비행기, 다시 내려와 헬기장
+func _draw() -> void:
+	Engine.max_fps = 60; g.hud.visible = true
+	for e in [["도심 낮게", "chop", Vector2(-36, -306), 70.0, 0.0, 30], ["도심 높게", "chop", Vector2(-36, -306), 230.0, 0.0, 25], ["섬 가로질러", "prop", Vector2(1400, 600), 160.0, -2.6, 50]]:
+		var c = put(e[1], e[2].x, e[2].y, e[4]); c.y += e[3]; c.grounded = false; c.rot = 1; c.aspd = 60; var h: float = e[3]; for i in 120: await process_frame
+		var T := PackedFloat32Array(); var was := Time.get_ticks_usec(); var t0 := Time.get_ticks_msec(); var dc := 0; var tri := 0
+		while Time.get_ticks_msec() - t0 < e[5] * (150 if OS.has_environment("SHORT") else 1000):
+			var y: float = World.land(c.x, c.z) + h; g.hud.gas = c.y < y - 2 or e[1] == "prop"; g.hud.brake = e[1] == "chop" and c.y > y + 2; g.hud.stick = Vector2(sin((Time.get_ticks_msec() - t0) * .0004) * .5, -.7 if e[1] == "chop" else clampf((y - c.y) * .02, -.4, .5)); g.health = 1e6; c.hp = 150; await process_frame
+			var n := Time.get_ticks_usec(); T.append((n - was) / 1000.0); was = n; dc = maxi(dc, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); tri = maxi(tri, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); if c.gone or g.car != c: break
+		var S := T.duplicate(); S.sort(); var sum := 0.0; for v in T: sum += v
+		print("무게 %s %.1ffps 99%% %.0f 최대 %.0fms 0.1초넘음 %d 그리기 %d 삼각형 %dk%s" % [e[0], T.size() * 1000.0 / sum, S[int(S.size() * .99)], S[-1], Array(S).filter(func(v): return v > 100).size(), dc, tri / 1000, " 부딪힘" if c.gone or g.car != c else ""])
