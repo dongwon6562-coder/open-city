@@ -17,7 +17,7 @@ void vertex() { UV.y = 1.0 - UV.y; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; 
 #endif
 // 창 불: 멀어서 창 하나가 한 점보다 작아지면 여러 창을 묶은 칸으로 바꿔 뿌연 한 덩어리가 되지 않게 한다
 float lit_at(vec2 g, float w, float p) {
-	float l = max(log2(w * 2.2), 0.0); float s = exp2(floor(l)), f = fract(l); float a = rh(floor(g / s) + s * 3.1 + id_ * 51.0), b = rh(floor(g / (s * 2.0)) + s * 6.2 + id_ * 51.0);
+	float l = max(log2(w * 1.5), 0.0); float s = exp2(floor(l)), f = fract(l); float a = rh(floor(g / s) + s * 3.1 + id_ * 51.0), b = rh(floor(g / (s * 2.0)) + s * 6.2 + id_ * 51.0);
 	float m = clamp(l, 0.0, 1.0); return mix(mix(step(1.0 - p, a), p * 2.4 * a * a * 1.25, m), p * 3.0 * b * b, f * m);
 }
 void fragment() {
@@ -42,7 +42,7 @@ void fragment() {
 		vec3 tint = glass > .5 ? mix(vec3(.018, .042, .060), vec3(.030, .060, .055), fract(id_ * 3.3)) * (1.0 + .8 * (h - .5) * (1.0 - blur)) : vec3(.016, .022, .028) + .10 * step(.74, h) * (1.0 - blur) * vec3(1.0, .97, .88); // 블라인드를 내린 창
 		vec3 pane = mix(tint, sky * .55, fr); pane = mix(pane, vec3(.06), mech); a = mix(wall, pane, win);
 		float shop = town && K < 2.5 ? smoothstep(4.3, 3.6, up) : 0.0; if (shop > .01) { float sx = fract(UV.x / 5.5); a = mix(a, mix(vec3(.05, .055, .06), vec3(.16, .13, .10) * (.5 + rh(vec2(floor(UV.x / 5.5), id_ * 91.0))), step(.86, sx)), shop); } // 일 층 가게
-		float busy = (K > 1.5 && K < 2.5 || glass > .5) ? mix(.10, .42, fract(id_ * 13.0)) : mix(.16, .34, fract(id_ * 13.0)); float row = glass + step(1.5, K) * step(K, 2.5); // 사무실은 층째로 켜져 있다
+		float busy = (K > 1.5 && K < 2.5 || glass > .5) ? mix(.08, .32, fract(id_ * 13.0)) : mix(.16, .34, fract(id_ * 13.0)); float row = glass + step(1.5, K) * step(K, 2.5); // 사무실은 층째로 켜져 있다
 		float lit = lit_at(g, ww, busy); lit = mix(lit, max(lit, step(1.0 - busy * .35, rh(vec2(fl, id_ * 77.0))) * .9 * step(.12, h)), step(.5, row) * (1.0 - clamp(w.y * 1.6 - .4, 0.0, 1.0))) * (1.0 - mech);
 		vec3 warm = mix(vec3(1.0, .68, .36), vec3(.86, .92, 1.0), clamp(step(.80, rh(gi + 8.0)) * (1.0 - blur) + row * step(.35, fract(id_ * 17.0)) * .8, 0.0, 1.0));
 		float on = night * smoothstep(.05, .75, night); EMISSION = warm * win * lit * on * (.55 + .75 * rh(gi + 5.0) * (1.0 - blur)); EMISSION += vec3(1.0, .70, .40) * shop * on * .55 * step(.3, rh(vec2(floor(UV.x / 5.5), id_ * 33.0)));

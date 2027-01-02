@@ -13,7 +13,8 @@ global uniform vec3 sun_dir; // 해가 있는 쪽 (밤에는 0)
 // 엔진의 그림자는 130m까지만 닿는다. 그 너머는 그늘 지도로 어둡게 한다. 재질 색에 곱한다
 vec3 far_sun(vec3 wp, vec3 n, float dist) {
 	float nl = dot(n, sun_dir); float f = smoothstep(95.0, 130.0, dist) * step(.01, nl); if (f < .01 || max(abs(wp.x), abs(wp.z)) > 1490.0) return vec3(1.0);
-	float cut = texture(cut_map, (wp.xz + n.xz * 2.6) / 3002.5 + .5).r * 255.0; float s = smoothstep(1.5, -1.5, cut - wp.y - .6);
+	vec2 u = (wp.xz + n.xz * 2.6) / 3002.5 + .5; vec2 o = vec2(1.9, .8) / 3002.5; float y = wp.y + .6; // 네 곳을 섞어 지도 칸(2.5m)의 계단을 지운다
+	vec4 cut = vec4(textureLod(cut_map, u + o, 0.0).r, textureLod(cut_map, u - o, 0.0).r, textureLod(cut_map, u + vec2(-o.y, o.x), 0.0).r, textureLod(cut_map, u + vec2(o.y, -o.x), 0.0).r) * 255.0 - y; float s = dot(smoothstep(vec4(2.2), vec4(-2.2), cut), vec4(.25));
 	return mix(vec3(1.0), mix(vec3(.17, .195, .24) / (.2 + nl), vec3(1.0), s), f);
 }
 // 이 자리에서 하늘이 얼마나 보이나. 높이 올라갈수록 트인다
