@@ -105,6 +105,7 @@ void fragment() {
 			vec4 e8 = lay(8.0, p, 3.1, far1), e9 = lay(k3.r > .5 ? 9.0 : 10.0, p, 3.7, far1); float wob = (nz(mid) - .5) * .5; float rd = abs(lane - .82 + wob * .5); float rut = smoothstep(.62, .12, rd) * step(d, -.5); float berm = smoothstep(.55, .95, rd) * (1.0 - rut);
 			vec3 grit = e8.rgb * mix(vec3(.60, .54, .46), vec3(.78, .46, .30), k3.r), pack_ = e9.rgb * mix(vec3(.88, .80, .68), vec3(1.05, .70, .48), k3.r); a = mix(grit, pack_, clamp(rut * .85 + (nz(big) - .5) * .7 + (e9.a - e8.a) * .3 * (1.0 - far1), 0.0, 1.0)); a *= (1.0 - .20 * rut) * (1.0 + .14 * berm) * (.86 + .22 * nz(big)); a *= 1.0 - .34 * smoothstep(.70, .92, nz(texture(conc, p * .085 + 1.7).r)) * rut;
 			nm = mix(nm, texture(land_n, vec3(p / 3.1, 8.0)).rgb, road); road *= smoothstep(.3, -1.2, d + (nz(mid) - .5) * 1.9); }
+		if (k3.b <= .3) a *= .78; // 햇빛 아래에서 시멘트처럼 허옇지 않게
 		c = mix(c, a, road); if (k3.b <= .3) nm = mix(nm, texture(asph_n, p / 8.0).rgb, road); bump = mix(bump, .8, road); walk = mix(walk, 1.0, road);
 		float curb = (wild ? smoothstep(.2, .5, g.r) : 1.0) * smoothstep(aa, -aa, abs(d - .17) - .17) * step(d, 1.5); vec3 cc = texture(conc, p * .4).rgb * vec3(.74, .73, .70); c = mix(c, cc, curb * (1.0 - smoothstep(60.0, 160.0, dist)));
 		if (dist < 70.0 && !wild) { float e = 1.0 / 1501.0; vec2 gr = vec2(texture(sdf, us + vec2(e, 0.0)).r - d, texture(sdf, us + vec2(0.0, e)).r - d); float lip = smoothstep(.0, .05, d) * smoothstep(.16, .08, d); n = normalize(n - vec3(gr.x, 0.0, gr.y) * lip * (.9 - .78 * smoothstep(.25, .6, snow_k))); }
