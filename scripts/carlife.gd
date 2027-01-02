@@ -42,7 +42,7 @@ func of(c: Cars.Car) -> Life:
 		if World.wild(c.x, c.z, 2) > 100 or c.type == "truck" and randf() < .3: l.mud = randf_range(.1, .6) * k; l.dust = minf(1, l.dust + .25 * k)
 		if game.weather.snow > .3: l.dust = minf(1, l.dust + .25 * k)
 		l.fan = 1.0 if randf() < .6 else 0.0; l.note = 1.0 if l.dust > .42 and randf() < .5 else 0.0
-	if game.weather.wet > .5: l.beads = 1.0
+	l.mud = .8; l.dust = .7; l.grime = .5; l.note = 1.0; l.beads = 1.0
 	if c.mode == "park" and c.own < 0: l.ice = clampf(game.weather.snow * 1.1, 0, 1)
 	else: l.shed = .5 * float(game.weather.snow > .1)
 	return l
@@ -88,7 +88,7 @@ func _soil(c: Cars.Car, l: Life, dt: float, W) -> void:
 # ---------- 와이퍼 ----------
 func _wiper(c: Cars.Car, l: Life, dt: float, W, mine: bool) -> void:
 	var rain: float = W.rain; var on: bool = (c.driver or mine) and not c.dead and not c.hush; var fall: float = W.snow
-	l.beads = move_toward(l.beads, 1.0 if rain > .12 else 0.0, dt * (.35 if rain > .12 else .035))
+	l.beads = move_toward(l.beads, 1.0, dt * (.35 if rain > .12 else .035))
 	if mine and l.grime > .55 and l.wash <= 0 and l.fan < .5 and on and absf(c.speed()) < 30 and W.wet < .3: # 앞이 안 보이게 더러우면 워셔액을 뿌린다
 		l.wash = 3.4; l.fan = 0; Sfx.play("swish", .25, 1.6); var F := Transform3D(Basis(Vector3.UP, c.yaw), Vector3(c.x, c.y, c.z)); var q: Dictionary = Cars.info[c.type]
 		if q.has("wind"): for s in [-.3, .3]: for e in 4: game.puff(F * Vector3(s, q.wind[0] + .03 + e * .05, q.wind[1] + .05 - e * .1), Vector3(c.vx, .8, c.vz), .05, .35, .35, Color(.9, .95, 1.0, .35))
