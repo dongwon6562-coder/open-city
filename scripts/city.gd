@@ -178,7 +178,7 @@ func build(parent: Node3D) -> void:
 	_mats.plain = _solid("cast", {scale = .25}); _mats.home = _sm("home", {tex = arr("home"), tex_n = arr("home_n")}); _mats.yard = _sm("yard", {tex = arr("yard"), tex_n = arr("yard_n"), conc = tex("conc")}); _mats.trim = _mats.yard; _mats.pane = _sm("pane", {rooms = arr("rooms")})
 	_mats.awning = _sm("matte2", {tex = tex("awning")})
 	_mats.grass = Geo.mat({albedo_color = Color(.66, .62, .74), albedo_texture = tex("grass"), normal_enabled = true, normal_texture = tex("grass_n"), normal_scale = .7})
-	_mats.roof = _solid("roof", {mapped = 1.0, wetness = 1.0})
+	_mats.roof = _sm("roof", {tex = tex("conc")})
 	_mats.pave = Geo.mat({albedo_texture = tex("pave"), normal_enabled = true, normal_texture = tex("pave_n"), roughness_texture = tex("pave_r"), roughness_texture_channel = 1, roughness = 1.0, metallic_specular = .25})
 	_mats.metal = _sm("matte", {tex = tex("metal"), rough = .55, spec = .45})
 	_mats.ao = Geo.mat({shading_mode = 0, transparency = 1, render_priority = -2})
@@ -214,13 +214,13 @@ func build(parent: Node3D) -> void:
 	_put(_sky_ring, g.mesh(), Geo.mat({roughness = .8, metallic_specular = .3}))
 	shared = Builder.make_shared()
 	var low := _put(root, Builder.terrain(World.HX, World.HZ, 218, 10, 4.0, true), _mats.ground); low.name = "low" # 아주 먼 땅: 늘 보인다
-	sky = Skyline.new(); sky.name = "skyline"; root.add_child(sky); sky.build(_far_sh)
+	sky = Skyline.new(); sky.name = "skyline"; root.add_child(sky); sky.build(_far_sh); roads = Skyroads.new(); roads.name = "skyroads"; root.add_child(roads); roads.build()
 	var D := Builder.new(); D.core = true; Deck.build(D); D.commit(); root.add_child(D.root); _deck = D; _join(D); _far_signs(D)
 	var pr := RandomNumberGenerator.new(); pr.seed = 77 # 숨은 물건: 동네마다 길에서 조금 벗어난 자리
 	for k in 20: var pl: Array = World.places[k % 18]; var a := pr.randf() * TAU; var e := World.near(pl[1] + cos(a) * 130, pl[2] + sin(a) * 130); var f: Vector2 = e.e.dir(e.s); var v: Vector2 = Vector2(e.x, e.z) + Vector2(-f.y, f.x) * (e.e.w + 2.2) * (1 if pr.randf() < .5 else -1); pickups.append({x = v.x, z = v.y, i = k, got = false})
 	_refresh()
 
-var _deck: Builder; var sky: Skyline
+var _deck: Builder; var sky: Skyline; var roads: Skyroads
 var lift := 0.0 ## 땅에서 얼마나 높이 떠서 보나(wings.gd). 높으면 발밑의 자세한 모양을 덜 부른다
 ## 고속도로 표지판 글씨
 func _far_signs(D: Builder) -> void:
@@ -293,7 +293,7 @@ func probe() -> bool: ## 밀린 셰이더를 다 만들었나
 func tighten() -> void: KEEP = 250.0; FAR = maxf(700.0, FAR - 250)
 ## 가까운 조각은 자세히, 먼 조각은 간단히 불러오고 아주 먼 것은 지운다. now면 발밑 조각이 올 때까지 기다린다
 func stream(x: float, z: float, now := false) -> void:
-	var changed := false; var busy := 0; _slowly(); var hi := maxf(0, lift - 60) * 1.1; sky.sync(live)
+	var changed := false; var busy := 0; _slowly(); var hi := maxf(0, lift - 60) * 1.1; sky.sync(live); roads.visible = lift > 22.0
 	for k in live.keys():
 		var e: Dictionary = live[k]; var d := _gap(k, x, z)
 		if e.job >= 0:
@@ -349,7 +349,7 @@ func update_spins(dt: float) -> void:
 
 # ---------- 매 프레임 ----------
 func set_night(k: float) -> void:
-	RenderingServer.global_shader_parameter_set("night_k", k); _far_sh.set_shader_parameter("night", k); sky.mat.set_shader_parameter("night", k); _screen.set_shader_parameter("night", k)
+	RenderingServer.global_shader_parameter_set("night_k", k); _far_sh.set_shader_parameter("night", k); sky.mat.set_shader_parameter("night", k); roads.night(k); _screen.set_shader_parameter("night", k)
 	for e in _night: e[0].emission_energy_multiplier = maxf(e[2], e[1] * k)
 	_far_mat.albedo_color = Color.WHITE * (k * .9)
 	_pool_mat.albedo_color = Color("#ffc67a") * (k * .5)

@@ -97,3 +97,4 @@ func _draw() -> void:
 			var n := Time.get_ticks_usec(); T.append((n - was) / 1000.0); was = n; dc = maxi(dc, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); tri = maxi(tri, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); if c.gone or g.car != c: break
 		var S := T.duplicate(); S.sort(); var sum := 0.0; for v in T: sum += v
 		print("무게 %s %.1ffps 99%% %.0f 최대 %.0fms 0.1초넘음 %d 그리기 %d 삼각형 %dk%s" % [e[0], T.size() * 1000.0 / sum, S[int(S.size() * .99)], S[-1], Array(S).filter(func(v): return v > 100).size(), dc, tri / 1000, " 부딪힘" if c.gone or g.car != c else ""])
+func _night() -> void: g.hour = 22.0; await _draw() # 밤에 나는 속도

@@ -7,6 +7,15 @@ global uniform float night_k;
 global uniform float wet_k;
 global uniform float detail_k; // 화질: 낮으면 먼 창문의 방과 젖은 길 반사를 줄인다
 
+global uniform sampler2D cut_map : filter_linear, repeat_disable; // 이 높이(1 = 255m) 아래는 건물 그늘 (bounce.gd)
+global uniform vec3 sun_dir; // 해가 있는 쪽 (밤에는 0)
+
+// 엔진의 그림자는 130m까지만 닿는다. 그 너머는 그늘 지도로 어둡게 한다. 재질 색에 곱한다
+vec3 far_sun(vec3 wp, vec3 n, float dist) {
+	float nl = dot(n, sun_dir); float f = smoothstep(95.0, 130.0, dist) * step(.01, nl); if (f < .01 || max(abs(wp.x), abs(wp.z)) > 1490.0) return vec3(1.0);
+	float cut = texture(cut_map, (wp.xz + n.xz * 2.6) / 3002.5 + .5).r * 255.0; float s = smoothstep(1.5, -1.5, cut - wp.y - .6);
+	return mix(vec3(1.0), mix(vec3(.17, .195, .24) / (.2 + nl), vec3(1.0), s), f);
+}
 // 이 자리에서 하늘이 얼마나 보이나. 높이 올라갈수록 트인다
 float sky_vis(vec3 wp, vec3 wn) {
 	if (max(abs(wp.x), abs(wp.z)) > 1499.0) return 1.0; // 도시 바깥은 트여 있다

@@ -4,7 +4,6 @@ render_mode cull_back;
 // 건물 벽. 창 그림 위에 실제 벽돌과 돌 사진을 실물 크기로 입히고, 창은 벽 안쪽으로 들어가 있으며 그 안에 진짜 방이 보인다
 #include "shade.gdshaderinc"
 #include "room.gdshaderinc"
-global uniform vec3 sun_dir; // 해가 있는 쪽 (밤에는 0)
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D tex_n : hint_normal, filter_linear_mipmap; uniform sampler2D tex_r : filter_linear_mipmap; uniform sampler2D tex_em : source_color, filter_linear_mipmap; // tex_r: R 사진을 입힐 벽, G 거칠기, B 창이 뚫린 자리
 uniform sampler2DArray walls : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray walls_n : filter_linear_mipmap, repeat_enable; uniform vec4 wall_m[8]; // x: 사진 한 장의 미터, yzw: 평균 색(멀리서)
 uniform vec2 cells = vec2(8.0, 8.0);      // 타일 한 장에 든 방의 수
@@ -48,5 +47,6 @@ void fragment() {
 	c *= mix(1.0, .72, wet_k * (1.0 - pane) * .6);
 	ALBEDO = c; EMISSION = em + gl; ROUGHNESS = mix(mix(max(rg, .55), bn.b, photo), .14, pane); SPECULAR = spec * mix(.35, 1.0, pane); AO = mix(.25, 1.0, open) * (1.0 - side * .45); AO_LIGHT_AFFECT = .18;
 	vec3 nm = textureGrad(tex_n, uv, gx, gy).rgb; nm.xy += (bn.xy - .5) * photo * (1.0 - far); NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 1.0 - pane;
+	ALBEDO *= far_sun(wp, normalize(wn), length(VERTEX));
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

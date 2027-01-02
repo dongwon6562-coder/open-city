@@ -28,5 +28,6 @@ void fragment() {
 	ALBEDO = min(c, vec3(.85)) * mix(1.0, .62, w); ROUGHNESS = mix(clamp(rough + .08, .32, 1.0), .28, w); SPECULAR = metal ? mix(.5, .15, rust) : .2; AO = mix(.3, 1.0, sky_vis(wp, n)); AO_LIGHT_AFFECT = .18;
 	NORMAL_MAP = vec3(m.rg, 1.0); NORMAL_MAP_DEPTH = 1.3 * clamp(1.5 - dist / 50.0, 0.0, 1.0);
 	SNOWY(wp, n.y)
+	ALBEDO *= far_sun(wp, normalize(n), length(VERTEX));
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

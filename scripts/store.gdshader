@@ -19,5 +19,6 @@ void fragment() {
 	}
 	c *= mix(1.0, .75, wet_k * (1.0 - glass) * .5); ALBEDO = c; EMISSION = gl; ROUGHNESS = mix(.62, .1, glass); SPECULAR = mix(.3, .5, glass); AO = mix(.3, 1.0, open); AO_LIGHT_AFFECT = .18;
 	NORMAL_MAP = vec3(nr.xy, 1.0); NORMAL_MAP_DEPTH = 1.0 - glass;
+	ALBEDO *= far_sun(wp, normalize(wn), length(VERTEX));
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

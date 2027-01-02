@@ -50,6 +50,10 @@ indoor_k={
 "type": "float",
 "value": 0.0
 }
+cut_map={
+"type": "sampler2D",
+"value": ""
+}
 sun_map={
 "type": "sampler2D",
 "value": ""

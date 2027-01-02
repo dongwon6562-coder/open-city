@@ -72,13 +72,20 @@ func _b(m: String, x: float, z: float) -> Geo:
 	if _in and not _mark.has(g): _mark[g] = [g.p.size(), m]
 	return g
 
+## 옥상 바닥 한 장. 무늬는 roof.gdshaderinc가 건물 번호로 그린다
+static func rid(x: float, z: float) -> float: return posmod(hash(Vector2i(int(x), int(z))), 256) / 255.0
+func _roof(x: float, y: float, z: float, w: float, d: float) -> void: _b("far" if lite else "roof", x, z).quad(Vector3(x, y, z), Vector3(w / 2, 0, 0), Vector3(0, 0, -d / 2), Vector3.UP, Color(rid(F.origin.x, F.origin.z), w / 128, d / 128, .95 if lite else 1.0), Vector4(0, 0, w, d))
+## 먼 벽의 창 모양을 COLOR.a에 적는 값(far.gdshaderinc의 K)과, 가까이서 보이는 사진 벽의 평균 색(wall.gdshader와 같은 셈)
+const FACE := {"glass": .2, "brick": .35, "deco": .45, "office": .55}
+static func tone(t: Color, style: String, x: float, z: float) -> Color:
+	var c := t.darkened(.5)
+	if style != "glass":
+		var m: Vector4 = City.WALLM[clad(style, x, z)]; var l := t.srgb_to_linear(); var tl := l.r * .3 + l.g * .55 + l.b * .15; var k := lerpf(1, clampf(tl / .42, .55, 1.45), .55) * .95
+		c = Color(m.y * lerpf(1, l.r / tl, .38) * k, m.z * lerpf(1, l.g / tl, .38) * k, m.w * lerpf(1, l.b / tl, .38) * k).linear_to_srgb()
+	return Color(c.r, c.g, c.b, FACE[style])
 ## 멀리서 볼 건물 몸통. 창 무늬는 far.gdshader가 그린다
 func far_box(style: String, x: float, z: float, w: float, d: float, y: float, h: float, t: Color) -> void:
-	var c := t.darkened(.5)
-	if style != "glass": # 가까이서 보이는 사진 벽의 평균 색 (wall.gdshader와 같은 셈)
-		var m: Vector4 = City.WALLM[clampi(roundi(_clad(t, style).a * 255) - 200, 0, 7)]; var l := t.srgb_to_linear(); var tl := l.r * .3 + l.g * .55 + l.b * .15; var k := lerpf(1, clampf(tl / .42, .55, 1.45), .55) * .95
-		c = Color(m.y * lerpf(1, l.r / tl, .38) * k, m.z * lerpf(1, l.g / tl, .38) * k, m.w * lerpf(1, l.b / tl, .38) * k).linear_to_srgb()
-	var g := _b("far", x, z); g.box(x, y, z, w, h, d, Color(c.r, c.g, c.b, .2 if style == "glass" else .6), 1, 1, floorf(F.origin.x), 0, false); g.flat(x, y + h, z, w, d, Color("#7a7b7a"))
+	_b("far", x, z).box(x, y, z, w, h, d, tone(t, style, F.origin.x, F.origin.z), 1, 1, 0, y - .15, false); _roof(x, y + h, z, w, d)
 
 func _add(me: Mesh, pos: Vector3, m: Material, shadow := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = me; mi.position = pos; mi.material_override = m
@@ -680,6 +687,11 @@ func _awning(x: float, z: float, w: float, d: float, side: int) -> void:
 		g.quad(o + Vector3(0, 3.18, 0) + nn * .6, a * hw, up, (nn * .47 + Vector3.UP * .88).normalized(), Color.WHITE, Vector4(0, 1 - v - .12, hw / 1.2, 1 - v - .005))
 		g.quad(o + Vector3(0, 2.75, 0) + nn * 1.2, a * hw, Vector3(0, .11, 0), nn, Color(.86, .86, .86), Vector4(0, 1 - v - .12, hw / 1.2, 1 - v - .08))
 
+## 옥상에 물탱크가 있나. 간단한 모양과 자세한 모양이 같아야 해서 차례와 상관없이 자리로 정한다
+func _tank(h: float) -> bool: return h < 80 and posmod(hash(Vector3i(int(F.origin.x), int(F.origin.z), 5)), 100) < 72
+func _gear_far(x: float, z: float, w: float, d: float, y: float, h: float, pc: Color) -> void:
+	var g := _b("far", x, z); g.box(x + w * .2, y, z - d * .2, minf(4, w * .35), 2.7, minf(4, d * .35), pc)
+	if _tank(h): var k := 1.0 if w > 9 else .72; var tx := x - w * .24; var tz := z + d * .24; var y0 := y + 2.6 * k; g.body([[y, .5, .5, tx, tz], [y0, 1.0 * k, 1.0 * k, tx, tz], [y0 + .1, 1.5 * k, 1.5 * k, tx, tz], [y0 + 3.1 * k, 1.5 * k, 1.5 * k, tx, tz], [y0 + 4.3 * k, .08, .08, tx, tz]], Color("#6b5642"), 2, 6)
 func _roofgear(x: float, z: float, w: float, d: float, y: float, h: float, pc: Color) -> void:
 	var pb := _b("plain", x, z); var me := _b("metal", x, z)
 	pb.box(x + w * .2, y, z - d * .2, minf(4, w * .35), 2.6, minf(4, d * .35), pc); pb.box(x + w * .2, y + 2.6, z - d * .2, minf(4.4, w * .38), .18, minf(4.4, d * .38), pc.darkened(.25))
@@ -688,7 +700,7 @@ func _roofgear(x: float, z: float, w: float, d: float, y: float, h: float, pc: C
 	for q in 1 + posmod(_rng.randi(), 3): # 에어컨 실외기
 		var ax := x - w * .3 + R() * w * .3; var az := z + (R() - .5) * d * .6
 		_kid(ax, az, 1.3, .8, y - .5, y + 1.25); me.box(ax, y + .15, az, 1.3, 1.1, .8, Color("#cfd3d0")); pb.box(ax, y, az, 1.4, .15, .9, Color("#6b7072")); pb.disc(Vector3(ax + .66, y + .7, az), .32, 1, Color("#3f4648"), 10)
-	if h < 80 and R() < .72: # 나무 물탱크
+	R(); if _tank(h): # 나무 물탱크
 		var k := 1.0 if w > 9 else .72; var tx := x - w * .24; var tz := z + d * .24; var g := _b("plain", tx, tz); var wd := Color(["#8a6a4c", "#75583f", "#98805f"][posmod(_dr.randi(), 3)]); var dk := Color("#33302d"); var y0 := y + 2.6 * k
 		g.body([[y0, 1.5 * k, 1.5 * k, tx, tz], [y0 + 3.1 * k, 1.42 * k, 1.42 * k, tx, tz]], wd, 2, 14); g.body([[y0 + 3.1 * k, 1.62 * k, 1.62 * k, tx, tz], [y0 + 4.3 * k, .08, .08, tx, tz]], Color("#4d4a44"), 2, 14)
 		for q in 4: g.body([[y0 + (.25 + q * .8) * k, 1.53 * k, 1.53 * k, tx, tz], [y0 + (.32 + q * .8) * k, 1.53 * k, 1.53 * k, tx, tz]], dk, 2, 14)
@@ -700,16 +712,17 @@ func _roofgear(x: float, z: float, w: float, d: float, y: float, h: float, pc: C
 
 ## 벽돌은 재질에 이미 붉은색이 있어서 칠은 옅게 한다
 ## 어떤 사진 벽을 입힐지(city.gd WALLM의 번호)를 칠의 투명도 자리에 적는다. 같은 건물은 늘 같은 벽
-func _clad(t: Color, style: String) -> Color:
-	var q := posmod(hash(Vector3i(int(F.origin.x), int(F.origin.z), 7)), 100); var m := 6
+static func clad(style: String, x: float, z: float) -> int:
+	var q := posmod(hash(Vector3i(int(x), int(z), 7)), 100)
 	match style:
-		"brick": m = 0 if q < 30 else 1 if q < 46 else 2 if q < 62 else 3 if q < 86 else 4
-		"deco": m = 5 if q < 62 else 7 if q < 80 else 2
-		"office": m = 6 if q < 55 else 5 if q < 80 else 7
-	return Color(t.r, t.g, t.b, (200 + m) / 255.0)
+		"brick": return 0 if q < 30 else 1 if q < 46 else 2 if q < 62 else 3 if q < 86 else 4
+		"deco": return 5 if q < 62 else 7 if q < 80 else 2
+		"office": return 6 if q < 55 else 5 if q < 80 else 7
+	return 6
+func _clad(t: Color, style: String) -> Color: return Color(t.r, t.g, t.b, (200 + clad(style, F.origin.x, F.origin.z)) / 255.0)
 ## 처마와 모서리 돌: 칠 색에서 색기를 뺀 돌빛
 func _stone(t: Color) -> Color: return t.lerp(Color(.66, .62, .56), .68)
-func _soft(tint: String, style: String) -> Color:
+static func _soft(tint: String, style: String) -> Color:
 	var c := Color(tint); return c.lerp(Color(c.v, c.v, c.v), .55) if style == "brick" else c
 
 func _bld(x: float, z: float, w: float, d: float, h: float, style: String, tint: String, shop := false) -> void:
@@ -724,7 +737,7 @@ func _bld2(x: float, z: float, w: float, d: float, h: float, style: String, tint
 	for f in 4:
 		var l := d if f > 1 else w; var fit := maxf(1, roundf(l / 3)) / 8.0
 		for q: int in [1, 2]: st.u[k + f * 4 + q].x = uo + fit
-	if lite: far_box(style, x, z, w, d, .15, h, t)
+	if lite: far_box(style, x, z, w, d, .15, h, t); _gear_far(x, z, w, d, y, h, _stone(t).darkened(.22))
 	if lite: return
 	var pb := _b("plain", x, z); var tr := _stone(t); var pc := tr.darkened(.22)
 	if shop:
@@ -734,7 +747,7 @@ func _bld2(x: float, z: float, w: float, d: float, h: float, style: String, tint
 		for s in 4: _front(x, z, w + .3, d + .3, s)
 		for s: int in _sides: _awning(x, z, w, d, s); _clutter(x, z, w + .3, d + .3, [0, 2, 1, 3][s])
 	else: _shade(x, z, w, d, 1.5, .185 if sh == 0 else .165)
-	_b("roof", x, z).flat(x, y, z, w, d, Color(pick(ROOFS)), 6)
+	pick(ROOFS); _roof(x, y, z, w, d)
 	if style != "glass": # 처마 띠와 모서리 기둥
 		pb.box(x, y - .55, z, w + .5, .3, d + .5, tr)
 		for s: int in [-1, 1]: for e: int in [-1, 1]: pb.box(x + s * (w / 2 - .12), .15 + sh, z + e * (d / 2 - .12), .5, h - sh - .5, .5, tr, 0, 0, 0, 0, false)
@@ -772,7 +785,7 @@ func _brown(x: float, z: float, w: float, d: float, h: float, side: int, tint: C
 	if lite: far_box("brick", x, z, w, d, .15, h, tint)
 	if lite: return
 	var pb := _b("plain", x, z); var y := .15 + h; var tr := tint.darkened(.32); var fz := z + nn.z * d / 2; var stone := tint.lerp(Color("#8a6a55"), .5)
-	_b("roof", x, z).flat(x, y, z, w, d, Color(ROOFS[4]), 6); pb.box(x, y - .1, z - nn.z * (d / 2 - .1), w, .6, .2, tr)
+	_roof(x, y, z, w, d); pb.box(x, y - .1, z - nn.z * (d / 2 - .1), w, .6, .2, tr)
 	pb.box(x, y - .75, fz + nn.z * .12, w - .1, .5, .3, tr); pb.box(x, y - .25, fz + nn.z * .28, w, .4, .75, tr); for q in 6: pb.box(x + (q - 2.5) * (w - .7) / 5, y - .7, fz + nn.z * .35, .16, .48, .4, tr.darkened(.2))
 	pb.box(x, .15, fz + nn.z * .05, w - .06, 1.05, .16, stone) # 밑단 돌
 	var dx := x + w * .27; var g := _b("prop", dx, fz); var fl := .15
@@ -798,7 +811,7 @@ func _tier(x: float, z: float, w: float, d: float, y0: float, y1: float, style: 
 	for f in 4: var fit := maxf(1, roundf((d if f > 1 else w) / 3)) / 8.0; for q: int in [1, 2]: st.u[k + f * 4 + q].x = st.u[k + f * 4].x + fit
 	if lite: far_box(style, x, z, w, d, y0, y1 - y0, t)
 	if lite: return
-	var pb := _b("plain", x, z); _b("roof", x, z).flat(x, y1, z, w, d, Color(ROOFS[4]), 6); var tr := _stone(t)
+	var pb := _b("plain", x, z); _roof(x, y1, z, w, d); var tr := _stone(t)
 	pb.box(x, y1 - .9, z, w + .5, .5, d + .5, tr); for s: int in [-1, 1]: pb.box(x, y1, z + s * (d / 2 - .2), w, 1.1, .4, t.darkened(.15)); pb.box(x + s * (w / 2 - .2), y1, z, .4, 1.1, d, t.darkened(.15))
 	for s: int in [-1, 1]: for e: int in [-1, 1]: pb.box(x + s * (w / 2 - .5), y0, z + e * (d / 2 - .5), 1.4, y1 - y0 + 1.6, 1.4, tr)
 	box_col(x, z, w, d, y1, -6.0, 1.1)
@@ -937,6 +950,12 @@ func _instances() -> void:
 		for e: float in [1.0, -1.0]: _road_sign(v + f * e * .04, f * e, y + 5.6, .95, .22, Rect2(posmod(n, 2) * 256, (n >> 1) * 64, 256, 64))
 		circle_col(s[0], s[1], .15, y + 6); for w in [0, 2]: sm[k][w].set_instance_transform(sm[k][1], Transform3D(Basis(Vector3.UP, s[2]), Vector3(s[0], y, s[1])))
 
+## 먼 나무 그물에 바닥 그늘 한 장을 더한다(UV.x가 1보다 크면 그늘. treefar.gdshader)
+static func _shadowed(me: ArrayMesh) -> ArrayMesh:
+	var a := me.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var i: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var k := v.size(); var w := me.get_aabb().size
+	for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: v.append(Vector3(q.x * w.x / 2, (q.y + 1) * w.y / 2, 0)); n.append(Vector3.UP); u.append(Vector2(2.5 + q.x * .5, .5 + q.y * .5))
+	i.append_array([k, k + 1, k + 2, k, k + 2, k + 3]); var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = v; b[Mesh.ARRAY_NORMAL] = n; b[Mesh.ARRAY_TEX_UV] = u; b[Mesh.ARRAY_INDEX] = i; var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b); return o
+
 ## 어디서나 되풀이되는 물건의 모양. 한 번만 만든다
 static func make_shared() -> Dictionary:
 	var S := {}
@@ -944,7 +963,7 @@ static func make_shared() -> Dictionary:
 	S.tree = []; S.low = []; S.kin = []; var fm := City._sm("tree", {tex = load("res://assets/trees/cards.webp"), bare = load("res://assets/trees/cards_bare.webp")}); var em := City._sm("tree", {tex = load("res://assets/trees/cards.webp"), ever = 1.0}); var lm := City._sm("treefar", {tex = load("res://assets/trees/far.webp"), bare = load("res://assets/trees/far_bare.webp"), tex_n = load("res://assets/trees/far_n.webp")})
 	for t in 4:
 		var n: String = ["oak", "elm", "fira", "firb"][t]; var me: ArrayMesh = load("res://assets/trees/%s.res" % n).duplicate(); me.surface_set_material(0, City._sm("matte", {tex = City.tex("bark" if t < 2 else "bark_pine"), tex_n = City.tex("bark_n" if t < 2 else "bark_pine_n"), tri = .9, bump = 1.0})); me.surface_set_material(1, fm if t < 2 else em); S.tree.append(me)
-		var lo: ArrayMesh = load("res://assets/trees/%s_far.res" % n).duplicate(); lo.surface_set_material(0, lm); S.low.append(lo); var z: Vector3 = lo.get_aabb().size; var z0: Vector3 = S.low[0].get_aabb().size; S.kin.append(Vector2(z.x / z0.x, z.y / z0.y))
+		var lo := _shadowed(load("res://assets/trees/%s_far.res" % n)); lo.surface_set_material(0, lm); S.low.append(lo); var z: Vector3 = lo.get_aabb().size; var z0: Vector3 = S.low[0].get_aabb().size; S.kin.append(Vector2(z.x / z0.x, z.y / z0.y))
 	# 길가 물건: tools/cars/furnish.py가 구운 그물. 가까운 것과 먼 것
 	S.kit = {}; var km := City._sm("kit", {}); var kg := City._sm("carglass", {})
 	for n: String in ["mailbox", "bin", "hydrant", "parkmeter", "newsbox", "bench", "bollard", "bollardy", "lamppost", "signal", "manhole"]:

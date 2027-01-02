@@ -12,5 +12,6 @@ void fragment() {
 	if (a.y < .5) c *= .82 + .18 * texture(tex, vec2(wp.x + wp.z, wp.y * .12) * .35).r * 1.6; // 흘러내린 물 자국
 	ALBEDO = c * mix(1.0, .6, w); ROUGHNESS = mix(rough, .25, w); SPECULAR = mix(spec, .6, w); AO = mix(.25, 1.0, sky_vis(wp, n)); AO_LIGHT_AFFECT = .18;
 	SNOWY(wp, n.y)
+	ALBEDO *= far_sun(wp, n, length(VERTEX));
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }

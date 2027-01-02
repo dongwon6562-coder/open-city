@@ -20,6 +20,7 @@ void fragment() {
 	float calm = mix(.45, 1.0, smoothstep(.3, 7.0, dep)) * (1.0 + rain_k * .5);
 	vec4 a = texture(wave, at / 41.0 + TIME * vec2(.017, .011)); vec4 b = texture(wave, vec2(at.x * .8 - at.y * .6, at.x * .6 + at.y * .8) / 13.0 + TIME * vec2(-.021, .034)); vec4 e = texture(wave, vec2(at.x * .6 + at.y * .8, at.y * .6 - at.x * .8) / 230.0 + TIME * vec2(.004, .003));
 	vec2 s = ((a.rg - .5) * 1.0 + (b.rg - .5) * .75 * smoothstep(160.0, 20.0, dist) + (e.rg - .5) * .8) * calm * 1.15;
+	float hi = smoothstep(260.0, 1100.0, dist); if (hi > .01) { vec2 w1 = texture(wave, vec2(at.x * .36 - at.y * .93, at.x * .93 + at.y * .36) / 613.0 + TIME * .0016).rg - .5, w2 = texture(wave, vec2(at.x * .87 + at.y * .5, at.y * .87 - at.x * .5) / 97.0 + TIME * vec2(.008, -.005)).rg - .5; s = mix(s, (w1 * .55 + w2 * .55) * calm, hi); } // 높은 데서 같은 물결이 되풀이되어 얼룩지지 않게
 	float froth = 0.0; if (dist < 70.0) for (int i = 0; i < rings; i++) { vec2 q = at - ring[i].xy; float l = length(q), g = ring[i].z, r0 = .25 + g * 1.15; if (l > r0 + 1.3) continue; float fade = ring[i].w * exp(-g * 1.1) * smoothstep(3.2, 2.4, g); s += q / max(l, .05) * sin((l - r0) * 11.0) * exp(-pow((l - r0) / (.28 + g * .22), 2.0)) * fade * 1.5; froth += smoothstep(.55 + g * .5, .1, l) * fade * smoothstep(1.7, .1, g); }
 	float flat_ = smoothstep(30.0, 900.0, dist); vec3 n = normalize(vec3(-s.x * mix(1.0, .55, flat_), 1.0, -s.y * mix(1.0, .55, flat_)));
 	float nv = clamp(dot(n, v), 0.0, 1.0); float F = .02 + .98 * pow(1.0 - nv, 5.0) * mix(1.0, .62, flat_); // 먼 바다는 물결이 서 있어 거울처럼 되지 않는다
@@ -35,5 +36,5 @@ void fragment() {
 	float sw = sin(TIME * .55 + texture(wave, at / 90.0).b * 9.0) * .5 + .5; float fr = .10 + sw * .42; float f2 = .95 + sin(TIME * .55 + texture(wave, at / 70.0).b * 8.0 + 2.0) * .28; float line = exp(-pow((dep - fr) / .045, 2.0)) + exp(-pow((dep - f2) / .07, 2.0)) * .45; float trail = step(dep, fr) * .55 + smoothstep(f2, f2 - .5, dep) * step(dep, f2) * .16; float cap = smoothstep(.80, .97, a.b * .7 + e.b * .4) * rain_k * .7;
 	float net = texture(wave, at / 5.5 + s * .3 + TIME * .01).a; froth *= smoothstep(.15, .75, texture(wave, at / 1.7 + TIME * .03).a + .22 * froth) * 1.5; float foam = clamp(froth + line * (.30 + net * 1.6) + trail * smoothstep(.12, .6, net) * 1.3 + cap * net * 1.5, 0.0, 1.0) * .9 * smoothstep(420.0, 120.0, dist);
 	ALBEDO = mix(body, vec3(.72, .76, .77), foam); EMISSION = (body * lum * .9 * (1.0 - F) + sky * F) * (1.0 - foam) + vec3(.55) * lum * foam;
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ROUGHNESS = mix(mix(.10, .30, flat_), .9, foam); SPECULAR = .5 * (1.0 - foam); METALLIC = 0.0;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ROUGHNESS = mix(mix(.10, .30, flat_) + .16 * hi, .9, foam); SPECULAR = mix(.5, .22, hi) * (1.0 - foam); METALLIC = 0.0;
 }

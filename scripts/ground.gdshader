@@ -50,6 +50,8 @@ void fragment() {
 	float far1 = smoothstep(14.0, 60.0, dist); float dry_ = smoothstep(.42, .62, big * .7 + mid * .3 + (wild ? .06 : -.06)); vec4 l0 = lay(0.0, p, 3.1, far1); vec4 l1 = lay(1.0, p, 3.6, far1);
 	vec3 gt = l0.rgb * (wild ? mix(vec3(.66, 1.22, .50), vec3(1.05, 1.36, .62), clamp(v - .5, 0.0, 1.0)) : mix(vec3(.40, .98, .44), vec3(.62, 1.14, .54), clamp(v - .5, 0.0, 1.0))); float w1 = clamp((dry_ - .5) * 2.0 + (l1.a - l0.a) * 1.2 - .15, 0.0, 1.0) * (wild ? .75 : .16); vec3 c = mix(gt, l1.rgb * vec3(.78, .76, .62), w1); vec3 nm = texture(land_n, vec3(p / 3.1, 0.0)).rgb; float bump = 1.0;
 	if (g.a > .02) { vec4 l2 = lay(2.0, p, 2.6, far1); float w2 = clamp(g.a * 2.2 - .7 + (l2.a - l0.a) * .8 + (mid - .5) * .6, 0.0, 1.0); c = mix(c, mix(vec3(dot(l2.rgb, vec3(.3, .6, .1))), l2.rgb, .55) * vec3(1.45, 1.35, 1.2), w2 * .9); nm = mix(nm, texture(land_n, vec3(p / 2.6, 2.0)).rgb, w2); }
+	{ float hi = smoothstep(60.0, 220.0, dist); float gl = dot(c, vec3(.3, .6, .1)); c = mix(c, mix(vec3(gl), c, .62) * vec3(.80, .74, .78) * mix(.72, 1.22, nz(texture(conc, p * .0043 + .6).r) * .6 + nz(big) * .4), hi); } // 하늘에서 본 풀밭은 누렇고 어둡고 얼룩덜룩하다
+	if (dist > 850.0) { float gr = nz(texture(conc, p * .031).r) * .6 + nz(texture(conc, p * .083).g) * .4; c = mix(c, vec3(.040, .056, .022) * (.45 + 1.1 * gr), smoothstep(.15, .45, g.a + (gr - .5) * .3) * smoothstep(850.0, 1250.0, dist)); } // 나무를 그리지 않는 먼 숲
 	vec2 fu = abs(n.x) > abs(n.z) ? vec2(p.y, -wp.y) : vec2(p.x, -wp.y); float red = k3.r; vec3 rock = vec3(.2);
 	if (steep > .01 || wp.y < 2.2 || n.y < .93) { vec4 r0 = lay(4.0, fu, 7.0, smoothstep(40.0, 160.0, dist)); rock = mix(vec3(dot(r0.rgb, vec3(.33))), r0.rgb, .35) * .95; vec3 rn = texture(land_n, vec3(fu / 7.0, 4.0)).rgb; if (red > .02) { rock = mix(rock, lay(5.0, fu, 11.0, smoothstep(60.0, 200.0, dist)).rgb * 1.15, red); rn = mix(rn, texture(land_n, vec3(fu / 11.0, 5.0)).rgb, red); }
 		if (wild) { float hill = smoothstep(.95, .86, n.y) * (1.0 - red); vec4 l7 = lay(7.0, p, 19.0, 0.0); l7.rgb = mix(vec3(dot(l7.rgb, vec3(.33))), l7.rgb, .55); c = mix(c, l7.rgb * vec3(1.05, 1.06, 1.0), hill * smoothstep(.2, .6, l7.a + hill * .5)); }
@@ -128,6 +130,10 @@ void fragment() {
 		vec3 vd = normalize(CAMERA_POSITION_WORLD - wp); float pud = smoothstep(.52, .66, mid * .6 + big * .55) * road; vec3 fine = texture(asph_n, p / 2.6).rgb * 2.0 - 1.0; vec3 rn = normalize(mix(n + vec3(fine.x, 0.0, fine.y) * .35, vec3(0.0, 1.0, 0.0), .62 + .34 * pud)); if (rain_k > .05 && dist < mix(9.0, 15.0, pud)) rn = normalize(rn + ripple(p) * (.35 + .65 * pud) * rain_k * smoothstep(mix(9.0, 15.0, pud), 6.0, dist)); vec3 r = reflect(-vd, rn); r.y = abs(r.y);
 		float f = mix(.04, .62, pow(1.0 - clamp(dot(rn, vd), 0.0, 1.0), 4.0)) * mix(.42, 1.0, pud) * mix(1.0, .75, texture(asph, p / 5.0).r) * w * smoothstep(220.0, 120.0, dist / max(detail_k, .01)); float sq = smoothstep(.3, 2.2, d); vec3 rl = vec3(0.0); if (sq < .99) rl = street_at(wp, r) * (1.0 - sq); if (sq > .01) rl += env_at(r, wp, open, 5.5) * sq; if (lamp_o.w > .5) rl += lamp_streak(wp, r); EMISSION = rl * f; c *= 1.0 - f * .7; ROUGHNESS = mix(ROUGHNESS, .06, pud * w);
 	}
-	if (wp.y < -.55) c *= 1.0 + 1.9 * sunnet(wp, n.y, night_k); ALBEDO = c;
+	if (wp.y < -.55) c *= 1.0 + 1.9 * sunnet(wp, n.y, night_k); ALBEDO = c * far_sun(wp, n, dist);
+	if (night_k > .01 && dist > 180.0) { // 하늘에서 본 밤길: 가로등이 죽 이어져 길이 불빛 띠로 보인다
+		float kl = smoothstep(180.0, 340.0, dist) * (wild ? smoothstep(.1, .5, g.r) * (1.0 - step(.3, k3.b)) : 1.0) * night_k; float sp = clamp(d, -40.0, 60.0);
+		EMISSION += vec3(1.0, .60, .27) * kl * (exp(-max(sp, 0.0) * .22) * (.5 + .5 * smoothstep(-9.0, -1.0, sp))) * (.035 + .30 * c) * (.55 + .9 * nz(mid));
+	}
 	EMISSION += lamps(VERTEX, NORMAL, VIEW, INV_VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC);
 }
