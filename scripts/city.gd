@@ -214,12 +214,14 @@ func build(parent: Node3D) -> void:
 	_put(_sky_ring, g.mesh(), Geo.mat({roughness = .8, metallic_specular = .3}))
 	shared = Builder.make_shared()
 	var low := _put(root, Builder.terrain(World.HX, World.HZ, 218, 10, 4.0, true), _mats.ground); low.name = "low" # 아주 먼 땅: 늘 보인다
+	sky = Skyline.new(); sky.name = "skyline"; root.add_child(sky); sky.build(_far_sh)
 	var D := Builder.new(); D.core = true; Deck.build(D); D.commit(); root.add_child(D.root); _deck = D; _join(D); _far_signs(D)
 	var pr := RandomNumberGenerator.new(); pr.seed = 77 # 숨은 물건: 동네마다 길에서 조금 벗어난 자리
 	for k in 20: var pl: Array = World.places[k % 18]; var a := pr.randf() * TAU; var e := World.near(pl[1] + cos(a) * 130, pl[2] + sin(a) * 130); var f: Vector2 = e.e.dir(e.s); var v: Vector2 = Vector2(e.x, e.z) + Vector2(-f.y, f.x) * (e.e.w + 2.2) * (1 if pr.randf() < .5 else -1); pickups.append({x = v.x, z = v.y, i = k, got = false})
 	_refresh()
 
-var _deck: Builder
+var _deck: Builder; var sky: Skyline
+var lift := 0.0 ## 땅에서 얼마나 높이 떠서 보나(wings.gd). 높으면 발밑의 자세한 모양을 덜 부른다
 ## 고속도로 표지판 글씨
 func _far_signs(D: Builder) -> void:
 	var font: Font = load("res://assets/font/BlackHanSans-Regular.ttf")
@@ -262,6 +264,7 @@ func _slowly() -> void:
 			if q[2].is_empty(): _swap(q[0]); _soon.pop_front()
 	for _i in mini(maxi(12, _old.size() / 40), _old.size()): var c = _old.pop_back(); if is_instance_valid(c): c.queue_free()
 func _place(e: Dictionary, b: Builder, now := false) -> void:
+	sky.mark()
 	b.write(); root.add_child(b.root)
 	if b.lite: e.lite = b; b.root.visible = e.full == null or _soon.any(func(q: Array) -> bool: return is_same(q[0], e))
 	else:
@@ -290,7 +293,7 @@ func probe() -> bool: ## 밀린 셰이더를 다 만들었나
 func tighten() -> void: KEEP = 250.0; FAR = maxf(700.0, FAR - 250)
 ## 가까운 조각은 자세히, 먼 조각은 간단히 불러오고 아주 먼 것은 지운다. now면 발밑 조각이 올 때까지 기다린다
 func stream(x: float, z: float, now := false) -> void:
-	var changed := false; var busy := 0; _slowly()
+	var changed := false; var busy := 0; _slowly(); var hi := maxf(0, lift - 60) * 1.1; sky.sync(live)
 	for k in live.keys():
 		var e: Dictionary = live[k]; var d := _gap(k, x, z)
 		if e.job >= 0:
@@ -298,13 +301,13 @@ func stream(x: float, z: float, now := false) -> void:
 			WorkerThreadPool.wait_for_task_completion(e.job); e.job = -1
 			if e.full and not e.out[0].lite: e.out[0].root.free(); continue # 기다리지 못하고 먼저 만들었다
 			at = 21; _place(e, e.out[0]); at = 0; changed = changed or not e.out[0].lite; _t = 0; break
-		elif e.full and d > KEEP:
+		elif e.full and Vector2(maxf(d, 0), hi).length() > KEEP:
 			at = 22; _part(e.full); e.full = null; changed = true
 			if e.lite: e.lite.root.visible = true
 		elif d > FAR + 150:
 			at = 23
 			if e.lite: e.lite.root.queue_free()
-			live.erase(k)
+			live.erase(k); sky.mark()
 	if now: # 순간 이동한 자리는 바로 만든다. 다른 스레드를 기다리면 서로 멈춘다
 		for a in range(floori((x - 40 + World.R) / CH), floori((x + 40 + World.R) / CH) + 1): for b in range(floori((z - 40 + World.R) / CH), floori((z + 40 + World.R) / CH) + 1):
 			var k := Vector2i(a, b)
@@ -322,7 +325,7 @@ func stream(x: float, z: float, now := false) -> void:
 		if not World.has_land(k): continue
 		var d := _gap(k, x, z); var e = live.get(k)
 		if d > FAR or (e and e.job >= 0): continue
-		if d < NEAR and (e == null or e.full == null): todo.append([d - 400, k, false])
+		if (d < NEAR if hi <= 0 else Vector2(maxf(d, 0), hi).length() < NEAR) and (e == null or e.full == null): todo.append([d - 400, k, false])
 		elif e == null or (e.lite == null and e.full == null): todo.append([d, k, true])
 	todo.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	if rush: busy = live.values().reduce(func(n: int, e: Dictionary) -> int: return n + int(int(e.job) >= 0), 0) + 1; if _probe >= 0: probe()
@@ -346,7 +349,7 @@ func update_spins(dt: float) -> void:
 
 # ---------- 매 프레임 ----------
 func set_night(k: float) -> void:
-	RenderingServer.global_shader_parameter_set("night_k", k); _far_sh.set_shader_parameter("night", k); _screen.set_shader_parameter("night", k)
+	RenderingServer.global_shader_parameter_set("night_k", k); _far_sh.set_shader_parameter("night", k); sky.mat.set_shader_parameter("night", k); _screen.set_shader_parameter("night", k)
 	for e in _night: e[0].emission_energy_multiplier = maxf(e[2], e[1] * k)
 	_far_mat.albedo_color = Color.WHITE * (k * .9)
 	_pool_mat.albedo_color = Color("#ffc67a") * (k * .5)

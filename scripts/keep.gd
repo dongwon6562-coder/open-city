@@ -34,7 +34,7 @@ func note() -> void:
 	var g = game; var me: People.Person = g.me; if g.state != "play" or me.inside or me.down > 0 or g.sights.ride or g.street.transit.ride or g.enter_t > 0 or me.via or me.rag: return
 	var o := {x = snappedf(g.px, .01), z = snappedf(g.pz, .01), yaw = snappedf(me.yaw, .01)}
 	if g.car:
-		var c: Cars.Car = g.car; if c.dead or c.mission or c.bus or absf(c.roll) > .9 or c.air > .1 or not Rides.boat(c) and World.land(c.x, c.z) < .35 and absf(c.y - World.SEA) < .8: return
+		var c: Cars.Car = g.car; if c.dead or c.mission or c.bus or absf(c.roll) > .9 or c.air > .1 or not c.grounded or not Rides.boat(c) and World.land(c.x, c.z) < .35 and absf(c.y - World.SEA) < .8: return
 		o.x = snappedf(c.x, .01); o.z = snappedf(c.z, .01); o.y = snappedf(c.y, .01); o.yaw = snappedf(c.yaw, .01); o.car = {t = c.type, col = "#" + c.color.to_html(false), hp = roundi(c.hp), own = c.own, mod = c.mod if c.own < 0 else {}}
 	elif g.saddle.on and g.saddle.air: return
 	elif not g.saddle.on and (me.mo or me.air or me.hidden or City.stand(me.x, me.z, me.y) != null or World.land(me.x, me.z) < .3 and me.y < .3): return

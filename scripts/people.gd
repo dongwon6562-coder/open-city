@@ -359,7 +359,7 @@ func _cars(p: Person) -> void:
 	if p.safe: return
 	for c in game.cars.list:
 		var dx: float = p.x - c.x; var dz: float = p.z - c.z
-		var far: float = 4.0 if c.spec.L < 7 else 6.4; if absf(dx) > far or absf(dz) > far or p.y > c.y + 1.3: continue
+		var far: float = 4.0 if c.spec.L < 7 else 6.4; if absf(dx) > far or absf(dz) > far or p.y > c.y + 1.3 or p.y < c.y - 2.4: continue
 		var f: Vector2 = c.fwd(); var a := dx * f.x + dz * f.y; var b := -dx * f.y + dz * f.x; var L: float = c.spec.L / 2 + .32; var W: float = c.spec.W / 2 + .32
 		if absf(a) > L or absf(b) > W: continue
 		var v: float = Vector2(c.vx, c.vz).length()
@@ -404,7 +404,7 @@ func _ped(p: Person, dt: float) -> void:
 			elif Vector2(p.tx - p.x, p.tz - p.z).length() < .9: _next(p)
 		dx = p.tx - p.x; dz = p.tz - p.z
 		for c in game.cars.list: # 달려오는 차 피하기
-			if absf(c.x - p.x) < 14 and absf(c.z - p.z) < 14:
+			if absf(c.x - p.x) < 14 and absf(c.z - p.z) < 14 and absf(c.y - p.y) < 6:
 				var v := Vector2(c.vx, c.vz)
 				if v.length() > 11:
 					var rel := Vector2(p.x - c.x, p.z - c.z); var a := rel.dot(v.normalized())

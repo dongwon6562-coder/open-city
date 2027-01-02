@@ -52,13 +52,15 @@ func sz() -> Vector2: return get_viewport_rect().size
 func _pads() -> Dictionary: # 이름 -> [중심, 반지름]
 	if game.sights.ride or game.street.transit.ride: return {shop = [Vector2(sz().x - ins.z - 90, sz().y - ins.w - 120), 60.0]}
 	var s := sz(); var r := s.x - ins.z; var b := s.y - ins.w
+	if Wings.air(game.car):
+		return {gas = [Vector2(r - 84, b - 232), 70.0], brake = [Vector2(r - 84, b - 78), 62.0], car = [Vector2(r - 226, b - 70), 50.0], more = [Vector2(r - 226, b - 172), 28.0]}.merged({radio = [Vector2(r - 306, b - 220), 34.0], view = [Vector2(r - 226, b - 254), 34.0]} if more_t > 0 else {})
 	if game.car:
 		var o := {}; if int(game.car.mod.get("nos", 0)) > 0: o.nos = [Vector2(r - 372, b - 72), 42.0]
 		if game.fight.can_ride(): o.punch = [Vector2(r - 78, b - 372), 54.0]
 		if _use_name() != "": o.shop = [Vector2(r - 206, b - 330), 54.0]
 		return o.merged({gas = [Vector2(r - 78, b - 92), 74.0], brake = [Vector2(r - 236, b - 66), 58.0], hand = [Vector2(r - 214, b - 206), 50.0], car = [Vector2(r - 70, b - 258), 48.0], more = [Vector2(r - 330, b - 176), 28.0]}).merged({horn = [Vector2(r - 330, b - 256), 38.0], radio = [Vector2(r - 414, b - 226), 34.0], view = [Vector2(r - 424, b - 142), 34.0]} if more_t > 0 else {}).merged(_arrows())
 	if game.me.mo: # 물속, 사다리, 넘는 중
-		var o := {jump = [Vector2(r - 86, b - 214), 60.0]} if game.moves.swims(game.me) else {jump = [Vector2(r - 86, b - 84), 60.0]} if game.me.mo.k == "ladder" else {}
+		var o := {jump = [Vector2(r - 86, b - 214), 60.0]} if game.moves.swims(game.me) else {jump = [Vector2(r - 86, b - 84), 60.0]} if game.me.mo.k == "ladder" or game.me.mo.k == "chute" else {}
 		if game.moves.swims(game.me): o.guard = [Vector2(r - 86, b - 76), 60.0]; if game.nearest_car(): o.car = [Vector2(r - 226, b - 120), 56.0]
 		if _use_name() != "": o.shop = [Vector2(r - 230, b - 250), 58.0]
 		return o
@@ -249,6 +251,7 @@ func _process(dt: float) -> void:
 	sprint = run or Input.is_physical_key_pressed(KEY_CTRL)
 	var a := clampf((absf(s.x) - .07) / .88, 0, 1); steer = signf(s.x) * pow(a, 1.45) if kx == 0 else kx # 조금 밀면 살살, 끝까지 밀면 확
 	if ax != 0: steer = ax
+	if Wings.air(game.car): ky = float(Input.is_physical_key_pressed(KEY_CTRL)) - float(Input.is_physical_key_pressed(KEY_SPACE))
 	gas = move_toward(gas, maxf(g, float(ky < 0)), dt * (5.0 if g > 0 or ky < 0 else 9.0)); brake = move_toward(brake, maxf(b, float(ky > 0)), dt * 8.0); nos = ns or Input.is_physical_key_pressed(KEY_SHIFT); hand = h or Input.is_physical_key_pressed(KEY_SPACE)
 
 # ---------- 메뉴 ----------
@@ -476,9 +479,9 @@ func _draw() -> void:
 	if game.timer >= 0: _t(big, Vector2(s.x / 2, ins.y + 96), "%d:%02d" % [int(game.timer) / 60, int(game.timer) % 60], 42, RED if game.timer < 10 else SUNC, HORIZONTAL_ALIGNMENT_CENTER)
 	# 조작
 	game.hunt.glass(self, s)
-	if not (game.car and game.opt.arrows): disc(_base, 84, Color(INK, .3), true, -1, true); ring(_base, 82, 0, TAU, 48, Color(SUNC, .95) if sprint else Color(PAPER, .55), 5 if sprint else 3, true)
-	if game.car and not game.opt.arrows: for q in [-1, 1]: strip(PackedVector2Array([_base + Vector2(q * 52, -12), _base + Vector2(q * 65, 0), _base + Vector2(q * 52, 12)]), Color(PAPER, .8), 5, true)
-	if not (game.car and game.opt.arrows): disc(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)
+	if not (game.car and game.opt.arrows and not Wings.air(game.car)): disc(_base, 84, Color(INK, .3), true, -1, true); ring(_base, 82, 0, TAU, 48, Color(SUNC, .95) if sprint else Color(PAPER, .55), 5 if sprint else 3, true)
+	if game.car and (not game.opt.arrows or Wings.air(game.car)): for q in [-1, 1]: strip(PackedVector2Array([_base + Vector2(q * 52, -12), _base + Vector2(q * 65, 0), _base + Vector2(q * 52, 12)]), Color(PAPER, .8), 5, true)
+	if not (game.car and game.opt.arrows and not Wings.air(game.car)): disc(_knob, 36, Color(SUNC if sprint else PAPER, .85), true, -1, true)
 	_cross(s)
 	var pads := _pads(); for k in pads: _pad(k, pads[k][0], pads[k][1])
 	_ammo(); game.chase.draw(self); game.outdoors.draw(self, s); game.hunt.draw(self, s); game.camp.draw(self, s); game.hoops.draw(self, s); game.wayside.draw(self, s); game.story.draw(self, s)
@@ -486,6 +489,7 @@ func _draw() -> void:
 		var c = game.car; var x := s.x / 2; var y := s.y - ins.w - 22
 		if line == "":
 			_t(big, Vector2(x, y), str(int(absf(c.speed()) * 3.6)), 54, PAPER, HORIZONTAL_ALIGNMENT_CENTER); _t(txt, Vector2(x + 86, y), "km/h", 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+			if Wings.air(c): _t(big, Vector2(x - 168, y), str(int(game.wings.high())), 40, PAPER, HORIZONTAL_ALIGNMENT_CENTER); _t(txt, Vector2(x - 100, y), "m 높이", 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 			_box(Rect2(x - 70, y + 10, 140, 8), Color(INK, .6), 4); var k: float = c.hp / c.spec.hp; if k > .03: _box(Rect2(x - 70, y + 10, 140 * k, 8), RED if k < .35 else PAPER, 4)
 		if name_t > 0 and line == "": _t(big, Vector2(x, y - 62), c.spec.name, 28, Color(SUNC, clampf(name_t, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 	if game.bust > .05:
@@ -781,10 +785,11 @@ func _tune(x: float, y: float, w: float, _m: float) -> void:
 	var L := [["시점 속도", pct.call(game.sens), func(): game.sens = up.call(game.sens)], ["조준할 때 속도", pct.call(o.aim), func(): o.aim = up.call(o.aim)],
 		["위아래 뒤집기", "켜짐" if o.flip else "꺼짐", func(): o.flip = not o.flip], ["조준 도움", ["꺼짐", "약하게", "세게"][int(o.assist)], func(): o.assist = (int(o.assist) + 1) % 3],
 		["운전 방식", "좌우 버튼" if o.arrows else "스틱", func(): o.arrows = not o.arrows], ["시점이 차를 따라가기", "켜짐" if o.follow else "꺼짐", func(): o.follow = not o.follow],
-		["진동", "켜짐" if Sfx.haptic else "꺼짐", func(): Sfx.haptic = not Sfx.haptic; Sfx.buzz(40, .7)], ["도움말", "켜짐" if o.tips else "꺼짐", func(): o.tips = not o.tips]]
-	for i in L.size(): _button(Rect2(x, y + i * 50, w, 45), L[i][0] + "   " + L[i][1], L[i][2])
-	_button(Rect2(x, y + L.size() * 50 + 6, w * .5, 50), "돌아가기", func(): tune = false; game.save(), true); _button(Rect2(x + w * .55, y + L.size() * 50 + 6, w * .45, 50), "속도 기록", func(): tune = false; meter = true)
-	var cr: Array = game.story.rows(txt, CREDIT, 13, w); for i in cr.size(): _t(txt, Vector2(x, y + L.size() * 50 + 78 + i * 18), cr[i], 13, Color(PAPER, .6), 0, -1, false)
+		["진동", "켜짐" if Sfx.haptic else "꺼짐", func(): Sfx.haptic = not Sfx.haptic; Sfx.buzz(40, .7)], ["도움말", "켜짐" if o.tips else "꺼짐", func(): o.tips = not o.tips],
+		["비행기 떠오르기", "막대를 위로" if o.stickup else "막대를 아래로 당기기", func(): o.stickup = not o.stickup]]
+	for i in L.size(): _button(Rect2(x, y + i * 45, w, 41), L[i][0] + "   " + L[i][1], L[i][2])
+	_button(Rect2(x, y + L.size() * 45 + 6, w * .5, 50), "돌아가기", func(): tune = false; game.save(), true); _button(Rect2(x + w * .55, y + L.size() * 45 + 6, w * .45, 50), "속도 기록", func(): tune = false; meter = true)
+	var cr: Array = game.story.rows(txt, CREDIT, 13, w); for i in cr.size(): _t(txt, Vector2(x, y + L.size() * 45 + 78 + i * 18), cr[i], 13, Color(PAPER, .6), 0, -1, false)
 
 func _wipe_meter() -> void:
 	if _wipe: game.meter.clear()

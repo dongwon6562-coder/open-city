@@ -242,8 +242,8 @@ def cabin(keys, mat, n=64, step=.055):
         for q in range(n): d = 360 * (q + .5) / n; d = min(d, 360 - d); bm.faces.new((R[i][q], R[i][(q + 1) % n], R[i + 1][(q + 1) % n], R[i + 1][q]))[ml] = mat((Z[i] + Z[i + 1]) / 2, d) # d: 아래 0도, 옆 90도, 위 180도
     for r in (R[0], R[-1]): bm.faces.new(r)[ml] = PAINT
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008); bmesh.ops.triangulate(bm, faces=bm.faces); return arrays(bm, None, 40)
-def heli():
-    """경찰 헬리콥터. 원점은 발 밑, 앞이 +z"""
+def heli(civil=False):
+    """헬리콥터. 원점은 발 밑, 앞이 +z. civil이면 탐조등과 굳은 조종사가 없다(내가 몬다)"""
     def mat(z, d):
         if .84 < z < 1.86 and 74 < d < 146: return GLASS if not (138 < d) else PAINT
         if 1.90 < z < 2.62 and 62 < d < 176: return GLASS
@@ -262,16 +262,57 @@ def heli():
     # 발: 두 줄의 썰매
     a += [both(tube([(1.06, .045, -1.35), (1.06, .045, 1.55), (1.06, .10, 1.80), (1.06, .22, 1.98)], .045, BLACK, 12))] + [both(tube([(1.06, .06, z), (.92, .32, z), (.56, .60, z), (0, .62, z)], .036, BLACK, 10)) for z in (-.75, 1.05)] + [both(box(.10, .02, .9, BLACK, .006, 1, (.98, .34, .15)))]
     # 앞의 탐조등과 눈
-    a += [cyl((-.42, .60, 1.35), (-.42, .42, 1.35), .035, BLACK, 10), move(lathe([(-.16, 0), (-.13, .10), (0, .15), (.012, .15), (.004, .14)], BLACK, 26), (-.42, .32, 1.42), ry=-math.pi / 2), move(lathe([(.002, .14), (.02, .06), (.024, 0)], HEAD, 26, 80), (-.42, .32, 1.42), ry=-math.pi / 2), cyl((.34, .52, 1.75), (.34, .40, 1.75), .05, BLACK, 12), move(lathe([(-.13, 0), (-.10, .09), (0, .13), (.10, .09), (.13, 0)], LAMPIN, 22), (.34, .30, 1.75), rz=math.pi / 2)]
+    if not civil: a += [cyl((-.42, .60, 1.35), (-.42, .42, 1.35), .035, BLACK, 10), move(lathe([(-.16, 0), (-.13, .10), (0, .15), (.012, .15), (.004, .14)], BLACK, 26), (-.42, .32, 1.42), ry=-math.pi / 2), move(lathe([(.002, .14), (.02, .06), (.024, 0)], HEAD, 26, 80), (-.42, .32, 1.42), ry=-math.pi / 2), cyl((.34, .52, 1.75), (.34, .40, 1.75), .05, BLACK, 12), move(lathe([(-.13, 0), (-.10, .09), (0, .13), (.10, .09), (.13, 0)], LAMPIN, 22), (.34, .30, 1.75), rz=math.pi / 2)]
     a += [both(box(.03, .03, .16, CHROME, .008, 1, (.80, 1.12, .55))), move(lathe([(0, 0), (0, .05), (.06, .045), (.09, 0)], TLED, 14), (0, 2.42, -1.0), rz=math.pi / 2), move(lathe([(0, 0), (0, .05), (.06, .045), (.09, 0)], TLED, 14), (0, .52, -.3), rz=-math.pi / 2)]
     # 속: 바닥, 자리, 계기판, 조종사
     a += [box(1.3, .05, 2.9, BLACK, .01, 1, (0, .72, .45)), box(.9, .34, .20, BLACK, .04, 2, (0, 1.02, 2.02)), box(.72, .24, .02, SCREEN, 0, 1, (0, 1.08, 1.915), rx=.2), box(1.42, 1.1, .05, CLOTH, .01, 1, (0, 1.3, .62))]
-    for x in (-.36, .36): a += [box(.46, .14, .46, CLOTH, .05, 3, (x, .92, 1.12)), box(.46, .74, .12, CLOTH, .05, 3, (x, 1.24, .86), rx=-.12), loft([(-.16, 1.26, .19, .30, .32, 2.6), (.0, 1.26, .22, .32, .34, 2.6), (.13, 1.26, .16, .28, .30, 2.4)], BLACK, 16, 8, (x, 0, 1.02)), loft([(-.13, 1.72, .05, .06, .06, 2), (0, 1.74, .125, .13, .12, 2.2), (.12, 1.73, .08, .09, .10, 2)], GEL if x > 0 else BLACK, 18, 10, (x, 0, 1.03))]
+    for x in (-.36, .36):
+        a += [box(.46, .14, .46, CLOTH, .05, 3, (x, .92, 1.12)), box(.46, .74, .12, CLOTH, .05, 3, (x, 1.24, .86), rx=-.12)]
+        if civil: a += [cyl((x, .74, 1.62), (x, 1.06, 1.50), .016, BLACK, 8), cyl((x, 1.05, 1.50), (x, 1.19, 1.49), .024, RUBBER, 10), box(.24, .09, .02, LAMPIN, .005, 1, (x, .84, 1.90), rx=-.5)]
+        else: a += [loft([(-.16, 1.26, .19, .30, .32, 2.6), (.0, 1.26, .22, .32, .34, 2.6), (.13, 1.26, .16, .28, .30, 2.4)], BLACK, 16, 8, (x, 0, 1.02)), loft([(-.13, 1.72, .05, .06, .06, 2), (0, 1.74, .125, .13, .12, 2.2), (.12, 1.73, .08, .09, .10, 2)], GEL if x > 0 else BLACK, 18, 10, (x, 0, 1.03))]
     ba = lambda L, c, w: join(slab([(-c * .3, -.006), (c * .7, -.004), (c * .7, .004), (-c * .3, .016)], 0, .01, w, 0))
     b = [cyl((0, -.07, 0), (0, .10, 0), .11, LAMPIN, 16)]
     for k in range(4): b.append(move(join(box(4.35, .022, .25, BLACK, .006, 1, (2.65, .03, -.04), rx=.05), box(.5, .05, .10, LAMPIN, .012, 1, (.30, .03, 0)), box(.22, .024, .252, AMBER, .006, 1, (4.72, .03, -.04), rx=.05)), (0, 0, 0), ry=TAU * k / 4))
     t = [cyl((-.05, 0, 0), (.06, 0, 0), .05, LAMPIN, 12)] + [move(box(.016, .74, .12, BLACK, .004, 1, (.03, .44, 0), ry=.15), (0, 0, 0), rx=TAU * k / 4) for k in range(4)]
-    return dict(body=join(*a), rotor=join(*b), tail=join(*t), info=dict(hub=[0, 2.90, -.05], fan=[.13, 1.98, -6.86], lamp=[-.42, .32, 1.45], eye=[.36, 1.78, 1.2], W=2.2, L=9.6, H=3.1))
+    return dict(body=join(*a), rotor=join(*b), tail=join(*t), info=dict(hub=[0, 2.90, -.05], fan=[.13, 1.98, -6.86], lamp=[-.42, .32, 1.45], eye=[.36, 1.78, 1.17], W=2.2, L=9.6, H=3.1, **(dict(seat=[.36, .98, 1.06], hand=[.05, 1.13, 1.48], hx=.36, foot=[.10, .80, 1.78], lean=-.06, sit=1, up=1.0) if civil else {})))
+
+def plank(S, mat, n=9):
+    """날개: 단면을 x로 잇는다. S = (x, 앞전 z, 가운데 y, 폭, 두께, 비틀림)"""
+    bm = bmesh.new(); ml = bm.faces.layers.int.new("mat"); R = []; U = [.5 - .5 * math.cos(math.pi * i / n) for i in range(n + 1)]; th = lambda u: 2.97 * math.sqrt(u) - 1.26 * u - 3.516 * u * u + 2.843 * u ** 3 - 1.036 * u ** 4
+    pr = [(u, th(u) * .62) for u in U] + [(u, -th(u) * .38) for u in U[-2:0:-1]]
+    for x, z, y, c, t, *_ in S: R.append([bm.verts.new((x, y + h * t, z - u * c)) for u, h in pr])
+    k = len(pr)
+    for i in range(len(R) - 1):
+        for q in range(k): bm.faces.new((R[i][q], R[i][(q + 1) % k], R[i + 1][(q + 1) % k], R[i + 1][q]))
+    bm.faces.new(R[0]); bm.faces.new(R[-1]); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0005); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.triangulate(bm, faces=bm.faces)
+    for q in bm.faces: q[ml] = mat(q.calc_center_median()) if callable(mat) else mat
+    return arrays(bm, None, 35)
+def prop():
+    """날개가 위에 붙은 4인승 경비행기. 원점은 바퀴 밑, 앞이 +z"""
+    def mat(z, d):
+        if .78 < z < 1.40 and d > 104: return GLASS if d < 172 else PAINT
+        if .02 < z < .70 and 96 < d < 142 or -.68 < z < -.06 and 96 < d < 140 or -1.36 < z < -.78 and 100 < d < 138: return GLASS
+        if (.74 < z < .78 or -.06 < z < -.02) and 42 < d < 142 or -.02 < z < .74 and 40 < d < 43: return GAP
+        if 1.52 < z < 1.56: return GAP
+        return PAINT
+    K1 = [(-5.1, 1.74, .035, .08, .08, 2), (-4.3, 1.68, .13, .19, .22, 2.3), (-3.1, 1.57, .25, .32, .38, 2.5), (-1.9, 1.45, .42, .55, .58, 2.8), (-1.1, 1.38, .55, .78, .66, 3.3), (-.3, 1.34, .59, .86, .70, 3.6), (.60, 1.34, .59, .84, .70, 3.6), (1.0, 1.32, .58, .64, .68, 3.4), (1.45, 1.30, .56, .38, .63, 3.1), (2.0, 1.27, .52, .33, .54, 2.9), (2.45, 1.25, .44, .28, .44, 2.7), (2.66, 1.24, .32, .21, .31, 2.5)]
+    a = [cabin(K1, mat)]
+    a += [both(plank([(0, .98, 2.17, 1.56, .19), (2.7, .96, 2.235, 1.52, .18), (4.9, .78, 2.29, 1.18, .13), (5.35, .60, 2.31, .84, .07), (5.46, .42, 2.315, .46, .03)], PAINT)), both(plank([(0, -3.98, 1.72, 1.02, .09), (1.5, -4.16, 1.73, .78, .07), (1.74, -4.34, 1.73, .46, .03)], PAINT)), slab(rounded([(-3.45, 1.84), (-4.05, 2.05), (-4.72, 2.98), (-5.20, 2.98), (-5.10, 1.66), (-4.4, 1.72)], .07, 4), 0, .075, PAINT, .02)]
+    # 조종면의 틈
+    a += [both(box(2.0, .006, .016, GAP, 0, 1, (1.62, 2.235, -.28), rz=.024)), both(box(2.0, .006, .016, GAP, 0, 1, (3.78, 2.292, -.24), rz=.024)), both(box(1.5, .006, .014, GAP, 0, 1, (.80, 1.765, -4.58))), both(box(.006, .90, .014, GAP, 0, 1, (.040, 2.42, -4.80), rx=-.12))]
+    # 버팀대와 바퀴
+    a += [both(tube([(.55, .80, .34), (1.6, 1.48, .36), (2.72, 2.20, .40)], .038, PAINT, 10))]
+    a += [both(tube([(.40, .78, -.28), (.80, .62, -.33), (1.16, .34, -.38), (1.22, .25, -.38)], .042, PAINT, 10)), both(move(bike_wheel(.215, .075, .105, "small"), (1.27, .215, -.38))), both(loft([(-.50, .27, .02, .02, .02, 2), (-.30, .28, .085, .10, .08, 2.6), (0, .27, .115, .17, .12, 2.8), (.20, .26, .105, .15, .11, 2.6), (.33, .24, .03, .04, .04, 2)], PAINT, 20, 14, (1.27, 0, -.40)))]
+    a += [cyl((0, .80, 1.92), (0, .34, 2.00), .034, CHROME, 12), move(bike_wheel(.19, .065, .09, "small"), (0, .19, 2.02)), loft([(-.40, .25, .02, .02, .02, 2), (-.22, .25, .075, .09, .07, 2.6), (0, .24, .10, .15, .10, 2.8), (.17, .23, .09, .13, .09, 2.6), (.28, .21, .03, .04, .04, 2)], PAINT, 20, 14, (0, 0, 2.0))]
+    # 앞: 바람 구멍, 배기관, 등
+    a += [both(box(.20, .13, .05, BLACK, .03, 3, (.20, 1.33, 2.60))), box(.20, .08, .06, BLACK, .02, 2, (0, 1.00, 2.56)), both(cyl((.22, .78, 1.95), (.25, .62, 1.72), .032, LAMPIN, 12)), move(lathe([(-.03, 0), (-.02, .05), (0, .065), (.006, 0)], HEAD, 16), (0, 1.12, 2.66), ry=-math.pi / 2)]
+    a += [move(lathe([(0, 0), (0, .035), (.05, .03), (.07, 0)], TLED, 12), (5.46, 2.32, .20), rz=0), move(lathe([(0, 0), (0, .035), (.05, .03), (.07, 0)], HEAD, 12), (-5.46, 2.32, .20), rz=math.pi), move(lathe([(0, 0), (0, .04), (.05, .035), (.07, 0)], TLED, 12), (0, 2.98, -4.95), rz=math.pi / 2), cyl((0, 2.26, -.55), (0, 2.62, -.72), .006, BLACK, 5)]
+    # 속
+    a += [box(1.04, .04, 2.6, BLACK, .01, 1, (0, .72, .05)), box(1.02, .34, .16, BLACK, .04, 2, (0, 1.36, 1.12)), box(.80, .20, .02, SCREEN, 0, 1, (0, 1.40, 1.035), rx=.1), box(1.02, .46, .12, CLOTH, .05, 3, (0, 1.16, -1.18), rx=-.15), box(1.02, .13, .46, CLOTH, .05, 3, (0, .90, -.92)), box(1.04, .8, .04, CLOTH, .01, 1, (0, 1.4, -1.36))]
+    for x in (-.27, .27): a += [box(.44, .13, .46, CLOTH, .05, 3, (x, .88, .22)), box(.44, .64, .11, CLOTH, .05, 3, (x, 1.20, -.03), rx=-.14), cyl((x, 1.28, 1.05), (x, 1.28, .80), .014, CHROME, 8), tube([(x - .15, 1.38, .80), (x - .15, 1.28, .80), (x + .15, 1.28, .80), (x + .15, 1.38, .80)], .014, BLACK, 8)]
+    b = [loft([(-.02, 0, .17, .17, .17, 2), (.10, 0, .155, .155, .155, 2), (.24, 0, .10, .10, .10, 2), (.34, 0, .015, .015, .015, 2)], PAINT, 24, 12)]
+    for k in range(2): b.append(move(join(box(.09, .34, .05, BLACK, .02, 2, (0, .26, .05), ry=.75), box(.12, .42, .022, BLACK, .009, 2, (0, .60, .05), ry=.50), box(.10, .12, .020, AMBER, .008, 1, (0, .87, .05), ry=.38)), (0, 0, 0), rz=math.pi * k))
+    return dict(body=join(*a), rotor=join(*b), info=dict(hub=[0, 1.24, 2.67], seat=[.27, .94, .16], hand=[.15, 1.25, .78], hx=.27, foot=[.10, .74, .95], lean=-.05, sit=1, up=1.0, eye=[.27, 1.76, .24], W=1.2, L=8.0, H=3.0, span=5.46))
 
 # ---------- 덧붙이는 부속 ----------
 def wing(kind):
@@ -285,7 +326,7 @@ def roof(kind):
     if kind == 1: return join(both(join(tube([(.52, .0, .62), (.52, .075, .50), (.52, .075, -.50), (.52, .0, -.62)], .016, LAMPIN, 8))), *[box(1.12, .022, .05, LAMPIN, .008, 2, (0, .09, z)) for z in (-.38, .0, .38)])
     if kind == 2: return join(roof(1), box(.80, .34, 1.0, BLACK, .10, 4, (0, .27, .02)), box(.82, .02, 1.02, LAMPIN, .006, 1, (0, .20, .02)))
     return join(box(1.10, .035, .06, BLACK, .01, 2, (0, .055, .52)), *[join(move(lathe([(-.06, 0), (-.045, .055), (0, .068), (.008, .068)], LAMPIN, 20), (x, .125, .54), ry=-math.pi / 2), move(lathe([(.004, .064), (.012, .03), (.014, 0)], DRL, 20, 80), (x, .125, .54), ry=-math.pi / 2)) for x in (-.42, -.14, .14, .42)])
-BIKES = dict(moto=sport, cruiser=cruiser, scooter=scooter); BOATS = dict(speed=speed, jet=jet, fisher=fisher, patrol=patrol); AIR = dict(heli=heli)
+BIKES = dict(moto=sport, cruiser=cruiser, scooter=scooter); BOATS = dict(speed=speed, jet=jet, fisher=fisher, patrol=patrol); AIR = dict(heli=heli, chop=lambda: heli(True), prop=prop)
 BW = {"b_sport_f": (.300, .058, .212, "five"), "b_sport_r": (.310, .088, .212, "five"), "b_wire_f": (.335, .052, .245, "wire"), "b_wire_r": (.320, .078, .205, "wire"), "b_small": (.235, .055, .140, "small")}
 def make(n):
     if n in BIKES or n in BOATS or n in AIR: return {**BIKES, **BOATS, **AIR}[n]()
@@ -296,6 +337,7 @@ def whole(n):
     """미리 보기: 바퀴까지 붙인 모습"""
     d = make(n); a = [d["body"]]; i = d.get("info", {})
     if "fork" in d: a.append(d["fork"])
-    if "rotor" in d: a += [move(d["rotor"], tuple(i["hub"]), ry=.4), move(d["tail"], tuple(i["fan"]))]
+    if "rotor" in d: a.append(move(d["rotor"], tuple(i["hub"]), ry=.4) if "tail" in d else move(d["rotor"], tuple(i["hub"]), rz=.5))
+    if "tail" in d: a.append(move(d["tail"], tuple(i["fan"])))
     if "wheels" in i: a += [move(bike_wheel(*BW[i["wheels"][0]]), (0, i["rf"], i["zf"])), move(bike_wheel(*BW[i["wheels"][1]]), (0, i["rr"], i["zr"]))]
     a = join(*a); return a if n not in BOATS else move(a, (0, .5, 0))

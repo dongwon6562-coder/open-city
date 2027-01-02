@@ -141,7 +141,7 @@ func tick(dt: float) -> void:
 	if game.active >= 0 and game.story.b.get("k", "") in ["hunt", "fight"]: sus = 0; return # 미션에서 쫓기거나 싸우는 동안에는 지나가던 경찰이 옛 신고로 알아보지 않는다
 	var hot: bool = match_car() if game.car else match_wear() or (known.has("wear") and game.fight.weapon != "fist")
 	var see := cop_sees(26)
-	if hot and see:
+	if hot and see and not game.wings.aloft():
 		sus += .25 / 1.8
 		if sus >= 1: sus = 0; game.heat = 1; game._set_stars(1); game.hud.toast("경찰이 알아봤어요!")
 	else:
@@ -173,6 +173,8 @@ func _pursuit(dt: float) -> void:
 			var d := Vector2(p.x - game.px, p.z - game.pz).length()
 			if d < minf(far, 55) * .73 and (absf(p.y - game.me.y) < 3 or not City.blocked(p.x, p.z, game.px, game.pz, 1.5, p.y, game.me.y)): game.seen = true
 			if d < (3.0 if game.car else 1.8) and absf(p.y - game.me.y) < 1.8 and (game.car == null or absf(game.car.speed()) < 3): near = true
+	if game.wings.high() > 40.0 and (game.wings.aloft() or game.wings.falling()): game.seen = false # 땅의 경찰은 하늘까지 보지 못한다
+	if game.wings.aloft(): near = false
 	if game.chase.sees() and not hide and not new_: game.seen = true
 	if game.moves.sunk(): game.seen = false # 물속에서는 보이지 않는다
 	if near: game.bust += dt / 1.9

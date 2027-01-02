@@ -7,7 +7,7 @@ const MANY := {howl = 3, growl = 3, shot = 4, smg = 3, rifle = 2, shell = 2, boo
 const ONCE := ["bugle", "loon", "pump", "shellin", "shotfar", "reload", "crunch", "glass", "door_in", "door_out", "belt", "horn", "hornlong", "start", "fall", "parry", "splash", "shopdoor", "sirenfar", "tap", "win", "fail", "star", "go", "rooster", "trucky", "rim", "swish", "saw", "busair", "busding", "burst", "pop", "snowhit", "snowskid"]
 ## 엔진 녹음마다 다섯 구간의 회전수(공회전 = 1), 차 소리마다 [쓸 녹음, 높이, 끝까지 밟았을 때의 회전수]
 const AT := {v6 = [1.0, 1.528, 1.938, 2.3, 3.216], v8 = [1.0, 1.312, 1.601, 2.163, 2.77], mt = [1.0, 1.606, 2.182, 2.534, 3.167], bo = [1.0, 1.229, 1.652, 1.914, 2.453]}
-const TONE := {i4 = ["v6", 1.16, 4.5], dsl = ["v6", .8, 3.5], v8 = ["v8", 1.0, 4.3], bike = ["mt", 1.2, 3.7], chop = ["mt", .82, 2.9], scoot = ["mt", 1.6, 2.7], jet = ["bo", 1.5, 2.5], out = ["bo", 1.05, 2.4], tug = ["bo", .55, 1.8]}
+const TONE := {i4 = ["v6", 1.16, 4.5], dsl = ["v6", .8, 3.5], v8 = ["v8", 1.0, 4.3], bike = ["mt", 1.2, 3.7], chop = ["mt", .82, 2.9], scoot = ["mt", 1.6, 2.7], jet = ["bo", 1.5, 2.5], out = ["bo", 1.05, 2.4], tug = ["bo", .55, 1.8], prop = ["mt", .70, 2.6]}
 const AMB := ["city", "street", "beach", "park", "night", "sea", "field", "meadow", "cric", "walla", "river"]
 const FM := [["라디오 끔", "", []], ["항구 비트 98.1", "rnb", ["Sunglasses", "Walking Shoes", "Hooptie With The Windows Down"], [169.6, 167.1, 219.0]], ["롤러 디스코 101.7", "disco", ["Roller Fever", "Can't Stop My Feet", "Grab A Partner"], [145.6, 185.6, 191.7]], ["새벽 칠 88.4", "chill", ["Where I'm High", "Happy Sadie", "Soft as a Dry Pillow"], [171.4, 147.0, 182.4]], ["강철 록 106.6", "metal", ["Maxi Metal", "Mega Metal", "Ultra Metal"], [166.8, 188.1, 157.9]]]
 const BED := ["rain", "raincar", "wind", "plow"]
@@ -45,7 +45,7 @@ func _ready() -> void:
 	for k in MANY: one[k] = range(MANY[k]).map(func(i): return _rec(k + str(i)))
 	for k in ONCE: one[k] = [_rec(k)]
 	for e2 in AT: for i in 5: loops[e2 + str(i)] = _loop(_rec(e2 + str(i), true), "Engine")
-	loops.skid = _loop(_rec("skid", true), "Drive"); loops.tyre = _loop(_rec("tyre", true), "Drive"); loops.flap = _loop(_rec("flap", true), "Drive"); for k in ["gravel", "turf", "rattle"]: loops[k] = _loop(_rec(k, true), "Drive")
+	loops.skid = _loop(_rec("skid", true), "Drive"); loops.tyre = _loop(_rec("tyre", true), "Drive"); loops.flap = _loop(_rec("flap", true), "Drive"); loops.rotor = _loop(_rec("heli", true), "Drive"); for k in ["gravel", "turf", "rattle"]: loops[k] = _loop(_rec(k, true), "Drive")
 	for k in AMB + BED: loops[k] = _loop(_rec(k, true), "World")
 	_fm = AudioStreamPlayer.new(); add_child(_fm)
 	for i in 12: var p := AudioStreamPlayer.new(); add_child(p); players.append(p)

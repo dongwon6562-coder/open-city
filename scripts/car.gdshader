@@ -39,7 +39,11 @@ void fragment() {
 	if (!FRONT_FACING && kind < 8.5 && (k == 0 || k == 1 || k == 7)) { c = y > dim.w + .1 ? vec3(.15, .145, .135) : vec3(.022); rg = .9; rf = 0.0; ao = y > dim.w + .1 ? .55 : .35; n = -n; }
 	else if (k == 0) {
 		c = paint * .62;
-		if (kind > 11.5) { // 남색 바탕에 비스듬한 흰 띠
+		if (kind > 12.5 && kind < 13.5) { // 민간 헬기: 위는 흰색, 아래는 칠한 색, 사이에 짙은 띠
+			float s = y - 1.16 - max(0.0, -z - .9) * .13 + smoothstep(1.6, 2.9, z) * .34, w = fwidth(s) + .001; c = mix(c, vec3(.74), smoothstep(-w, w, s)); c = mix(c, vec3(.010, .012, .018), smoothstep(-w, w, s) * smoothstep(w, -w, s - .055)); if (z < -6.2) c = paint * .62; c = mix(c, vec3(.016, .018, .022), smoothstep(.55, .62, z) * smoothstep(1.22, 1.26, y)); /* 유리를 잡은 테는 검게: 안에서 볼 때 눈부시지 않다 */
+		} else if (kind > 13.5) { // 경비행기: 흰 몸에 꼬리로 올라가는 띠, 날개 끝과 꼬리는 칠한 색
+			float s = y - 1.16 - max(0.0, -z - .4) * .15, w = fwidth(s) + .001, b = smoothstep(-w, w, s + .16) * smoothstep(w, -w, s - .02), t = smoothstep(-w, w, s - .05) * smoothstep(w, -w, s - .09); vec3 wh = vec3(.76, .76, .73); c = mix(wh, paint * .62, max(b, t) * step(abs(op.x), .9)); float wx = fwidth(op.x) + .001; c = mix(c, paint * .62, smoothstep(4.55 - wx, 4.55 + wx, abs(op.x))); if (z < -4.0 && y > 2.35) c = paint * .62; if (z > 2.40) c = paint * .62; if (y < .5) c = paint * .62;
+		} else if (kind > 11.5) { // 남색 바탕에 비스듬한 흰 띠
 			float s = y - 1.02 - max(0.0, -z - .9) * .17, w = fwidth(s) + .001; c = mix(vec3(.010, .016, .045), vec3(.78), smoothstep(-w, w, s) * smoothstep(w, -w, s - .20) * step(z, 2.3)); if (z < -1.4) c = mix(c, vec3(.78), step(.0, -z - 6.2) * .0);
 			if (abs(on.x) > .4 && z < -1.6) c = mix(c, vec3(.80), word(vec2(sign(op.x) * -(z + 3.0) / 1.5 + .5, .5 - (y - 1.70) / .25), vec4(0.0, 128.0, 640.0, 128.0)));
 		}

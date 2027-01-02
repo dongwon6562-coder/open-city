@@ -85,7 +85,7 @@ void fragment() {
 		wk = texture(walk_d, (p / 2.5 + 600.5) / 1201.0).r * 12.75 - 2.5; float wa = clamp(dist * .004, .04, 1.2);
 		c = mix(c, texture(land, vec3(p / 3.4, 3.0)).rgb * vec3(.30, .34, .34), smoothstep(1.1, .0, wk + (mid - .5) * 1.6) * .75); float on = smoothstep(wa, -wa, wk);
 		vec3 pa = texture(asph, p / 5.0).rgb; pa = mix(vec3(dot(pa, vec3(.33))), pa, .5) * vec3(2.05, 2.0, 1.9) * (.80 + .22 * v); c = mix(c, pa, on); nm = mix(nm, texture(asph_n, p / 5.0).rgb, on); bump = mix(bump, .7, on); }
-	float walk = (wild ? clamp(g.r * 1.3, 0.0, 1.0) : smoothstep(.36, .62, g.r + (mid - .5) * .12)) * step(0.0, d + .3); vec3 pv = texture(pave, p / 4.0).rgb * (.70 + .22 * v); if (!wild && walk > .01) { // 보도블록마다 색이 다르고, 갈아 끼운 것과 밟힌 껌, 물 얼룩이 있다
+	float walk = (wild ? clamp(g.r * 1.3, 0.0, 1.0) : smoothstep(.36, .62, g.r + (mid - .5) * .12)) * step(0.0, d + .3); float up_ = smoothstep(24.0, 62.0, dist); /* 하늘에서 보면 사진이 되풀이되는 것이 점무늬로 보여 고른 색으로 바꾼다 */ vec3 pv = mix(texture(pave, p / 4.0).rgb, textureLod(pave, p / 4.0, 8.0).rgb, up_ * .92) * (.70 + .22 * v); if (!wild && walk > .01) { // 보도블록마다 색이 다르고, 갈아 끼운 것과 밟힌 껌, 물 얼룩이 있다
 		vec2 sl = p / 1.33333; vec2 si = floor(sl); float s1 = h21(si + 7.0), s2 = h21(si + 31.0); float near_ = smoothstep(60.0, 25.0, dist);
 		pv *= mix(1.0, .80 + .36 * s1, .8); pv = mix(pv, dot(pv, vec3(.33)) * vec3(1.13, 1.09, 1.02), step(.92, s2) * .75); pv *= mix(vec3(1.0), vec3(1.03, .99, .93), step(s2, .3));
 		vec2 gc = p * 3.1; vec2 gi = floor(gc); float gh = h21(gi + 3.0); vec2 gp = gc - gi - vec2(.25 + .5 * h21(gi + 11.0), .25 + .5 * h21(gi + 19.0)); pv *= 1.0 - .42 * near_ * step(.80, gh) * smoothstep(.10 + .05 * gh, .05, length(gp)); // 껌 자국
@@ -94,7 +94,7 @@ void fragment() {
 	// 차도와 연석
 	float aa = clamp(dist * .004, .02, 1.5); float road = smoothstep(aa, -aa, d);
 	if (d < 1.6 + aa) {
-		vec3 a = texture(asph, p / 8.0).rgb * vec3(.97, 1.03, 1.15); // 사진 아스팔트. 넓은 얼룩을 얹어 되풀이를 숨긴다
+		vec3 a = mix(texture(asph, p / 8.0).rgb, textureLod(asph, p / 8.0, 8.0).rgb, up_ * .92) * vec3(.97, 1.03, 1.15); // 사진 아스팔트. 넓은 얼룩을 얹어 되풀이를 숨긴다
 		a *= .72 + .56 * clamp(texture(asph, vec2(p.y, p.x) / 37.0).g / .075, .3, 1.7) * .5;
 		float patch_ = smoothstep(.60, .64, big + mid * .25); a *= mix(1.0, .86, patch_) * (.93 + .12 * v);
 		float lane = abs(fract((-d - .2) / 3.4) - .5) * 3.4; float wear = smoothstep(.42, .12, abs(lane - .82)); a *= 1.0 - .13 * wear * step(d, -.6); a *= 1.0 - .20 * smoothstep(.45, .0, lane) * step(d, -1.2) * (.4 + .6 * mid); // 바퀴가 지나 매끈해진 자국과 가운데 기름때

@@ -3,7 +3,7 @@ extends Node
 ## 아이폰에서 속도, 끊긴 곳, 꺼진 곳을 스스로 적어 둔다. 조작 설정의 "속도 기록"에서 한 화면으로 본다.
 ## 기기 안의 파일(user://meter.json)에만 남고 어디로도 보내지 않는다
 
-const VER := "1.5.11"; const PATH := "user://meter.json"; const HITCH := .12; const KEEP := 24
+const VER := "1.5.12"; const PATH := "user://meter.json"; const HITCH := .12; const KEEP := 24
 var game; var d := {} ## {v, sec, zone {이름: [초, 화면 수, 느린 화면 수]}, hitch [[ms, 곳, 시각, 비, x, z, 하던 일]], hn 끊긴 횟수, crash [[곳, 시각, 비, 분, MB, 하던 일, x, z, 화질, 켠 지 몇 초, fps, 메모리 경고, 버전]], loop 켜자마자 잇달아 꺼진 횟수, open, now}
 var _up := false ## 이번에 켜는 데 걸린 시간을 적었나
 var died := false; var loop := 0; var _away := false; var _low := 0; var _t0 := 0 ## 지난번에 꺼졌나, 켜자마자 잇달아 꺼진 횟수, 앱이 뒤로 갔나, 메모리 경고 횟수, 켠 때
@@ -44,7 +44,7 @@ func _mark(dt: float) -> void:
 func _now(what: String) -> Array: return [place(), snappedf(game.hour, .1), wet(), roundi(d.sec / 60), roundi((OS.get_static_memory_usage() + RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / 1048576.0), what, roundi(game.px), roundi(game.pz), game.quality, (Time.get_ticks_msec() - _t0) / 1000, roundi(game._fps), _low, VER]
 func doing() -> String:
 	if game.state == "title": return "첫 화면" if game.ready_k >= 1 else "켜는 중"
-	var c = game.car; var a: String = "버스" if game.street.transit.ride else "잠수" if game.moves.eye else "보트" if c and Rides.boat(c) else "오토바이" if c and Rides.bike(c) else "운전" if c else "말" if game.saddle.on else "수영" if game.me.mo and game.me.mo.k in ["swim", "float"] else "걷기"
+	var c = game.car; var a: String = "버스" if game.street.transit.ride else "잠수" if game.moves.eye else "헬기" if Wings.heli(c) else "비행기" if Wings.air(c) else "낙하산" if game.wings.falling() else "보트" if c and Rides.boat(c) else "오토바이" if c and Rides.bike(c) else "운전" if c else "말" if game.saddle.on else "수영" if game.me.mo and game.me.mo.k in ["swim", "float"] else "걷기"
 	if game.get_tree().paused: a = "메뉴"
 	return ("미션, " if game.story.on() else "부업, " if game.jobs.on() else "") + ("별 %d개 추격, " % game.stars if game.stars > 0 else "") + ("총 겨누기, " if game.fight.aiming else "") + a
 func wet() -> bool: return game.weather.rain > .25

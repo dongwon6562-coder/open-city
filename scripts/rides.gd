@@ -12,8 +12,8 @@ const FOAM := 220
 
 func setup(g, skin: Callable, glass: Material) -> void:
 	game = g; var K: Cars = game.cars; var get_ := func(n: String) -> ArrayMesh: return load("res://assets/cars/%s.res" % n)
-	for t in BIKES + BOATS:
-		var q: Dictionary = Cars.info[t]; var bike: bool = t in BIKES; var s: Dictionary = Cars.TYPES[t]; var m: ShaderMaterial = skin.call(9.0 if bike else 11.0 if t == "patrol" else 10.0); K._skin[t] = m; m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, .9)); m.set_shader_parameter("psize", Vector2(.19, .115))
+	for t in BIKES + BOATS + Wings.AIR:
+		var q: Dictionary = Cars.info[t]; var bike: bool = t in BIKES; var s: Dictionary = Cars.TYPES[t]; var m: ShaderMaterial = skin.call(9.0 if bike else 13.0 if t == "chop" else 14.0 if t == "prop" else 11.0 if t == "patrol" else 10.0); K._skin[t] = m; m.set_shader_parameter("dim", Vector4(s.W / 2, s.L / 2, s.h, .9)); m.set_shader_parameter("psize", Vector2(.19, .115))
 		if bike: m.set_shader_parameter("plate", Vector2(q.plate[0], q.plate[1]))
 		var lv := []
 		for k in ["near", "mid", "far", "tiny"]:
@@ -24,6 +24,7 @@ func setup(g, skin: Callable, glass: Material) -> void:
 			_fk[t] = []
 			for k in ["near", "far", "tiny"]: var a: ArrayMesh = get_.call(t + "_fork_" + k); a.surface_set_material(0, m); _fk[t].append(K._many(a, 12))
 		var rm := ShaderMaterial.new(); rm.shader = load("res://scripts/driver.gdshader"); var r: ArrayMesh = get_.call("rider_" + t); r.surface_set_material(0, rm); _rd[t] = Geo.multi(self, r, 8, false, false); var d: MultiMesh = _rd[t]; d.instance_count = 0; d.use_custom_data = true; d.instance_count = 8
+	game.wings.setup(game, skin)
 	var wm: ShaderMaterial = skin.call(8.0)
 	for k in ["b_sport_f", "b_sport_r", "b_wire_f", "b_wire_r", "b_small"]:
 		K._wh[k] = []
@@ -48,12 +49,12 @@ static func pack(c: Cars.Car) -> Color:
 var _bar: MultiMesh; var _bn := 0
 var _an := {}; var _nn := 0; var _kn := {}; var _rn := {}
 func begin() -> void:
-	_nn = 0; _bn = 0
+	_nn = 0; _bn = 0; game.wings.begin()
 	for k in _add: _an[k] = 0
 	for k in _fk: _kn[k] = [0, 0, 0]
 	for k in _rd: _rn[k] = 0
 func finish(night: float) -> void:
-	_holes()
+	_holes(); game.wings.finish()
 	for k in _add: _add[k].visible_instance_count = _an[k]
 	for k in _fk: for q in 3: _fk[k][q].visible_instance_count = _kn[k][q]
 	for k in _rd: _rd[k].visible_instance_count = _rn[k]
@@ -77,6 +78,7 @@ func neon(c: Cars.Car, night: float) -> void:
 static func swell(x: float, z: float, t: float) -> float: return sin(x * .21 + t * 1.1) * .06 + sin(z * .17 - t * .9) * .07 + sin((x + z) * .09 + t * .6) * .06
 ## 탈것 하나의 자리와 기울기
 func pose(c: Cars.Car) -> Transform3D:
+	if Wings.air(c): return Transform3D(Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis(Vector3.BACK, c.roll), Vector3(c.x, c.y, c.z))
 	if boat(c):
 		var t := Time.get_ticks_msec() * .001; var f := c.fwd(); var r := Vector2(f.y, -f.x); var k: float = (1.0 + game.weather.wet) * (.6 if c.spec.L > 5 else 1.0); var L: float = c.spec.L * .4; var h := swell(c.x, c.z, t) * k; var a := swell(c.x + f.x * L, c.z + f.y * L, t) * k; var b := swell(c.x + r.x, c.z + r.y, t) * k
 		return Transform3D(Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch - (a - h) / L) * Basis(Vector3.BACK, c.roll + (b - h)), Vector3(c.x, c.y + h + c.bob, c.z))
@@ -86,6 +88,7 @@ func pose(c: Cars.Car) -> Transform3D:
 
 func draw(c: Cars.Car, cnt: Array, ns: Dictionary, wn: Dictionary, away: float, seen: bool, night: float) -> void:
 	var K: Cars = game.cars; var t := c.type; var q: Dictionary = Cars.info[t]; var T := pose(c); var pk := pack(c)
+	if Wings.air(c): away *= .45 # 큰 것은 멀리서도 자세히
 	if away < 60 and ns[t] < 16: var ks: int = ns[t]; ns[t] += 1; K._ms[t].set_instance_transform(ks, T); K._ms[t].set_instance_custom_data(ks, pk)
 	var mine: bool = c == game.car; var F := T
 	if q.has("tilt"): var ax := Vector3(0, cos(q.tilt), -sin(q.tilt)); var hd := Vector3(q.head[0], q.head[1], q.head[2]); F = T * Transform3D(Basis(ax, -c.steer * .5 / (1 + absf(c.speed()) * .12)), hd) * Transform3D(Basis(), -hd)
@@ -104,6 +107,7 @@ func draw(c: Cars.Car, cnt: Array, ns: Dictionary, wn: Dictionary, away: float, 
 			var wm: MultiMesh = K._wh[w][fl]; wm.set_instance_transform(i, (F if e == 0 else T) * Transform3D(Basis(Vector3.RIGHT, c.spin * .33 / (q.rf if e == 0 else q.rr)), Vector3(0, q.rf if e == 0 else q.rr, q.zf if e == 0 else q.zr))); wm.set_instance_color(i, rc); wn[w][fl] = i + 1
 	if c.driver and not mine and not c.dead and not c.down and lv < 3 and _rn[t] < 8: var i: int = _rn[t]; _rd[t].set_instance_transform(i, T); _rd[t].set_instance_custom_data(i, Color(Cars.SHIRT[id % Cars.SHIRT.size()])); _rn[t] = i + 1
 	if bike(c): neon(c, night)
+	elif Wings.air(c): game.wings.draw(c, T, pk, col, away)
 	if q.has("bar") and _bn < 11: # 경광등
 		var hot: bool = c.mode == "police" and game.stars > 0 and not c.dead; var ph := (Time.get_ticks_msec() / 130) % 2 == 0
 		for e in 2: _bar.set_instance_transform(_bn, T * Transform3D(Basis(), Vector3(q.bar[0] * (1 if e else -1), q.bar[1], q.bar[2]))); _bar.set_instance_color(_bn, (Color(3, .15, .1) if e else Color(.15, .3, 3.2)) if hot and (e == 0) == ph else (Color(.5, .08, .06) if e else Color(.06, .1, .5))); _bn += 1

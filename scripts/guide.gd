@@ -8,6 +8,7 @@ const TIPS := {
 	walk = "왼쪽을 밀면 걷고, 원 밖까지 밀면 달려요. 오른쪽을 끌면 둘러봐요",
 	menu = "오른쪽 위 일시정지를 누르고 “할 거리”를 보면 가까운 놀거리를 찾아 줘요",
 	car = "자동차 단추를 누르면 타요. 남의 차를 타는 걸 누가 보면 신고해요",
+	sky = "지도의 할 거리에서 “하늘 날기”를 고르면 헬기와 비행기가 있는 곳을 알려 줘요. 사거나 훔쳐 탈 수 있어요",
 	drive = "손 브레이크를 누르고 꺾으면 미끄러지며 돌아요",
 	stars = "별이 뜨면 경찰 눈에서 벗어나 숨으세요. 옥상과 물속에서는 따돌리기 쉬워요",
 	ladder = "이 사다리로 옥상에 갈 수 있어요. 옥상에는 사람도 있고 지도 조각도 숨어 있어요",
@@ -39,7 +40,7 @@ func want() -> String:
 	if not me.mo.is_empty() or me.down > 0 or inside: return ""
 	if not seen("walk"): return "walk"
 	if not seen("low") and game.health < 35: return "low"
-	if game.car: return "drive" if not seen("drive") and game.car.speed() > 12 and not Rides.boat(game.car) else ""
+	if game.car: return "drive" if not seen("drive") and game.car.speed() > 12 and not Rides.boat(game.car) and not Wings.air(game.car) else ""
 	if not seen("ladder") and game.moves.label() == "사다리 오르기": return "ladder"
 	if not seen("roof") and me.y > City.ground(v.x, v.y) + 5 and City.stand(v.x, v.y, me.y) != null: return "roof"
 	if not seen("camp") and game.camp.label() == "불가에 앉기": return "camp"
@@ -56,7 +57,7 @@ func want() -> String:
 	if not s.is_empty(): return ("job" if not seen("job") else "") if s.k == "job" else "shop" if not seen("shop") else ""
 	if not seen("sea") and World.land(v.x, v.y) < 1.6 and me.y < 2.5 and _shore(v): return "sea"
 	if not seen("car") and game.nearest_car() != null: return "car"
-	return "menu" if not seen("menu") and _play > 240 else ""
+	return "menu" if not seen("menu") and _play > 240 else "sky" if not seen("sky") and _play > 150 and seen("car") else ""
 func _shore(v: Vector2) -> bool:
 	for q in 8: var o := v + Vector2.from_angle(q * TAU / 8) * 9; if World.land(o.x, o.y) < World.SEA - .5: return true
 	return false
@@ -76,11 +77,12 @@ func things() -> Array:
 	var si := []; for i in S.list.size(): if not S.seen(i): si.append(S.list[i][1])
 	var jobs := []; var boats := []; for p in game.shops.places: if p.k == "job": jobs.append(p.at)
 	for p in game.shops.places: if p.k == "boat": boats.append(p.at)
+	var airs := []; for p in game.shops.places: if p.k == "air": airs.append(p.at)
 	var pens := []; for k in World.side: for s in World.side[k]: if s[2] == "pasture": pens.append(s[0])
 	var bars := []; for p in game.rooms.list: if p.k == "bar": bars.append(p.at + p.street * 2)
 	var war := []; for i in game.crew.open_lairs(): war.append(game.crew.spots[i])
 	return ([["핀치 패 근거지", "%d/4 무너뜨림" % game.crew.lairs.size(), war, "#e8502f"]] if war.size() else []) + [["위험한 구역", "%d/%d 정리함" % [game.turf.count(), Turf.ZONES.size()], range(Turf.ZONES.size()).filter(func(i): return not game.turf.quiet(i)).map(func(i): return game.turf.spots[i]), "#e8502f"], ["부하 구하기", "술집", bars, "#ff9a5a"], ["부업과 레이스", "돈 벌기", jobs, "#ffe14d"], ["가라앉은 배", "보물 %d/%d" % [R.count("rel", 8), 8], wr, "#6fd3e8"], ["옥상의 지도 조각", "%d/%d" % [R.maps(), Relics.MAPS.size()], mp, "#d8c49a"], ["볼거리", "%d/%d" % [S.count(), S.list.size()], si, "#ffc22e"],
-		["사냥", "가죽 팔기, 텐트", game.shops.places.filter(func(p): return p.id in ["gun4", "gun5"]).map(func(p): return p.at), "#c9a26a"], ["낚시", "%d가지 잡음" % game.outdoors.kinds(), World.piers.map(func(q): return q.a + q.d * (q.L - 4)), "#6fd3e8"], ["배 타기", "보트 가게", boats, "#4fd6c0"], ["목장의 말", "말 타기", pens, "#c99a6a"], ["농구", "3점 대결, 1대1", World.courts.map(func(q): return q.at), "#ff8a3a"], ["놀이기구", "관람차, 롤러코스터", Sights.RIDES.keys().map(func(k): return S.door(k)), "#ff9ad0"], ["불가와 온천", "쉬면 체력이 차요", game.outdoors.fires.map(func(q): return q[0]), "#ff9a55"]]
+		["사냥", "가죽 팔기, 텐트", game.shops.places.filter(func(p): return p.id in ["gun4", "gun5"]).map(func(p): return p.at), "#c9a26a"], ["낚시", "%d가지 잡음" % game.outdoors.kinds(), World.piers.map(func(q): return q.a + q.d * (q.L - 4)), "#6fd3e8"], ["하늘 날기", "비행기와 헬기 가게", airs, "#9fd0ff"], ["하늘 고리", "%d/3 기록 세움" % game.wings.hoops.done(), game.wings.hoops.starts(), "#4fc3ff"], ["배 타기", "보트 가게", boats, "#4fd6c0"], ["목장의 말", "말 타기", pens, "#c99a6a"], ["농구", "3점 대결, 1대1", World.courts.map(func(q): return q.at), "#ff8a3a"], ["놀이기구", "관람차, 롤러코스터", Sights.RIDES.keys().map(func(k): return S.door(k)), "#ff9ad0"], ["불가와 온천", "쉬면 체력이 차요", game.outdoors.fires.map(func(q): return q[0]), "#ff9a55"]]
 func near(l: Array) -> Array: var me := Vector2(game.px, game.pz); var o := l.duplicate(); o.sort_custom(func(a, b): return a.distance_squared_to(me) < b.distance_squared_to(me)); return o
 func go(k: String, l: Array) -> void:
 	var o := near(l); if o.is_empty(): return

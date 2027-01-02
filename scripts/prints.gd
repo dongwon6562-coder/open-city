@@ -52,7 +52,7 @@ func tick(dt: float, eye: Vector3, snow: float, fall: float) -> void:
 		if p.down > 0 or not _last.has(id) or _last[id] == s or p.speed < .2 or p.y - World.land(p.x, p.z) > .35: continue
 		var sd := .10 if s % 2 else -.10; foot(p.x + cos(p.yaw) * sd, p.z - sin(p.yaw) * sd, p.yaw)
 	for c in game.cars.list:
-		if absf(c.x - eye.x) > HALF or absf(c.z - eye.z) > HALF or c.spec.get("cls", "") == "boat": continue
+		if absf(c.x - eye.x) > HALF or absf(c.z - eye.z) > HALF or c.spec.get("cls", "") in ["boat", "air"]: continue
 		var id: int = c.get_instance_id(); var at := Vector2(c.x, c.z); var old: Array = _last.get(id, [])
 		if old.size() and old[0].distance_squared_to(at) < .04: now[id] = old; continue
 		now[id] = [at, c.yaw]; if old.is_empty() or old[0].distance_to(at) > 6 or not c.grounded or c.y - World.land(c.x, c.z) > .5: continue

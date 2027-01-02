@@ -869,6 +869,7 @@ func _grove(me: Mesh, n: int, ab: AABB, shadow: bool) -> MultiMesh:
 	var mm := Geo.multi(root, me, 0, false, shadow); mm.use_custom_data = true; mm.use_colors = not shadow; mm.instance_count = n; mm.custom_aabb = ab; return mm
 func _instances() -> void:
 	var S: Dictionary = City.shared; var cells := {}
+	for e: String in World.sites: if e.begins_with("heli"): var s: Array = World.sites[e]; var o := Vector2(float(s[0]), float(s[1])); _trees = _trees.filter(func(q: Array) -> bool: return Vector2(float(q[0]), float(q[1])).distance_to(o) > 21.0) # 헬기가 뜨고 내릴 자리
 	for t in _trees:
 		if _kits.any(func(e): return absf(float(e[1]) - float(t[0])) + absf(float(e[2]) - float(t[1])) < 1.7 and String(e[0]) != "manhole") or _bins.any(func(e): return absf(float(e.x) - float(t[0])) + absf(float(e.y) - float(t[1])) < 1.3) or _hyd.any(func(e): return absf(float(e.x) - float(t[0])) + absf(float(e.y) - float(t[1])) < 1.1): continue # 길가 물건을 뚫고 자라지 않게
 		if not World.on_way(t[0], t[1], 200.0).is_empty() or not World.on_way(float(t[0]) + 2, float(t[1]) + 2, 200.0).is_empty() or not World.on_way(float(t[0]) - 2, float(t[1]) - 2, 200.0).is_empty(): continue

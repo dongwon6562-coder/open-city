@@ -252,6 +252,20 @@ func _stall(c: Color) -> void:
 	for q in 2: var ex := -8.0 + q * 16; b._b("plain", ex, 5).box(ex, -.5, 5, .18, 6.2, .18, Color("#e9e6dc")); b.circle_col(ex, 5, .15, 5)
 	for e in 11: var f := e / 10.0; b._b("win", 0, 5).box(-8 + f * 16, 5.6 - sin(f * PI) * .9, 5, .22, .22, .22, Color.WHITE)
 
+# ---------- 헬기장 ----------
+func _heli() -> void: # 둥근 콘크리트 바닥에 H, 둘레의 불, 바람 자루
+	var g := big(0, 0); var n := 28; var cc := Color("#8d8f8c"); var wh := Color("#eceae0"); var ye := Color("#e0a92c")
+	for q in n:
+		var a := q * TAU / n; var e := (q + 1) * TAU / n; var p := Vector3(cos(a) * 8.0, 0, sin(a) * 8.0); var u := Vector3(cos(e) * 8.0, 0, sin(e) * 8.0); g.tri(Vector3.ZERO, u, p, cc); var d := Vector3(0, -1.6, 0); var m := ((p + u) / 2).normalized(); g.quad((p + u + d) / 2, (u - p) / 2, d / 2, m, cc.darkened(.3)); g.quad((p + u + d) / 2, (p - u) / 2, d / 2, m, cc.darkened(.3))
+	if b.lite: return
+	var k := b._b("plain", 0, 0)
+	for q in n: var a := (q + .5) * TAU / n; var o := Vector3(cos(a), 0, sin(a)); k.quad(o * 7.0 + Vector3(0, .02, 0), Vector3(-o.z, 0, o.x) * .80, o * .16, Vector3.UP, ye)
+	for s: float in [-1.0, 1.0]: k.flat(s * 1.55, .02, 0, .62, 5.2, wh)
+	k.flat(0, .02, 0, 2.6, .62, wh)
+	for q in 10: var a := q * TAU / 10; b._b("win", 0, 0).box(cos(a) * 7.7, 0, sin(a) * 7.7, .16, .10, .16, Color.WHITE)
+	k.box(9.6, -1.0, 4, .10, 5.6, .10, Color("#c9c6bd")); b.circle_col(9.6, 4, .15, 5) # 바람 자루
+	for q in 4: k.box(9.9 + q * .42, 4.30 - q * .07, 4, .42, .34 - q * .05, .34 - q * .05, Color("#e8641e") if posmod(q, 2) == 0 else wh)
+
 # ---------- 공항 ----------
 static func plane_mesh() -> ArrayMesh:
 	var g := Geo.new(); var wh := Color("#f1f1ee"); var bl := Color("#2f6f9c"); var rings := []

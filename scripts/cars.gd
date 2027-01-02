@@ -20,6 +20,8 @@ const TYPES := {
 	speed = {cls = "boat", name = "청새치 모터보트", L = 6.1, W = 2.32, max = 34.0, acc = 10.5, hp = 140.0, h = 1.25, m = 2.0, gp = 30.0, soft = 1.0, turn = 1.45, keel = 1.7, lift = .19, bank = 1.0, draft = .62, snd = "out"},
 	fisher = {cls = "boat", name = "갈매기 어선", L = 7.8, W = 2.95, max = 14.0, acc = 3.6, hp = 260.0, h = 2.45, m = 6.0, gp = 30.0, soft = 1.0, turn = .75, keel = 2.6, lift = .06, bank = .5, draft = .82, snd = "tug"},
 	patrol = {cls = "boat", name = "경찰 보트", L = 7.2, W = 2.8, max = 36.0, acc = 12.0, hp = 220.0, h = 2.3, m = 3.4, gp = 30.0, soft = 1.0, turn = 1.35, keel = 1.9, lift = .13, bank = .7, draft = .70, snd = "out"},
+	chop = {cls = "air", name = "잠자리 헬기", L = 9.6, W = 2.2, max = 54.0, acc = 9.5, hp = 150.0, h = 3.0, m = 1.8, gp = 30.0, soft = 1.0, turn = 1.0, climb = 9.5, sink = 9.0, snd = ""},
+	prop = {cls = "air", name = "왜가리 경비행기", L = 8.0, W = 1.6, max = 72.0, acc = 7.2, hp = 130.0, h = 2.9, m = 1.2, gp = 30.0, soft = 1.0, turn = 1.0, stall = 23.0, snd = "prop"},
 }
 const PAINT := ["#f1f1ee", "#f1f1ee", "#e4e2da", "#16181b", "#16181b", "#c3c7ca", "#9aa0a5", "#5b6066", "#3a3f46", "#1f3f6b", "#2d6fa8", "#a5231f", "#6d1a1e", "#27453a", "#c9b79a", "#b5651d"]
 
@@ -35,6 +37,7 @@ class Car:
 	var mode := "park" # park, traffic, police, flee, player
 	var stuck := 0.0; var rev := 0.0; var ignore := 0.0; var wait := 0.0; var path := PackedVector2Array(); var pt := 0.0
 	var gun_t := 2.0; var burst := 0; var mission := false; var driver := true; var officer = null; var hit_t := 0.0; var honk := 0.0; var gone := false; var own := -1; var lock := false; var alarm := 0.0; var cp := 0; var place := 0; var dmg := Color(0, 0, 0, 0); var gear := 0; var rpm := .3; var shift := 0.0; var dive := 0.0; var divev := 0.0; var rollv := 0.0; var bob := 0.0; var bobv := 0.0; var hold := 0.0; var role := 0; var skill := 1.0; var mod := {}; var boost := false; var nos := 1.0; var pop := 0.0; var down := false; var side := 1.0; var rw := 0.0; var flat := 0; var slip := 0.0; var panic := 0.0; var nerve := 0; var slump := 0.0; var slot := ""; var pit := 0.0; var hush := false; var on := 0; var held := false; var bent := 0.0; var cough := 0.0; var soilt := 0.0; var lift := 0.0; var spun := false ## 터진 바퀴, 뒤가 흐르는 시간, 겁먹음, 쓰러진 운전자, 작전 자리(pursuit.gd), 꾸민 것, 니트로, 앞바퀴 들기, 쓰러짐, 멈춘 뒤 후진으로 넘어가기까지
+	var rot := 0.0; var push := 0.0; var agl := 0.0; var aspd := 0.0 ## 하늘을 나는 것(wings.gd): 날개가 도는 정도, 앞뒤로 민 만큼, 땅에서의 높이, 비행기의 빠르기
 	func fwd() -> Vector2: return Vector2(sin(yaw), cos(yaw))
 	func fix() -> void: hp = spec.hp; flat = 0; bent = 0; cough = 0; dmg = Color(0, 0, 0, 0)
 	func speed() -> float: return vx * sin(yaw) + vz * cos(yaw)
@@ -109,6 +112,7 @@ func make(type: String, x: float, z: float, yaw: float, mode := "park", col := "
 # ---------- 물리 ----------
 func step(c: Car, dt: float) -> void:
 	if c.spec.has("cls") and c.spec.cls == "boat": rides.sail(c, dt); return
+	if c.spec.has("cls") and c.spec.cls == "air": game.wings.step(c, dt); return
 	var f := c.fwd(); var r := Vector2(-f.y, f.x); var bike: bool = c.spec.has("cls"); var far_ := c.mode == "traffic" and absf(c.x - game.px) + absf(c.z - game.pz) > 60 # 멀리 있는 차는 좌우 기울기와 가운데 부딪힘을 건너뛴다
 	var vf := c.vx * f.x + c.vz * f.y; var vr := c.vx * r.x + c.vz * r.y; var s := c.spec
 	if c != game.car and not c.held and not c.bus and not far_: # 다른 차도 바닥을 탄다. 가끔씩만 잰다
@@ -477,8 +481,8 @@ func manage(dt: float) -> void:
 		var d := Vector2(c.x - game.px, c.z - game.pz).length()
 		if c == game.car or c.mission or (c.own >= 0 and not c.dead and d < 330): continue
 		var seen: bool = game.on_screen(c.x, c.z)
-		if (d > (300 if wild else 210) and not seen) or d > (420 if wild else 270) or (c.dead and c.burn > 14 and not seen) or (c.mode == "police" and game.stars == 0 and d > 100 and not seen and cops > 1): c.gone = true; continue
-		if c.mode == "park" and not seen and d > 150: c.gone = true; continue
+		if (d > (300 if wild else 210) and not seen or d > (420 if wild else 270)) and not Wings.air(c) or (c.dead and c.burn > 14 and not seen) or (c.mode == "police" and game.stars == 0 and d > 100 and not seen and cops > 1): c.gone = true; continue
+		if c.mode == "park" and not seen and d > (150 if not Wings.air(c) else 420): c.gone = true; continue
 		match c.mode:
 			"traffic":
 				if c.e and c.e.k in ["hw", "ramp"]: hw += 1
@@ -587,6 +591,7 @@ func draw(night: float) -> void:
 		if not seen and away > 75: continue
 		if c.spec.has("cls"):
 			rides.draw(c, n[c.type], ns, wn, away, seen, night)
+			if c.spec.cls == "air" and seen and si < CAP and c.agl < 70.0: var u := 1 - c.agl / 90.0; _blob.set_instance_transform(si, Transform3D(Basis(Vector3.UP, c.yaw) * Basis.from_scale(Vector3(4.5, 1, 8.5) * u), Vector3(c.x, maxf(Wings.floor_at(c.x, c.z, c.y), World.SEA) + .07, c.z))); si += 1
 			if seen and c.spec.cls == "bike" and si < CAP: _blob.set_instance_transform(si, Transform3D(Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis.from_scale(Vector3(1.0 if not c.down else 1.7, 1, c.spec.L * 1.3)), Vector3(c.x, City.ground(c.x, c.z, c.y) + .04, c.z))); si += 1
 			if seen and night > .05 and c.driver and not c.dead and c.spec.cls == "bike" and bi < CAP: _beam.set_instance_transform(bi, Transform3D(Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, c.pitch) * Basis.from_scale(Vector3(4.5, 1, 14)), Vector3(c.x, c.y + .09, c.z) + Basis(Vector3.UP, c.yaw) * Vector3(0, 0, 7.6))); bi += 1
 			continue

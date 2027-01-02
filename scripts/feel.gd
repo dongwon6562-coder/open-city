@@ -47,7 +47,7 @@ func setup(g) -> void: game = g
 
 func tick(dt: float) -> void:
 	var c: Cars.Car = game.car; _t += dt; _swap -= dt
-	if c == null or c.dead or Rides.boat(c): _thr = 0; return
+	if c == null or c.dead or Rides.boat(c) or Wings.air(c): _thr = 0; return
 	if not c.held: c.on = ground(c.x, c.z, c.y)
 	var v := absf(c.speed()); var bike := Rides.bike(c); var s := soil(c); var amp: float = s[4] * clampf(v / 18, 0, 1)
 	if c.grounded and amp > 0: # 울퉁불퉁한 바닥: 차체가 출렁이고 손에 잔떨림이 온다
@@ -89,7 +89,7 @@ func _tell(c, v: float) -> void:
 
 ## 소리: 바닥마다 다른 바퀴 소리와 덜컹거림
 func sound(c) -> void:
-	var v: float = absf(c.speed()) if c and not c.dead and not Rides.boat(c) else 0.0; var go: bool = v > 1 and c.grounded; var k := clampf(v / 24, 0, 1)
+	var v: float = absf(c.speed()) if c and not c.dead and not Rides.boat(c) and not Wings.air(c) else 0.0; var go: bool = v > 1 and c.grounded; var k := clampf(v / 24, 0, 1)
 	Sfx.loop("gravel", k * (.62 if c.on == DIRT else .3 if c.on == SAND else 0.0) if go else 0.0, .75 + v * .013)
 	Sfx.loop("turf", k * .5 if go and c.on in [GRASS, SAND] else 0.0, .8 + v * .012)
 	Sfx.loop("rattle", clampf(maxf(absf(c.bent) * 1.2, maxf(c.dmg.r, c.dmg.g) - .45), 0, 1) * k * .55 + (soil(c)[4] * k * .16 if Feel.kind(c)[0] == "a" or c.type in ["van", "bus"] else 0.0) if go and not Rides.bike(c) else 0.0, .8 + v * .012)

@@ -25,7 +25,7 @@ var state := "title" # title, play, down
 var me: People.Person
 var car: Cars.Car = null
 var px := 0.0; var pz := 0.0
-var health := 100.0; var cash := 0; var moves: Moves; var relics: Relics; var guide: Guide; var hour := 16.9
+var health := 100.0; var cash := 0; var moves: Moves; var wings: Wings; var relics: Relics; var guide: Guide; var hour := 16.9
 var heat := 0.0; var stars := 0; var unseen := 0.0; var last_seen := Vector2.ZERO; var seen := false; var bust := 0.0
 var cam_yaw := 0.0; var cam_turn := 0.0; var cam_pitch := .2; var cam_free := 0.0; var cam_dist := 5.0; var shake := 0.0; var cam_pos := Vector3.ZERO
 var enter_t := 0.0; var down_t := 0.0; var down_why := ""; var hurt_t := 0.0; var fly_t := 0.0
@@ -33,7 +33,7 @@ var _lamp_t := 0.0; var _hid := []
 var traffic_max := 15; var ped_max := 24
 var meter: Meter; var feel: Feel; var quality := 2; var auto_quality := true; var _slow := 0.0; var _fps := 60.0
 var sens := 1.0; var keep := Keep.new() ## 진행 지키기(keep.gd)
-var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true, cabin = false, tips = true} ## 조작 설정
+var opt := {aim = .6, flip = false, assist = 2, arrows = false, follow = true, radio = true, cabin = false, tips = true, stickup = false} ## 조작 설정
 var _turn := Vector2.ZERO; var _off := Vector3.ZERO; var _was_tgt := Vector3.ZERO; var _was_car := false; var _back_t := 0.0; var _cy := 0.0; var _side := .42; var peek := 0.0 ## 카메라: 덜 돈 만큼, 타고 내릴 때 이어 주는 거리, 뒤로 간 시간, 부드러운 높이
 var mv := Vector2.ZERO; var jump_t := 0.0; var board: Cars.Car = null; var board_t := 0.0 ## 걷는 속도, 미리 누른 점프, 타러 가는 차
 var night := 0.0; var _env_t := 0.0
@@ -51,7 +51,7 @@ func _ready() -> void:
 	City.build(self)
 	_environment(); _markers(); _effects()
 	cam = Camera3D.new(); cam.far = 3600; cam.near = .15; add_child(cam); cam.current = true
-	cars = Cars.new(); add_child(cars); cars.setup(self)
+	wings = Wings.new(); add_child(wings); cars = Cars.new(); add_child(cars); cars.setup(self)
 	people = People.new(); add_child(people); people.setup(self)
 	fight = Fight.new(); add_child(fight); fight.setup(self); brawl = Brawl.new(); add_child(brawl); brawl.setup(self); guns = Gunplay.new(); add_child(guns); guns.setup(self); cover = Cover.new(); cover.game = self; add_child(cover); moves = Moves.new(); add_child(moves); moves.setup(self); squad = Squad.new(); squad.game = self; add_child(squad)
 	weather = Weather.new(); add_child(weather); weather.setup(self)
@@ -136,11 +136,11 @@ func _set_env() -> void:
 	if me and me.inside: env.ambient_light_color = Color("#e8e4da"); env.ambient_light_energy = .36; sun.light_energy = 0
 	env.ambient_light_sky_contribution = 0.0 if me and me.inside else .45
 	RenderingServer.global_shader_parameter_set("indoor_k", float(me != null and me.inside))
-	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(2300, 120, fg); env.fog_density = lerpf(.78, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
+	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(2300 + minf(City.lift, 400.0) * 6.0, 120, fg); env.fog_density = lerpf(.78, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", smoothstep(.7, 1.0, night) * (1 - maxf(cl, fg))); sky.set_shader_parameter("night", night); sky.set_shader_parameter("city", lerpf(1.0, .12, smoothstep(1300, 3200, maxf(absf(px), absf(pz))))) # 도시에서는 불빛이 하늘에 번져 별이 적다
 	glow_map.aim(dir, sun.light_color, sun.light_energy * float(day)); City.set_night(night)
 	if moves and moves.eye: var w := Color(.10, .37, .40).lerp(Color(.012, .045, .06), night); env.fog_light_color = w; env.fog_depth_begin = .5; env.fog_depth_end = 26; env.fog_density = 1.0; env.fog_depth_curve = .75; env.fog_sky_affect = 1.0; env.fog_aerial_perspective = 0.0; env.fog_sun_scatter = 0.0; sun.light_energy *= .45 # 물속은 몇 걸음 앞만 보인다
-	else: env.fog_sky_affect = 0.0; env.fog_aerial_perspective = .55; env.fog_sun_scatter = .12
+	else: env.fog_sky_affect = 0.0; env.fog_aerial_perspective = lerpf(.55, 1.0, clampf(City.lift / 120.0, 0, 1)); env.fog_sun_scatter = .12 # 하늘에서는 먼 바다의 안개가 그 뒤 하늘과 같은 색이라야 띠가 지지 않는다
 	for e in [["sky_top", tp.lerp(hz, fg * .8)], ["sky_hor", hz]]: var q: Color = e[1].srgb_to_linear(); RenderingServer.global_shader_parameter_set(e[0], Vector3(q.r, q.g, q.b))
 
 ## 밤: 가까운 가로등 몇 개와 내 차 전조등만 진짜 빛으로 켠다
@@ -300,11 +300,11 @@ func _camera(dt: float) -> void:
 	if me.mo and me.mo.k in ["swim", "float"]: tgt.y = maxf(World.SEA + .35, me.y) if me.y > Moves.FLOAT - .35 else me.y + 1.1; want = 3.6
 	if saddle.on: tgt = Vector3(px, me.y + 2.05, pz); want = 4.9 + hs * .09
 	if car:
-		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + (.35 if not Rides.bike(car) else .08), pz); want = (6.3 if not Rides.bike(car) else 4.1) + car.spec.L * .22 + (4.6 if car.spec.has("big") else 0.0) + absf(v) * .035
+		v = car.speed(); tgt = Vector3(px, car.y + car.spec.h + (.35 if not Rides.bike(car) else .08), pz); want = (6.3 if not Rides.bike(car) else 4.1) + (2.6 if Wings.air(car) else 0.0) + car.spec.L * .22 + (4.6 if car.spec.has("big") else 0.0) + absf(v) * .035
 		_back_t = _back_t + dt if v < -2 else 0.0
 		if opt.follow and cam_free <= 0 and absf(v) > 2 and (v > 0 or _back_t > .9): # 잠깐 후진할 때는 돌지 않는다
 			var to := atan2(car.vx, car.vz) + clampf(car.w * .16, -.22, .22) if v > 0 else car.yaw + PI
-			cam_yaw = lerp_angle(cam_yaw, to, minf(1, (1.5 + absf(v) * .09) * dt * clampf(-cam_free * 2.5, .15, 1))); cam_pitch = lerpf(cam_pitch, .17, 1.8 * dt)
+			cam_yaw = lerp_angle(cam_yaw, to, minf(1, (1.5 + absf(v) * .09) * dt * clampf(-cam_free * 2.5, .15, 1))); cam_pitch = lerpf(cam_pitch, .17 if not Wings.air(car) else clampf(.20 + car.pitch * (.75 if not Wings.heli(car) else .15) + (.10 if Wings.heli(car) and not car.grounded else 0.0), -.3, .8), 1.8 * dt)
 	elif cam_free <= -1 and (me.speed > 2.5 or hs > 2.5) and absf(hud.stick.x) > .25 and not aim: cam_yaw -= hud.stick.x * .9 * dt
 	if _was_car != (car != null or saddle.on != null): _off = _was_tgt - tgt; _was_car = car != null or saddle.on != null; _cy = tgt.y # 타고 내릴 때 화면이 튀지 않게
 	if _off.length() > 14: _off = Vector3.ZERO
@@ -416,7 +416,7 @@ func nearest_car() -> Cars.Car:
 		if Rides.boat(c):
 			d = maxf(0, d - c.spec.L * .35)
 			if d < bd and not c.dead and absf(c.y - me.y) < 3.2 and absf(c.speed()) < 5 and c.mode != "cruise" and not (c.driver and c.mode == "police"): bd = d; best = c
-		elif (d if not c.spec.has("big") else maxf(0, d - 2.6)) < bd and not c.dead and absf(c.y - me.y) < 1.5 and Vector2(c.vx, c.vz).length() < 9: bd = d; best = c
+		elif (maxf(0, d - 2.6) if c.spec.has("big") else maxf(0, d - 1.4) if Wings.air(c) else d) < bd and not c.dead and absf(c.y - me.y) < 1.5 and Vector2(c.vx, c.vz).length() < 9: bd = d; best = c
 	return best
 
 func toggle_car() -> void:
@@ -424,6 +424,7 @@ func toggle_car() -> void:
 	if saddle.on: saddle.toggle(); return
 	if state != "play" or enter_t > 0: return
 	if board: board = null; return
+	if Wings.air(car) and wings.get_off(): return
 	if car and Rides.boat(car): # 배에서는 뭍이나 부두 가까이에서만 내린다
 		var v := Rides.ashore(car); if v == Vector2.INF and car.dead: v = World.keep(car.x, car.z)
 		var wet := v == Vector2.INF
@@ -545,6 +546,7 @@ func _walk(dt: float) -> void:
 	if floorf(pv / PI) != floorf(me.phase / PI) and not me.air: Sfx.play("step" if me.inside or me.y > World.land(me.x, me.z) + .4 else "snow" if weather.deep(me.x, me.z) else "step" if World.paved(me.x, me.z) else "grass", clampf(.08 + me.speed * .035, .1, .34), randf_range(.92, 1.08))
 
 func _drive(_dt: float) -> void:
+	if Wings.air(car): var py: float = hud.stick.y; car.push = -signf(py) * pow(clampf((absf(py) - .08) / .87, 0, 1), 1.3) * (-1.0 if opt.get("stickup", false) and not Wings.heli(car) else 1.0)
 	car.st = clampf(hud.steer, -1, 1); car.thr = hud.gas if me.via.is_empty() else 0.0; car.brake = hud.brake; car.hand = hud.hand; var lv := int(car.mod.get("nos", 0))
 	var was := car.boost; car.boost = hud.nos and lv > 0 and car.nos > .02 and car.thr > .1 and not car.dead; car.nos = clampf(car.nos - _dt / (1.6 + 1.1 * lv) if car.boost else car.nos + _dt / 22.0, 0, 1)
 	if car.boost and not was: Sfx.play("swing", .9, .6); shake = .35
@@ -558,7 +560,7 @@ func harm(d: float) -> void:
 	if story.held(): return
 	d *= camp.tough()
 	health -= d; hurt_t = 4; Sfx.buzz(60, clampf(d * .03, .3, 1))
-	if not car and d > 4: Sfx.voice("ugh", me.fem, Vector3(px, me.y + 1.6, pz), .7)
+	if not car and d > 4 and health > 0: Sfx.voice("ugh", me.fem, Vector3(px, me.y + 1.6, pz), .7)
 	if health <= 0 and state == "play": go_down("쓰러졌다")
 
 func bump(v: float) -> void:
@@ -624,7 +626,7 @@ func car_hit(c: Cars.Car, by: Cars.Car, v: float) -> void:
 	if by == car and v > 4: pursuit.scare(c)
 
 func car_dead(c: Cars.Car) -> void:
-	if c == car: hud.toast("차가 불타고 있어요. 빨리 내리세요!")
+	if c == car: hud.toast("떨어지고 있어요! 빨리 뛰어내리세요!" if wings.aloft() else "불이 붙었어요. 빨리 내리세요!" if Wings.air(c) else "차가 불타고 있어요. 빨리 내리세요!")
 	elif c.mode == "police": crime(.5); pursuit.wrecked(c)
 
 # ---------- 미션과 부업 ----------
@@ -680,7 +682,7 @@ func _physics_process(dt: float) -> void:
 		elif not sights.ride and not street.transit.ride: _walk(dt)
 	elif car: car.thr = 0; car.brake = .5; car.st = 0
 	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); squad.cars(dt); City.at = 8; people.tick(dt)
-	saddle.tick(dt); moves.tick(dt)
+	saddle.tick(dt); moves.tick(dt); wings.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	else: _unwall()
 	px = me.x; pz = me.z
@@ -705,7 +707,9 @@ func wake() -> void:
 	cars.list = cars.list.filter(func(c): return not c.gone); people.list = people.list.filter(func(p): return p.kind != "cop")
 
 func _world(dt: float) -> void:
-	if car and car.dead and car.burn > 4.5: # 폭발
+	if car and car.dead and car.burn > 4.5 and Wings.air(car):
+		if car.grounded: wings._boom(car)
+	elif car and car.dead and car.burn > 4.5: # 폭발
 		var c := car; toggle_car()
 		for i in 14: puff(Vector3(c.x, c.y + 1, c.z), Vector3(randf() - .5, randf(), randf() - .5) * 11, 1.6, 2.5, .7, Color(3, 1.3, .3, .9))
 		Sfx.play("splash" if World.land(px, pz) < .3 else "crunch"); shake = 1.2; harm(70)
@@ -719,7 +723,7 @@ func _world(dt: float) -> void:
 		gps_t = 1.0; var t = target
 		if t == null and active < 0 and way_pt == null and mi < missions.size() and story.ringing(): t = missions[mi].at
 		gps_far = t == null and way_pt != null; if gps_far: t = way_pt
-		gps = City.route(px, pz, t.x, t.y, true, me.y) if t != null and not story.wet() else PackedVector2Array()
+		gps = PackedVector2Array([Vector2(px, pz), Vector2(t.x, t.y)]) if t != null and wings.aloft() else City.route(px, pz, t.x, t.y, true, me.y) if t != null and not story.wet() else PackedVector2Array()
 		if jobs.on() and jobs.dirt(): gps = jobs.ahead() # 흙길 경주는 지도에 없는 길이다
 		if gps_far and Vector2(px, pz).distance_to(way_pt) < 14: way_pt = null; hud.toast("목적지에 도착했어요"); Sfx.play("coin", .5)
 
@@ -746,6 +750,7 @@ func _audio() -> void:
 		return
 	var dt := get_process_delta_time(); var v := absf(car.speed()) if car else 0.0; _load = lerpf(_load, car.thr if car else 0.0, .2)
 	Sfx.loop("flap", clampf(v / 16, 0, 1) * .75 if car and car.flat and car.grounded else 0.0, clampf(v * .07, .35, 2.2)); Sfx.engine(car.spec.snd if car and not car.dead and not car.hush else "", clampf((car.rpm + (.18 if car.spun else 0.0) - .2) / .8, 0, 1) if car else 0.0, _load, .5 * (.55 if car and (car.shift > 0 or car.cough > 0) else 1.0), Feel.kind(car)[3] if car else 1.0)
+	Sfx.loop("rotor", car.rot * (.55 + .2 * car.thr) if Wings.heli(car) else 0.0, lerpf(.6, 1.0, car.rot) + .05 * car.thr - .04 * car.brake if Wings.heli(car) else 1.0)
 	if car: feel.sound(car)
 	else: for k in ["gravel", "turf", "rattle"]: Sfx.loop(k, 0.0)
 	var hard: float = clampf((absf(car.vx * -car.fwd().y + car.vz * car.fwd().x) - 2) / 9, .25, 1) if car else 0.0

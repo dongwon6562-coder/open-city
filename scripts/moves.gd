@@ -175,6 +175,7 @@ func run(p: People.Person, dt: float) -> void:
 		"ladder": _ladder(p, m, dt)
 		"swim": _swim(p, m, dt)
 		"float": _float(p, m, dt)
+		"chute": game.wings.drift(p, m, dt)
 
 func _done(p: People.Person, m: Dictionary) -> void:
 	p.x = m.b.x; p.z = m.b.y; p.y = m.yb; p.yaw = m.to; stop(p); var g: float = game.people.floor_of(p); if p.y - g > .5: p.air = true

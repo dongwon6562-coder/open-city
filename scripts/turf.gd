@@ -29,7 +29,7 @@ func tick(dt: float) -> void:
 		var d: float = spots[i].distance_to(me)
 		if d > 150:
 			if _told == i: _told = -1
-		elif not quiet(i) and _idle() and game.stars == 0:
+		elif not quiet(i) and _idle() and game.stars == 0 and not game.wings.aloft():
 			if _told != i and d < 125: _told = i; game.hud.toast("위험한 구역  %s  %s  ·  %s" % [Rank.stars(ZONES[i][1]), ZONES[i][0], Rank.advice(game, ZONES[i][1])])
 			if d < 90 and absf(game.me.y - City.ground(me.x, me.y)) < 12: _spawn(i)
 			return
