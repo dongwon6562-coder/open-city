@@ -366,7 +366,23 @@ STREET = """
 아, 내 폰!|Ah! My phone!
 화면 깨졌잖아!|You cracked my screen!
 내 커피!|My coffee!
-왜 그렇게 봐요?|Can I help you?"""
+왜 그렇게 봐요?|Can I help you?
+그거 피예요? 세상에.|Is that blood? Oh my God.
+저 사람 피투성이야!|They're covered in blood!
+그 피, 당신 거예요?|Is that blood yours?
+신고해야 하는 거 아니야?|Shouldn't we call somebody?
+진흙탕에서 굴렀어요?|Did you roll around in the mud?
+옷 다 버렸네요.|Well, those clothes are ruined.
+어디서 넘어졌어요?|Whoa, did you take a fall?
+세탁기에 통째로 들어가야겠는데요.|You need to go through the wash, clothes and all.
+얼굴이 새까매요!|Your face is completely black!
+어디 불 끄다 왔어요?|Were you putting out a fire or something?
+바닥 방금 닦았는데…|I just mopped that floor.
+신발 좀 털고 들어오세요.|Wipe your feet before you come in, please.
+저기, 구급차 불러 드릴까요?|Um, do you want me to call an ambulance?
+피가 나잖아요! 무슨 일이에요?|You're bleeding! What happened?
+거기, 그 피는 뭡니까?|Hey, you. What's with the blood?
+다친 겁니까, 누굴 다치게 한 겁니까?|Are you hurt, or did you hurt somebody?"""
 # 자막 없이 들리는 말: 지나가며 듣는 이야기와 통화, 화난 말
 TALK = """I'm on my way, give me ten minutes.|Yeah, no, I totally get it.|So what did she say?|I'll pick it up after work.|Did you call your mom?|It's just around the corner.|Honestly, I'm so tired today.|Are you kidding? That's great!|I was thinking pizza tonight.|No, I left it at the office.|Okay, sounds good. See you then.|You would not believe my morning."""
 MAD = """What is wrong with you?|Hey! Back off!|Get out of here!|You've got to be kidding me!|Are you crazy?|I'm warning you!"""

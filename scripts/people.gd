@@ -33,6 +33,7 @@ class Person:
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
 	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var wear := ["", ""]; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
 	var hab := {}; var hab_t := 0.0; var aware := 0.0; var miss := 0.0 ## 잔버릇(habits.gd), 다음 잔버릇 때, 다시 알아볼 때, 차가 스친 뒤
+	var soil := Vector4.ZERO; var stain := Vector4.ZERO; var gash := Vector4.ZERO; var gash2 := Vector4.ZERO; var blot := Vector4.ZERO; var gv := -1; var gt := 0.0 ## 몸과 옷에 남은 흔적 (grime.gd), 바뀐 횟수, 다음에 묻을 때까지
 	var ln := 0.0; var lnv := 0.0; var sv0 := 0.0; var puff := 0.0 ## 빨라지고 느려질 때 몸이 쏠린 만큼(용수철), 지난 빠르기, 숨이 찬 정도
 	var safe := false; var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
@@ -234,6 +235,7 @@ func _fallen(p: Person, dt: float) -> void:
 func _follow(p: Person, dt: float) -> void:
 	var r := p.rag; r.step(func(x: float, z: float) -> float: return p.base if p.inside else City.ground(x, z, p.y), func(x: float, z: float, rr: float, y: float) -> Array: return City.hits(x, z, rr, y), dt)
 	if r.calm(): p.air = false; return
+	if r.hit: game.grime.touch(p, r, dt)
 	var c := r.mid(Ragdoll.HL)
 	if Vector2(c.x - p.x, c.z - p.z).length() > 2.5: p.rag = null; return # 다른 곳으로 옮겨졌다
 	var q := Vector2(c.x, c.z) if p.inside or p == game.me else City.keep(c.x, c.z, p.y); var off := Vector3(q.x - c.x, 0, q.y - c.z)
@@ -659,8 +661,12 @@ func draw() -> void:
 		var mine0: bool = p.kind == "player" and (not rq.is_empty() or vk >= 0 and p.hidden) and game.opt.cabin # 타고 앞을 볼 때는 내 머리를 그리지 않는다
 		if p.kind == "player": B.mis[0].visible = not mine0; B.mis[3].visible = p.outfit[3] != "" and not mine0
 		for k in 3: B.mis[k].transform = base; B.shs[k].transform = base
-		for e in [["top", p.top], ["legs", p.skirt if p.cut.w > 0 and p.long else p.legs], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair], ["body", Vector4(Figure.info.faces[(p.outfit[0] as String).substr(5)].skin, p.cut.x, p.cut.y, ceilf(p.soak * 12) / 12)], ["look", Vector4(0.0 if p.long else p.beard, p.iris, 0.0 if p.old else 1.0 if p.outfit[3] == "" else .75, 0)]]:
+		for e in [["top", p.top], ["legs", p.skirt if p.cut.w > 0 and p.long else p.legs], ["shoes", p.shoes], ["inner", p.inner], ["hairc", p.hair if p.gv <= 0 else Grime.hair(p)], ["body", Vector4(Figure.info.faces[(p.outfit[0] as String).substr(5)].skin, p.cut.x, p.cut.y, ceilf(p.soak * 12) / 12)], ["look", Vector4(0.0 if p.long else p.beard, p.iris, 0.0 if p.old else 1.0 if p.outfit[3] == "" else .75, 0)]]:
 			if B.get(e[0]) != e[1]: B[e[0]] = e[1]; for k in 4: B.mis[k].set_instance_shader_parameter(e[0], e[1]); if e[0] == "body": B.shs[k].set_instance_shader_parameter(e[0], e[1])
+		if B.get("gp") != p or B.get("gv") != p.gv: # 흙, 먼지, 그을음, 피
+			if p.gv > 0 or B.get("gv", 0) > 0:
+				for k in 3: for e in [["soil", p.soil], ["stain", p.stain], ["gash", p.gash], ["gash2", p.gash2], ["blot", p.blot]]: B.mis[k].set_instance_shader_parameter(e[0], e[1])
+			B.gp = p; B.gv = p.gv
 		var bone := func(i: int, t: Transform3D) -> void: if not rest_on: RenderingServer.skeleton_bone_set_transform(B.sk, i, t * R.inv[i])
 		bone.call(0, H); bone.call(1, t2); bone.call(13, wt)
 		# 머리: 앞을 보되 가까운 사람을 쳐다본다

@@ -11,10 +11,12 @@ const SAY := {
 	fly = ["저 헬기 왜 이렇게 낮게 날아?", "머리 위로 날아간다!"], horse = ["저거 진짜 말이야?", "시내 한복판에 말이라니!"],
 	wet = ["수영하고 왔어요?", "옷이 다 젖었네요."], hurt = ["괜찮아요? 피 나요!", "병원부터 가 봐요."], armed = ["저 사람 손 좀 봐…", "눈 마주치지 말자."], run = ["어디 불났어요?", "천천히 좀 가요!"],
 	suit = ["정장 멋있네요.", "면접 보러 가요?"], coat = ["그 옷 어디서 샀어요?", "옷 잘 입으시네요."], cold = ["그렇게 입고 안 추워요?"], near = ["운전 똑바로 해!", "사람 칠 뻔했잖아!", "면허는 있어?"],
-	crash = ["방금 봤어? 완전히 박았어!", "세상에, 차 좀 봐!"], body = ["누가 구급차 좀 불러요!", "숨은 쉬는 거야?"], fire = ["불이야! 물러서요!"], chase = ["경찰이 쫓아간다!", "이건 찍어야 해."], drop = ["아, 내 폰!", "화면 깨졌잖아!"], spill = ["내 커피!"], stare = ["왜 그렇게 봐요?"]}
-const FEEL := {sport = "smile", wreck = "laugh", smoke = "shock", fly = "shock", horse = "smile", wet = "laugh", hurt = "doubt", armed = "fear", run = "doubt", suit = "smile", coat = "smile", cold = "doubt", near = "yell", crash = "shock", body = "fear", fire = "shock", chase = "shock", drop = "angry", spill = "angry", stare = "doubt"}
+	crash = ["방금 봤어? 완전히 박았어!", "세상에, 차 좀 봐!"], body = ["누가 구급차 좀 불러요!", "숨은 쉬는 거야?"], fire = ["불이야! 물러서요!"], chase = ["경찰이 쫓아간다!", "이건 찍어야 해."], drop = ["아, 내 폰!", "화면 깨졌잖아!"], spill = ["내 커피!"], stare = ["왜 그렇게 봐요?"],
+	blood = ["그거 피예요? 세상에.", "저 사람 피투성이야!", "그 피, 당신 거예요?", "신고해야 하는 거 아니야?"], mud = ["진흙탕에서 굴렀어요?", "옷 다 버렸네요.", "어디서 넘어졌어요?", "세탁기에 통째로 들어가야겠는데요."], soot = ["얼굴이 새까매요!", "어디 불 끄다 왔어요?"],
+	inmud = ["바닥 방금 닦았는데…", "신발 좀 털고 들어오세요."], inblood = ["저기, 구급차 불러 드릴까요?", "피가 나잖아요! 무슨 일이에요?"], copblood = ["거기, 그 피는 뭡니까?", "다친 겁니까, 누굴 다치게 한 겁니까?"]}
+const FEEL := {sport = "smile", wreck = "laugh", smoke = "shock", fly = "shock", horse = "smile", wet = "laugh", hurt = "doubt", armed = "fear", run = "doubt", suit = "smile", coat = "smile", cold = "doubt", near = "yell", crash = "shock", body = "fear", fire = "shock", chase = "shock", drop = "angry", spill = "angry", stare = "doubt", blood = "fear", mud = "laugh", soot = "shock"}
 const FILM := {sport = .35, horse = .45, fly = .4, crash = .45, body = .2, fire = .55, chase = .6, wreck = .15} ## 찍는 사람의 몫
-const FAR := {sport = 13.0, wreck = 11.0, smoke = 13.0, fly = 55.0, horse = 15.0, wet = 5.5, hurt = 6.5, armed = 8.0, run = 4.5, suit = 3.4, coat = 3.4, cold = 4.5, crash = 30.0, body = 20.0, fire = 34.0, chase = 32.0} ## 알아보는 거리
+const FAR := {sport = 13.0, wreck = 11.0, smoke = 13.0, fly = 55.0, horse = 15.0, wet = 5.5, hurt = 6.5, armed = 8.0, run = 4.5, suit = 3.4, coat = 3.4, cold = 4.5, blood = 8.0, mud = 6.0, soot = 7.0, crash = 30.0, body = 20.0, fire = 34.0, chase = 32.0} ## 알아보는 거리
 
 var st; var game; var drops := [] ## 떨어진 것 {k, at, v, t, yaw, on}
 var _t := 0.0; var _quiet := 4.0; var _told := {}; var _scene := {}; var _r := RandomNumberGenerator.new(); var _clock := 0.0; var _last := ""
@@ -182,7 +184,7 @@ func note(k: String, x: float, y: float, z: float, sec := 7.0, who = null) -> vo
 func see(p, k: String, x: float, y: float, z: float, who = null) -> void:
 	if p.hab.get("k", "") in ["see", "pick", "shout"]: return
 	var film: bool = _r.randf() < FILM.get(k, 0.0); if p.hab: stop(p)
-	start(p, "see"); p.hab.merge({x = x, y = y, z = z, film = film, gasp = k in ["body", "crash", "fire"] and p.seed > .45, fan = k == "sport" and p.seed > .4}, true); if who: p.hab.who = who
+	start(p, "see"); p.hab.merge({x = x, y = y, z = z, film = film, gasp = k in ["body", "crash", "fire", "blood"] and p.seed > .45, fan = k == "sport" and p.seed > .4}, true); if who: p.hab.who = who
 	Mien.show(p, FEEL[k], 2.5); p.aware = _clock + 30
 
 ## 사고와 쓰러진 사람 둘레에 구경꾼이 선다
@@ -213,7 +215,8 @@ func marks() -> Array:
 	if game.saddle.on: o.append("horse"); return o
 	if not me.mo.is_empty() or game.stars > 0: return o
 	if game.fight.weapon != "fist": o.append("armed")
-	if game.health < 35: o.append("hurt")
+	o.append_array(Grime.signs(me))
+	if game.health < 35 and "blood" not in o: o.append("hurt")
 	if me.soak > .55: o.append("wet")
 	if me.speed > 5.0: o.append("run")
 	elif Closet.cold and me.bare: o.append("cold")
@@ -227,14 +230,14 @@ func _me() -> void:
 	if M.is_empty() or game.active >= 0 and not game.story.talk.is_empty(): return
 	for k: String in M:
 		if _told.get(k, 0.0) > _clock: continue
-		var n := 0; var r: float = FAR[k]; var small := k in ["suit", "coat", "wet", "hurt", "run", "cold", "armed"]
+		var n := 0; var r: float = FAR[k]; var small := k in ["suit", "coat", "wet", "hurt", "run", "cold", "armed", "blood", "mud", "soot"]
 		for p in game.people.list:
 			if p.aware > _clock or not (idle_(p) or p.hab and st.free_(p)) or p.hab.get("k", "") in STAND: continue
 			var d := Vector2(p.x, p.z).distance_to(v); if d > r or absf(angle_difference(p.yaw, _yaw(p, v.x, v.y))) > (1.5 if small else 2.3) or City.blocked(p.x, p.z, v.x, v.y, 1.5, p.y, me.y): continue
 			p.aware = _clock + 45; n += 1
 			if k == "armed": p.hab = {k = "hurry", t = 0.0, d = 6.0, sp = 1.6, n = 0.0, say = 0.0, up = 0.0, yaw = p.yaw}; p.act = {}; Mien.show(p, "fear", 4.0)
 			elif small:
-				p.mate = me; Mien.show(p, FEEL[k], 2.0); if p.hab.is_empty() and k in ["wet", "hurt"]: see(p, k, me.x, me.y + 1.5, me.z, me); p.hab.d = 2.6
+				p.mate = me; Mien.show(p, FEEL[k], 2.0); if p.hab.is_empty() and k in ["wet", "hurt", "blood", "mud", "soot"]: see(p, k, me.x, me.y + 1.5, me.z, me); p.hab.d = 2.6
 			else: see(p, k, v.x, me.y + 1.0, v.y, game.car if game.car else me)
 			if n == 1 and _quiet < 0 and _r.randf() < (.30 if k in ["suit", "coat"] else .75): _tell(p, k); _told[k] = _clock + (90.0 if k in ["suit", "coat"] else 28.0)
 			if small or n >= 3: break

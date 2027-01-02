@@ -455,6 +455,7 @@ func _vault(dt: float) -> void:
 func _blast(V: Vector3) -> void:
 	burned = 2; for i in [4, 9]: if cash[i] != null: cash[i].queue_free(); cash[i] = null
 	_open("vault"); Sfx.play("crunch"); Sfx.play("burst", 1.0, .6); game.shake = 1.3; Sfx.buzz(200, 1.0); var l := me2().distance_to(p.vault); if l < 4.0: game.harm(75 * (1 - l / 4.4)); if l < 2.6: game.people.knock(game.me, 0, 0, .5); game.me.down = 1.2
+	game.grime.blast(V, 6.0)
 	for q in 26: game.puff(V, Vector3(randf() - .5, randf() * .7, randf() - .5) * 8 + Vector3(p.axis.x, 0, p.axis.y) * 3, randf_range(.4, 1.1), 2.4, randf_range(.6, 1.6), Color(3, 1.4, .4, .9) if q < 9 else Color(.35, .34, .33, .6))
 	for e in men: if e.st != "out" and Vector2(e.q.x, e.q.z).distance_to(p.vault) < 3.5: game.fight.knock_out(e.q, Vector2.ZERO)
 	if mode == "sneak": for e in men: _hot(e)

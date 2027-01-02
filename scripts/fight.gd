@@ -247,7 +247,7 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 			if weapon == "lid": game.brawl.wear(); Sfx.play("ping", .9, .8); return
 			game.harm(dmg * .15); Sfx.play("hit", .5, 1.4); v.kx = d.x * 1.5; v.kz = d.y * 1.5; return
 		var a := minf(armor, dmg * .7); armor -= a; game.harm(dmg - a); hits_row = 0; Sfx.play("hit", 1, .85); game.shake = minf(.7, game.shake + .25); v.at = 0
-		bleed(at, d, 3)
+		bleed(at, d, 3); game.grime.struck(v, dmg, src, ["chest", "gut", "arm", "leg"].pick_random() if gun else MOVES.get(src.atk, {}).get("z", "head"), gun)
 		if game.state != "play": return
 		game.people.jar(v, d, 4.5 if not gun else 6.0, _side(src))
 		if heavy: game.people.knock(v, d.x * 6, d.y * 6, .8); v.down = 1.3
@@ -262,7 +262,7 @@ func damage(v: People.Person, dmg: float, src: People.Person, heavy := false, gu
 	v.kx = d.x * 3; v.kz = d.y * 3; v.hurt_t = 4; v.cool = maxf(v.cool, .35)
 	if src == game.me: hits_row += 1; hits_t = 2.5; mark = .25; mark_ko = v.hp <= 0; slow = slow if gun else maxf(slow, .045 if dmg < 20 else .08); Sfx.buzz(25, .6 if dmg < 20 else 1.0)
 	Sfx.voice("ugh" if v.hp > 0 else "scream" if gun else "yell", v.fem, Vector3(v.x, v.y + 1.6, v.z), .8)
-	bleed(at, d, 9 if gun or dmg > 30 else 4)
+	bleed(at, d, 9 if gun or dmg > 30 else 4); game.grime.struck(v, dmg, src, (zone if zone else "chest") if gun else MOVES.get(src.atk, {}).get("z", "head"), gun)
 	Sfx.at("hit", Vector3(v.x, v.y + 1, v.z), 1, randf_range(.88, 1.1), 7)
 	if src == game.me and not _lawful():
 		if v.kind == "cop": game.law.crime(1.0); game.law.shame(4)

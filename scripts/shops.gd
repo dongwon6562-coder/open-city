@@ -207,6 +207,7 @@ func items() -> Array:
 			if tab == "rest":
 				if game.estate.let_.has(cur.id): return [game.estate.let_item(cur.id)]
 				for e in [["아침까지 자기", 7.5], ["해 질 때까지 쉬기", 17.5], ["밤까지 쉬기", 21.5]]: o.append({n = e[0], d = "체력이 가득 차고 저장돼요", p = -1, f = _sleep.bind(e[1])})
+				if Grime.any(game.me): o.insert(0, {n = "씻고 갈아입기", d = "흙과 피와 먼지를 모두 지워요", p = -1, f = _bathe})
 				o.append(game.estate.let_item(cur.id)); return o
 			if tab == "garage": return _garage_items()
 			return _wear_items(true)
@@ -246,16 +247,20 @@ func _wear_items(mine: bool) -> Array:
 	return o
 
 func _pick_wear(t: String, i: int) -> void:
+	var was: int = look[t]
 	if got.has(t + str(i)): look[t] = i; show = {}; note = ""
 	elif show.get(t, -1) == i:
 		if pay(WEAR[t][i][1]): got[t + str(i)] = true; look[t] = i; show = {}
 	else: show = {t: i}; note = ""
+	if look[t] != was and t in ["top", "legs"]: Grime.clothes(game.me) # 새 옷에는 흔적이 없다
 	wear(show); preview()
 
 func _buy_home() -> void:
 	if pay(cur.price): homes[cur.id] = true; tab = "rest"; note = "이제 여기가 집이에요"; Sfx.play("win", .7)
 var _slept := -99.0
+func _bathe() -> void: Grime.wipe(game.me); game.me.soak = .35; game.hud.fade = 1.6; Sfx.play("splash", .5, 1.3); note = "깨끗해졌어요"
 func _sleep(h: float) -> void:
+	Grime.wipe(game.me)
 	var nap: bool = game.clock - _slept < 8 and game.estate.mine.size() + game.estate.let_.size() > 0; if not nap: game.estate.tick(9.0)
 	game.clock += fposmod(h - game.hour, 24.0); game.hour = h; game.health = max_hp; game.weather.next(); game._set_env(); game.save(); note = ""; game.hud.close_shop(); if nap: game.estate.nap()
 	_slept = game.clock; game.hud.toast("저장했어요. 방금 자고 또 자서 그동안 가게는 쉬었어요" if nap else "푹 쉬었어요. 저장했어요")

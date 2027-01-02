@@ -127,7 +127,7 @@ func _bite(b: Animals.Beast, d: Vector2) -> void:
 	var k: float = 1.0 + .3 * float(b.leg >= 0); Sfx.at("growl", Vector3(b.x, b.y + .8, b.z), .9, {5: 1.0, 6: 1.9, 7: 1.6}[b.k], 9); Sfx.play("hit", .9, .8); game.shake = maxf(game.shake, .5)
 	if game.saddle.on: game.saddle.drop(3.0)
 	if game.fight.guard and b.k == Animals.WOLF: game.harm(B[0] * .3); return
-	game.harm(B[0] * k); game.fight.bleed(Vector3(me.x, me.y + 1.0, me.z), d, 2)
+	game.harm(B[0] * k); game.fight.bleed(Vector3(me.x, me.y + 1.0, me.z), d, 2); game.grime.wound(me, ["arm", "leg", "gut"].pick_random(), d, .5)
 	if B[1] > 0 and game.state == "play": game.people.knock(me, d.x * 7 * B[1], d.y * 7 * B[1], .8); me.down = minf(me.down, 1.7)
 ## 다친 짐승이 달아날지 덤빌지
 func angry(b: Animals.Beast) -> void:
@@ -285,7 +285,7 @@ func _skin() -> void:
 	var ok := put(e); var m := 0; for q in int(g.m): m += int(put({t = "meat", k = k, s = 0, kg = 1.0}))
 	if b.leg >= 0: rec()["leg%d" % b.leg] = 1; game.hud.passed(LEG[b.leg][0], LEG[b.leg][7]); game.hud.toast("전설로 남을 사냥이에요. 가죽은 사냥용품점에서 $%s에 사요" % game.hud.won(LEG[b.leg][7]))
 	else: Sfx.play("win" if first or s == 3 else "coin", .7); game.hud.toast(("%s  $%d%s" % [named(e), price(e), ", 고기 %d덩이" % m if m else ""] if ok else "가방이 꽉 차서 가죽을 두고 가요. 가게에서 팔고 오세요") + ("   첫 %s!" % g.n if first else ""))
-	_dirty = true; game.save()
+	game.grime.gore(game.me); _dirty = true; game.save()
 
 # ---------- 가게 ----------
 ## 팔 수 있는 것들. only = 고기와 물고기만 사는 곳(식당)

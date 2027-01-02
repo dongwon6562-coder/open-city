@@ -114,7 +114,7 @@ func _falling(dt: float) -> void:
 	if at.y > y + .4: return
 	for i in 26: game.puff(Vector3(at.x, y + 1, at.z), Vector3(randf() - .5, randf(), randf() - .5) * 14, 2.0, 3.0, 1.0, Color(3, 1.3, .3, .9))
 	for i in 14: game.puff(Vector3(at.x, y + 2, at.z), Vector3(randf() - .5, randf() + .4, randf() - .5) * 5, 2.4, 2.4, 3.2, Color(.07, .07, .07, .7))
-	Sfx.at("crunch", at, 1.0, .7, 30); Sfx.at("boom", at, 1.0, .6, 30); var d := at.distance_to(Vector3(game.px, game.me.y, game.pz)); game.shake = clampf(1.6 - d * .02, 0, 1.2); if d < 9: game.harm(60 - d * 5)
+	Sfx.at("crunch", at, 1.0, .7, 30); Sfx.at("boom", at, 1.0, .6, 30); game.grime.blast(at, 9.0); var d := at.distance_to(Vector3(game.px, game.me.y, game.pz)); game.shake = clampf(1.6 - d * .02, 0, 1.2); if d < 9: game.harm(60 - d * 5)
 	game.people.scare(at.x, at.z, 60); clear(); _wait = 55.0
 
 func _place(dt: float) -> void:

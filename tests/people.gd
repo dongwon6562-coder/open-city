@@ -13,6 +13,7 @@ func run() -> void:
 	quit()
 func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 	if w.begins_with("chat"): await chat(w, a, g, pp, y0); return
+	if w.begins_with("grime"): await grime(w, a, g, pp, y0); return
 	if w.begins_with("hab"): await hab(w, a, g, pp, y0); return
 	if w in ["steps", "stand"]: await steps(w, a, g, pp, y0); return
 	pp.list.clear(); seed(int(a[2]) if a.size() > 2 else 7); var n := 8; var gap := .95
@@ -137,5 +138,19 @@ func hab(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 	g.cam.position = Vector3(0, y0 + 1.25, 6); g.cam.fov = 21; g.cam.look_at(Vector3(0, y0 + 1.0, 0))
 	if OS.has_environment("ZOOM"): var zq := OS.get_environment("ZOOM").split_floats(","); g.cam.position = Vector3(zq[0], y0 + zq[1], 2.4); g.cam.fov = zq[2]; g.cam.look_at(Vector3(zq[0], y0 + zq[1], 0))
 	for q in 12: pp.draw()
+	for q in 3: await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(a[0] + "/p_" + w + ".png"); pp.step = -1
+
+## 흔적(grime.gd) 여섯씩: grime0 흙과 종류, grime1 피와 그을음. TURN=도, ZOOM=x,높이,화각
+func grime(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
+	pp.list.clear(); seed(11); g.people = pp; var turn := deg_to_rad(float(OS.get_environment("TURN"))); pp.step = 1.0 / 30; var V := Vector4.ZERO
+	var K: Array = [[[Vector4(.9, 0, 0, 0), Vector4(0, .3, 0, 0), V, V, Vector4(0, 0, 0, 1)], [Vector4(.65, 0, 0, 0), Vector4(1, 0, 0, 0), V, V, V], [Vector4(0, 0, .8, 0), Vector4(2, .3, 0, 0), V, V, V], [Vector4(.8, 0, 0, 0), Vector4(3, 0, 0, 0), V, V, V], [Vector4(.5, 0, 0, .5), Vector4(4, 0, 0, 0), V, V, V], [V, Vector4(.75, .3, 0, 0), V, V, V]],
+		[[V, Vector4(0, 0, 0, .5), V, V, V], [V, V, Vector4(.07, 1.3, 1, .6), Vector4(-.1, .7, 1, .4), V], [V, Vector4(0, 0, 0, .9), Vector4(-.3, 1.33, 1, .5), V, Vector4(.5, .8, 0, 0)], [V, Vector4(0, .8, .8, 0), V, V, V], [V, Vector4(0, 0, 0, .7), Vector4(.05, 1.1, 1, .8), V, Vector4(.3, .5, 1, 0)], [V, Vector4(0, .9, 0, 0), V, V, V]]][int(w[5])]
+	for i in 6:
+		var p = pp.make("player" if i == 0 else "ped", i * .85 - 2.12, 0); p.y = y0; p.kit = false; p.carry = ""; p.cap = false; p.hat = ""; p.long = i % 2 == 1 and i > 0; if i: p.face = ["m0", "f0", "m5", "f1", "m3", "f4"][i]
+		p.seed = [.3, .7][i % 2]; p.yaw = [.3, -.35][i % 2] + turn; p.yaw0 = p.yaw; p.soil = K[i][0]; p.stain = K[i][1]; p.gash = K[i][2]; p.gash2 = K[i][3]; p.blot = K[i][4]; p.gv = 1; if i in [1, 2]: p.top = Color("#d8d4c8")
+	g.cam.position = Vector3(0, y0 + 1.25, 6); g.cam.fov = 21; g.cam.look_at(Vector3(0, y0 + 1.0, 0))
+	if OS.has_environment("ZOOM"): var zq := OS.get_environment("ZOOM").split_floats(","); g.cam.position = Vector3(zq[0], y0 + zq[1], 2.4); g.cam.fov = zq[2]; g.cam.look_at(Vector3(zq[0], y0 + zq[1], 0))
+	for q in 20: pp.draw()
 	for q in 3: await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(a[0] + "/p_" + w + ".png"); pp.step = -1

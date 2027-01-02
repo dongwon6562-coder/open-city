@@ -167,6 +167,7 @@ func _boom(c: Cars.Car) -> void:
 	for i in 26: game.puff(at, Vector3(randf() - .5, randf(), randf() - .5) * 14, 2.0, 3.0, 1.0, Color(3, 1.3, .3, .9))
 	for i in 14: game.puff(at + Vector3.UP, Vector3(randf() - .5, randf() + .4, randf() - .5) * 5, 2.4, 2.4, 3.2, Color(.07, .07, .07, .7))
 	Sfx.at("crunch", at, 1.0, .7, 30); Sfx.at("boom", at, 1.0, .6, 30); game.people.scare(c.x, c.z, 60); var d := at.distance_to(Vector3(game.px, game.me.y, game.pz)); game.shake = clampf(1.6 - d * .02, 0, 1.2)
+	game.grime.blast(at, 10.0)
 	if mine: leave(c, Vector3(c.x, floor_at(c.x, c.z, c.y + 2), c.z)); game.harm(400)
 	elif d < 9: game.harm(70 - d * 5)
 	for p: People.Person in game.people.list: if p != game.me and not p.inside and p.down <= 0 and Vector2(p.x - c.x, p.z - c.z).length() < 7: game.people.knock(p, (p.x - c.x) * 2, (p.z - c.z) * 2, 1.4); if mine: game.law.crime(.8, "kill")

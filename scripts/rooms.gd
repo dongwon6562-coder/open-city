@@ -123,7 +123,7 @@ func enter(p: Dictionary) -> void:
 	for id in ids: if free.size(): var i: int = free.pop_back(); var t: Array = p.seats[i]; var c := _person("ped", t[0], t[1], id); c.sit = t[2]; guests.append([c, i])
 	if p.gem: var gd := _person("foe", w(p, -5.0, .6), 0); gd.weapon = "pistol"; gd.wait = true; gd.guardian = true; gd.top = Color("#26303c"); gd.legs = Color("#1c1e23"); gd.cap = true; gd.jacket = false; gd.hp = 70; gd.maxhp = 70
 	if game.estate.mine.has(p.id): game.law.say(clerk, "사장님 오셨어요! 장사가 잘돼요." if paid > 0 else "사장님, 어서 오세요!")
-	_remember(p); Sfx.play("shopdoor", .8); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
+	_remember(p); game.grime.host(clerk); Sfx.play("shopdoor", .8); game.hud.fade = 1; game.cam.far = 45.0 if cur else far; game._set_env()
 
 ## 사람을 비추는 진짜 빛 셋은 나에게 가까운 천장 등 자리로 옮겨 다닌다 (방과 가구의 빛은 indoor.gdshaderinc가 셈한다)
 func _lamps() -> void:
@@ -261,7 +261,7 @@ func use() -> void:
 		"heal":
 			if game.health >= game.shops.max_hp - 1: game.hud.toast("다친 데가 없어요")
 			elif game.cash < 60: game.hud.toast("돈이 모자라요")
-			else: game.cash -= 60; game.health = game.shops.max_hp; Sfx.play("coin"); game.hud.toast("치료를 받았어요. 체력이 가득 찼어요")
+			else: game.cash -= 60; game.health = game.shops.max_hp; Sfx.play("coin"); game.grime.nurse(); game.hud.toast("치료를 받았어요. 체력이 가득 찼어요")
 		"fine":
 			if game.law.known.is_empty() and game.law.rep < 1: game.hud.toast("낼 벌금이 없어요")
 			elif game.cash < 300: game.hud.toast("돈이 모자라요")
@@ -329,7 +329,7 @@ func tick(dt: float) -> void:
 		"wash":
 			act_p += dt / 4.0
 			if act_p >= 1:
-				act = ""; act_p = 0; Sfx.play("ping"); game.law.known.erase("wear"); game.law.sus = 0
+				act = ""; act_p = 0; Grime.clothes(game.me); Sfx.play("ping"); game.law.known.erase("wear"); game.law.sus = 0
 				game.hud.toast("옷이 깨끗해졌어요. 경찰이 옷차림으로는 못 알아봐요")
 		"lift":
 			act_p += dt / 6.0

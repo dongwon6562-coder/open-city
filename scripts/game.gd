@@ -8,7 +8,7 @@ var cars: Cars
 var people: People
 var fight: Fight; var brawl: Brawl; var guns: Gunplay; var cover: Cover; var squad: Squad
 var sights: Sights; var outdoors: Outdoors; var hoops: Hoops; var wayside: Wayside; var animals: Animals; var hunt: Hunt; var camp: Camp; var saddle: Saddle; var street: Street; var shops: Shops; var homes: Homes; var heist: Heist
-var weather: Weather
+var weather: Weather; var grime := Grime.new()
 var jobs: Jobs
 var law: Law
 var rooms: Rooms
@@ -52,7 +52,7 @@ func _ready() -> void:
 	_environment(); _markers(); _effects()
 	cam = Camera3D.new(); cam.far = 3600; cam.near = .15; add_child(cam); cam.current = true
 	wings = Wings.new(); add_child(wings); cars = Cars.new(); add_child(cars); cars.setup(self)
-	people = People.new(); add_child(people); people.setup(self)
+	grime.game = self; people = People.new(); add_child(people); people.setup(self)
 	fight = Fight.new(); add_child(fight); fight.setup(self); brawl = Brawl.new(); add_child(brawl); brawl.setup(self); guns = Gunplay.new(); add_child(guns); guns.setup(self); cover = Cover.new(); cover.game = self; add_child(cover); moves = Moves.new(); add_child(moves); moves.setup(self); squad = Squad.new(); squad.game = self; add_child(squad)
 	weather = Weather.new(); add_child(weather); weather.setup(self)
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.game = self; layer.add_child(hud)
@@ -67,7 +67,7 @@ func _ready() -> void:
 
 # ---------- 저장 ----------
 func save() -> void:
-	Keep.put(SAVE, JSON.stringify({v = 2, sky = weather.pack(), at = keep.at, cash = cash, clock = clock, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack()}), true)
+	Keep.put(SAVE, JSON.stringify({v = 2, sky = weather.pack(), at = keep.at, cash = cash, clock = clock, story = story.pack(), hour = hour, found = City.pickups.filter(func(p): return p.got).map(func(p): return p.i), sound = Sfx.enabled, sens = sens, opt = opt, haptic = Sfx.haptic, quality = quality, auto = auto_quality, weather = weather.kind, shops = shops.pack(), folk = folk.pack(), grime = grime.pack()}), true)
 
 func load_save() -> void:
 	var d := Keep.load_(SAVE)
@@ -77,7 +77,7 @@ func load_save() -> void:
 	for k in opt: if od.has(k): opt[k] = od[k]
 	quality = clampi(int(d.get("quality", 2)), 0, 2); auto_quality = bool(d.get("auto", true)); shops.unpack(d.get("shops", {})); folk.unpack(d.get("folk", {})); if int(d.get("v", 1)) < 2: jobs.fresh() # 새 지도: 옛 코스의 기록은 지운다
 	story.unpack(d.get("story", {})); health = shops.max_hp
-	weather.unpack(d.get("sky", {}))
+	weather.unpack(d.get("sky", {})); grime.unpack(d.get("grime"))
 	if Weather.KINDS.has(d.get("weather", "")): weather.set_kind(d.weather, true)
 	if not fresh and meter.loop < 2: keep.unpack(d.get("at")) # 켜자마자 두 번 잇달아 꺼진 자리에서는 잇지 않는다
 	for i in d.get("found", []): if int(i) < City.pickups.size(): City.pickups[int(i)].got = true
@@ -566,7 +566,7 @@ func harm(d: float) -> void:
 func bump(v: float) -> void:
 	jobs.bump(v)
 	shake = minf(1.2, shake + v * .04); Sfx.buzz(int(clampf(v * 5, 20, 120)), clampf(v / 16, .2, 1))
-	if v > 14: harm((v - 14) * .8)
+	if v > 14: harm((v - 14) * .8); grime.wound(me, "head", Vector2.ZERO, clampf((v - 12) * .03, .1, .7)) # 운전대에 부딪힌다
 
 func landed(air: float, v: float) -> void:
 	if v > 6: shake = .5; Sfx.play("bump", .8, .8)
@@ -590,7 +590,7 @@ func _unwall() -> void:
 
 func respawn(at: Vector2) -> void:
 	cover.leave(); moves.stop(me); moves.air = 1.0; me.duck = 0.0; street.transit.quit(); at = World.keep(at.x, at.y)
-	snap_eye = true; sights.leave(); hud.fade = maxf(hud.fade, 2.0) # 새 자리를 부르는 동안 덜컥거리는 것을 어둠으로 가린다
+	Grime.wipe(me); snap_eye = true; sights.leave(); hud.fade = maxf(hud.fade, 2.0) # 새 자리를 부르는 동안 덜컥거리는 것을 어둠으로 가린다
 	rooms.robbing = false; rooms.leave(true)
 	if car: car.mode = "park"; car.driver = false; car.boost = false; car = null
 	saddle.clear(); me.ride = {}
@@ -681,7 +681,7 @@ func _physics_process(dt: float) -> void:
 		elif me.mo: me.speed = 0; mv = Vector2.ZERO; board = null; jump_t -= dt
 		elif not sights.ride and not street.transit.ride: _walk(dt)
 	elif car: car.thr = 0; car.brake = .5; car.st = 0
-	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); squad.cars(dt); City.at = 8; people.tick(dt)
+	City.at = 5; weather.tick(dt); City.at = 6; cars.tick(dt); City.at = 7; fight.tick(dt); squad.cars(dt); City.at = 8; people.tick(dt); grime.tick(dt)
 	saddle.tick(dt); moves.tick(dt); wings.tick(dt)
 	if car: me.x = car.x; me.z = car.z; me.y = car.y; me.yaw = car.yaw
 	else: _unwall()

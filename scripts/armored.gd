@@ -203,7 +203,7 @@ func _unlock() -> void:
 	want = 1.0; rec.last = game.clock; Sfx.at("shopdoor", Vector3(c.x, c.y + 1.4, c.z), .9, .7); if paid: return
 	paid = true; game.hud.toast("뒷문이 열렸어요. 돈을 담으세요")
 func _blast() -> void:
-	var v := _world(0, -3.5); var o := Vector3(v.x, c.y + 1.4, v.y); Sfx.at("boom", o, 1.0, 1.0, 30); game.shake = 1.0; left = maxi(1, left - 3); _unlock(); open_ = 1.0
+	var v := _world(0, -3.5); var o := Vector3(v.x, c.y + 1.4, v.y); Sfx.at("boom", o, 1.0, 1.0, 30); game.grime.blast(o, 7.0); game.shake = 1.0; left = maxi(1, left - 3); _unlock(); open_ = 1.0
 	for k in 26: game.puff(o, Vector3(randf() - .5, randf() * .8, randf() - .5) * 9, .5, 3.0, .9, Color(.25, .23, .21, .6) if k % 3 else Color(3.5, 1.6, .4))
 	for p in game.people.list: var d := Vector2(p.x, p.z).distance_to(v); if d < 4.5 and p.down <= 0 and not p.hidden: (game.harm(46.0 * (1 - d / 5.5)) if p == game.me else null); game.people.knock(p, (p.x - v.x) / (d + .1) * 6, (p.z - v.y) / (d + .1) * 6, .9)
 func _crew(dt: float) -> void: # 함께 온 부하도 세 다발씩 나른다
