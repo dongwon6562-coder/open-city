@@ -32,6 +32,7 @@ class Person:
 	var mo := {}; var roof := false; var wet := false; var jam := 0.0; var soak := 0.0 ## 넘고 오르고 헤엄치는 중(moves.gd), 지붕도 딛는가, 막혀 있은 시간
 	var rod := false; var grip := Transform3D() ## 낚싯대를 들었나, 오른손의 자리
 	var slot := -1; var face := ""; var mane := ""; var seed := randf(); var old := false; var job := ""; var wear := ["", ""]; var outfit := []; var worn := [] ## 그리는 자리, 정해 둔 얼굴과 머리, 생김새 씨앗, 나이, 일옷, 고른 부품
+	var hab := {}; var hab_t := 0.0; var aware := 0.0; var miss := 0.0 ## 잔버릇(habits.gd), 다음 잔버릇 때, 다시 알아볼 때, 차가 스친 뒤
 	var ln := 0.0; var lnv := 0.0; var sv0 := 0.0; var puff := 0.0 ## 빨라지고 느려질 때 몸이 쏠린 만큼(용수철), 지난 빠르기, 숨이 찬 정도
 	var safe := false; var inside := false; var hands := 0.0; var stop := 0.0; var call := 0.0; var callk := 0.0; var calltag := ""; var callcar := ""; var callwear := ""; var say := ""; var say_t := 0.0; var hello := 0.0; var met := false; var robbed := false; var after := false; var guardian := false
 	# 주민: 명부 번호(-1은 뜨내기), 나온 까닭, 가는 자리, 앞으로 걸을 길, 문이 있는 길 위의 자리
@@ -87,9 +88,9 @@ func setup(g) -> void:
 	for s in [-1, 1]: tote.box(s * .035, -.02, 0, .008, .012, .15, d1)
 	var paper := Geo.new(); paper.box(0, -.42, 0, .14, .3, .26, w); paper.box(0, -.119, 0, .13, .002, .25, w.darkened(.6)); for s in [-1, 1]: paper.box(s * .06, -.12, -.05, .006, .1, .006, d1); paper.box(s * .06, -.12, .05, .006, .1, .006, d1); paper.box(s * .06, -.024, 0, .006, .006, .1, d1); paper.box(s * .0705, -.33, 0, .001, .1, .12, w.darkened(.35))
 
-	var tel := Geo.new(); tel.box(0, -.355, .02, .072, .15, .009, Color("#15171b")); tel.box(0, -.355, .0255, .066, .138, .002, Color("#9fb6c9"))
-	for e in [["tel", tel, 1, hold], ["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["helm", helm, 1, hold], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["hard", hard, 1, hold], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["umb", umb, 1, uc]] + Gunplay.meshes(steel) + Brawl.meshes(bat, hold):
-		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["shades", "pistol", "tel"])
+	var tel := Geo.new(); tel.box(0, -.355, .02, .072, .15, .009, Color("#15171b")); tel.box(0, -.355, .0240, .068, .142, .002, Color("#0c0d10")); var scr := Geo.new(); scr.box(0, -.355, .0262, .062, .132, .0012, Color("#8fb4d6")) # 켜진 화면은 밤에도 밝다
+	for e in [["tel", tel, 1, hold], ["scr", scr, 1, Geo.mat({shading_mode = 0})], ["case", case, 1, hold], ["tote", tote, 1, cloth], ["paper", paper, 1, cloth], ["cap", cap, 1, cloth], ["helm", helm, 1, hold], ["ball", ball, 1, cloth], ["beanie", beanie, 1, cloth], ["hard", hard, 1, hold], ["shades", shades, 1, hm], ["bat", bat, 1, hold], ["umb", umb, 1, uc]] + Gunplay.meshes(steel) + Brawl.meshes(bat, hold):
+		_m[e[0]] = Geo.multi(self, e[1].mesh(e[3]), CAP * e[2], true, e[0] not in ["shades", "pistol", "tel", "scr"])
 	for e in [["cloche", cloth], ["fedora", cloth], ["specs", hm]]: # 구워 둔 모자와 안경
 		var gm: ArrayMesh = load("res://assets/people/gear_%s.res" % e[0]).duplicate(); gm.surface_set_material(0, e[1]); _m[e[0]] = Geo.multi(self, gm, CAP, true, e[0] != "specs")
 	var bagm := ShaderMaterial.new(); bagm.shader = load("res://scripts/rucksack.gdshader"); var bagg: ArrayMesh = load("res://assets/people/gear_kit.res").duplicate(); bagg.surface_set_material(0, bagm); _m.kit = Geo.multi(self, bagg, CAP, true) # 배낭(tools/people/rucksack.py)
@@ -384,8 +385,10 @@ func _indoor(p: Person, dt: float) -> void:
 		d /= l; var sp := minf(p.walk, l / dt); p.speed = p.walk; pace(p, p.walk, dt); p.yaw = lerp_angle(p.yaw, atan2(d.x, d.y), minf(1, 9 * dt)); p.x += d.x * sp * dt; p.z += d.y * sp * dt
 
 func _ped(p: Person, dt: float) -> void:
+	if p.hab and (p.duty or p.fright or p.flee > 0 or p.call > 0 or p.hands > 0 or p.stop > 0 or p.inside): game.street.habits.stop(p, p.flee > 0 or not p.fright.is_empty())
 	if p.duty and game.street.drive(p, dt): return
 	if p.fright and React.drive(p, dt, self): return
+	if p.hab and game.street.habits.drive(p, dt): return
 	if p.duck > 0 and not (p.gave and p.hands > 0): p.duck = move_toward(p.duck, .16 if p.flee > 0 and React.nerve(p, game) < .4 else 0.0, dt * 2.2) # 겁 많은 사람은 몸을 숙이고 달아난다
 	if p.stop > 0:
 		p.stop -= dt; p.go = maxf(0, p.go - 3.4 * dt) if not p.inside else 0.0; p.speed = p.go; p.umb = false
@@ -395,6 +398,7 @@ func _ped(p: Person, dt: float) -> void:
 	if p.inside and p.flee <= 0: _indoor(p, dt); return
 	var wr: float = game.weather.rain; p.umb = wr > .2 and p.rainy < .7 and p.flee <= 0
 	var dx: float; var dz: float; var sp := p.walk * (1 + .12 * p.cheer) if wr < .3 or p.umb else 2.6 if p.old else 3.4
+	if p.hab: sp *= p.hab.sp
 	if p.flee > 0: p.flee -= dt; dx = p.x - p.fx; dz = p.z - p.fz; sp = React.rush(p)
 	else:
 		if not p.inside:
@@ -413,7 +417,7 @@ func _ped(p: Person, dt: float) -> void:
 	if p.flee <= 0 and not p.inside: var dv: Vector2 = game.street.dodge(p, Vector2(dx, dz)); dx = dv.x; dz = dv.y
 	var ty := atan2(dx, dz); var da := absf(angle_difference(p.yaw, ty)); face(p, ty, dt, 9.0 if p.flee > 0 else 2.6 if p.old else 3.6) # 크게 돌 때는 걸음을 늦추고, 뒤돌 때는 선 채로 돈다
 	var full := sp; sp *= clampf(1.45 - da * .75, 0, 1); p.go = move_toward(p.go, sp, (9.0 if p.flee > 0 else 4.5 if p.go > sp else 2.4) * dt); sp = p.go; p.speed = sp; pace(p, sp, dt)
-	if p.flee <= 0 and not p.inside and p.did == "walk" and p.duty.is_empty() and not p.umb and wr < .2 and p.bag == 0: # 가끔 멈춰서 휴대폰을 보거나 둘러본다
+	if p.flee <= 0 and not p.inside and p.did == "walk" and p.duty.is_empty() and p.hab.is_empty() and not p.umb and wr < .2 and p.bag == 0: # 가끔 멈춰서 휴대폰을 보거나 둘러본다
 		p.rest -= dt; if p.rest <= 0: p.rest = randf_range(35, 130); p.stop = randf_range(2.5, 6.0); return
 	p.was = p.flee; var ox := p.x; var oz := p.z; move(p, dx, dz, sp, dt)
 	if p.flee <= 0 and sp > full * .5 and Vector2(p.x - ox, p.z - oz).length() < sp * dt * .3: p.x += -dz * dt * 2; p.z += dx * dt * 2
@@ -477,7 +481,10 @@ func _put(k: String, t: Transform3D, c := Color.WHITE) -> void:
 	var i: int = _n[k]; var m: MultiMesh = _m[k]
 	if i >= m.instance_count: return
 	m.set_instance_transform(i, t); m.set_instance_color(i, c); _n[k] = i + 1
+	if k == "tel": _m.scr.set_instance_transform(i, t); _m.scr.set_instance_color(i, Color.WHITE); _n.scr = i + 1
 	if _rec != null: _rec.append([k, t, c])
+var drops := [] ## 길에 떨어진 폰 (habits.gd)
+func palm_(p: Person) -> Vector3: return p.hand[0] * Vector3(0, -.085, .025) if p.hand[0].origin != Vector3.ZERO else Vector3(p.x, p.y + 1.1, p.z)
 var _rec = null ## 먼 사람이 이번에 든 물건들. 자세를 건너뛰는 화면에서 다시 놓는다
 
 
@@ -764,8 +771,8 @@ func draw() -> void:
 				var iq := t2.basis.get_rotation_quaternion().inverse(); var a1 := iq * ar.basis.get_rotation_quaternion(); var a2 := iq * fo.basis.get_rotation_quaternion(); var rt := 1.0 if p.at > 0 or not p.aq.has(q) or p.aqt != _tick - 1 and q == 0 else 1 - exp(-20.0 * dt)
 				if rt < 1: a1 = (p.aq[q][0] as Quaternion).slerp(a1, rt); a2 = (p.aq[q][1] as Quaternion).slerp(a2, rt); var bq := t2.basis.get_rotation_quaternion(); ar.basis = Basis(bq * a1); fo = Transform3D(Basis(bq * a2), ar * Vector3(0, -R.up[q], 0))
 				p.aq[q] = [a1, a2]; if q == 1: p.aqt = _tick
-			var ear := q == 0 and p.call > 0 and p.flee <= 0 and p.hands <= 0 and not dn # 전화를 귀에 댄다
-			if ear: var re := Figure.reach(cv * R.arm[q], hd * Vector3(R.eye[0].x - .075, R.eye[0].y - .085, R.eye[0].z - .075), t2.basis * Vector3(-.8, -.9, .1), R.up[q], R.fore[q]); ar = re[0]; fo = re[1]
+			var ear := q == 0 and (p.call > 0 or act.has("ear")) and p.flee <= 0 and p.hands <= 0 and not dn # 전화를 귀에 댄다
+			if ear: var re := Figure.reach(cv * R.arm[q], hd * Vector3(R.eye[0].x - .096, R.eye[0].y - .125, R.eye[0].z - .028), t2.basis * Vector3(-.38, -1, .30), R.up[q], R.fore[q]); ar = re[0]; fo = re[1]
 			elif hm in ["two", "up"] or hm == "drib" and q == 0: # 공을 쥔 손
 				var bl := (Vector3(p.hoop.at) - base.origin) * base.basis.orthonormalized() / p.size; var hg := bl + (Vector3(sd * .115, -.02, -.04) if hm == "two" else Vector3(-.02, -.10, -.09) if hm == "up" and q == 0 else Vector3(.115, -.02, -.02) if hm == "up" else Vector3(0, .13, -.03))
 				if hm == "drib": hg.y = clampf(hg.y, R.hip - .06, R.hip + .22)
@@ -797,6 +804,10 @@ func draw() -> void:
 				if ww > .01: var hg := (C * Doors.grip(p.via.c.type, p.via.side, vo)).lerp(C * Vector3(sw[0] + sd * .17, sw[1] + .04, sw[2] - .05), wg); var rr := Figure.reach(cv * R.arm[q], hg, t2.basis * Vector3(sd * .7, -.8, -.2), R.up[q], R.fore[q]); ar.basis = _mix(ar.basis, rr[0].basis, ww); fo = Transform3D(_mix(fo.basis, rr[1].basis, ww), ar * Vector3(0, -R.up[q], 0))
 			if rw > 0: ar.basis = _mix(ar.basis, rp.ar[q], rw); fo = Transform3D(_mix(fo.basis, rp.fo[q], rw), ar * Vector3(0, -R.up[q], 0))
 			var hn := fo * Transform3D(Basis(Vector3.BACK, sd * -.06) * Basis(Vector3.RIGHT, (.16 * fl * walk - .06) * (1 - p.pw)), Vector3(0, -R.fore[q], 0)); var carry := q == 1 and p.carry != "" or p.bag == 2 and q == 1 or q == 0 and (p.weapon != "fist" or p.umb or p.rod)
+			var wq9 = act.get("hq" if q == 0 else "hl"); if ear: wq9 = hd.basis.orthonormalized() * Habits.hb(Vector3(.10, .92, -.34), Vector3(1, .05, .12))
+			if wq9 != null and rw <= 0: # 손목만 꺾지 않고 아래팔도 함께 돌린다
+				var ww9: float = act.get("w", 1.0) if act else 1.0; var z9: Vector3 = (fo.basis.orthonormalized().inverse() * (wq9 as Basis)).z; hn.basis = _mix(hn.basis, wq9, ww9 * .96)
+				if Vector2(z9.x, z9.z).length() > .3: fo.basis = fo.basis * Basis(Vector3.UP, clampf(atan2(z9.x, z9.z), -1.9, 1.9) * .6 * ww9)
 			var fist := .3 if hm != "" or dn else 1.0 if rq or ready or mvn != "" or p.guard or carry or p.aim else maxf(.75 * jog, .9 if p.feel == "angry" else 0.0); if p.hands > 0 or p.wave or (p.hello > 0 and q == 0): fist = -.2
 			if long_ and hold > 0: fist = 1.0
 			if act: fist = act.get("fist", .6); if act.has("fl") and q == 1: fist = act.fl
@@ -808,10 +819,12 @@ func draw() -> void:
 			if q == 1 and p.sv < 3 or p.bag == 2 and q == 1: # 손에 든 가방은 똑바로 늘어진다
 				var cw := "tote" if p.bag == 2 else p.carry
 				if cw != "" and p.down <= 0 and p.stag <= 0 and p.hands <= 0 and not sat and p.kind in ["ped", "thief"]: _put(cw, Transform3D(base.basis * Basis(Vector3.RIGHT, c1 * .22 * mv), base * fo * Vector3(0, -.32, 0)), p.carryc if p.bag != 2 else Color("#b8322c"))
-			if q == 0 and (p.pose == 4 and p.pw > .4 or act.has("tel") or p.call > 0 and p.flee <= 0 and p.down <= 0): _put("tel", base * fo, Color.WHITE)
+			if q == 0 and (p.pose == 4 and p.pw > .4 or act.has("tel")): _put("tel", base * fo, Color.WHITE)
+			if q == 0 and (ear or act.get("held", "") == "tel" and act.get("w", 1.0) > .35): _put("tel", base * hn * Transform3D(Basis(Vector3(0, 0, 1), Vector3(0, -1, 0), Vector3(1, 0, 0)), Vector3(.030, -.072, .0)) * Transform3D(Basis(), Vector3(0, .355, -.02)))
 			if q == 0 and p.weapon != "fist" and rq.is_empty() and _m.has(p.weapon) and not p.wave: _put(p.weapon, base * (fo if hold <= 0 else gt if hold > .99 else Transform3D(_mix(fo.basis, gt.basis, hold), fo.origin.lerp(gt.origin, hold))))
 		n += 1
 	_rec = null
+	for d: Dictionary in drops: if d.k == "tel": _put("tel", Transform3D(Basis(Vector3.UP, d.yaw) * Basis(Vector3.RIGHT, -PI / 2 if d.on else d.t * 9), d.at) * Transform3D(Basis(), Vector3(0, .355, -.02)))
 	for b in _body:
 		if b.get("t", 0) != _tick and b.lod != -1:
 			b.lod = -1; b.own = null

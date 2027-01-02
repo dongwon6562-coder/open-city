@@ -244,7 +244,8 @@ func _dent(c: Car, v: float, by, nx := 0.0, nz := 0.0) -> void:
 	c.hit_t = .15
 	if c.type == "armor" and by and by == game.car: game.heist.haul.ram(c, v)
 	if c.spec.has("cls"): # 오토바이와 보트는 찌그러지지 않는다. 오토바이는 세게 부딪히면 넘어진다
-		Sfx.at("bump" if v < 6 else "crash", Vector3(c.x, c.y + .6, c.z), clampf(v / 13, .2, 1), randf_range(1.0, 1.2), 11); game.sparks(c, v); hurt(c, (v - 3) * (.8 if c == game.car else 1.2)); if c == game.car: game.bump(v * .8)
+		Sfx.at("bump" if v < 6 else "crash", Vector3(c.x, c.y + .6, c.z), clampf(v / 13, .2, 1), randf_range(1.0, 1.2), 11); game.sparks(c, v); hurt(c, (v - 3) * (.8 if c == game.car else 1.2)); if v > 8 and game.street: game.street.habits.note("crash", c.x, c.y + .6, c.z)
+		if c == game.car: game.bump(v * .8)
 		if by: game.car_hit(c, by, v)
 		if c.spec.cls == "bike" and v > (7.5 if by == null else 6.0) and not c.down: rides.topple(c, v)
 		return
@@ -259,6 +260,7 @@ func _dent(c: Car, v: float, by, nx := 0.0, nz := 0.0) -> void:
 	game.sparks(c, v)
 	hurt(c, (v - 3) * (.55 if c == game.car else 1.5) * (.6 if by and by.type == "armor" else 1.0))
 	if c == game.car: game.bump(v)
+	if v > 8 and game.street: game.street.habits.note("crash", c.x, c.y + .6, c.z)
 	game.pursuit.debris(c, v, nx, nz); if c == game.car: game.pursuit.jolt(nx, nz, v)
 	if by: game.car_hit(c, by, v)
 

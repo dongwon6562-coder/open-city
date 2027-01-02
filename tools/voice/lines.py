@@ -324,7 +324,49 @@ STREET = """
 다리에 맞았어!|My leg! I'm hit!
 팔에 맞았어!|My arm! I'm hit!
 나 맞았어! 엄호해!|I'm hit! Cover me!
-"""
+나 지금 가는 중이야. 십 분이면 돼.|I'm on my way right now. Ten minutes, tops.
+아니, 그 얘기는 만나서 하자.|No, let's talk about that in person.
+잠깐, 여기 시끄러워서 안 들려.|Hold on, it's loud out here, I can't hear you.
+저녁에 뭐 먹을래?|So what do you want for dinner?
+응, 주문 번호 불러 줄게.|Yeah, let me read you the order number.
+그래서 사장님이 뭐래?|So what did your boss say?
+와, 차 진짜 멋지다!|Whoa, that is a gorgeous car!
+저 차 얼마나 할까?|How much do you think that thing costs?
+부릉 한번 해 줘요!|Hey, give us a little rev!
+저 차 굴러가긴 하는 거야?|Does that thing even run?
+정비소부터 가 봐요!|You might wanna see a mechanic!
+차에서 연기 나요!|Hey, your car's smoking!
+저 헬기 왜 이렇게 낮게 날아?|Why is that thing flying so low?
+머리 위로 날아간다!|It's going right over us!
+저거 진짜 말이야?|Is that a real horse?
+시내 한복판에 말이라니!|A horse, in the middle of downtown!
+수영하고 왔어요?|Did you go for a swim or something?
+옷이 다 젖었네요.|You're absolutely soaked.
+괜찮아요? 피 나요!|Are you okay? You're bleeding!
+병원부터 가 봐요.|You should really see a doctor.
+저 사람 손 좀 봐…|Look at what he's holding...
+눈 마주치지 말자.|Just don't make eye contact.
+어디 불났어요?|Where's the fire?
+천천히 좀 가요!|Hey, slow down, will you?
+정장 멋있네요.|Sharp suit.
+면접 보러 가요?|Got a job interview?
+그 옷 어디서 샀어요?|Where'd you get that outfit?
+옷 잘 입으시네요.|Looking good.
+그렇게 입고 안 추워요?|Aren't you freezing in that?
+운전 똑바로 해!|Learn how to drive!
+사람 칠 뻔했잖아!|You almost hit me!
+면허는 있어?|Do you even have a license?
+방금 봤어? 완전히 박았어!|Did you see that? That was a wreck!
+세상에, 차 좀 봐!|Oh my God, look at that car!
+누가 구급차 좀 불러요!|Somebody call an ambulance!
+숨은 쉬는 거야?|Are they even breathing?
+불이야! 물러서요!|Fire! Everybody get back!
+경찰이 쫓아간다!|The cops are chasing somebody!
+이건 찍어야 해.|Oh, I have to film this.
+아, 내 폰!|Ah! My phone!
+화면 깨졌잖아!|You cracked my screen!
+내 커피!|My coffee!
+왜 그렇게 봐요?|Can I help you?"""
 # 자막 없이 들리는 말: 지나가며 듣는 이야기와 통화, 화난 말
 TALK = """I'm on my way, give me ten minutes.|Yeah, no, I totally get it.|So what did she say?|I'll pick it up after work.|Did you call your mom?|It's just around the corner.|Honestly, I'm so tired today.|Are you kidding? That's great!|I was thinking pizza tonight.|No, I left it at the office.|Okay, sounds good. See you then.|You would not believe my morning."""
 MAD = """What is wrong with you?|Hey! Back off!|Get out of here!|You've got to be kidding me!|Are you crazy?|I'm warning you!"""

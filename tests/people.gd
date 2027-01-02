@@ -1,7 +1,7 @@
 extends SceneTree
 ## 도시 없이 사람만 빨리 찍는다: godot --path . -s tests/people.gd -- 폴더 장면,장면… [씨앗] (heads, close, walk, run, fight, idle)
 class Fake extends Node3D:
-	var me = null; var peek := 0.0; var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0
+	var me = null; var peek := 0.0; var cam: Camera3D; var stars := 0; var px := 0.0; var pz := 9.0; var ped_max := 0; var people; var car = null; var street = null
 func _initialize() -> void: run.call_deferred()
 func run() -> void:
 	var a := OS.get_cmdline_user_args(); var g := Fake.new(); root.add_child(g); var pp = load("res://scripts/people.gd").new(); g.add_child(pp); pp.setup(g)
@@ -13,6 +13,7 @@ func run() -> void:
 	quit()
 func shot(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 	if w.begins_with("chat"): await chat(w, a, g, pp, y0); return
+	if w.begins_with("hab"): await hab(w, a, g, pp, y0); return
 	if w in ["steps", "stand"]: await steps(w, a, g, pp, y0); return
 	pp.list.clear(); seed(int(a[2]) if a.size() > 2 else 7); var n := 8; var gap := .95
 	if w in ["heads", "close"]: n = 6 if w == "heads" else 3; gap = .42 if w == "heads" else .36
@@ -117,4 +118,24 @@ func chat(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
 		for e in L: var p = e[0]; p.say_t = 1.0 if e[3] else 0.0; p.feel = e[2]; p.duty = {k = "chat"}; S.ease_(p, H.hands(p, e[1], q / 30.0 + 1, e[3]), 1.0 / 30)
 		pp.draw()
 	g.cam.position = Vector3(0, y0 + 1.35, 6); g.cam.fov = 21; g.cam.look_at(Vector3(0, y0 + 1.15, 0)); pp.draw(); for q in 3: await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(a[0] + "/p_" + w + ".png"); pp.step = -1
+
+## 잔버릇(habits.gd) 여섯씩: hab0, hab1, hab2. TURN=도
+func hab(w: String, a: PackedStringArray, g: Fake, pp, y0: float) -> void:
+	pp.list.clear(); seed(11); g.people = pp; var H = load("res://scripts/habits.gd").new(); H.game = g; pp.step = 1.0 / 30
+	var K: Array = [[["text", 3.0], ["text", 3.0], ["call", 3.0], ["call", 2.0], ["cup", 3.0], ["cup", 5.2]], [["photo", 2.5], ["photo", 2.5], ["selfie", 2.5], ["window", 2.6], ["window", 2.6], ["watch", 1.0]], [["lace", 2.5], ["pick", 1.0], ["shout", 1.0], ["shout", 1.0], ["hair", .8], ["rub", 1.5]], [["brow", .8], ["cough", .6], ["see", 2.0], ["see", 2.0], ["see", 1.2], ["pick", 2.1]]][int(w[3])]; var L := []
+	var turn := deg_to_rad(float(OS.get_environment("TURN")))
+	for i in 6:
+		var p = pp.make("ped", i * .85 - 2.12, 0); p.y = y0; p.kit = false; p.carry = ""; p.long = i % 2 == 1; p.face = ["m0", "f0", "m5", "f1", "m3", "f4"][i]; p.seed = [.3, .7][i % 2]; p.yaw = [.3, -.35][i % 2] + turn; p.yaw0 = p.yaw; p.hab = {}
+		H.st = H; H.start(p, K[i][0]) if K[i][0] != "window" else null
+		if K[i][0] == "window": p.hab = {k = "window", t = 0.0, d = 9.0, sp = 1.0, n = 0.0, say = 0.0, up = 0.0, yaw = p.yaw}
+		p.hab.yaw = p.yaw; p.hab.d = maxf(p.hab.d, K[i][1] + .6); if K[i][0] == "see": p.hab.merge({up = .1, film = i == 2, gasp = i == 3, fan = i == 4}, true)
+		L.append([p, K[i][1], K[i][0] in ["text", "call", "cup"]])
+	for q in 170:
+		for e in L: if e[0].hab.t < e[1]: H.drive(e[0], 1.0 / 30); if e[2]: e[0].speed = 1.1; e[0].phase = 1.0
+		pp.draw()
+	g.cam.position = Vector3(0, y0 + 1.25, 6); g.cam.fov = 21; g.cam.look_at(Vector3(0, y0 + 1.0, 0))
+	if OS.has_environment("ZOOM"): var zq := OS.get_environment("ZOOM").split_floats(","); g.cam.position = Vector3(zq[0], y0 + zq[1], 2.4); g.cam.fov = zq[2]; g.cam.look_at(Vector3(zq[0], y0 + zq[1], 0))
+	for q in 12: pp.draw()
+	for q in 3: await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(a[0] + "/p_" + w + ".png"); pp.step = -1

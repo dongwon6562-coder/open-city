@@ -154,6 +154,7 @@ func _brush(dt: float) -> void:
 		if me.speed > 4.4: p.stag = .45; p.kx = d.x * 1.6; p.kz = d.y * 1.6; Sfx.voice("ugh", p.fem, Vector3(p.x, p.y + 1.5, p.z), .6)
 		p.pushed += 1; var T: Talk = p.duty.get("talk")
 		if T: T.sore = 2.6; for q in T.who: q.say_t = 0; q.say = ""; Mien.show(q, "angry" if q == p else "doubt", 2.8)
+		if p.hab and p.duty.is_empty() and game.street.habits.bumped(p, me.speed): continue
 		if p.duty.is_empty() and p.stop < 1000: # 사람마다 다르게: 따지거나, 사과하거나, 휘청하거나, 툭툭 털고 간다
 			var how := React.bump(p, d, me.speed, game); p.mate = me; if how == "wob": game.people.jar(p, d, 1.5)
 			if how == "mad": _tell(p, (PUSHED if p.pushed < 2 else PUSHED2).pick_random(), "angry", 1.9)

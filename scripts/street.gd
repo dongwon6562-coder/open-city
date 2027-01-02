@@ -11,7 +11,7 @@ const SIGN := {dog = [0, 0, 768, 128], coffee = [0, 128, 768, 128], fruit = [0, 
 
 var game; var spots := {} ## 지금 살아 있는 자리: 자리 이름 -> Spot
 var shows: Buskers; var works: Works; var transit: Transit; var bite := {} ## 내가 먹는 중 {k, t}
-var chats: Chats; var _clock := 0.0; var _t := 0.0; var _ver := -1; var _still := [] ## 길에 서 있는 것들 [자리, 반지름]
+var chats: Chats; var habits: Habits; var _clock := 0.0; var _t := 0.0; var _ver := -1; var _still := [] ## 길에 서 있는 것들 [자리, 반지름]
 var _mm := {}; var _n := {}; var _eye := Vector3.ZERO; var _planes: Array[Plane] = []; var _node := {}; var _loops := {}
 
 class Spot:
@@ -36,7 +36,7 @@ func setup(g) -> void:
 	_mm.pit = [Geo.multi(self, pit.mesh(m), 4, true, false)]; _wide(_mm.pit[0])
 	for c in get_children(): if c is MultiMeshInstance3D: _node[c.multimesh] = c; c.visible = false; c.multimesh.visible_instance_count = 0
 	for k in _mm: _n[k] = [0, 0]
-	chats = Chats.new(); chats.st = self; chats.game = g
+	chats = Chats.new(); chats.st = self; chats.game = g; habits = Habits.new(); habits.st = self; habits.game = g
 	shows = Buskers.new(); shows.st = self; shows.game = g; add_child(shows); works = Works.new(); works.st = self; works.game = g; add_child(works); works.setup(); transit = Transit.new(); transit.st = self; transit.game = g; add_child(transit); transit.setup()
 
 func _wide(mm: MultiMesh) -> void: mm.custom_aabb = Geo.ALL
@@ -125,7 +125,7 @@ func tick(dt: float) -> void:
 	_t -= dt
 	if _t <= 0: _t = .25; _scan()
 	for id in spots: _serve(spots[id], dt)
-	shows.tick(dt); works.tick(dt); transit.tick(dt); _clock += dt; chats.tick(dt); _me(dt)
+	shows.tick(dt); works.tick(dt); transit.tick(dt); _clock += dt; chats.tick(dt); habits.tick(dt); _me(dt)
 
 func _scan() -> void:
 	for e: Dictionary in City.posts:
@@ -291,6 +291,8 @@ func pose() -> void:
 			_food(S.k, v, S.yaw)
 	sound("grill", snd if sd < 700 else null, .32, 2.2)
 	for p: People.Person in game.people.list: if p.duty.get("k", "") == "eat" and p.act and p.flee <= 0 and p.duty.t < 24: _food(p.duty.f, palm(p, 0), p.yaw)
+	for p: People.Person in game.people.list: if p.act.get("held", "") == "cup" and p.act.get("w", 1.0) > .35: var v: Vector3 = p.hand[0] * Vector3(.042, -.078, .0); var B := Basis(Vector3.UP, p.yaw) * Basis(Vector3.RIGHT, -p.act.get("tip", 0.0)); put("cup", Transform3D(B, v + B * Vector3(0, -.05, 0)))
+	for d: Dictionary in habits.drops: if d.k == "cup": put("cup", Transform3D(Basis(Vector3.UP, d.yaw) * Basis(Vector3.RIGHT, PI / 2 if d.on else d.t * 7), d.at))
 	if bite and game.me.act: _food(bite.k, palm(game.me, 0), game.me.yaw)
 	shows.pose(); works.pose(); transit.pose()
 	for k in _mm: for i in _mm[k].size():
