@@ -26,7 +26,7 @@ const STARE := ["…무슨 일이에요?", "우리한테 볼일 있어요?", "�
 const GUN := ["초, 총이다!", "쏘지 마세요!", "뛰어!"]
 
 var st: Street; var game; var list: Array[Talk] = []; var _t := 0.0; var _gun := 0.0; var _met := {} ## 이미 이야기한 사람은 한동안 다시 서지 않는다
-func _free(p: People.Person) -> bool: return st.free_(p) and p.hat != "hard" and _met.get(p, 0.0) < st._clock and p.e != null and not p.umb and p.ride.is_empty()
+func _free(p: People.Person) -> bool: return st.free_(p) and (p.hab.is_empty() or not game.on_screen(p.x, p.z)) and p.hat != "hard" and _met.get(p, 0.0) < st._clock and p.e != null and not p.umb and p.ride.is_empty()
 
 ## 두 사람이 설 자리: 길가의 안쪽, 지나는 사람을 덜 막는 곳
 func _spot(p: People.Person) -> Array:
