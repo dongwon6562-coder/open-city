@@ -35,6 +35,7 @@ func tick(dt: float) -> void:
 func _begin() -> void:
 	var w = game.weather; var wet: bool = w.rain > .2
 	for p in game.people.list:
+		if p.hab and (p.kind != "ped" or p.down > 0 or p.hidden): stop(p, p.down > 0) # 쓰러지거나 덤비는 사람은 폰을 들고 있지 않는다
 		if p.kind != "ped" or p.hab_t > _clock: continue
 		if p.hab_t <= 0: # 거리에 나올 때 이미 무언가를 하고 있는 사람이 많다
 			p.hab_t = _clock + _r.randf_range(.5, 14.0); if p.seed < .5 and not wet and idle_(p): start(p, ["text", "call", "cup", "text"][_r.randi() % 4] if not p.old else "cup"); p.hab_t = _clock + 30
@@ -71,6 +72,7 @@ func stop(p, toss := false) -> void:
 	var k: String = p.hab.get("k", ""); if k == "": return
 	var held: String = "tel" if k in PHONE or k == "see" and p.hab.get("film", false) else "cup" if k == "cup" and not p.hab.get("empty", false) else ""
 	if toss and held != "" and (held == "cup" or _r.randf() < .5): _drop(p, held)
+	if k in ["lace", "pick"] and not p.duty.is_empty(): p.duck = 0.0
 	p.hab = {}; p.hab_t = _clock + _r.randf_range(4, 18); p.lip = {} if k == "call" else p.lip; if k == "call": p.say_t = 0; p.say = ""
 	if p.duty.is_empty() and p.fright.is_empty(): p.act = {}
 func _drop(p, k: String) -> void:

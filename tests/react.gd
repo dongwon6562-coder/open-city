@@ -23,7 +23,7 @@ func shot() -> void:
 		stuck += L.filter(func(p): return not p.gone and not p.fright.is_empty()).size(); print("  사람 ", L.size(), " 끝난 때 ", at.values().max() if at else -1)
 	var n := {}; for k in seen: n[k] = seen[k].size()
 	ok(n.size() >= 4, "총소리에 하는 짓 " + str(n)); ok(stuck == 0, "7초 안에 모두 제정신 (남은 %d)" % stuck); ok(most < 6.5 and runs.size() >= 4, "달아나는 빠르기 여러 가지 %s" % str(runs))
-	await wait(600); var act: int = g.people.list.filter(func(p): return p.kind == "ped" and p.duty.is_empty() and not p.act.is_empty() and p.flee <= 0 and p.fright.is_empty()).size(); var dk: int = g.people.list.filter(func(p): return p.kind == "ped" and p.duck > .3).size(); ok(act == 0 and dk == 0, "자세가 남은 사람 %d, 웅크린 채 남은 사람 %d" % [act, dk])
+	await wait(600); var act: int = g.people.list.filter(func(p): return p.kind == "ped" and p.hab.is_empty() and p.duty.is_empty() and not p.act.is_empty() and p.flee <= 0 and p.fright.is_empty()).size(); var dk: int = g.people.list.filter(func(p): return p.kind == "ped" and p.hab.is_empty() and p.duck > .3).size(); ok(act == 0 and dk == 0, "자세가 남은 사람 %d, 웅크린 채 남은 사람 %d" % [act, dk])
 func bump() -> void:
 	var n := {}; var gone := 0
 	for q in 24:
