@@ -12,7 +12,7 @@ const SAY := {
 	wet = ["수영하고 왔어요?", "옷이 다 젖었네요."], hurt = ["괜찮아요? 피 나요!", "병원부터 가 봐요."], armed = ["저 사람 손 좀 봐…", "눈 마주치지 말자."], run = ["어디 불났어요?", "천천히 좀 가요!"],
 	suit = ["정장 멋있네요.", "면접 보러 가요?"], coat = ["그 옷 어디서 샀어요?", "옷 잘 입으시네요."], cold = ["그렇게 입고 안 추워요?"], near = ["운전 똑바로 해!", "사람 칠 뻔했잖아!", "면허는 있어?"],
 	crash = ["방금 봤어? 완전히 박았어!", "세상에, 차 좀 봐!"], body = ["누가 구급차 좀 불러요!", "숨은 쉬는 거야?"], fire = ["불이야! 물러서요!"], chase = ["경찰이 쫓아간다!", "이건 찍어야 해."], drop = ["아, 내 폰!", "화면 깨졌잖아!"], spill = ["내 커피!"], stare = ["왜 그렇게 봐요?"],
-	blood = ["그거 피예요? 세상에.", "저 사람 피투성이야!", "그 피, 당신 거예요?", "신고해야 하는 거 아니야?"], mud = ["진흙탕에서 굴렀어요?", "옷 다 버렸네요.", "어디서 넘어졌어요?", "세탁기에 통째로 들어가야겠는데요."], soot = ["얼굴이 새까매요!", "어디 불 끄다 왔어요?"],
+	blood = ["그거 피예요? 세상에.", "저 사람 피투성이야!", "그 피, 당신 거예요?", "신고해야 하는 거 아니야?"], mud = ["진흙탕에서 굴렀어요?", "옷 다 버렸네요.", "어디서 넘어졌어요?", "세탁기에 통째로 들어가야겠는데요."], soot = ["온몸이 그을음투성이예요!", "어디 불 끄다 왔어요?"],
 	inmud = ["바닥 방금 닦았는데…", "신발 좀 털고 들어오세요."], inblood = ["저기, 구급차 불러 드릴까요?", "피가 나잖아요! 무슨 일이에요?"], copblood = ["거기, 그 피는 뭡니까?", "다친 겁니까, 누굴 다치게 한 겁니까?"]}
 const FEEL := {sport = "smile", wreck = "laugh", smoke = "shock", fly = "shock", horse = "smile", wet = "laugh", hurt = "doubt", armed = "fear", run = "doubt", suit = "smile", coat = "smile", cold = "doubt", near = "yell", crash = "shock", body = "fear", fire = "shock", chase = "shock", drop = "angry", spill = "angry", stare = "doubt", blood = "fear", mud = "laugh", soot = "shock"}
 const FILM := {sport = .35, horse = .45, fly = .4, crash = .45, body = .2, fire = .55, chase = .6, wreck = .15} ## 찍는 사람의 몫

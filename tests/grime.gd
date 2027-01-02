@@ -23,7 +23,7 @@ func face_open() -> void:
 		while l < 16 and Y.hits(g.px + f.x * l, g.pz + f.y * l, .9, g.me.y + .6).is_empty(): l += 1.0
 		if l > best: best = l; g.cam_yaw = atan2(f.x, f.y)
 func _run() -> void:
-	var a := OS.get_cmdline_user_args(); seed(5); RenderingServer.render_loop_enabled = a[0] == "look"; DirAccess.remove_absolute("user://save.json"); Y = root.get_node("City"); G = load("res://scripts/grime.gd"); g = load("res://main.tscn").instantiate(); root.add_child(g); g.start(); g.hour = 13; g.weather.set_kind("clear", true); g.folk.busy(); H = g.street.habits; H._r.seed = 7; await wait(60)
+	var a := OS.get_cmdline_user_args(); seed(5); RenderingServer.render_loop_enabled = false; DirAccess.remove_absolute("user://save.json"); Y = root.get_node("City"); G = load("res://scripts/grime.gd"); g = load("res://main.tscn").instantiate(); root.add_child(g); g.start(); g.hour = 13; g.weather.set_kind("clear", true); g.folk.busy(); H = g.street.habits; H._r.seed = 7; await wait(60)
 	await call(a[0]); print("끝남 실패 ", bad); quit()
 
 func fall() -> void:

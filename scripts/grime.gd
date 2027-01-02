@@ -121,7 +121,7 @@ static func signs(p) -> Array: ## habits.gd: 사람들이 알아볼 흔적
 	elif _dirt(p) > .5: o.append("mud")
 	return o
 static func tint(p) -> Color: ## 머리카락에 앉은 먼지와 그을음. a = 정도
-	var d: float = p.stain.y * .55; var s: float = p.stain.z * .6; var m: float = maxf(p.soil.y, maxf(p.soil.z, p.soil.w) * .7) * .35
+	var d: float = p.stain.y * .32; var s: float = p.stain.z * .5; var m: float = maxf(p.soil.y, maxf(p.soil.z, p.soil.w) * .7) * .35
 	if d + s + m < .02: return Color(0, 0, 0, 0)
 	var c: Color = (Color("#8a8377") * d + Color("#14120f") * s * 4 + TINT[tone(p)] * m) / (d + s * 4 + m); c.a = minf(.7, maxf(d, maxf(s, m))); return c
 static func hair(p) -> Color: var t := tint(p); return p.hair.lerp(Color(t.r, t.g, t.b), t.a)

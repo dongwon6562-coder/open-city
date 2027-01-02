@@ -375,7 +375,7 @@ STREET = """
 옷 다 버렸네요.|Well, those clothes are ruined.
 어디서 넘어졌어요?|Whoa, did you take a fall?
 세탁기에 통째로 들어가야겠는데요.|You need to go through the wash, clothes and all.
-얼굴이 새까매요!|Your face is completely black!
+온몸이 그을음투성이예요!|You've got soot all over you!
 어디 불 끄다 왔어요?|Were you putting out a fire or something?
 바닥 방금 닦았는데…|I just mopped that floor.
 신발 좀 털고 들어오세요.|Wipe your feet before you come in, please.
