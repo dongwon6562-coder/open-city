@@ -700,7 +700,8 @@ func _roofgear(x: float, z: float, w: float, d: float, y: float, h: float, pc: C
 	for q in 1 + posmod(_rng.randi(), 3): # 에어컨 실외기
 		var ax := x - w * .3 + R() * w * .3; var az := z + (R() - .5) * d * .6
 		_kid(ax, az, 1.3, .8, y - .5, y + 1.25); me.box(ax, y + .15, az, 1.3, 1.1, .8, Color("#cfd3d0")); pb.box(ax, y, az, 1.4, .15, .9, Color("#6b7072")); pb.disc(Vector3(ax + .66, y + .7, az), .32, 1, Color("#3f4648"), 10)
-	R(); if _tank(h): # 나무 물탱크
+	if h < 80: R()
+	if _tank(h): # 나무 물탱크
 		var k := 1.0 if w > 9 else .72; var tx := x - w * .24; var tz := z + d * .24; var g := _b("plain", tx, tz); var wd := Color(["#8a6a4c", "#75583f", "#98805f"][posmod(_dr.randi(), 3)]); var dk := Color("#33302d"); var y0 := y + 2.6 * k
 		g.body([[y0, 1.5 * k, 1.5 * k, tx, tz], [y0 + 3.1 * k, 1.42 * k, 1.42 * k, tx, tz]], wd, 2, 14); g.body([[y0 + 3.1 * k, 1.62 * k, 1.62 * k, tx, tz], [y0 + 4.3 * k, .08, .08, tx, tz]], Color("#4d4a44"), 2, 14)
 		for q in 4: g.body([[y0 + (.25 + q * .8) * k, 1.53 * k, 1.53 * k, tx, tz], [y0 + (.32 + q * .8) * k, 1.53 * k, 1.53 * k, tx, tz]], dk, 2, 14)

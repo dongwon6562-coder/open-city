@@ -45,7 +45,7 @@ void fragment() {
 		float busy = (K > 1.5 && K < 2.5 || glass > .5) ? mix(.10, .42, fract(id_ * 13.0)) : mix(.16, .34, fract(id_ * 13.0)); float row = glass + step(1.5, K) * step(K, 2.5); // 사무실은 층째로 켜져 있다
 		float lit = lit_at(g, ww, busy); lit = mix(lit, max(lit, step(1.0 - busy * .35, rh(vec2(fl, id_ * 77.0))) * .9 * step(.12, h)), step(.5, row) * (1.0 - clamp(w.y * 1.6 - .4, 0.0, 1.0))) * (1.0 - mech);
 		vec3 warm = mix(vec3(1.0, .68, .36), vec3(.86, .92, 1.0), clamp(step(.80, rh(gi + 8.0)) * (1.0 - blur) + row * step(.35, fract(id_ * 17.0)) * .8, 0.0, 1.0));
-		EMISSION = warm * win * lit * night * (.55 + .75 * rh(gi + 5.0) * (1.0 - blur)); EMISSION += vec3(1.0, .70, .40) * shop * night * .55 * step(.3, rh(vec2(floor(UV.x / 5.5), id_ * 33.0)));
+		float on = night * smoothstep(.05, .75, night); EMISSION = warm * win * lit * on * (.55 + .75 * rh(gi + 5.0) * (1.0 - blur)); EMISSION += vec3(1.0, .70, .40) * shop * on * .55 * step(.3, rh(vec2(floor(UV.x / 5.5), id_ * 33.0)));
 		if (town && n.y < .5) EMISSION += a * vec3(1.0, .62, .30) * night * .9 * exp(-max(up, 0.0) / 9.0); // 가로등이 벽 아래쪽을 비춘다
 		if (town && glass < .5 && up > 62.0 && night > .01 && fract(id_ * 29.0) < .45) { float top = textureLod(shade_map, ((wp.xz - n.xz * 6.0) / 2.5 + 600.5) / 1201.0, 0.0).b * 255.0 - wp.y; EMISSION += a * vec3(1.0, .80, .55) * night * .9 * smoothstep(16.0, 1.0, top); } // 꼭대기를 비추는 조명
 		a *= 1.0 - .25 * night; ROUGHNESS = mix(.9, mix(.45, .22, glass), win); SPECULAR = mix(.2, .5, win); AO = mix(.34, 1.0, sky_vis(wp, n)); AO_LIGHT_AFFECT = .22;
