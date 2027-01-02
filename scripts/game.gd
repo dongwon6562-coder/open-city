@@ -18,7 +18,7 @@ var hud: Hud
 var cam: Camera3D
 var sun: DirectionalLight3D
 var env: Environment
-var glow_map: Bounce
+var glow_map: Bounce; var lumen: Lumen
 var sky: ShaderMaterial
 
 var state := "title" # title, play, down
@@ -101,7 +101,7 @@ func _environment() -> void:
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60; env.fog_depth_end = 620; env.fog_depth_curve = 1.1; env.fog_density = .85; env.fog_sky_affect = 0; env.fog_light_energy = 1; env.fog_sun_scatter = .12; env.fog_aerial_perspective = .55
 	env.glow_enabled = true; env.glow_intensity = .6; env.glow_bloom = .04; env.glow_hdr_threshold = 1.0
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.0
-	var we := WorldEnvironment.new(); we.environment = env; add_child(we); glow_map = Bounce.new(); add_child(glow_map)
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we); glow_map = Bounce.new(); add_child(glow_map); lumen = Lumen.new(); add_child(lumen)
 
 # 시각, 하늘 위, 지평선, 해 색, 해 세기, 주변광 색, 주변광 세기, 밤 정도
 const DAY := [
@@ -127,7 +127,7 @@ func _set_env() -> void:
 	sun.look_at_from_position(dir * 100, Vector3.ZERO); sun.light_color = c.call(3); sun.light_energy = lerpf(a[4], b[4], t)
 	env.ambient_light_color = c.call(5); env.ambient_light_energy = lerpf(a[6], b[6], t)
 	var lit := 1 - night; sun.light_energy *= 1 + .85 * lit; env.ambient_light_energy *= 1 - .22 * lit; env.ambient_light_color = env.ambient_light_color.lerp(Color(.55, .72, 1.0), .32 * lit) # 낮: 햇빛은 세고 그늘은 하늘빛으로 푸르고 어둡게
-	env.tonemap_agx_contrast = lerpf(1.45, 1.57, lit); env.adjustment_saturation = lerpf(1.12, 1.15, lit)
+	env.tonemap_agx_contrast = lerpf(1.42, 1.43, lit); env.adjustment_saturation = lerpf(1.14, 1.2, lit)
 	var hz: Color = c.call(2)
 	env.fog_light_color = hz
 	sky.set_shader_parameter("top", c.call(1)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("sun_col", c.call(3) if day else Color("#cfd9ff")); sky.set_shader_parameter("sun_dir", dir); sky.set_shader_parameter("stars", night); sky.set_shader_parameter("drift", hour * .4)
@@ -138,7 +138,7 @@ func _set_env() -> void:
 	RenderingServer.global_shader_parameter_set("indoor_k", float(me != null and me.inside))
 	env.fog_light_color = hz; env.fog_depth_begin = lerpf(60, 6, fg); env.fog_depth_end = lerpf(2300 + minf(City.lift, 400.0) * 6.0, 120, fg); env.fog_density = lerpf(.78, .97, fg); env.fog_depth_curve = lerpf(1.1, .75, fg)
 	sky.set_shader_parameter("top", tp.lerp(hz, fg * .8)); sky.set_shader_parameter("horizon", hz); sky.set_shader_parameter("cloud", cl); sky.set_shader_parameter("stars", smoothstep(.7, 1.0, night) * (1 - maxf(cl, fg))); sky.set_shader_parameter("night", night); sky.set_shader_parameter("city", lerpf(1.0, .12, smoothstep(1300, 3200, maxf(absf(px), absf(pz))))) # 도시에서는 불빛이 하늘에 번져 별이 적다
-	glow_map.aim(dir, sun.light_color, sun.light_energy * float(day)); City.set_night(night)
+	lumen.air(dir.y, cl, fg, moves != null and bool(moves.eye)); glow_map.aim(dir, sun.light_color, sun.light_energy * float(day)); City.set_night(night)
 	if moves and moves.eye: var w := Color(.10, .37, .40).lerp(Color(.012, .045, .06), night); env.fog_light_color = w; env.fog_depth_begin = .5; env.fog_depth_end = 26; env.fog_density = 1.0; env.fog_depth_curve = .75; env.fog_sky_affect = 1.0; env.fog_aerial_perspective = 0.0; env.fog_sun_scatter = 0.0; sun.light_energy *= .45 # 물속은 몇 걸음 앞만 보인다
 	else: env.fog_sky_affect = 0.0; env.fog_aerial_perspective = lerpf(.55, 1.0, clampf(City.lift / 120.0, 0, 1)); env.fog_sun_scatter = .12 # 하늘에서는 먼 바다의 안개가 그 뒤 하늘과 같은 색이라야 띠가 지지 않는다
 	for e in [["sky_top", tp.lerp(hz, fg * .8)], ["sky_hor", hz]]: var q: Color = e[1].srgb_to_linear(); RenderingServer.global_shader_parameter_set(e[0], Vector3(q.r, q.g, q.b))
@@ -149,7 +149,7 @@ func _lights(dt: float) -> void:
 	# 눈이 익듯이: 높은 건물 사이에서는 조금 밝게, 탁 트인 곳에서는 조금 어둡게
 	var o := 0.0
 	for v in [Vector2.ZERO, Vector2(18, 0), Vector2(-18, 0), Vector2(0, 18), Vector2(0, -18)]: o += World.sky_open(px + v.x, pz + v.y) * .2
-	var cv: float = 0.0 if me.inside else weather.cover; var ex := lerpf(lerpf(1.60, .78, smoothstep(.3, .9, o)), 1.45, night) * (1.0 - lerpf(.38, .30, smoothstep(.25, .8, o)) * cv * (1.0 - night) * (1.0 - .45 * weather.cloud)); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); env.glow_hdr_threshold = 1.0 + 1.5 * cv * (1.0 - night); snap_eye = false
+	var cv: float = 0.0 if me.inside else weather.cover; var ex := lerpf(lerpf(1.95, .67, smoothstep(.3, .9, o)), 1.5, night) * (1.0 - lerpf(.38, .30, smoothstep(.25, .8, o)) * cv * (1.0 - night) * (1.0 - .45 * weather.cloud)); env.tonemap_exposure = ex if snap_eye else lerpf(env.tonemap_exposure, ex, 1 - exp(-1.3 * dt)); env.glow_hdr_threshold = 1.0 + 1.5 * cv * (1.0 - night); snap_eye = false
 	if weather.bolt > 0: env.background_energy_multiplier = 1 + weather.bolt * 3; env.ambient_light_energy = 1.6 * weather.bolt + .5
 	elif env.background_energy_multiplier > 1: env.background_energy_multiplier = 1; _set_env()
 	for p in _hid: City._set_prop(p)
@@ -196,7 +196,7 @@ func set_quality(q: int) -> void:
 	quality = q; var v := get_viewport()
 	RenderingServer.global_shader_parameter_set("detail_k", [.25, .6, 1.0][q])
 	v.scaling_3d_scale = [.55, .7, .85][q]; sun.shadow_enabled = q > 0; env.glow_enabled = q > 0
-	v.msaa_3d = Viewport.MSAA_2X if q > 0 else Viewport.MSAA_DISABLED
+	v.msaa_3d = Viewport.MSAA_2X if q > 0 else Viewport.MSAA_DISABLED; lumen.tune(q, v)
 	traffic_max = [9, 12, 15][q]; ped_max = [14, 18, 24][q]
 
 # ---------- 표시와 효과 ----------
@@ -802,7 +802,8 @@ func _process(dt: float) -> void:
 	_fps = lerpf(_fps, 1 / maxf(dt, .001), .03)
 	if auto_quality and state == "play":
 		_slow = _slow + dt if _fps < 44 else maxf(0, _slow - dt)
-		if _slow > 5 and quality > 0: _slow = 0; set_quality(quality - 1)
+		if _slow > 5 and quality == 2 and lumen.ease_off(get_viewport()): _slow = 0 # 흐려지기 전에 빛 효과부터 덜어 본다
+		elif _slow > 5 and quality > 0: _slow = 0; set_quality(quality - 1)
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_APPLICATION_FOCUS_OUT:

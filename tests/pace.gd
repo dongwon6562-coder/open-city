@@ -13,7 +13,7 @@ func _run() -> void:
 		root.disable_3d = true; for i in 60: C.stream(p[1], p[2]); await process_frame
 		root.disable_3d = false
 		for mo in modes:
-			if mo != "": load("res://scripts/lumen.gd").put(g.env, root, mo); C.set_wet(1.0 if "gloss" in mo or "비" in mo else 0.0)
+			if mo != "": load("res://scripts/lumen.gd").put(g.lumen, g.env, root, mo); C.set_wet(1.0 if "gloss" in mo or "비" in mo else 0.0)
 			for i in mini(N, 30): await process_frame
 			var t0 := Time.get_ticks_usec(); var gp := 0.0; var cp := 0.0; var n := 0
 			while n < N and Time.get_ticks_usec() - t0 < 9000000: await process_frame; n += 1; gp += RenderingServer.viewport_get_measured_render_time_gpu(v); cp += RenderingServer.viewport_get_measured_render_time_cpu(v)

@@ -132,7 +132,7 @@ void fragment() {
 	}
 	if (w < .5 && road + walk > .05 && !wild && dist > 3.0 && dist < 400.0 && night_k < .99) { // 마른 길도 눕혀 보면 하늘이 희미하게 비친다
 		vec3 vd = normalize(CAMERA_POSITION_WORLD - wp); float gz = pow(1.0 - clamp(dot(n, vd), 0.0, 1.0), 5.0) * (1.0 - cov) * (1.0 - 2.0 * w); vec3 r = reflect(-vd, n); r.y = abs(r.y) + .12;
-		EMISSION += env_at(r, wp, open, 6.0) * gz * mix(.16, .30, road) * (.7 + .6 * v);
+		EMISSION += env_at(r, wp, open, 7.5) * gz * mix(.16, .30, road) * (.7 + .6 * v);
 	}
 	if (wp.y < -.55) c *= 1.0 + 1.9 * sunnet(wp, n.y, night_k); ALBEDO = c * far_sun(wp, n, dist);
 	if (night_k > .01 && dist > 180.0) { // 하늘에서 본 밤길: 가로등이 죽 이어져 길이 불빛 띠로 보인다

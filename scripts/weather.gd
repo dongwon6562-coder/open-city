@@ -77,7 +77,7 @@ func tick(dt: float) -> void:
 	var damp := smoothstep(.02, .3, cover) * .55
 	wet = maxf(damp, wet) if damp > 0 else wet
 	wet = move_toward(wet, 1.0 if rain > .15 else damp, dt * (.09 if rain > .15 else .018))
-	City.set_wet(wet)
+	City.set_wet(wet); if game.lumen: game.lumen.wetness(wet, game.me != null and game.me.inside)
 	bolt = maxf(0, bolt - dt * 5)
 	if kind == "storm" and rain > .7:
 		_bolt_t -= dt

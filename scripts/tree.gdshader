@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+stencil_mode write, 1; // 잎은 화면 단계의 그늘(shade.gdshader)을 받지 않는다
 #include "res://scripts/lamps.gdshaderinc"
 // 가까운 나무의 잎: 실물 나무의 잎 덩어리를 찍은 사진판. 옆으로 선 판은 사라지고 속은 어둡다
 #include "tree.gdshaderinc"

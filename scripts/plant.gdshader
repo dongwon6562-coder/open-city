@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+stencil_mode write, 1; // 잎은 화면 단계의 그늘(shade.gdshader)을 받지 않는다
 #include "res://scripts/lamps.gdshaderinc"
 // 풀, 고사리, 덤불: 실물을 찍은 사진판. INSTANCE_CUSTOM.x = 풀 띠 번호(덤불은 0), COLOR = 자리마다의 색
 #include "shade.gdshaderinc"

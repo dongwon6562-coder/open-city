@@ -9,7 +9,7 @@ func _run() -> void:
 	DirAccess.remove_absolute("user://save.json")
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await process_frame; g.start(); g.set_physics_process(false); g.hud.visible = false
 	g.hour = float(a[1]); g.weather.set_kind(a[3] if a.size() > 3 else "clear", true); g.state = "play"; g.hour = float(a[1]); g._set_env(); await process_frame
-	if a.size() > 4: load("res://scripts/lumen.gd").put(g.env, root, a[4])
+	if a.size() > 4 and a[4] != "-": load("res://scripts/lumen.gd").put(g.lumen, g.env, root, a[4])
 	g.cam.attributes = null; root.disable_3d = true; g.process_mode = Node.PROCESS_MODE_DISABLED; var c := Camera3D.new(); root.add_child(c); c.far = 6000; c.fov = 60; c.current = true
 	for t in a[2].split(","):
 		var v := t.trim_prefix("L").split_floats("_", true); var at: Vector3; var to: Vector3
@@ -28,21 +28,21 @@ func _run() -> void:
 		c.global_position = at; c.look_at(to); C.root.visible = true
 		if g.hour > 19.6 or g.hour < 5.6: # 서 있는 불빛은 뒤에서 계산이 끝나야 켜진다
 			for i in 60: load("res://scripts/lamps.gd").tick(.1, 1.0, at, -c.global_basis.z, true, [], g.weather.wet); await process_frame
-		g.px = at.x; g.pz = at.z; g.snap_eye = true; g._set_env(); g._lights(.05); C.set_wet(g.weather.wet); RenderingServer.global_shader_parameter_set("rain_k", g.weather.rain) # 놀 때와 같은 밝기와 젖은 길
+		g.px = at.x; g.pz = at.z; g.snap_eye = true; g._set_env(); g._lights(.05); C.set_wet(g.weather.wet); g.lumen.wetness(g.weather.wet, false); RenderingServer.global_shader_parameter_set("rain_k", g.weather.rain) # 놀 때와 같은 밝기와 젖은 길
 		root.disable_3d = false; var sets := OS.get_environment("SETS").split("|") # SETS="mo=smaa|ex=1.1 ct=1.3 hz=.002": 한 자리를 설정만 바꿔 가며 여러 장
 		for si in sets.size():
 			g.snap_eye = true; g._set_env(); g._lights(.05)
 			for kv in sets[si].split(" ", false):
 				var k := kv.get_slice("=", 0); var x := kv.get_slice("=", 1)
 				match k:
-					"mo": load("res://scripts/lumen.gd").put(g.env, root, x)
+					"mo": load("res://scripts/lumen.gd").put(g.lumen, g.env, root, x)
 					"ex": g.env.tonemap_exposure *= float(x)
 					"ct": g.env.tonemap_agx_contrast = float(x)
 					"sa": g.env.adjustment_saturation = float(x)
 					"am": g.env.ambient_light_energy *= float(x)
 					"su": g.sun.light_energy *= float(x)
-					_: root.get_node("lumen").mat.set_shader_parameter(k, float(x))
-			if g.night > .2: for i in 60: load("res://scripts/lamps.gd").tick(.1, 1.0, at, -c.global_basis.z, true, [], g.weather.wet)
+					_: g.lumen.mat.set_shader_parameter(k, float(x))
+			if g.night > .2: for i in 60: load("res://scripts/lamps.gd").tick(.1, 1.0, at, -c.global_basis.z, true, [], g.weather.wet); await process_frame
 			for i in 3: await process_frame
 			await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s%s.jpg" % [a[0], t, "" if si == 0 else "-%d" % si], .9)
 		root.disable_3d = true
