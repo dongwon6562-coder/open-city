@@ -97,6 +97,7 @@ func look() -> void:
 	if k == "cabin": g.opt.cabin = true
 	print("자리 잡음")
 	await wait(150 if k != "snow" else 320); if k.begins_with("wash"): g.cars.life.use(); await wait(190 if k == "wash1" else 300)
+	g.hud.visible = false; g.cam.attributes = null
 	if k in ["mud", "mud2", "dust"]: l.beads = 0
 	if k.begins_with("sign"): for i in 200:
 		l.sig = -1; l.straight = 9.0; l.keep = 0; await physics_frame

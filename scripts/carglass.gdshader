@@ -38,10 +38,10 @@ void fragment() {
 		if (front && wipe1.w > .1) { float s1, s2, f1 = fanned(p, wipe1, rest.x, s1), f2 = fanned(p, wipe2, rest.y, s2); fan = max(f1, f2); since = min(mix(1e3, s1, step(.3, f1)), mix(1e3, s2, step(.3, f2))); }
 		float n1 = vn(op * 5.0 + 3.0), n2 = vn(op * 17.0), sky = .25 + .75 * open, dim_ = mix(1.0, .10, night_k); vec3 lit = env_at(vec3(n.x * .3, .9, n.z * .3), wp, open, 4.0) * .8 + .004;
 		// 때: 와이퍼가 닦은 부채꼴은 맑고, 그 가장자리에 밀린 흙이 줄로 남는다
-		float film_ = grim.x * (.50 + .40 * n1 + .22 * n2) * (1.0 - .93 * fan * wipe.w), ridge = front ? fan * (1.0 - fan) * 4.0 * grim.x * wipe.w * .5 : 0.0; cov = clamp(film_ + ridge, 0.0, .90);
+		float film_ = grim.x * (.66 + .34 * n1 + .22 * n2) * (1.0 - .93 * fan * wipe.w), ridge = front ? fan * (1.0 - fan) * 4.0 * grim.x * wipe.w * .5 : 0.0; cov = clamp(film_ + ridge, 0.0, .93);
 		if (!front && op.z < 0.0 && on.z < -.1 && abs(on.x) < .6 && more.z > .5 && grim.x > .4) { // 먼지 낀 뒷유리에 손가락으로 쓴 글씨 WASH ME
 			vec2 g = vec2((-op.x / .62 + .5) * 7.0, .5 - (op.y - wind.x - .15) / .15); float i = floor(g.x), d = i < .5 ? 28.0 : i < 1.5 ? 10.0 : i < 2.5 ? 24.0 : i < 3.5 ? 16.0 : i < 4.5 ? -1.0 : i < 5.5 ? 20.0 : 14.0; vec2 u = vec2(fract(g.x), g.y + .07 * sin(i * 2.3)); vec2 in_ = step(vec2(0.0), vec2(g.x, u.y)) * step(vec2(g.x, u.y), vec2(6.999, 1.0));
-			if (d > -.5) cov *= 1.0 - .9 * in_.x * in_.y * textureGrad(marks, (vec2(mod(d, 16.0), floor(d / 16.0)) + u) * 64.0 / vec2(1024.0, 384.0), vec2(dFdx(g.x), dFdx(g.y)) * 64.0 / vec2(1024.0, 384.0), vec2(dFdy(g.x), dFdy(g.y)) * 64.0 / vec2(1024.0, 384.0)).r;
+			if (d > -.5) cov *= 1.0 - .95 * in_.x * in_.y * textureGrad(marks, (vec2(mod(d, 16.0), floor(d / 16.0)) + u) * 64.0 / vec2(1024.0, 384.0), vec2(dFdx(g.x), dFdx(g.y)) * 64.0 / vec2(1024.0, 384.0), vec2(dFdy(g.x), dFdy(g.y)) * 64.0 / vec2(1024.0, 384.0)).r;
 		}
 		gum = mix(vec3(.205, .192, .170), vec3(.15, .11, .075), n2 * .3);
 		if (more.y > .01) { float s_ = smoothstep(.0, .25, more.y * 1.5 - n1 * .5 - n2 * .3 - .1) * (1.0 - fan * wipe.w); gum = mix(gum, vec3(.62, .66, .72), s_); cov = max(cov, s_ * .96); } // 쌓인 눈
@@ -54,7 +54,7 @@ void fragment() {
 			float line = front ? fan * smoothstep(.22, .0, since) * .18 : 0.0; if (line * wipe.z > bead) { bead = line * wipe.z; wet_ = lit * .9; } // 막 닦인 물이 번진 결
 		}
 	}
-	vec3 e_ = tint * T * (1.0 - cov), a_ = gum * cov; float op_ = 1.0 - (1.0 - T) * (1.0 - cov); if (cov > .01) { vec3 s_ = env_at(vec3(0.0, 1.0, .01), wp, open, 4.0); e_ += a_ * mix(s_, vec3(dot(s_, vec3(.33))), .8) * (FRONT_FACING ? 2.1 : 1.1); } // 안에서 보면 빛이 비쳐 든다
+	vec3 e_ = tint * T * (1.0 - cov), a_ = gum * cov; float op_ = 1.0 - (1.0 - T) * (1.0 - cov); if (cov > .01) { vec3 s_ = env_at(vec3(0.0, 1.0, .01), wp, open, 4.0); e_ += a_ * mix(s_, vec3(dot(s_, vec3(.33))), .8) * (FRONT_FACING ? 2.8 : 1.1); } // 안에서 보면 빛이 비쳐 든다
 	e_ = mix(e_, wet_, bead); a_ *= 1.0 - bead; op_ = 1.0 - (1.0 - op_) * (1.0 - bead); F *= (1.0 - cov * .85) * (1.0 - bead * .5);
 	float A = 1.0 - (1.0 - op_) * (1.0 - F); ALBEDO = a_ * (1.0 - F) / A; EMISSION = (env * F + e_ * (1.0 - F)) / A; ALPHA = A; ROUGHNESS = mix(.06, .9, cov); SPECULAR = .5 - .35 * cov; AO = mix(open, mix(.5, 1.0, open), cov);
 }
