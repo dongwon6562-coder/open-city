@@ -15,7 +15,7 @@ func _run() -> void:
 	DirAccess.remove_absolute("user://save.json"); g = load("res://main.tscn").instantiate(); root.add_child(g); C = root.get_node("City"); g.hud.set_process(false); g.auto_quality = false; g.start(); g.weather.set_kind("clear", true); g.health = 1e6
 	while DisplayServer.get_name() != "headless" and g.ready_k < 1 and Time.get_ticks_msec() < 120000: await process_frame # 준비 화면을 다 기다린다
 	for i in 5: await process_frame
-	var a := OS.get_cmdline_user_args(); var all: Array = Array(a) if a.size() else ["heli", "plane", "jump", "shop", "chase", "keep", "hoops"]
+	var a := OS.get_cmdline_user_args(); var all: Array = Array(a) if a.size() else ["heli", "plane", "jump", "shop", "chase", "keep", "hoops", "roof"]
 	for k: String in all: print("== ", k); await call("_" + k)
 	print("실패 ", bad); quit(mini(bad, 100))
 func still(on: bool) -> void: g.set_physics_process(not on); g.set_process(not on)
@@ -79,6 +79,13 @@ func _cross() -> void:
 	for i in 60 * 60: g.hud.stick = Vector2(0, clampf((c.y - 180 - maxf(0, World.land(c.x, c.z))) * -.02, -.5, .5)); g.hud.gas = true; await physics_frame; var n := Time.get_ticks_usec(); T.append((n - was) / 1000.0); was = n
 	for k in C.live: if C.live[k].full == null and C.live[k].lite == null and C._gap(k, c.x, c.z) < 800: miss += 1
 	T.sort(); print("  자리 %.0f,%.0f,%.0f 프레임 가운데 %.1f, 99%% %.1f, 99.9%% %.1f, 최대 %.1fms, 빈 조각 %d" % [c.x, c.y, c.z, T[T.size() / 2], T[int(T.size() * .99)], T[int(T.size() * .999)], T[-1], miss]); ok(not c.gone and miss < 12, "섬을 가로질러 낢")
+## 옥상에 내려서 내리고, 다시 타고, 땅에 떨어져 터지면 쓰러지는지
+func _roof() -> void:
+	var c = put("chop", 124, -189.5, 0); var h: float = g.wings.floor_at(124, -189.5, 200); c.y = h + 1.0; c.grounded = false; c.rot = 1; await live(2.5, Vector2.ZERO, false, true); ok(c.grounded and absf(c.y - h) < .3, "옥상 %.0fm에 내려앉음" % h)
+	g.toggle_car(); await live(2.0); ok(g.car == null and absf(g.me.y - h) < .5, "내리면 옥상에 섬 (%.1f)" % g.me.y); ok(g.nearest_car() == c, "옥상에서 헬기가 보임"); g.toggle_car(); await live(3.5); ok(g.car == c, "다시 탐"); await live(5.0, Vector2.ZERO, true); say("다시", c); print("  탄 것 ", g.car, " 땅에 ", c.grounded, " 죽음 ", c.dead, " 없어짐 ", c.gone, " 체력 ", g.health); ok(g.wings.aloft() and c.y > h + 8, "다시 뜸 %.0fm" % c.y)
+	g.health = 100.0; c.y = h + 60; c.vx = 0; c.vz = 0; c.hp = 0; g.cars.hurt(c, 1); for i in 60 * 14: await physics_frame; if g.car == null: break
+	say("떨어짐", c); print("  체력 ", g.health, " 차 ", g.car); ok(g.car == null and g.state != "play", "떨어져 터지면 쓰러짐 (%s)" % g.state); for i in 60 * 12: await physics_frame; if g.state == "play": break
+	ok(g.state == "play" and g.me.y < 60, "병원 앞에서 다시 시작")
 ## 진짜로 그리며 날 때 몇 장이나 그리는지(Mac에서): 도심 위 헬기, 섬을 가로지르는 비행기, 다시 내려와 헬기장
 func _draw() -> void:
 	Engine.max_fps = 60; g.hud.visible = true
