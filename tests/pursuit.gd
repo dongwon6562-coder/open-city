@@ -79,7 +79,7 @@ func t_hide(_a) -> void:
 	ok(P.sight(55.0) == 55.0, "아는 차는 멀리서도 알아봄"); m.color = Color("#123456"); m.vx = 0; m.vz = 0; ok(P.disguised() and P.sight(55.0) < 16, "색이 바뀌면 가까이 와야 앎"); m.yaw = PI / 2; m.vx = 25; ok(P.sight(55.0) > 30, "과속하면 들킴"); m.vx = 0
 	# 골목: 길에서 떨어진 빈 땅
 	var at := Vector2.INF
-	for q in 4000: var v := o + Vector2(randf_range(-200, 200), randf_range(-200, 200)); g.px = v.x; g.pz = v.y; if P.off_road() and C.hits(v.x, v.y, 3.0, C.ground(v.x, v.y) + .5).is_empty() and not C.solid_at(v.x, v.y, C.ground(v.x, v.y) + 1.0): at = v; break
+	for q in 4000: var v := o + Vector2(randf_range(-200, 200), randf_range(-200, 200)); g.px = v.x; g.pz = v.y; if C.ground(v.x, v.y) > 1.0 and P.off_road() and C.hits(v.x, v.y, 3.0, C.ground(v.x, v.y) + .5).is_empty() and not C.solid_at(v.x, v.y, C.ground(v.x, v.y) + 1.0): at = v; break
 	ok(at != Vector2.INF, "숨을 골목이 있음"); m = await ride("sedan", at, 0); K.list.assign([m]); g.heat = 2; g._set_stars(2); g.last_seen = o; g.law.known = {}
 	for q in 130: K.list.assign([m]); g.chase.clear(); m.vx = 0; m.vz = 0; await physics_frame
 	ok(P.hidden() and m.hush, "멈추면 시동을 끄고 숨음"); ok(P.status() == "숨는 중", "화면에 보임"); var n := 0

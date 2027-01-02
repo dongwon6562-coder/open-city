@@ -317,6 +317,7 @@ func bay() -> String:
 	for s in Town.garages: if s.distance_to(Vector2(c.x, c.z)) < 7: return "정비소"
 	return ""
 func open_bay() -> void:
+	if not game.car: return
 	if game.stars > 0 and game.seen: game.hud.toast("경찰이 보고 있어요. 먼저 따돌리세요"); return
 	tuned = game.car; if tuned.mod.is_empty() or not tuned.mod.has("eng"): var m := blank(tuned.type, ""); m.merge(tuned.mod, true); tuned.mod = m
 	tuned.vx = 0; tuned.vz = 0; tuned.w = 0; tuned.brake = 0; cur = {k = "tune", name = "정비소" if not Rides.boat(tuned) else "보트 정비", at = Vector2(tuned.x, tuned.z), out = Vector2(1, 0)}
