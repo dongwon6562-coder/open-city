@@ -12,6 +12,7 @@ var _q := 2; var _lite := false
 func tune(q: int, v: Viewport) -> void:
 	_q = q; _lite = false; v.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][q]
 	mat.set_shader_parameter("taps", [4, 6, 8][q]); for m in [mat, leaf]: m.set_shader_parameter("steps", [0, 4, 6][q])
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if q > 1 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW) # 그림자 가장자리
 	visible = q > 0 # 켜고 끄면 재질마다 그리는 법을 다시 만들어야 하므로 화질을 바꿀 때만 한다
 ## 느린 폰: 해상도를 낮추기 전에 효과부터 가볍게 한다. 이미 가벼우면 false
 func ease_off(v: Viewport) -> bool:
