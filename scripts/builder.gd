@@ -12,6 +12,14 @@ var cols: Array = []; var grid := {}; var ramps := []; var park_spots := []; var
 var _rng := RandomNumberGenerator.new(); var _dr := RandomNumberGenerator.new() ## 소품만 따로 뽑아서 간단한 모양과 자세한 모양의 배치가 같게
 var _batches := {}; var _lamps := []; var _trees := []; var _bushes := []; var _sigs := []; var _bins := []; var _hyd := []; var _kits := []; var _trash := Geo.new(); var sites: Sites
 
+## 글자 간판은 적어만 두고 메인 스레드가 만든다(city.gd _place). Label3D는 글자를 넣는 순간 그리기를 메인에 맡겨서, 일꾼이 만들던 것을 둘이 함께 만지게 된다
+var letters: Array[Dictionary] = []
+func write() -> void:
+	for o in letters:
+		var t := Label3D.new(); t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); for k: String in o: t.set(k, o[k])
+		root.add_child(t)
+	letters.clear()
+
 func R() -> float: return _rng.randf()
 func pick(a: Array): return a[posmod(_rng.randi(), a.size())]
 func tex(s: String) -> Texture2D: return City.tex(s)

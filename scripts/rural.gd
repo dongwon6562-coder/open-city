@@ -44,7 +44,7 @@ static func pier(S: Sites, p: Dictionary) -> void:
 	for s: float in [-1.4, 1.4]: g.box(s, .95, L / 2, .08, .08, L, WOOD)
 	g.box(0, .95, L - .15, 2.8, .08, .08, WOOD); g.box(.95, .12, L - 2.2, .6, .5, .45, Color("#c9453a")); g.box(.95, .62, L - 2.2, .62, .06, .47, Color("#efece2")); g.box(-1.05, .12, L - 1.6, .34, .36, .34, Color("#4f8f9a"))
 	g.box(-1.9, -.4, 0, .12, 2.9, .12, DARK); g.box(-1.9, 1.5, .07, 1.5, .8, .06, Color("#2f5d62"))
-	var t := Label3D.new(); t.text = "MARINA" if p.has("shop") else "FISHING PIER"; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 40; t.pixel_size = .005; t.width = 280; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.transform = S.b.F * Transform3D(Basis(Vector3.UP, PI), Vector3(-1.9, 1.9, -.02)); S.b.root.add_child(t)
+	var t := {}; t.text = "MARINA" if p.has("shop") else "FISHING PIER"; t.font_size = 40; t.pixel_size = .005; t.width = 280; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.transform = S.b.F * Transform3D(Basis(Vector3.UP, PI), Vector3(-1.9, 1.9, -.02)); S.b.letters.append(t)
 	var gx := 4.6; var bz := L - 6 # 묶어 둔 나룻배
 	g.body([[-1.35, .45, 1.5, gx, bz], [-1.0, .7, 2.1, gx, bz], [-.65, .78, 2.3, gx, bz]], Color("#3f7f8f"), 2.2, 14)
 	g.box(gx, -.68, bz - .7, 1.3, .06, .3, PLANK); g.box(gx, -.68, bz + .6, 1.3, .06, .3, PLANK)
@@ -206,7 +206,7 @@ static func side(S: Sites, k: String) -> void:
 		"cut": # 지름길 들머리
 			for x: float in [-.7, .7]: pole(S, x, 0, -.6, 2.3, .07, .06, DARK)
 			put(S, 0, 1.45, .06, 1.9, .8, .07, Color("#6b4a2c")); if S.b.lite: return
-			var t := Label3D.new(); t.text = "BACK ROAD"; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 48; t.pixel_size = .006; t.outline_size = 0; t.modulate = Color("#f3e6c4"); t.transform = S.b.F * Transform3D(Basis(), Vector3(0, S.b.gy(0, 0) + 1.86, .11)); t.visibility_range_end = 90; S.b.root.add_child(t)
+			var t := {}; t.text = "BACK ROAD"; t.font_size = 48; t.pixel_size = .006; t.outline_size = 0; t.modulate = Color("#f3e6c4"); t.transform = S.b.F * Transform3D(Basis(), Vector3(0, S.b.gy(0, 0) + 1.86, .11)); t.visibility_range_end = 90; S.b.letters.append(t)
 		"flag": # 경주장 깃발
 			pole(S, 0, 0, -.4, 2.6, .035, .03, Color("#e8e6df")); put(S, .38, 2.05, 0, .72, .46, .03, [Color("#c9302c"), Color("#e5b32b")][posmod(r.randi(), 2)])
 		"hop": # 둔덕 앞 말뚝
@@ -241,7 +241,7 @@ static func _trailhead(S: Sites) -> void: # 숲길 들머리
 	for x: float in [-3.4, -1.6]: put(S, x, -.4, 1, .16, 2.9, .16, DARK, true)
 	S.gable(-2.5, S.b.gy(-2.5, 1) + 2.4, 1, 2.8, 1.1, .5, true, Color("#8a9a8e"), WOOD, Sites.BOARD); put(S, -2.5, .85, 1, 1.7, 1.2, .08, Color("#3f5a44")); put(S, -2.5, .95, 1.05, 1.5, 1.0, .03, Color("#e6dfc8")); if S.b.lite: return
 	put(S, -2.5, 1.35, 1.07, .9, .45, .02, Color("#7f9a6a")); put(S, -2.75, 1.05, 1.07, .8, .16, .02, Color("#5a5148")); _rail(S, Vector2(-7.5, -1.5), Vector2(-3.6, -1.5)); _rail(S, Vector2(3.0, -1.5), Vector2(7.5, -1.5)); S.bench(4.8, 1.2, Vector2(0, 1)); S.b.park_spots.append({x = 5.5, z = 6.0, yaw = 1.4})
-	var t := Label3D.new(); t.text = "TRAIL"; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 40; t.pixel_size = .006; t.outline_size = 0; t.modulate = Color("#3a332a"); t.transform = S.b.F * Transform3D(Basis(), Vector3(-2.5, S.b.gy(-2.5, 1) + 1.86, 1.09)); t.visibility_range_end = 60; S.b.root.add_child(t)
+	var t := {}; t.text = "TRAIL"; t.font_size = 40; t.pixel_size = .006; t.outline_size = 0; t.modulate = Color("#3a332a"); t.transform = S.b.F * Transform3D(Basis(), Vector3(-2.5, S.b.gy(-2.5, 1) + 1.86, 1.09)); t.visibility_range_end = 60; S.b.letters.append(t)
 static func _glade(S: Sites) -> void: _ring(S, 0, 0); _tent(S, -4.2, -3.6, Color("#58804a")); if not S.b.lite: S.b.plant(S.b.STUMP, 3.6, S.b.gy(3.6, -2.4) - .1, -2.4, .6, .8); put(S, 4.4, 0, 1.8, .4, .5, .28, Color("#9c4a34"))
 static func _orchard(S: Sites, r: RandomNumberGenerator) -> void: # 과수원: 줄 맞춘 나무와 상자
 	for a in 5: for e in 5: if a != 2 or e > 0: S.b._trees.append([-14.0 + a * 7.0, -15.0 + e * 7.0, 2])
@@ -292,7 +292,7 @@ const ADS := [["CRAB HOUSE", "PORT GRAYSON", "#c9372c"], ["FRESH PIES", "HAYFIEL
 static func _board(S: Sites, i: int) -> void: # 길가 광고판
 	var g := S.b.gy(0, 0); var G := S.big(0, 0); for x: float in [-3, 0, 3]: G.box(x, g - 1.5, 0, .3, 5, .3, DARK)
 	G.box(0, g + 2.8, .1, 9, 3.6, .25, Color(ADS[i][2])); G.box(0, g + 2.6, .1, 9.3, .2, .4, Color("#d8d4c8")); S.b.box_col(0, 0, 6.6, .5, g + 6); if S.b.lite: return
-	for q in 2: var t := Label3D.new(); t.text = ADS[i][q]; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 96 if q == 0 else 64; t.pixel_size = .009; t.outline_size = 0; t.modulate = Color("#f6efdc") if q == 0 else Color("#ffd98a"); t.transform = S.b.F * Transform3D(Basis(), Vector3(0, g + 5.0 - q * 1.15, .26)); t.visibility_range_end = 170; S.b.root.add_child(t)
+	for q in 2: var t := {}; t.text = ADS[i][q]; t.font_size = 96 if q == 0 else 64; t.pixel_size = .009; t.outline_size = 0; t.modulate = Color("#f6efdc") if q == 0 else Color("#ffd98a"); t.transform = S.b.F * Transform3D(Basis(), Vector3(0, g + 5.0 - q * 1.15, .26)); t.visibility_range_end = 170; S.b.letters.append(t)
 static func _tank(S: Sites, c: Color) -> void: # 급수탑
 	var g := S.b.gy(0, 0); var G := S.big(0, 0); for q in 4: var a := PI / 4 + q * PI / 2; G.box(cos(a) * 2.2, g - 1.5, sin(a) * 2.2, .28, 11, .28, STEEL); S.b.box_col(cos(a) * 2.2, sin(a) * 2.2, .3, .3, g + 9)
 	for y: float in [3, 6.4]: for q: float in [-1.55, 1.55]: G.box(0, g + y, q, 3.2, .14, .14, STEEL); G.box(q, g + y, 0, .14, .14, 3.2, STEEL)
@@ -318,7 +318,7 @@ static func _ruin(S: Sites, r: RandomNumberGenerator) -> void: # 지붕 없는 �
 
 # ---------- 주유소, 식당, 전망 쉼터 ----------
 static func _text(S: Sites, s: String, n: int, c: Color, o: Vector3, yaw := 0.0) -> void:
-	var t := Label3D.new(); t.text = s; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = n; t.pixel_size = .009; t.outline_size = 0; t.modulate = c; t.transform = S.b.F * Transform3D(Basis(Vector3.UP, yaw), o); t.visibility_range_end = 240; S.b.root.add_child(t)
+	var t := {}; t.text = s; t.font_size = n; t.pixel_size = .009; t.outline_size = 0; t.modulate = c; t.transform = S.b.F * Transform3D(Basis(Vector3.UP, yaw), o); t.visibility_range_end = 240; S.b.letters.append(t)
 static func _glow(S: Sites, o: Vector3, w: float, h: float, n: Vector3) -> void: # 밤에 켜지는 면
 	var r := Vector3.UP.cross(n) if absf(n.y) < .5 else Vector3.RIGHT; S.b._b("win", o.x, o.z).quad(o, r * w / 2, n.cross(r) * h / 2, n, Color.WHITE, Vector4(.75, .5, .75, .5))
 static func _parking(S: Sites, z: float, n: int, x0: float) -> void: for q in n: S.b.park_spots.append({x = x0 + q * 3.4, z = z, yaw = 0.0})

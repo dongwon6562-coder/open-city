@@ -6,22 +6,24 @@ static func mat(fresh := false) -> ShaderMaterial:
 	if not is_instance_valid(_mat): _mat = ShaderMaterial.new(); _mat.shader = load("res://scripts/wreck.gdshader"); _new = _mat.duplicate(); _new.set_shader_parameter("age", .35)
 	return _new if fresh else _mat
 static func mesh(k: String) -> Mesh:
-	if not _made.has(k):
-		var g := Geo.new(); var fresh := false
-		match k:
-			"trawler": _trawler(g, Color("#2f5d86"), 7)
-			"tug": _trawler(g, Color("#8c3324"), 23)
-			"galleon": _galleon(g, 30.0, 8.2, 5)
-			"sloop": _galleon(g, 17.0, 5.0, 11)
-			"plane": _plane(g)
-			"barge": _barge(g)
-			"cars": _cars(g)
-			"rock": g.ball(Vector3(0, .25, 0), Vector3(1.0, .75, .85), Color("#6d6a5e"), 18); _k(g, 0, ROCK)
-			"star": _star(g)
-			"urchin": g.ball(Vector3(0, .05, 0), Vector3(.07, .055, .07), Color("#3a2430"), 10); _k(g, 0, ROCK); for q in 26: var v := Vector3(cos(q * 2.4) * sqrt(1 - pow(q / 26.0, 2)), q / 26.0, sin(q * 2.4) * sqrt(1 - pow(q / 26.0, 2))); _rod(g, Vector3(0, .05, 0) + v * .05, Vector3(0, .05, 0) + v * .13, .004, Color("#2a1822"), SHELL, 3)
-			_: _item(g, k); fresh = true
-		_made[k] = g.mesh(mat(fresh))
+	if not _made.has(k): _made[k] = form(k)
 	return _made[k]
+## 새로 만들기만 한다. 일꾼 스레드가 부르므로 _made와 _solid를 건드리지 않는다(담는 일은 keep이 메인에서)
+static func form(k: String) -> Mesh:
+	var g := Geo.new(); var fresh := false
+	match k:
+		"trawler": _trawler(g, Color("#2f5d86"), 7)
+		"tug": _trawler(g, Color("#8c3324"), 23)
+		"galleon": _galleon(g, 30.0, 8.2, 5)
+		"sloop": _galleon(g, 17.0, 5.0, 11)
+		"plane": _plane(g)
+		"barge": _barge(g)
+		"cars": _cars(g)
+		"rock": g.ball(Vector3(0, .25, 0), Vector3(1.0, .75, .85), Color("#6d6a5e"), 18); _k(g, 0, ROCK)
+		"star": _star(g)
+		"urchin": g.ball(Vector3(0, .05, 0), Vector3(.07, .055, .07), Color("#3a2430"), 10); _k(g, 0, ROCK); for q in 26: var v := Vector3(cos(q * 2.4) * sqrt(1 - pow(q / 26.0, 2)), q / 26.0, sin(q * 2.4) * sqrt(1 - pow(q / 26.0, 2))); _rod(g, Vector3(0, .05, 0) + v * .05, Vector3(0, .05, 0) + v * .13, .004, Color("#2a1822"), SHELL, 3)
+		_: _item(g, k); fresh = true
+	return g.mesh(mat(fresh))
 
 static func _k(g: Geo, from: int, kind: int) -> void: for i in range(from, g.u.size()): g.u[i] = Vector2(kind, 0)
 static func _box(g: Geo, c: Vector3, s: Vector3, col: Color, kind: int, b := Basis()) -> void:
@@ -181,12 +183,15 @@ const VOX := .6
 static var _solid := {}
 ## 모양의 면 위에 VOX 간격으로 뿌린 점들. 칸 -> 점
 static func solid(k: String) -> Dictionary:
-	if _solid.has(k): return _solid[k]
-	var a := (mesh(k) as ArrayMesh).surface_get_arrays(0); var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var D := {}
+	if not _solid.has(k): _solid[k] = cells(mesh(k))
+	return _solid[k]
+static func keep(k: String, m: Mesh, d: Dictionary) -> void: if not _solid.has(k): _made[k] = m; _solid[k] = d
+static func cells(m: Mesh) -> Dictionary:
+	var a := (m as ArrayMesh).surface_get_arrays(0); var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var D := {}
 	for t in int(I.size() / 3.0):
 		var o := P[I[t * 3]]; var u := P[I[t * 3 + 1]] - o; var v := P[I[t * 3 + 2]] - o; var n := maxi(1, ceili(maxf(maxf(u.length(), v.length()), (u - v).length()) / .5))
 		for x in n + 1: for y in n + 1 - x: var w := o + u * (float(x) / n) + v * (float(y) / n); D[Vector3i((w / VOX).floor())] = w
-	_solid[k] = D; return D
+	return D
 ## at에 있는 반지름 r의 공을 밀어낸다(모양의 좌표)
 static func push(D: Dictionary, at: Vector3, r: float) -> Vector3:
 	var c := Vector3i((at / VOX).floor()); var o := at

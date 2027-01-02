@@ -71,8 +71,8 @@ static func _works(S: Sites, j: int, w: float, d: float) -> void:
 		b._b("prop", px, fz).box(px, 5.15, fz + .28, .34, .2, .5, Color("#24282a"))
 	walls(S, j, w, d, h, n2, saw, fr, age); S.small = true
 	if posmod(j, 2): # 벽에 칠한 회사 이름. 오래돼 바랬다
-		var t := Label3D.new(); t.text = NAMES[posmod(j * 7 + int(w), NAMES.size())]; t.font = load("res://assets/font/BlackHanSans-Regular.ttf"); t.font_size = 96; t.pixel_size = minf(.0105, (w - 2.5) / (t.text.length() * 60.0)); t.outline_size = 0; t.shaded = true; t.double_sided = false; t.alpha_cut = Label3D.ALPHA_CUT_DISCARD
-		t.modulate = Color("#cfc8b6") if saw or col.v < .55 else Color("#2c3f4c"); t.visibility_range_end = 160; t.transform = b.F * Transform3D(Basis(), Vector3(0, h - .35 if not saw else h - .75, fz + (.3 if saw else .06))); b.root.add_child(t)
+		var nm: String = NAMES[posmod(j * 7 + int(w), NAMES.size())]; var t := {}; t.text = nm; t.font_size = 96; t.pixel_size = minf(.0105, (w - 2.5) / (nm.length() * 60.0)); t.outline_size = 0; t.shaded = true; t.double_sided = false; t.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+		t.modulate = Color("#cfc8b6") if saw or col.v < .55 else Color("#2c3f4c"); t.visibility_range_end = 160; t.transform = b.F * Transform3D(Basis(), Vector3(0, h - .35 if not saw else h - .75, fz + (.3 if saw else .06))); b.letters.append(t)
 	if posmod(j, 3) == 0:
 		for q in 2: # 큰 쓰레기통
 			var px := -w / 2 + 3 + q * 5; var y := .15 + b.gy(px, fz + 3); var cc := Color("#35573f") if q else Color("#40535f"); box(S, px, y + .12, fz + 3.0, 2.4, 1.1, 1.5, cc, STEEL, .75, q * 5.0); b.box_col(px, fz + 3.0, 2.4, 1.6, 1.6)

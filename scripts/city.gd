@@ -168,7 +168,7 @@ func _wall(k: String, o: Dictionary) -> void:
 func _solid(k: String, o: Dictionary) -> ShaderMaterial: o.tex = tex(k); return _sm("solid", o)
 
 func build(parent: Node3D) -> void:
-	Metro.plan(); Works.plan(); Transit.plan(); root = parent; _steam = null; _lawn = null
+	Metro.plan(); Works.plan(); Transit.plan(); Sites.coaster(); root = parent; _steam = null; _lawn = null
 	for k in live: if live[k].job >= 0: WorkerThreadPool.wait_for_task_completion(live[k].job)
 	live.clear(); grid.clear(); pickups.clear(); _night.clear(); falling.clear(); _sig_mats.clear(); _way_col.h = 99
 	RenderingServer.global_shader_parameter_set("shade_map", World.shade_tex); RenderingServer.global_shader_parameter_set("street_map", tex("street")); Lamps.boot(); Tread.boot()
@@ -262,7 +262,7 @@ func _slowly() -> void:
 			if q[2].is_empty(): _swap(q[0]); _soon.pop_front()
 	for _i in mini(maxi(12, _old.size() / 40), _old.size()): var c = _old.pop_back(); if is_instance_valid(c): c.queue_free()
 func _place(e: Dictionary, b: Builder, now := false) -> void:
-	root.add_child(b.root)
+	b.write(); root.add_child(b.root)
 	if b.lite: e.lite = b; b.root.visible = e.full == null or _soon.any(func(q: Array) -> bool: return is_same(q[0], e))
 	else:
 		e.full = b; _join(b)

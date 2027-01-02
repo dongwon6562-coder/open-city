@@ -19,7 +19,7 @@ const MAPS: Array[Vector2] = [Vector2(-114.7, 157.9), Vector2(-427.7, 139.7), Ve
 ## 건지는 물건: [이름, 값, 드문 정도(클수록 흔함)]
 const HAUL := {bottle = ["유리병", 15, 30], plate = ["사기 접시", 60, 20], watch = ["손목시계", 75, 14], anchor = ["작은 닻", 90, 12], compass = ["나침반", 130, 8], coins = ["은화", 160, 7], bell = ["청동 종", 220, 4], helmet = ["잠수 투구", 480, 1]}
 const TANK := 1200; const REACH := 2.0; const SEE := 52.0
-var shark: Shark; var game; var bed: Seabed; var _w := []; var _busy := {}; var _t := 0.0; var _items := {}; var _took := {}; var _glint: MultiMesh; var _near := {}; var _tins := {}; var _roofs := {}; var _hear := {}; var _rings := []; var _was := 0; var day := 0
+var shark: Shark; var game; var bed: Seabed; var _w := []; var _busy := {}; var _got := {}; var _t := 0.0; var _items := {}; var _took := {}; var _glint: MultiMesh; var _near := {}; var _tins := {}; var _roofs := {}; var _hear := {}; var _rings := []; var _was := 0; var day := 0
 
 func setup(g) -> void:
 	game = g; bed = Seabed.new(); add_child(bed); bed.setup(g); shark = Shark.new(); add_child(shark); shark.setup(g); day = randi() % 100000
@@ -51,14 +51,14 @@ func near_wreck(x: float, z: float) -> bool:
 	for e: Dictionary in WRECKS: if absf(e.at.x - x) < 13 and absf(e.at.y - z) < 13: return true
 	return false
 
-static func _build(k: String) -> void: Wrecks.solid(k)
+static func _build(k: String, out: Array) -> void: out[0] = Wrecks.form(k); out[1] = Wrecks.cells(out[0] as Mesh) ## 일꾼 스레드에서. 같이 쓰는 목록에는 메인이 담는다
 func _wrecks() -> void:
 	var me := Vector2(game.px, game.pz)
 	for i in WRECKS.size():
 		var e: Dictionary = WRECKS[i]; var W: Dictionary = _w[i]; var d := me.distance_to(e.at)
 		if d < 260 and W.D.is_empty():
-			if not _busy.has(e.k): _busy[e.k] = WorkerThreadPool.add_task(_build.bind(e.k))
-			elif _busy[e.k] is int and WorkerThreadPool.is_task_completed(_busy[e.k]): WorkerThreadPool.wait_for_task_completion(_busy[e.k]); _busy[e.k] = true
+			if not _busy.has(e.k): Wrecks.mat(); _got[e.k] = [null, null]; _busy[e.k] = WorkerThreadPool.add_task(_build.bind(String(e.k), _got[e.k]))
+			elif _busy[e.k] is int and WorkerThreadPool.is_task_completed(_busy[e.k]): WorkerThreadPool.wait_for_task_completion(_busy[e.k]); _busy[e.k] = true; Wrecks.keep(e.k, _got[e.k][0], _got[e.k][1]); _got.erase(e.k)
 			if _busy[e.k] is bool: W.D = Wrecks.solid(e.k); W.n = MeshInstance3D.new(); W.n.mesh = Wrecks.mesh(e.k); W.n.transform = W.T; W.n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(W.n); W.n.visible = false
 		if W.n: W.n.visible = d < SEE and game.moves.eye
 		if not has("wr%d" % i) and d < 17 and game.moves.sunk():
