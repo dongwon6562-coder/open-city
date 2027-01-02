@@ -23,7 +23,11 @@ static func boot() -> void:
 		var c := im.get_pixel(q % 4 * cw + int(cw * .012) + 1, q / 4 * ch + ch / 2); _hues.append(c)
 
 static func close() -> void:
-	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+	if _job >= 0: rest(_job); _job = -1
+## 일꾼의 일이 끝나기를 메인에서 기다린다. 그냥 기다리면 일꾼은 메인이 그림 명령을 받아 주기를, 메인은 일꾼이 끝나기를 기다려 영영 멈춘다
+static func rest(id: int) -> void:
+	while not WorkerThreadPool.is_task_completed(id): RenderingServer.force_sync(); OS.delay_msec(2)
+	WorkerThreadPool.wait_for_task_completion(id)
 
 static func head(on: bool, p := Vector3.ZERO, d := Vector3.ZERO, e := 0.0, reach := 38.0) -> void: _put("head_d", Vector4(d.x, d.y, d.z, e) if on else Vector4.ZERO); _put("head_p", Vector4(p.x, p.y, p.z, 1.0 / reach) if on else Vector4(0, -9999, 0, 1)); _head = on
 static var key := {} ## 대화 장면에서 얼굴을 비추는 빛 {p 자리, c 색, e 세기}

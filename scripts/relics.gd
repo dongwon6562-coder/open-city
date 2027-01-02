@@ -63,7 +63,7 @@ func _wrecks() -> void:
 		if W.n: W.n.visible = d < SEE and game.moves.eye
 		if not has("wr%d" % i) and d < 17 and game.moves.sunk():
 			rec()["wr%d" % i] = 1; game.cash += 200; Sfx.play("go"); game.hud.toast("가라앉은 배 %d/%d: %s  +$200" % [count("wr", WRECKS.size()), WRECKS.size(), e.n])
-func _exit_tree() -> void: for k in _busy: if _busy[k] is int: WorkerThreadPool.wait_for_task_completion(_busy[k])
+func _exit_tree() -> void: for k in _busy: if _busy[k] is int: Lamps.rest(_busy[k])
 
 ## 헤엄치는 사람을 배의 판과 바닥 바위에서 밀어낸다
 func bump(p: People.Person) -> void:

@@ -169,7 +169,7 @@ func _solid(k: String, o: Dictionary) -> ShaderMaterial: o.tex = tex(k); return 
 
 func build(parent: Node3D) -> void:
 	Metro.plan(); Works.plan(); Transit.plan(); Sites.coaster(); root = parent; _steam = null; _lawn = null
-	for k in live: if live[k].job >= 0: WorkerThreadPool.wait_for_task_completion(live[k].job)
+	for k in live: if live[k].job >= 0: Lamps.rest(live[k].job)
 	live.clear(); grid.clear(); pickups.clear(); _night.clear(); falling.clear(); _sig_mats.clear(); _way_col.h = 99
 	RenderingServer.global_shader_parameter_set("shade_map", World.shade_tex); RenderingServer.global_shader_parameter_set("street_map", tex("street")); Lamps.boot(); Tread.boot()
 	for e in [["glass", 1.5, .75, .85], ["office", 1.5, .5, .5], ["brick", 1.5, .5, .45], ["deco", 1.5, .5, .5]]: _wall(e[0], {spec = e[2], shine = e[3], lit = e[1], glass_tint = Vector3(.62, .84, .95) if e[0] == "glass" else Vector3.ONE, reveal = .08 if e[0] == "glass" else .32})
