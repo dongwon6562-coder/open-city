@@ -368,12 +368,12 @@ func _warm_up() -> void:
 		_fed += WARM_N; ready_k = .2 * minf(1, _fed / float(_list.size())); return
 	var L := _warm.get_children(); var per := ceili(L.size() / float(WARM_N))
 	for i in L.size(): L[i].visible = i / WARM_N == _warm_n; L[i].position.z = 0
-	_warm_n += 1; var now := Time.get_ticks_msec()
+	_warm_n += 1; var now := Time.get_ticks_msec(); lumen._w.visible = quality > 1 # 젖은 길의 비침도 미리 그려 둔다. 비가 처음 올 때 멈칫하지 않게
 	if _warm_n == per + 1: _show(true); _calm = 0; _shown = now # 이제 도시를 그린다
 	if _warm_n > per + 2: _calm = _calm + 1 if now - _last < 90 else 0 # 처음 몇 화면은 무거우니 잔잔해질 때까지 기다린다
 	_last = now; # 이 버전을 처음 켰을 때만 오래 기다린다. 다음부터는 만들어 둔 것을 읽는다
 	var done: bool = _warm_n > per + 2 and City.probe(); var cap := 5000 if meter.d.has("boot") else 60000; ready_k = minf(.99, .2 + _warm_n / float(per) * .5 if _warm_n <= per else maxf(ready_k, minf(.7 + .02 * _calm, .74 + (now - _shown) / float(cap) * .24)))
-	if _warm_n > per + 2 and (_calm >= 15 and (done or now - _shown > cap) or now - _shown > cap + 7000): _warm.queue_free(); _warm = null; cam.attributes = null; _list = []; _held = {}; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
+	if _warm_n > per + 2 and (_calm >= 15 and (done or now - _shown > cap) or now - _shown > cap + 7000): _warm.queue_free(); _warm = null; lumen._w.visible = false; cam.attributes = null; _list = []; _held = {}; Geo.made = null; ready_k = 1.0; Idle.watch(get_tree().root)
 var _fed := 0
 func _sample(e: Array) -> GeometryInstance3D:
 	var i: GeometryInstance3D
