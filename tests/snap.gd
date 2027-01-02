@@ -1,5 +1,5 @@
 extends SceneTree
-## 아무 자리나 찍는 사진기(그림 필요). snap.gd 폴더 시각 자리,… [날씨]
+## 아무 자리나 찍는 사진기(그림 필요). snap.gd 폴더 시각 자리,… [날씨] [lumen: ao+il+ssr+taa]
 ##   Mdt_3_4_1.5_x_z = x, z 둘레에 놓인 것(dt, fall, twig, fern, shrub 따위)의 세 번째를 4m 떨어져 1.5m 높이에서
 ##   자리 = L부지번호_거리_각도_높이 (부지 앞에서 각도만큼 돌아선 자리) 또는 x_z_방향_숙임_높이(모두 도 단위)
 var g; var C; var W
@@ -9,6 +9,7 @@ func _run() -> void:
 	DirAccess.remove_absolute("user://save.json")
 	g = load("res://main.tscn").instantiate(); root.add_child(g); g.auto_quality = false; await process_frame; g.start(); g.set_physics_process(false); g.hud.visible = false
 	g.hour = float(a[1]); g.weather.set_kind(a[3] if a.size() > 3 else "clear", true); g.state = "play"; g.hour = float(a[1]); g._set_env(); await process_frame
+	if a.size() > 4: load("res://scripts/lumen.gd").put(g.env, root, a[4])
 	g.cam.attributes = null; root.disable_3d = true; g.process_mode = Node.PROCESS_MODE_DISABLED; var c := Camera3D.new(); root.add_child(c); c.far = 6000; c.fov = 60; c.current = true
 	for t in a[2].split(","):
 		var v := t.trim_prefix("L").split_floats("_", true); var at: Vector3; var to: Vector3
@@ -25,6 +26,6 @@ func _run() -> void:
 		c.global_position = at; c.look_at(to); C.root.visible = true
 		if g.hour > 19.6 or g.hour < 5.6: # 서 있는 불빛은 뒤에서 계산이 끝나야 켜진다
 			for i in 60: load("res://scripts/lamps.gd").tick(.1, 1.0, at, -c.global_basis.z, true, [], g.weather.wet); await process_frame
-		root.disable_3d = false; for i in 3: await process_frame
+		root.disable_3d = false; for i in (12 if a.size() > 4 else 3): await process_frame
 		await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s.jpg" % [a[0], t], .9); root.disable_3d = true
 	OS.kill(OS.get_process_id()) # quit()은 순간 이동 뒤에 가끔 끝나지 않는다
