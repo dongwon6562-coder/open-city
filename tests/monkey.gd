@@ -1,5 +1,5 @@
 extends SceneTree
-## 아무 버튼이나 누르며 오래 놀아 보고 이상한 일을 찾는다: godot --headless --path . --fixed-fps 60 -s tests/monkey.gd -- [씨앗] [놀이 초] [horse: 말을 자주 태운다 | guns: 총을 들고 경찰과 싸운다]
+## 아무 버튼이나 누르며 오래 놀아 보고 이상한 일을 찾는다: godot --headless --path . --fixed-fps 60 -s tests/monkey.gd -- [씨앗] [놀이 초] [horse: 말을 자주 태운다 | guns: 총을 들고 경찰과 싸운다 | air: 헬기와 비행기를 태운다]
 var g; var h; var C; var W; var rng := RandomNumberGenerator.new(); var seen := {}; var last := []; var slow := []; var _ms := []
 func _initialize() -> void: _go.call_deferred()
 func touch(i: int, p: Vector2, on := true) -> void:
@@ -51,6 +51,8 @@ func _go() -> void:
 				if not g.me.inside: for q in 6:
 					var v := Vector2(g.px + rng.randf_range(-14, 14), g.pz + rng.randf_range(-14, 14)); var y: float = C.ground(v.x, v.y, g.me.y); if C.hits(v.x, v.y, .4, y + .5).size() or C.solid_at(v.x, v.y, y + .9, false) or C.blocked(g.px, g.pz, v.x, v.y, 1.0, g.me.y, y): continue
 					g.people.make(["foe", "cop"][q % 2], v.x, v.y).weapon = "pistol"
+			if a.has("air") and not g.car and not g.me.inside and not g.saddle.on:
+				var t: String = ["chop", "chop", "prop"][rng.randi() % 3]; var c = g.cars.make(t, g.px, g.pz, rng.randf() * TAU, "player"); g.car = c; g.me.hidden = true; c.driver = true; c.y = C.ground(g.px, g.pz) + [60.0, 150.0, 330.0][rng.randi() % 3]; c.grounded = false; c.rot = 1.0; c.aspd = 50.0; c.vx = c.fwd().x * 30; c.vz = c.fwd().y * 30; did("하늘 " + t); if rng.randf() < .3: g._set_stars(3)
 			if a.has("horse") and C.hits(g.px + 1.2, g.pz, .8, g.me.y + .5).is_empty(): await physics_frame; var b = g.animals.make(1, g.px + 1.2, g.pz, rng); b.herd = {}; b.pal = 99.0; b.d = 1.2; if rng.randf() < .8: g.saddle.mount(b)
 			still = 0; continue
 		if act <= 0 and g.state == "play":
